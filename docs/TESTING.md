@@ -129,7 +129,18 @@ test over the socket in tens. A test that takes over a second says why in its na
 `pnpm test` runs the server's and the web's suites at once, each on half the machine's cores
 (`--maxWorkers=50%` in their `test` scripts): together they fit it, and a test's time is its own
 work, not the queue for a core. A test that starts real processes (an agent, `git`) starts as
-few as what it proves needs, as each one is the slowest part of it on a loaded machine. Such a test
-is capped at 30 s, not vitest's 5 s (`eachTest`'s real clock, `REAL_CLOCK_TIMEOUT_MS`; a constant
-of its own elsewhere): starting a process takes seconds on a loaded machine, and the cap is there to
-catch a test that hangs, not to time one that is slow.
+few as what it proves needs, as each one is the slowest part of it on a loaded machine.
+
+Three kinds of test are capped at 30 s, not the runner's 5 s: one that starts a real process, one
+on a server's world (a project, a server, a chat's agent), and one that draws a whole page (every
+control, or every section). Each takes seconds on a loaded machine, and the cap is there to catch a
+test that hangs, not to time one that is slow. A hook that does the same (opening a browser, closing
+it) has the same cap. Every other test keeps the runner's limit, unless it shares its file or block
+with capped ones; a limit a test names itself wins.
+
+On the server the cap comes with the shared helpers. `eachTest` and `perTest` give it on either
+clock. A file whose tests build a world or start a process in their body takes its `it` from
+`testing/slow-it.ts` (`import { slowIt as it }`), which `scripts/test-guards.test.ts` asks of every
+file that imports a world. A test in a `layer(world)` block names `SLOW_TEST_TIMEOUT_MS`. Elsewhere
+the cap is a constant of the package's or the file's own. A process a test waits for synchronously
+(`execFileSync`) has it as its own `timeout`, where the runner has none (`scripts/`).

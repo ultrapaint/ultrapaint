@@ -3,7 +3,7 @@
  * nodes (UP-230): `component:<Name>` where a page goes, `makeComponent` among the operations.
  * Each call is an agent's from outside the editor (ADR 0003), which every agent's call is too.
  */
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { childrenOf, findNode } from "@ultrapaint/design-document/tree";
@@ -12,6 +12,7 @@ import { componentText } from "./services/component-files.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { nextEvent, TestEnv } from "./testing/harness.ts";
 import { callTool, inAProject, type ProjectRpc } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const PROMO_FILE = "designs/components/Promo.component.json";
 

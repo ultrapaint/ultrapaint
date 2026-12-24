@@ -5,6 +5,7 @@ import type { Thread, ThreadItem } from "@ultrapaint/contracts/threads";
 import { Effect, FileSystem } from "effect";
 import { eachTest } from "./testing/each-test.ts";
 import { makeTestServer, TestEnv, waitForThread } from "./testing/harness.ts";
+import { SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 import { turnEnded } from "./testing/turns.ts";
 
 // A machine where git knows no one: whatever this one's global configuration says is not read.
@@ -145,12 +146,15 @@ const UnsavedPlainFolder = makeTestServer(
 layer(UnsavedPlainFolder, { excludeTestServices: true, timeout: "60 seconds" })(
   "an unsaved session in a folder without git",
   (it) => {
-    it.effect("proposes the working directory as the project", () =>
-      Effect.gen(function* () {
-        const { client, repo } = yield* TestEnv;
-        const info = yield* client["project.info"]();
-        assert.strictEqual(info.storage.defaultRepoPath, repo);
-      })
+    it.effect(
+      "proposes the working directory as the project",
+      () =>
+        Effect.gen(function* () {
+          const { client, repo } = yield* TestEnv;
+          const info = yield* client["project.info"]();
+          assert.strictEqual(info.storage.defaultRepoPath, repo);
+        }),
+      SLOW_TEST_TIMEOUT_MS
     );
   }
 );

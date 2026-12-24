@@ -1,12 +1,13 @@
 import { homedir } from "node:os";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { ServerConfig, type StorageTarget } from "./config.ts";
 import { ListenPort } from "./listen-port.ts";
 import { McpAccess } from "./services/mcp/access.ts";
 import { Storage } from "./services/storage.ts";
 import { STATE_DIR_NAME } from "./storage-resolve.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const TOKEN_RE = /^mcp_[A-Za-z0-9_-]{43}$/;
 

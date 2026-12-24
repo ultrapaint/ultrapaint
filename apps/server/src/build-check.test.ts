@@ -6,7 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe, it as plain } from "@effect/vitest";
 import { Effect, FileSystem, type Layer, type Scope, Stream } from "effect";
 import {
   BuildBrowser,
@@ -18,9 +18,9 @@ import { EditorTools } from "./services/mcp/route.ts";
 import { installedBrowsers } from "./services/picture-browser.ts";
 import { Screenshots } from "./services/screenshots.ts";
 import { Storage } from "./services/storage.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { aServersBrowser } from "./testing/pictures.ts";
 import { callTool, ProjectTest } from "./testing/project.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const NO_DIFFERENCES = /^No differences/;
 const TWO_DIFFERENCES = /^2 differences/;
@@ -248,16 +248,19 @@ const withAProject = <A, E>(
   );
 
 describe("a function the check's browser runs in a page", () => {
-  it("runs as a server started through tsx writes it, calling a __name the page lacks", () => {
-    // A function as esbuild writes it when it keeps names.
-    const named = new Function(
-      "return function plus(n) { __name(plus, 'plus'); return n + 1; }"
-    )() as (n: number) => number;
-    const inPage = new Function(`return ${inPageSource(named)}`)() as (
-      n: number
-    ) => number;
-    assert.strictEqual(inPage(1), 2);
-  });
+  plain(
+    "runs as a server started through tsx writes it, calling a __name the page lacks",
+    () => {
+      // A function as esbuild writes it when it keeps names.
+      const named = new Function(
+        "return function plus(n) { __name(plus, 'plus'); return n + 1; }"
+      )() as (n: number) => number;
+      const inPage = new Function(`return ${inPageSource(named)}`)() as (
+        n: number
+      ) => number;
+      assert.strictEqual(inPage(1), 2);
+    }
+  );
 });
 
 /**
@@ -286,7 +289,7 @@ const withChrome = <E>(
             )
           )
         : withAProject(body),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
 describe("handoff's check of a build against its design", () => {

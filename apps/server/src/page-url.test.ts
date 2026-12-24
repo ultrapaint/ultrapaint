@@ -3,13 +3,14 @@
  * read back from the documents, and taken back by one undo.
  */
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { Effect, FileSystem } from "effect";
 import { OpenProject } from "./project.ts";
 import { EditService } from "./services/edit.ts";
 import { PagesService } from "./services/pages.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 type Json = Record<string, unknown>;
 

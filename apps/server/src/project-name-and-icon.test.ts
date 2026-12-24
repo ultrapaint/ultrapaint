@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { NodeHttpServer } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";
 import {
   PROJECT_ICON_COLORS,
@@ -17,6 +17,7 @@ import {
   type ProjectRpc,
   type ProjectTestOptions,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>';
 

@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { APP_FROM, SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
@@ -11,6 +11,7 @@ import { PageBriefs } from "./services/page-briefs.ts";
 import { PagesService } from "./services/pages.ts";
 import { TestEnv } from "./testing/harness.ts";
 import { inAProject, ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 /** A page with a link, both kinds of component, and more levels than an outline shows. */

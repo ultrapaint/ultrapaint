@@ -2,7 +2,7 @@
  * `get_screenshot`'s `at` (ADR 0008): what an agent is told is at a point of the picture it was
  * last given, whoever else looks at the same screen, and once the design has changed.
  */
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type {
   PictureLayers,
   ScreenshotRequest,
@@ -27,6 +27,7 @@ import {
   ProjectFixture,
   ProjectTest,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A page with one button, 20 pixels in from its top left. */
 const ORDERS = {

@@ -6,8 +6,8 @@ import { Effect, FileSystem, Layer, Path } from "effect";
 import { runCommand } from "./process.ts";
 import { CodeSources } from "./services/code-sources.ts";
 import { SetupService } from "./services/setup.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { makeRepository } from "./testing/harness.ts";
+import { SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const Live = CodeSources.layer.pipe(
   Layer.provide(SetupService.layer),
@@ -107,7 +107,7 @@ layer(Live)("CodeSources", (it) => {
           remote: API_REMOTE,
         });
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -134,7 +134,7 @@ layer(Live)("CodeSources", (it) => {
         });
         assert.isUndefined(proposed.remote);
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -156,7 +156,7 @@ layer(Live)("CodeSources", (it) => {
         assert.strictEqual(cloned, path.join(into, "api"));
         assert.isTrue(yield* fs.exists(path.join(cloned, "ui", "button.tsx")));
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect("refuses to clone over a folder that is there already", () =>
@@ -206,7 +206,7 @@ layer(Live)("CodeSources", (it) => {
         );
         assert.include(failed.message, "Git could not clone");
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -225,7 +225,7 @@ layer(Live)("CodeSources", (it) => {
           clone
         );
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -242,7 +242,7 @@ layer(Live)("CodeSources", (it) => {
           `That repository comes from git@example.com:acme/web.git, not ${API_REMOTE}.`
         );
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -259,7 +259,7 @@ layer(Live)("CodeSources", (it) => {
           `That is the project’s repository, or holds it: ${clone}`
         );
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -276,6 +276,6 @@ layer(Live)("CodeSources", (it) => {
           `That folder is not a git repository: ${folder}`
         );
       }).pipe(Effect.scoped),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

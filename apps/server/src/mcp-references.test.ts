@@ -1,5 +1,5 @@
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { Settings } from "@ultrapaint/contracts/settings";
 import {
   type McpReference,
@@ -16,8 +16,8 @@ import { COMMITTED_KEY } from "./services/reference-secrets.ts";
 import { SecretStore } from "./services/secret-store.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { makeRepository } from "./testing/harness.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const TOKEN = "Bearer tk-0123456789-wxyz";
 
@@ -166,7 +166,7 @@ describe("MCP servers as references (ADR 0028)", () => {
         );
         assert.include(yield* filesUnder(`${mine}/secrets`), TOKEN);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -189,7 +189,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           0o600
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -221,7 +221,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           set: false,
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -259,7 +259,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           },
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -287,7 +287,7 @@ describe("MCP servers as references (ADR 0028)", () => {
         assert.strictEqual(keyOf(told)?.set, true);
         assert.notProperty(keyOf(told), "problem");
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -317,7 +317,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           set: false,
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -347,7 +347,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           "tk-0123456789"
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -372,7 +372,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           set: false,
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -402,7 +402,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           set: false,
         });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -433,7 +433,7 @@ describe("MCP servers as references (ADR 0028)", () => {
           "MCP server tickets is shared: each person keeps their own Authorization",
         ]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect("refuses a server named as the editor's own", () =>
@@ -504,6 +504,6 @@ describe("MCP servers as references (ADR 0028)", () => {
         );
         assert.notInclude(yield* filesUnder(`${mine}/secrets`), TOKEN);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 });

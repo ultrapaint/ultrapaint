@@ -9,6 +9,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Option } from "effect";
 import { AgentDownloads, safeArchive } from "./agent-downloads.ts";
 import type { AgentRelease } from "./agent-releases.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -129,7 +130,8 @@ describe("AgentDownloads", () => {
           ["9.9.9", "installed.json"]
         );
         assert.isTrue(Option.isNone(yield* downloads.progress("claude-code")));
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    PROCESSES_TIMEOUT_MS
   );
 
   it.effect(
@@ -232,7 +234,8 @@ describe("AgentDownloads", () => {
           execFileSync(executable).toString().trim(),
           "fake codex"
         );
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    PROCESSES_TIMEOUT_MS
   );
 });
 

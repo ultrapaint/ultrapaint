@@ -6,13 +6,14 @@
  * (`setup-steps.test.ts`, `tasks.test.ts`), the step's rules in `design-system-setup-rules.test.ts`.
  */
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { SetupStepId } from "@ultrapaint/contracts/design-system-setup";
 import { Effect, FileSystem } from "effect";
 import { runCommand } from "./process.ts";
 import { DesignSystemSetupService } from "./services/design-system-setup.ts";
 import { SetupTools } from "./services/mcp/setup-tools.ts";
 import { callTool, ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const APP = `export const App = () => (
   <div className="bg-[#ff0000] p-4 text-gray-500">

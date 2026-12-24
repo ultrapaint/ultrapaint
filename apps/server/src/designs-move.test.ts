@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { CONFIG_FILE_NAME } from "@ultrapaint/contracts/settings";
 import {
   type DesignsPlace,
@@ -10,9 +10,9 @@ import type { ChildProcessSpawner } from "effect/process";
 import { OpenProject, ProjectManager } from "./project.ts";
 import { History } from "./services/history.ts";
 import { resolveStorage } from "./storage-resolve.ts";
-import { REAL_CLOCK_TIMEOUT_MS } from "./testing/each-test.ts";
 import { makeRepository } from "./testing/harness.ts";
 import { ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const HOME_FILE = "home.page.json";
 const HOLDS_FILES = /holds files already/;
@@ -64,7 +64,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           });
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -96,7 +96,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           assert.strictEqual((yield* project.info).settings?.repoPath, target);
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -125,7 +125,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           ]);
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -150,7 +150,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -171,7 +171,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -202,7 +202,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -218,7 +218,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           assert.strictEqual((yield* project.projectFile)?.state, "local");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -246,7 +246,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           ]);
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -277,7 +277,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -313,7 +313,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           assert.strictEqual((yield* project.projectFile)?.state, "untracked");
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -339,7 +339,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           );
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   it.effect(
@@ -361,7 +361,7 @@ describe("Move… for the designs (ADR 0028)", () => {
           assert.isTrue(yield* fs.exists(path.join(folder, CONFIG_FILE_NAME)));
         })
       ),
-    REAL_CLOCK_TIMEOUT_MS
+    SLOW_TEST_TIMEOUT_MS
   );
 
   describe("refuses, and leaves every file where it was,", () => {
@@ -419,7 +419,7 @@ describe("Move… for the designs (ADR 0028)", () => {
             }),
           HOLDS_FILES
         ),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     it.effect(
@@ -440,7 +440,7 @@ describe("Move… for the designs (ADR 0028)", () => {
             }),
           ANOTHER_PROJECT
         ),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     it.effect(
@@ -461,7 +461,7 @@ describe("Move… for the designs (ADR 0028)", () => {
             }),
           ANOTHER_PROJECT
         ),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     it.effect(
@@ -475,13 +475,13 @@ describe("Move… for the designs (ADR 0028)", () => {
             }),
           OWN_FOLDER
         ),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
 
     it.effect(
       "for a path that is not whole",
       () => refused(() => Effect.succeed("designs/elsewhere"), FULL_PATH),
-      REAL_CLOCK_TIMEOUT_MS
+      SLOW_TEST_TIMEOUT_MS
     );
   });
 });

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it as test } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { isWholeDocument } from "@ultrapaint/contracts/document";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { Effect, FileSystem, Stream } from "effect";
@@ -8,6 +8,7 @@ import { DesignSystemSyncService } from "./services/design-system-sync.ts";
 import { FigmaImportService } from "./services/figma-import.ts";
 import { nextEvent, TestEnv, TestServer } from "./testing/harness.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { slowIt as test } from "./testing/slow-it.ts";
 
 const PAGE = `${JSON.stringify({
   root: { children: [], id: "root", type: "page" },

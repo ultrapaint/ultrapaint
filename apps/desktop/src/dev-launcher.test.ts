@@ -14,6 +14,7 @@ import {
   runnerOptions,
   runScript,
 } from "./dev-launcher.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 /** The folder's name, to read, then a hash of the checkout's whole path. */
 const BUNDLE_ID_RE =
@@ -74,7 +75,7 @@ describe("Ultrapaint Dev's Mac app", () => {
   });
 });
 
-describe("its launcher", () => {
+describe("its launcher", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   /** Each test's folder, removed after it. */
   const made: string[] = [];
   afterEach(() => {

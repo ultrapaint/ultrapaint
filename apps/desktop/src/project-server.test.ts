@@ -12,11 +12,9 @@ import {
   unusedForOf,
 } from "./project-server.ts";
 import { fakeShell, makeRecorded, type Recorded, until } from "./testing.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 const fake = path.resolve(import.meta.dirname, "../testing/fake-server.mjs");
-
-/** For a test that starts a process of its own. */
-const PROCESSES_TIMEOUT_MS = 30_000;
 
 const alive = (pid: number) => {
   try {

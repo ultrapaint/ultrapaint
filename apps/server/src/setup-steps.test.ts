@@ -2,7 +2,7 @@
  * The setup's steps with their threads (`setup-steps.ts`), on the in-process threads of
  * `testing/threads.ts` and a setup that only keeps where each step is.
  */
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import {
   type DesignSystemSetup,
   emptySetup,
@@ -16,6 +16,7 @@ import { SetupSteps } from "./services/setup-steps.ts";
 import { ChatPreferences } from "./services/threads/chat-preferences.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
 import { ScriptedAgents } from "./testing/scripted-agents.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { promptThread, ThreadTest } from "./testing/threads.ts";
 
 const unused = Effect.die("not used by the step runner");

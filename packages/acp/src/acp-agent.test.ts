@@ -86,6 +86,12 @@ const open = Effect.fnUntraced(function* (
   return { agent, seen, waiting };
 });
 
+/**
+ * The cap on a test with a real process: on a loaded machine starting one takes seconds, and the
+ * cap catches one that hangs (docs/TESTING.md rule 7).
+ */
+const PROCESS_TIMEOUT_MS = 30_000;
+
 /** A test with a real process: the fake agent, spawned as the server spawns it. */
 const agentTest = <A, E>(
   name: string,
@@ -96,8 +102,10 @@ const agentTest = <A, E>(
   >
 ) =>
   // real clock: the fake agent is a real process.
-  it.live(name, () =>
-    Effect.provide(Effect.scoped(body()), NodeServices.layer)
+  it.live(
+    name,
+    () => Effect.provide(Effect.scoped(body()), NodeServices.layer),
+    PROCESS_TIMEOUT_MS
   );
 
 describe("AcpAgent", () => {
@@ -379,7 +387,7 @@ describe("AcpAgent", () => {
   );
 });
 
-describe("TerminalManager", () => {
+describe("TerminalManager", { timeout: PROCESS_TIMEOUT_MS }, () => {
   // real clock: a real command in a real terminal.
   it.live("runs a command, keeps its output and reports the exit", () =>
     Effect.gen(function* () {

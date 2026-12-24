@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
 import { defaultLookOf } from "@ultrapaint/system-components/defaults";
 import {
@@ -59,6 +59,7 @@ import {
   ProjectTest,
   type ProjectTestOptions,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A file of the design skill a resource names by its URI. */
 const SKILL_URI_RE = /`(skill:\/\/ultrapaint\/[^`]+\.md)`/g;

@@ -4,7 +4,7 @@
  * and told to a designing agent by name and situation, and to the review models whole.
  */
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { Pattern } from "@ultrapaint/contracts/patterns";
 import { type Context, Effect, FileSystem } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
@@ -13,6 +13,7 @@ import { EditorTools } from "./services/mcp/route.ts";
 import { PatternService } from "./services/patterns.ts";
 import { forReviewOf, ProjectBriefing } from "./services/threads/briefing.ts";
 import { callTool, ProjectFixture, withProject } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const tool = <Name extends keyof typeof EditorTools.tools & string>(
   name: Name,

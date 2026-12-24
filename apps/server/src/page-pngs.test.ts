@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { Context, Effect, FileSystem, Layer, Path, Ref, Stream } from "effect";
@@ -24,6 +24,7 @@ import {
   ProjectRpc,
   ProjectTest,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 /** A 1×1 PNG, as an editor would deliver it. */

@@ -3,7 +3,7 @@
  * maps a role to the product's token and sets the Button's look through the tools, in the turn
  * `/init` started, and the canvas draws the components with them.
  */
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { SystemComponentFile } from "@ultrapaint/contracts/components";
 import { themeSelector } from "@ultrapaint/contracts/themes";
 import { designTokenCss } from "@ultrapaint/design-document/tokens";
@@ -17,6 +17,7 @@ import { EditorTools } from "./services/mcp/route.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { callTool, ProjectTest } from "./testing/project.ts";
 import { ScriptedAgents } from "./testing/scripted-agents.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { promptThread } from "./testing/threads.ts";
 
 /** One service of the open project, asked one thing. */

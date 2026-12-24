@@ -18,6 +18,7 @@ import { eachTest } from "./testing/each-test.ts";
 import { TestEnv, TestServer, waitForThread } from "./testing/harness.ts";
 import { toolCaller } from "./testing/mcp.ts";
 import { ProjectFixture, ProjectTest } from "./testing/project.ts";
+import { SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 /** A login frame using a Button component set with a Label property, and a picture. */
 const loginFile = () => {
@@ -192,21 +193,24 @@ describe("importing a Figma file", () => {
   layer(TestServer, { excludeTestServices: true, timeout: "60 seconds" })(
     "a request turned away",
     (it) => {
-      it.effect("answers a file name that is not URI-encoded with a 400", () =>
-        Effect.gen(function* () {
-          const { port } = yield* TestEnv;
-          const response = yield* Effect.promise(() =>
-            fetch(`http://127.0.0.1:${port}/api/figma/import`, {
-              body: new Uint8Array(8),
-              headers: {
-                "content-type": "application/octet-stream",
-                "x-file-name": "%E0%A4%A",
-              },
-              method: "POST",
-            })
-          );
-          assert.strictEqual(response.status, 400);
-        })
+      it.effect(
+        "answers a file name that is not URI-encoded with a 400",
+        () =>
+          Effect.gen(function* () {
+            const { port } = yield* TestEnv;
+            const response = yield* Effect.promise(() =>
+              fetch(`http://127.0.0.1:${port}/api/figma/import`, {
+                body: new Uint8Array(8),
+                headers: {
+                  "content-type": "application/octet-stream",
+                  "x-file-name": "%E0%A4%A",
+                },
+                method: "POST",
+              })
+            );
+            assert.strictEqual(response.status, 400);
+          }),
+        SLOW_TEST_TIMEOUT_MS
       );
 
       it.effect(
@@ -219,7 +223,8 @@ describe("importing a Figma file", () => {
             // Answered before the client had sent it all; a reset is the server hanging up on it.
             assert.include([413, -1], status);
             assert.isBelow(sent, total);
-          })
+          }),
+        SLOW_TEST_TIMEOUT_MS
       );
     }
   );

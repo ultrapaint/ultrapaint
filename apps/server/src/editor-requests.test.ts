@@ -1,5 +1,5 @@
 import path from "node:path";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import type { DesignNode, UpdateOp } from "@ultrapaint/contracts/document";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
@@ -21,6 +21,7 @@ import {
   type ProjectRpc,
   type ProjectTestOptions,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const HOME = "home.page.json";
 const HOME_FILE = "designs/home.page.json";

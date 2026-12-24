@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import {
   type DesignSystem,
   type DesignSystemState,
@@ -25,6 +25,7 @@ import {
   ProjectRpc,
   type ProjectTestOptions,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 /** A package of faces as fontsource publishes one: a stylesheet and the files it names. */
 const FIGTREE = "node_modules/@fontsource-variable/figtree";

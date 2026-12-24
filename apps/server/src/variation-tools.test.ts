@@ -3,7 +3,7 @@
  * 0167): `variation` on `read_page` and `apply_operations`, and a link or a reference that names
  * one. Each call is an agent's from outside the editor (ADR 0003), which every agent's call is too.
  */
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type {
@@ -21,6 +21,7 @@ import {
   inAProject,
   type ProjectRpc,
 } from "./testing/project.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 
 const HOME = "home.page.json";
 const HOME_VARIATIONS = "designs/home.variations.json";

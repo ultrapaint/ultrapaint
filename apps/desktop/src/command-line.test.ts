@@ -9,6 +9,7 @@ import {
   shippedLauncherScript,
 } from "./launcher.ts";
 import { LoginShell } from "./login-shell.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 /** A stand-in for the server's bundle: says what it was given. */
 const ECHO =
@@ -176,7 +177,8 @@ describe("the ultrapaint command the app installs (ADR 0003)", () => {
           serve: JSON.stringify([launcher]),
           web: "/app/web",
         });
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    PROCESSES_TIMEOUT_MS
   );
 
   it.effect(
@@ -216,6 +218,7 @@ describe("the ultrapaint command the app installs (ADR 0003)", () => {
           said.web,
           path.join(mount, "resources", "app", "web")
         );
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    PROCESSES_TIMEOUT_MS
   );
 });

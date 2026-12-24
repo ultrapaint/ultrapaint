@@ -8,6 +8,7 @@ import {
   statusOf,
   supportedNode,
 } from "./node-check.ts";
+import { PROCESSES_TIMEOUT_MS } from "./testing-timeout.ts";
 
 /** A directory with a `node` whose `--version` runs `script`. */
 const fakeNode = (script: string) =>
@@ -25,7 +26,7 @@ const onPath = (dir: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-describe("the user's Node", () => {
+describe("the user's Node", { timeout: PROCESSES_TIMEOUT_MS }, () => {
   it("is supported where a new application's Vite runs", () => {
     assert.isTrue(supportedNode("v24.1.0"));
     assert.isTrue(supportedNode("v22.12.0"));

@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { NodeServices } from "@effect/platform-node";
-import { assert, describe, it } from "@effect/vitest";
+import { assert, describe } from "@effect/vitest";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import {
   ConfigProvider,
@@ -34,6 +34,7 @@ import {
   subscribed,
   TestEnv,
 } from "./testing/harness.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 
 const PROJECT_ID_RE = /^p_[a-z0-9]{12}$/;

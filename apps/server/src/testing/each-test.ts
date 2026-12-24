@@ -1,7 +1,8 @@
-import { describe, it } from "@effect/vitest";
+import { describe } from "@effect/vitest";
 import { Effect, type Layer, type Scope } from "effect";
 import { TestClock } from "effect/testing";
 import type { TestContext } from "vitest";
+import { slowIt } from "./slow-it.ts";
 
 /**
  * When the test clock starts in a world of `perTest`'s: a fixed instant, as the real clock
@@ -10,15 +11,7 @@ import type { TestContext } from "vitest";
  */
 export const TEST_EPOCH = Date.UTC(2026, 0, 1);
 
-/**
- * The cap on a test on the real clock, which waits for real processes (an agent, a server, `git`)
- * to start and answer: on a loaded machine starting them takes seconds, so vitest's 5 s cap failed
- * tests that were only slow (docs/TESTING.md rule 7). It catches a test that hangs; it measures
- * nothing.
- */
-export const REAL_CLOCK_TIMEOUT_MS = 30_000;
-
-/** `it.effect`, on a world of each test's own. */
+/** `it.effect`, on a world of each test's own, with the cap of a slow test (`slowIt`). */
 export interface EachTest<R> {
   readonly effect: <A, E>(
     name: string,
@@ -59,7 +52,7 @@ export const perTest = <R, E>(
     const inWorld = ({ skip }: Pick<TestContext, "skip">) =>
       body({ skip }).pipe(Effect.provide(world), Effect.scoped);
     if (options.realClock === undefined) {
-      it.effect(
+      slowIt.effect(
         name,
         ({ skip }) =>
           Effect.andThen(TestClock.setTime(TEST_EPOCH), inWorld({ skip })),
@@ -67,7 +60,7 @@ export const perTest = <R, E>(
       );
     } else {
       // real clock: only when the caller says why, in `realClock`.
-      it.live(name, inWorld, timeout ?? REAL_CLOCK_TIMEOUT_MS);
+      slowIt.live(name, inWorld, timeout);
     }
   },
 });

@@ -4,7 +4,7 @@
  * a copy and hands it in by renaming it, or leaves it, and ends its turn.
  */
 import path from "node:path";
-import { assert, it } from "@effect/vitest";
+import { assert } from "@effect/vitest";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem, type Layer, type Scope } from "effect";
@@ -26,6 +26,7 @@ import {
   ProjectTest,
 } from "./testing/project.ts";
 import { ScriptedAgents } from "./testing/scripted-agents.ts";
+import { slowIt as it } from "./testing/slow-it.ts";
 import { promptThread, threadWhen } from "./testing/threads.ts";
 import { turnEnded } from "./testing/turns.ts";
 

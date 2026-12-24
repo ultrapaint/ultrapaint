@@ -15,6 +15,12 @@ import { CONTROLS, ControlsPage, controlsOf } from "./controls-page.tsx";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+/**
+ * The cap on a test that draws every control at once: about two seconds alone and more on a
+ * loaded machine, so the cap catches one that hangs (docs/TESTING.md rule 7).
+ */
+const PAGE_TIMEOUT_MS = 30_000;
+
 const host = document.createElement("div");
 document.body.append(host);
 const root = createRoot(host);
@@ -69,7 +75,9 @@ it("a wrapper without a section is listed as missing one", () => {
   );
 });
 
-it("shows each control in its section, under its name", () => {
+it("shows each control in its section, under its name", {
+  timeout: PAGE_TIMEOUT_MS,
+}, () => {
   act(() => root.render(<ControlsPage />));
   const sections = [...host.querySelectorAll("main section")];
   expect(sections.map((section) => section.id)).toEqual(
