@@ -58,3 +58,27 @@ it("walks the values under the field with the arrows, and Enter picks one", asyn
   await pressKey("Enter");
   expect(onPick).toHaveBeenCalledExactlyOnceWith("$spacing-gap");
 });
+
+it("names the button that opens the list, before the list loads and after", async () => {
+  // fake clock: ui-sdk places its list a frame after it opens.
+  vi.useFakeTimers();
+  act(() =>
+    root.render(
+      <StyleCombobox
+        current=""
+        display=""
+        onPick={vi.fn()}
+        options={[{ label: "gutter", value: "$spacing-gutter" }]}
+        title="Padding"
+      />
+    )
+  );
+  const names = () =>
+    [...host.querySelectorAll("button")].map((b) =>
+      b.getAttribute("aria-label")
+    );
+  expect(names()).toEqual(["Open"]);
+  act(() => field().focus());
+  await settled();
+  expect(names()).toEqual(["Open"]);
+});
