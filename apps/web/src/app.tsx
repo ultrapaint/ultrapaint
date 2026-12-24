@@ -5,7 +5,6 @@ import {
 } from "@ultrapaint/contracts/opening";
 import {
   type ComponentType,
-  type CSSProperties,
   Suspense,
   useEffect,
   useRef,
@@ -19,6 +18,7 @@ import { cn } from "@/lib/cn";
 import { ActionsOverPresentation } from "./canvas/actions-bar.tsx";
 import { Canvas } from "./canvas/canvas.tsx";
 import { placedFramesDrawn } from "./canvas/editor-frame.ts";
+import { Covers } from "./canvas/empty-state.tsx";
 import { Presentation } from "./canvas/presentation.tsx";
 import { thePreview } from "./canvas/preview-module.ts";
 import { SnapshotBanner } from "./canvas/snapshot-banner.tsx";
@@ -804,18 +804,11 @@ export const App = () => {
       <StartSplash />
       <div className="flex h-full flex-col">
         <div className="relative min-h-0 flex-1">
-          {/* The covers are handed down as variables, for what centres itself on the canvas. */}
-          <main
-            className="absolute inset-0"
-            style={
-              {
-                "--cover-left": `${leftCover}px`,
-                "--cover-right": `${rightCover}px`,
-              } as CSSProperties
-            }
-          >
+          <main className="absolute inset-0">
             {workspace !== "presentation" && surface.kind === "page" && (
-              <Canvas />
+              <Covers value={{ left: leftCover, right: rightCover }}>
+                <Canvas />
+              </Covers>
             )}
             {workspace !== "presentation" && board !== null && (
               <Suspense

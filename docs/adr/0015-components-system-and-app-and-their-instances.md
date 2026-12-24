@@ -43,9 +43,10 @@ pointer, the editor with it. The application's is ui-sdk's own.
 also has a Drawer, a Carousel and an ImageCropper dragged on a zoomed canvas follow the pointer, a
 NavigationMenu find the focus inside a frame, so the arrows go on into its panels, a Resizable find
 its handle under the pointer there, and a TokenInput its caret, all of which the page sees only on
-the frame. They go once ui-sdk does all of it. Rejected: a
-build of the popups of our own, which would lose ui-sdk's focus and keyboard behaviour, the reason
-for using it.
+the frame. The first also has a Resizable read the page's own font size only for a size given in
+`rem`: reading it has the browser style every frame at once (ADR 0008). They go once ui-sdk does all
+of it. Rejected: a build of the popups of our own, which would lose ui-sdk's focus and keyboard
+behaviour, the reason for using it.
 
 A part keeps the name the catalogue gives it (`data-slot`), whatever ui-sdk calls its own: a design's
 looks are written against those names.

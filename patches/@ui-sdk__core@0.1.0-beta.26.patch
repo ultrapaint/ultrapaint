@@ -14,6 +14,8 @@
 # An ImageCropper in a scaled surface is dragged, panned and zoomed at the pointer by as much as it moves on
 # the screen, and leaves a wheel whose default is already prevented.
 # A Resizable's handles in a shadow root are found under the pointer, which the document sees on its host.
+# A Resizable asks for the page's font size only where one of its sizes is in rem: asked for while the page is
+# being changed, it has the whole page's styles worked out at once.
 # A TokenInput in a shadow root knows where its caret is, which the document says is on its host.
 # Remove this patch, and the one of `@ui-sdk/react`, once
 # ui-sdk ships them (ADR 0015).
@@ -210,6 +212,48 @@ index b2e1df67aa7c278184e3b772364fad32282e48e7..0b0aac5dbbecd7fe160852dfe15876d6
        queueMicrotask(() => tabbables(el)[0]?.focus());
      }
    }
+diff --git a/dist/components/resizable/resizable-api.js b/dist/components/resizable/resizable-api.js
+index b1ca028..660b34b 100644
+--- a/dist/components/resizable/resizable-api.js
++++ b/dist/components/resizable/resizable-api.js
+@@ -43,7 +43,9 @@ var sameConstraints = (a, b) => a.length === b.length && a.every((panel, index)
+   const other = b[index];
+   return sameSize(panel.min, other.min) && sameSize(panel.max, other.max) && sameSize(panel.collapsed, other.collapsed) && panel.collapsible === other.collapsible && panel.initial === other.initial;
+ });
+-var remSize = () => typeof document === "undefined" ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
++var inRem = (size) => typeof size === "string" && size.trim().endsWith("rem");
++var remSize = (...sizes) => typeof document === "undefined" || !sizes.some(inRem) ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
++var remSizeOf = (panels) => remSize(...panels.flatMap((panel) => [panel.minSize, panel.maxSize, panel.collapsedSize, panel.defaultSize]));
+ function shownValues(state, locked) {
+   const { layout, ids, constraints, handles } = state;
+   const sizes = {};
+@@ -203,7 +205,7 @@ function resizableApiBody(context) {
+     if (measured > 0) {
+       space = measured;
+     }
+-    const rem = remSize();
++    const rem = remSizeOf(panelSizes);
+     const constraints = panelSizes.map(
+       (panel) => constraintsOf(panel, space, rem)
+     );
+@@ -236,7 +238,7 @@ function resizableApiBody(context) {
+     )) {
+       return;
+     }
+-    const rem = remSize();
++    const rem = remSizeOf(sizes);
+     const constraints = sizes.map((panel) => constraintsOf(panel, space, rem));
+     store.set({ constraints });
+     if (!drag) {
+@@ -338,7 +340,7 @@ function resizableApiBody(context) {
+     resize(panel, size, { reason = "imperative", event } = {}) {
+       refresh();
+       const index = indexOf(panel);
+-      const target = toPercent(size, space, remSize());
++      const target = toPercent(size, space, remSize(size));
+       if (index < 0 || index >= current().length || target === void 0) {
+         return false;
+       }
 diff --git a/dist/components/resizable/resizable-handles.js b/dist/components/resizable/resizable-handles.js
 index da3b0f5..133246e 100644
 --- a/dist/components/resizable/resizable-handles.js
