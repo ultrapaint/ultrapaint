@@ -48,10 +48,11 @@ either the whole change or none.
 merged PR. The usual route is `/up-explore` → `/up-to-story` → `/up-implement` → `/up-to-pr` →
 `/up-babysit` → `/up-ship` (ADR 0026). `/up-orchestrate` starts the stories in the board's `Queued`
 column; only a person moves a card there. `/up-grill` stress-tests a plan and keeps
-`GLOSSARY.md` and the ADRs, `/up-diagnose` investigates a failure, `/up-architect` judges a
-design, `/up handoff` hands a thread to a fresh agent, and `/up-writing-for-agents` governs
-skills and agent files. `/up-release` cuts a release when a batch is ready, and `/up-retro` looks
-back over a session for what would make the next one go better. A person types `/up`,
+`GLOSSARY.md` and the ADRs, `/up-diagnose` investigates a failure, `/up-verify` proves a change
+by using the running editor on a disposable copy, `/up-architect` judges a design, `/up handoff`
+hands a thread to a fresh agent, and `/up-writing-for-agents` governs skills and agent files.
+`/up-release` cuts a release when a batch is ready, and `/up-retro` looks back over a session for
+what would make the next one go better. A person types `/up`,
 `/up-setup`, `/up-orchestrate`, `/up-upgrade`, `/up-release` and `/up-retro` themselves; an agent
 cannot start them.
 
