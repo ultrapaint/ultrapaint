@@ -15,7 +15,11 @@ import {
   DEFAULT_BLURS,
   type DesignSystem,
 } from "@ultrapaint/contracts/design-system";
-import type { DesignNode } from "@ultrapaint/contracts/document";
+import type {
+  DesignNode,
+  InstanceNode,
+  TextNode,
+} from "@ultrapaint/contracts/document";
 import { themeSelector } from "@ultrapaint/contracts/themes";
 import {
   DETAILED_ROLES,
@@ -23,6 +27,7 @@ import {
 } from "@ultrapaint/contracts/token-presets";
 import {
   allTokens,
+  DEFAULT_FONT,
   DEFAULT_SPACING_BASE,
   lineHeightName,
   SPACING_BASE,
@@ -211,16 +216,29 @@ export const componentTokensIn = (
   return into;
 };
 
+/** What a design's text is drawn in where it names no font, for `tokensUsed`. */
+export interface InheritedFont {
+  /**
+   * Whether a system component, as it is placed, draws words of its own: the catalogue's to say
+   * (`drawsWords`, `@ultrapaint/system-components/catalogue`). Without it, none is said to.
+   */
+  readonly drawsWords?: ((instance: InstanceNode) => boolean) | undefined;
+  /** The font, a token or CSS: the canvas's (`PageDefaults`), else the page's own (`font-sans`). */
+  readonly font?: string | undefined;
+}
+
 /**
  * The tokens a design relies on (ADR 0013): those its nodes name, those of the text styles its
  * texts are set in, those of the system components' looks the project owns that it places, and
- * those of the app components it places, their trees included. What the code's own classes use is
- * the code's.
+ * those of the app components it places, their trees included; and the font it inherits, where a
+ * text or a system component's words are in no other. What the code's own classes use is the
+ * code's.
  */
 export const tokensUsed = (
   root: DesignNode | null | undefined,
   ds: DesignSystem | null | undefined,
-  components: readonly ComponentFile[] = []
+  components: readonly ComponentFile[] = [],
+  { drawsWords, font = tokenRef(DEFAULT_FONT) }: InheritedFont = {}
 ): Set<string> => {
   const used = tokensIn(root);
   if (!root) {
@@ -238,10 +256,21 @@ export const tokensUsed = (
         ] as const
     )
   );
+  const styleOf = (node: TextNode) =>
+    node.textStyle ? styles.get(node.textStyle) : undefined;
+  const inheritsFont = (node: DesignNode) =>
+    node.type === "text"
+      ? (node.font ?? styleOf(node)?.font) === undefined
+      : node.type === "instance" &&
+        node.from === SYSTEM_FROM &&
+        drawsWords?.(node) === true;
   const seen = new Set<string>();
   const visit = (node: DesignNode) => {
-    if (node.type === "text" && node.textStyle) {
-      tokensIn(styles.get(node.textStyle), used);
+    if (node.type === "text") {
+      tokensIn(styleOf(node), used);
+    }
+    if (inheritsFont(node)) {
+      tokensIn(font, used);
     }
     if (node.type === "instance") {
       const key = `${node.from}\0${node.component}`;

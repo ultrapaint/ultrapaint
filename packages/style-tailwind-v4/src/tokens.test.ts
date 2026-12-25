@@ -258,6 +258,26 @@ describe("reading tokens declared outside @theme", () => {
     );
   });
 
+  it("says what a stylesheet brings in that was not read: an import not found, a JavaScript config", () => {
+    const ctx = project(`@import "tailwindcss";
+@import "./missing.css";
+@import url(./also-missing.css);
+@config "../tailwind.config.js";
+/* @plugin "left-out"; */
+`);
+    expect(readTokens(ctx).unread).toEqual([
+      "./missing.css",
+      "./also-missing.css",
+      "../tailwind.config.js",
+    ]);
+  });
+
+  it("says which stylesheet it found and could not read", () => {
+    const ctx = project('@import "tailwindcss";\n@import "./folder.css";\n');
+    mkdirSync(path.join(ctx.root, "src/folder.css"));
+    expect(readTokens(ctx).unread).toEqual(["./folder.css"]);
+  });
+
   it("reads body.dark as the dark theme's block, and body alone as no theme's", () => {
     const ctx = project(`@import "tailwindcss";
 :root {

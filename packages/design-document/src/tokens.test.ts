@@ -4,7 +4,12 @@ import {
   SYSTEM_FROM,
 } from "@ultrapaint/contracts/components";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
-import type { PageNode } from "@ultrapaint/contracts/document";
+import type {
+  DesignNode,
+  InstanceNode,
+  PageNode,
+  TextNode,
+} from "@ultrapaint/contracts/document";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
 import { describe, expect, it } from "vitest";
 import {
@@ -47,7 +52,10 @@ describe("the tokens a design relies on", () => {
       id: "root",
       type: "page",
     };
-    expect([...tokensUsed(page, emptyDesignSystem())]).toEqual(["color-brand"]);
+    expect([...tokensUsed(page, emptyDesignSystem())]).toEqual([
+      "color-brand",
+      "font-sans",
+    ]);
   });
 
   it("reads the token of every shadow in a shadow list, and none from a text saying one after a comma", () => {
@@ -67,6 +75,7 @@ describe("the tokens a design relies on", () => {
     expect([...tokensUsed(page, emptyDesignSystem())]).toEqual([
       "shadow-md",
       "shadow-ring",
+      "font-sans",
     ]);
   });
 
@@ -153,11 +162,73 @@ describe("the tokens a design relies on", () => {
     expect([...tokensUsed(page, ds, [button, plan, card])].sort()).toEqual([
       "color-brand",
       "color-surface",
+      "font-sans",
       "font-weight-bold",
       "radius-xl",
       "spacing-gap",
       "text-2xl",
     ]);
+  });
+});
+
+describe("the font a design's text inherits (ADR 0013)", () => {
+  const pageOf = (...children: DesignNode[]): PageNode => ({
+    children,
+    id: "root",
+    type: "page",
+  });
+  const system = {
+    ...emptyDesignSystem(),
+    typography: {
+      ...emptyDesignSystem().typography,
+      styles: [
+        { name: "Body", role: "paragraph" as const, size: 16 },
+        { font: "$font-mono", name: "Figure", role: "paragraph" as const },
+      ],
+    },
+  };
+  const text = (fields: Partial<TextNode>): TextNode => ({
+    id: "t",
+    role: "paragraph",
+    text: "Hi",
+    type: "text",
+    ...fields,
+  });
+  const used = (node: DesignNode, inherited = {}) => [
+    ...tokensUsed(pageOf(node), system, [], inherited),
+  ];
+
+  it("is among them for a text that names no font, nor does its style", () => {
+    expect(used(text({}))).toEqual(["font-sans"]);
+    expect(used(text({ textStyle: "Body" }))).toEqual(["font-sans"]);
+  });
+
+  it("is not for a text in a font of its own or its style's", () => {
+    expect(used(text({ font: "$font-serif" }))).toEqual(["font-serif"]);
+    expect(used(text({ textStyle: "Figure" }))).toEqual(["font-mono"]);
+  });
+
+  it("is not for a page without text", () => {
+    expect(used({ children: [], id: "box", type: "column" })).toEqual([]);
+  });
+
+  it("is the canvas's own where its pages are drawn in one", () => {
+    expect(used(text({}), { font: "$font-display" })).toEqual(["font-display"]);
+    expect(used(text({}), { font: "Georgia, serif" })).toEqual([]);
+  });
+
+  it("is among them for a system component that draws words", () => {
+    const button: DesignNode = {
+      component: "Button",
+      from: SYSTEM_FROM,
+      id: "b",
+      type: "instance",
+    };
+    const drawsWords = (node: InstanceNode) => node.text !== undefined;
+    expect(used({ ...button, text: "Save" }, { drawsWords })).toEqual([
+      "font-sans",
+    ]);
+    expect(used(button, { drawsWords })).toEqual([]);
   });
 });
 

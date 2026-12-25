@@ -30,7 +30,12 @@ import {
 } from "@ultrapaint/contracts/implementation";
 import type { Page } from "@ultrapaint/contracts/pages";
 import { componentDirsOf } from "@ultrapaint/contracts/sources";
-import { baselineKey, type TokenDiff } from "@ultrapaint/contracts/sync";
+import {
+  baselineKey,
+  conflictSaid,
+  conflictsByCase,
+  type TokenDiff,
+} from "@ultrapaint/contracts/sync";
 import {
   commandOf,
   type ImplementTask,
@@ -81,9 +86,9 @@ const numbered = (steps: readonly (string | null)[]) =>
     .map((step, i) => `${i + 1}. ${step}`)
     .join("\n");
 
-/** A token waiting for the code, a line: the design's value, the code's, and whether both moved. */
+/** A token waiting for the code, a line: the design's value, the code's, and how a conflict came to be. */
 const waitingLine = (d: TokenDiff) =>
-  `- ${baselineKey(d.name, d.theme)}: design ${d.design ?? "(taken out)"}, code ${d.source ?? "(not declared)"}${variableOnlyNote(d)}${d.outcome === "conflict" ? ", changed on both sides" : ""}`;
+  `- ${baselineKey(d.name, d.theme)}: design ${d.design ?? "(taken out)"}, code ${d.source ?? "(not declared)"}${variableOnlyNote(d)}${d.outcome === "conflict" ? `, ${conflictSaid(d)}` : ""}`;
 
 const unknownCanvas = (
   command: string,
@@ -979,9 +984,8 @@ ${numbered([...readingSteps(flags), ...writingSteps(flags), ...closingSteps(flag
     if (used.length === 0) {
       return { section: "", step: null };
     }
-    const conflicted = new Set(
-      used.filter((d) => d.outcome === "conflict").map((d) => d.name)
-    );
+    const conflicts = used.filter((d) => d.outcome === "conflict");
+    const conflicted = new Set(conflicts.map((d) => d.name));
     const plain = [...new Set(used.map((d) => d.name))].filter(
       (name) => !conflicted.has(name)
     );
@@ -996,13 +1000,20 @@ code cannot draw the design as it is:
 ${used.map(waitingLine).join("\n")}
 `;
     const ask =
-      conflicted.size > 0
-        ? ` ${[...conflicted].join(", ")} changed on both sides: ask the user which value to keep, then ${ways.settleTokens}.`
+      conflicts.length > 0
+        ? ` ${conflictsByCase(conflicts)
+            .map(
+              (group) =>
+                `${[...new Set(group.conflicts.map((d) => d.name))].join(", ")} ${group.said}`
+            )
+            .join(
+              "; "
+            )}: ask the user which value to keep, then ${ways.settleTokens}.`
         : "";
-    const write = plain.length > 0 ? `${ways.exportTokens(plain)}.` : "";
+    const write = plain.length > 0 ? ` ${ways.exportTokens(plain)}.` : "";
     return {
       section,
-      step: `Bring the tokens above over before writing the code: ${write}${ask}${rest}`,
+      step: `Bring the tokens above over before writing the code:${write}${ask}${rest}`,
     };
   });
 

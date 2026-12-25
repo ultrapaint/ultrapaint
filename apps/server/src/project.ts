@@ -18,6 +18,7 @@ import {
 import { applySuggestions } from "@ultrapaint/contracts/setup";
 import {
   type CopyState,
+  codeStylesheetsOf,
   type DesignsMove,
   type DesignsMoved,
   type DesignsPlace,
@@ -44,13 +45,13 @@ import { ChildProcessSpawner } from "effect/process";
 import { AppLog } from "./app-log.ts";
 import { ServerConfig } from "./config.ts";
 import { EventBus } from "./events.ts";
-import type { CodeSide } from "./services/code-side.ts";
+import { CodeSide } from "./services/code-side.ts";
 import type { CommentsService } from "./services/comments.ts";
 import type { ComponentService } from "./services/components.ts";
 import { DESIGN_KINDS, DesignFiles } from "./services/design-files.ts";
 import type { DesignMd } from "./services/design-md.ts";
 import type { DesignSkill } from "./services/design-skill.ts";
-import type { DesignSystemService } from "./services/design-system.ts";
+import { DesignSystemService } from "./services/design-system.ts";
 import type { DesignTargets } from "./services/design-targets.ts";
 import {
   type DesignsMovePlan,
@@ -179,6 +180,24 @@ const runsOn = ({
  */
 const sameSettings = (a: Settings, b: Settings) =>
   equivalentSettings(runsOn(a), runsOn(b));
+
+/** What settings make of the stylesheets the same repository's code was read from. */
+const stylesheetsNamed = (
+  before: Settings,
+  now: Settings
+): "same" | "more" | "others" => {
+  if (before.repoPath !== now.repoPath) {
+    return "same";
+  }
+  const had = codeStylesheetsOf(before);
+  const has = codeStylesheetsOf(now);
+  if (had.join("\n") === has.join("\n")) {
+    return "same";
+  }
+  return had.length > 0 && had.every((file) => has.includes(file))
+    ? "more"
+    : "others";
+};
 
 /**
  * The project open now, for whatever works against it: its services, and its scope for work that
@@ -482,6 +501,29 @@ export class ProjectManager extends Context.Service<
               Effect.withSpan("ProjectManager.open")
             );
 
+        /**
+         * The open project's design system meeting the code its settings just named (ADR 0013):
+         * what the two share is agreed, and what a new application's code started with is kept,
+         * so a value either changes from here is that side's change. Where the stylesheets it had
+         * stay (`more`), so does what was kept of them.
+         */
+        const meetCode = (named: "more" | "others") =>
+          use(
+            Effect.gen(function* () {
+              const { designSystem } = yield* (yield* DesignSystemService)
+                .refresh;
+              if (designSystem) {
+                yield* (yield* CodeSide).settle(
+                  designSystem,
+                  named === "more" ? designSystem : null
+                );
+              }
+            })
+          ).pipe(
+            // The project could not be opened: there is nothing to agree on.
+            Effect.catchTag("NotConfigured", () => Effect.void)
+          );
+
         /** The one rule: open when nothing runs these settings, else only say what changed. */
         const putInForce = Effect.fnUntraced(function* (
           settings: Settings,
@@ -501,7 +543,13 @@ export class ProjectManager extends Context.Service<
               "info",
               `opening ${settings.repoPath}: ${why}`
             );
+            const named = current
+              ? stylesheetsNamed(current.settings, settings)
+              : "same";
             yield* open(settings);
+            if (named !== "same") {
+              yield* meetCode(named);
+            }
           }
           // The settings, where they are kept, or whose they are may have changed.
           yield* publishInfo;

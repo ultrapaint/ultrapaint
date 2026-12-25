@@ -168,3 +168,15 @@ export const DEFAULT_LOOK: DesignSystem = {
   },
   version: 1,
 };
+
+/**
+ * What a new application's stylesheet starts by declaring (ADR 0013): the default look's
+ * colours, fonts, radii and shadows. Its type scale and spacing are Tailwind's own, which the
+ * stylesheet imports.
+ */
+export const STARTER_TOKENS: readonly Token[] = [
+  ...DEFAULT_LOOK.colors.flatMap((group) => group.tokens),
+  ...DEFAULT_LOOK.typography.fonts,
+  ...DEFAULT_LOOK.radius,
+  ...DEFAULT_LOOK.shadows,
+];

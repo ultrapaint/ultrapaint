@@ -52,6 +52,8 @@ interface CodeTokens {
   /** What could not be read. */
   readonly notes: readonly string[];
   readonly tokens: readonly SourceToken[];
+  /** What the stylesheets bring in that was not read (`TokenSource.unread`). */
+  readonly unread: readonly string[];
 }
 
 /** The code's tokens against the design's; `read` says whether any stylesheet was read. */
@@ -68,6 +70,7 @@ const nothingRead: CodeTokens = {
   files: [],
   notes: [],
   tokens: [],
+  unread: [],
 };
 
 export class CodeSide extends Context.Service<
@@ -87,12 +90,17 @@ export class CodeSide extends Context.Service<
     /**
      * What a design system and the code agree on moved in its `codeSync`, outside the undo
      * history: the last agreement, with every value they now share taken as agreed, and what
-     * neither has any more dropped. After either side is written.
+     * neither has any more dropped. After either side is written: `before` is the design system
+     * as it was, when it is the one written, and null where the two meet for the first time: a
+     * first design system, or a stylesheet the setup names (`codeAgreement`).
      */
-    readonly settle: (ds: DesignSystem) => Effect.Effect<void>;
+    readonly settle: (
+      ds: DesignSystem,
+      before?: DesignSystem | null
+    ) => Effect.Effect<void>;
     /**
      * The code's tokens against the design system's (ADR 0013), against what the two last
-     * agreed on: what waits for the code, what the code changed alone, and what both changed.
+     * agreed on: what waits for the code, what the code changed alone, and what is in conflict.
      */
     readonly comparison: (ds: DesignSystem) => Effect.Effect<CodeComparison>;
     /**
@@ -143,6 +151,7 @@ export class CodeSide extends Context.Service<
               files: source.files,
               notes: source.notes,
               tokens: source.tokens,
+              unread: source.unread,
             } satisfies CodeTokens,
           };
         })
@@ -218,10 +227,15 @@ export class CodeSide extends Context.Service<
        * What the design system and the code agree on, moved. A `design-system.json` that does
        * not read is left alone (reading it says why), and one taken away meanwhile stays away.
        */
-      const settle = Effect.fnUntraced(function* (ds: DesignSystem) {
-        const { agreed } = codeAgreement(ds, (yield* tokens).tokens);
+      const settle = Effect.fnUntraced(function* (
+        ds: DesignSystem,
+        before?: DesignSystem | null
+      ) {
+        const { agreed, started } = codeAgreement(ds, yield* tokens, before);
         const at = yield* Clock.currentTimeMillis;
-        yield* Effect.ignore(moveBaseline("codeSync", agreeOn(agreed, at)));
+        yield* Effect.ignore(
+          moveBaseline("codeSync", agreeOn(agreed, at, started))
+        );
       });
 
       /**

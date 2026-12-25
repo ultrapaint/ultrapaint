@@ -22,6 +22,7 @@ import {
   tokenKindOf,
 } from "@ultrapaint/contracts/token-table";
 import type { SourceToken } from "@ultrapaint/contracts/tokens";
+import { STARTER_TOKENS } from "@ultrapaint/system-components/default-look";
 import { inEnglish } from "../hash.ts";
 import {
   agreementAfter,
@@ -261,6 +262,36 @@ export const compareDocument = (
 
 /** The code's side (ADR 0013) -------------------------------------------------------------- */
 
+/** What a new application's stylesheet starts with, by `name` and `name@theme`. */
+const STARTER_VALUES = valuesByKey(
+  STARTER_TOKENS.map((t) => ({ ...t, kind: tokenKindOf(t.name), own: true }))
+);
+
+/** The code's tokens, and what its stylesheets bring in that was not read. */
+interface CodeRead {
+  readonly tokens: readonly SourceToken[];
+  readonly unread: readonly string[];
+}
+
+/**
+ * The values a new application's code starts with (ADR 0013), which no one chose there: the
+ * starter's, in a stylesheet that still declares every token it did, and the style system's own
+ * defaults for what that one, or one that declares nothing (a blank application's), does not
+ * declare, while they bring in nothing that was not read. A repository's own stylesheet has
+ * none: what differs there is asked about.
+ */
+const startedWith = ({ tokens, unread }: CodeRead): Record<string, string> => {
+  const declared = new Set(tokens.filter((t) => t.own).map((t) => t.name));
+  const starter = STARTER_TOKENS.every((t) => declared.has(t.name));
+  if (!starter && declared.size > 0) {
+    return {};
+  }
+  return {
+    ...(unread.length === 0 && valuesByKey(tokens.filter((t) => !t.own))),
+    ...(starter && STARTER_VALUES),
+  };
+};
+
 /**
  * The code's tokens as the engine compares them. Both sides name tokens the same way, so each
  * is the design system's of its name, and one the design system leaves out on purpose
@@ -293,8 +324,13 @@ const codeSide = (
       };
     });
   const agreed = oneValue(baseline?.agreed);
+  const started = oneValue(baseline?.started);
   return {
-    agreed: (name, theme) => agreed(baselineKey(name, theme || undefined)),
+    agreed: (name, theme) => {
+      const key = baselineKey(name, theme || undefined);
+      // A value the design system does not have (undone) was never its own to take out.
+      return agreed(key) ?? (key in ours ? started(key) : null);
+    },
     matches: new Map(
       tokens.map((t) => [
         t.variable,
@@ -324,23 +360,41 @@ export const compareCode = (
  * What the design system and the code agree on (ADR 0013), kept in `codeSync`: the last
  * agreement, with every value they now share taken as agreed, and what neither has any more
  * dropped. Worked out again whenever either is written.
+ *
+ * `before` is the design system as it was, when it is the one written. What it shared with the
+ * code was agreed, though nothing had recorded it, so a value changed in this write alone waits
+ * for the code. A value it did not have meets the code's here, and all of them do when it is
+ * null: what a new application's code `started` with is kept beside the agreement. A value it
+ * had already, different, stays never agreed.
  */
 export const codeAgreement = (
   ds: DesignSystem,
-  code: readonly SourceToken[]
-): DocumentBaseline => {
-  const previous = ds.codeSync;
-  return {
-    agreed: asOneValue(
-      agreementAfter({
-        design: valuesByKey(designTokensOf(ds)),
-        previous: oneValue(previous?.agreed),
-        source: valuesByKey(code),
-      })
-    ),
-    at: previous?.at ?? 0,
-    ...(previous?.matches && { matches: previous.matches }),
-  };
+  code: CodeRead,
+  before: DesignSystem | null = ds
+): Pick<DocumentBaseline, "agreed" | "started"> => {
+  const source = valuesByKey(code.tokens);
+  const design = valuesByKey(designTokensOf(ds));
+  const had = before ? valuesByKey(designTokensOf(before)) : {};
+  const held = agreementAfter({
+    design: had,
+    previous: oneValue(ds.codeSync?.agreed),
+    source,
+  });
+  const agreed = asOneValue(
+    agreementAfter({
+      design,
+      previous: (key) => held[key] ?? null,
+      source,
+    })
+  );
+  const met = Object.entries(startedWith(code)).filter(
+    ([key]) => key in design && !(key in had)
+  );
+  const started = Object.entries({
+    ...Object.fromEntries(met),
+    ...(before && ds.codeSync?.started),
+  }).filter(([key]) => !(key in agreed) && (key in source || key in design));
+  return { agreed, started: Object.fromEntries(started) };
 };
 
 /**

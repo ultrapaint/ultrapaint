@@ -420,7 +420,7 @@ export class DesignSystemService extends Context.Service<
             ? yield* code.follow(tokenChangesBetween(before, saved), saved)
             : { files: [] };
           if (followed.files.length === 0) {
-            yield* code.settle(saved);
+            yield* code.settle(saved, before);
           }
           yield* mirror;
           return {

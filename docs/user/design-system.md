@@ -142,7 +142,7 @@ compared with what the last sync agreed on, which is kept in `design-system.json
 |---|---|
 | Figma changed it, or it is matched to a token the design system does not have yet | the design system takes Figma's value, in the unit it already uses |
 | the design system changed it | it is kept; Figma is behind |
-| both changed it, or there was no earlier sync and they differ | you pick, one by one or **All from Figma** / **All from the design system** |
+| both changed it, or the two differ and never agreed on it | you pick, one by one or **All from Figma** / **All from the design system** |
 
 `/init` (Design system's wand, **Run /init with an agent**) is still the quick way to have an agent
 describe a theme that is already the design system.

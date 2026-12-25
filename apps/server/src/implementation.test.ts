@@ -1,15 +1,17 @@
 import path from "node:path";
 import { assert, describe } from "@effect/vitest";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
-import { Effect, Fiber, FileSystem, Stream } from "effect";
+import { Effect, Fiber, FileSystem, Option, Stream } from "effect";
+import { TestClock } from "effect/testing";
 import { EventBus } from "./events.ts";
 import {
   OpenProject,
   ProjectManager,
   type ProjectServices,
 } from "./project.ts";
+import { DesignSystemService } from "./services/design-system.ts";
 import { ImplementationService } from "./services/implementation.ts";
-import { ProjectFixture, withProject } from "./testing/project.ts";
+import { heardOf, ProjectFixture, withProject } from "./testing/project.ts";
 import { slowIt as it } from "./testing/slow-it.ts";
 
 const HOME = "home.page.json";
@@ -28,6 +30,10 @@ const pageSaying = (text: string) =>
     },
     version: 1,
   })}\n`;
+
+/** A canvas whose text is set in the font token `font` where it names none. */
+const canvasIn = (font: string) =>
+  `${JSON.stringify({ defaults: { font: `$${font}` }, frames: {}, version: 1 })}\n`;
 
 const inProject = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
   Effect.flatMap(OpenProject, (project) => project.use(effect));
@@ -120,6 +126,120 @@ describe("the implementation list", () => {
       })
     );
   });
+
+  it.effect(
+    "names the font a design's text inherits among the tokens it waits on: the canvas's, else the design system's own",
+    () =>
+      withProject({
+        files: {
+          "designs/canvas.json": canvasIn("font-display"),
+          "designs/components/Button.component.json": `${JSON.stringify({
+            base: {},
+            name: "Button",
+            origin: "system",
+            states: {},
+            variants: {},
+            version: 1,
+          })}\n`,
+          "styles/app.css": "@theme {\n  --radius-md: 8px;\n}\n",
+        },
+        settings: {
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+        },
+      })(
+        Effect.gen(function* () {
+          const fonts = [
+            { name: "font-display", value: "Fraunces, serif" },
+            { name: "font-sans", value: "Inter, sans-serif" },
+          ];
+          yield* inProject(
+            Effect.flatMap(DesignSystemService, (d) =>
+              d.write({
+                colors: [],
+                radius: [],
+                shadows: [],
+                spacing: { base: "0.25rem" },
+                typography: { fonts, sizes: [], styles: [], weights: [] },
+                version: 1,
+              })
+            )
+          );
+          const waitsOn = (target: string) =>
+            Effect.map(
+              implementation((s) => s.item(target)),
+              (item) => item.tokens
+            );
+          assert.deepStrictEqual(yield* waitsOn(HOME), ["font-display"]);
+          assert.deepStrictEqual(yield* waitsOn("component:Button"), [
+            "font-sans",
+          ]);
+        })
+      )
+  );
+
+  it.effect(
+    "is told to the editors when the font its pages inherit changed in the canvas",
+    () =>
+      withProject({
+        files: { "styles/app.css": "@theme {\n  --radius-md: 8px;\n}\n" },
+        settings: {
+          code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+        },
+      })(
+        Effect.gen(function* () {
+          const fonts = [
+            { name: "font-display", value: "Fraunces, serif" },
+            { name: "font-sans", value: "Inter, sans-serif" },
+          ];
+          yield* inProject(
+            Effect.flatMap(DesignSystemService, (d) =>
+              d.write({
+                colors: [],
+                radius: [],
+                shadows: [],
+                spacing: { base: "0.25rem" },
+                typography: { fonts, sizes: [], styles: [], weights: [] },
+                version: 1,
+              })
+            )
+          );
+          const events = yield* EventBus;
+          const fs = yield* FileSystem.FileSystem;
+          const { repo } = yield* ProjectFixture;
+          const toldOnce = Effect.fnUntraced(function* (font: string) {
+            const heard = yield* Effect.forkScoped(
+              events.subscribe("implementation").pipe(
+                Stream.map(
+                  ({ items }) =>
+                    items.find((item) => item.target === HOME)?.tokens
+                ),
+                Stream.filter((tokens) => tokens?.[0] === font),
+                Stream.runHead
+              ),
+              { startImmediately: true }
+            );
+            yield* fs.writeFileString(
+              path.join(repo, "designs", "canvas.json"),
+              canvasIn(font)
+            );
+            const seen = yield* Effect.forkScoped(
+              Stream.runHead(events.subscribe("document")),
+              { startImmediately: true }
+            );
+            yield* heardOf("designs/canvas.json");
+            yield* Fiber.join(seen);
+            // The editors are told once the changes have settled.
+            yield* TestClock.adjust("1 second");
+            assert.isTrue(Option.isSome(yield* Fiber.join(heard)));
+          });
+          yield* toldOnce("font-display");
+          yield* toldOnce("font-sans");
+          // What the design system's own write still had to tell went with the first two: only
+          // the canvas's font can bring this list.
+          yield* toldOnce("font-display");
+        })
+      )
+  );
 
   it.effect("is told to the editors only when it changed", () =>
     withProject()(

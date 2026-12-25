@@ -144,6 +144,31 @@ describe("Sync › the code's tokens", () => {
     expect(button("Export 2 tokens to the code")).toBeDefined();
   });
 
+  it("tells a token changed on both sides from one the two never agreed on", async () => {
+    const conflict = (name: string, base?: string): TokenDiff => ({
+      design: "8px",
+      kind: "spacing",
+      name,
+      outcome: "conflict",
+      source: "4px",
+      variable: name,
+      ...(base !== undefined && { base }),
+    });
+    fakeApi.respond("sync.tokens", () => ({
+      ...comparisonOf("space-2"),
+      diffs: [
+        conflict("space-2", "2px"),
+        conflict("space-3"),
+        conflict("space-4"),
+      ],
+    }));
+    render(planAt(1));
+    await act(() => fakeApi.requested("sync.tokens", 1));
+    expect(container.textContent).toContain(
+      "1 changed on both sides, 2 never agreed: pick which to keep."
+    );
+  });
+
   it("keeps the newer plan's answer when an older read answers after it", async () => {
     const older = later<TokenComparison>();
     fakeApi.respond("sync.tokens", () => older.promise);

@@ -1,7 +1,8 @@
 /**
  * The code against the design system, in the Sync view (ADR 0013). The design holds the values;
  * the stylesheets follow it on export. What the design changed alone waits for the code; what the
- * code changed alone is offered to the design; where both changed, the user picks. The two
+ * code changed alone is offered to the design; where both changed, or the
+ * two never agreed, the user picks. The two
  * directions are applied apart or together, and a setting writes every token edit to the code at
  * once instead, as it was before the design held the values.
  */
@@ -217,7 +218,6 @@ export const CodeTokensStep = ({ plan }: { plan: SyncPlan }) => {
         </Button>
       ) : null}
       <Conflicts
-        baseline={comparison.baseline}
         conflicts={conflicts}
         label="the code"
         onPick={setPicks}

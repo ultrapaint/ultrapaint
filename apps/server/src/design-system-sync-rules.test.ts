@@ -4,6 +4,7 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import { emptySetup } from "@ultrapaint/contracts/design-system-setup";
 import {
+  conflictSaid,
   emptyDrift,
   type SyncBaseline,
   type SyncFacts,
@@ -15,6 +16,7 @@ import {
 import type { SourceToken } from "@ultrapaint/contracts/tokens";
 import { applyEdits } from "@ultrapaint/design-document/design-system-edits";
 import { SECTIONS } from "@ultrapaint/design-md/format";
+import { STARTER_TOKENS } from "@ultrapaint/system-components/default-look";
 import { describe, expect, it } from "vitest";
 import {
   changesOf,
@@ -31,6 +33,7 @@ import {
   summaryOf,
 } from "./services/sync-plan.ts";
 import {
+  codeAgreement,
   codeDirection,
   compareCode,
   compareDocument,
@@ -557,6 +560,7 @@ describe("the code against the design system (ADR 0013)", () => {
     });
     expect(codeCounts(diffs)).toEqual({
       conflicts: 1,
+      neverAgreed: 0,
       toCode: 2,
       toDesign: 2,
     });
@@ -575,6 +579,132 @@ describe("the code against the design system (ADR 0013)", () => {
     ]);
     expect(codeChanges(diffs, [], "import").toCode).toEqual([]);
     expect(codeChanges(diffs, [], "export").toDesign).toEqual([]);
+  });
+
+  /** A new application's stylesheet: the starter's theme, with these values changed since. */
+  const starter = (changed: Readonly<Record<string, string>> = {}) =>
+    STARTER_TOKENS.map(({ name, value }) => code(name, changed[name] ?? value));
+  /** A design system with these colours, and what it and the code agreed on. */
+  const systemOf = (
+    colors: Readonly<Record<string, string>>,
+    agreed?: Readonly<Record<string, string>>
+  ) => ({
+    ...emptyDesignSystem(),
+    ...(agreed && { codeSync: { agreed, at: 1 } }),
+    colors: [
+      {
+        name: "Brand",
+        tokens: Object.entries(colors).map(([name, value]) => ({
+          name,
+          value,
+        })),
+      },
+    ],
+  });
+  /** What `color-primary` comes to once `#7c2d12` is written over `before`, whatever undoes it. */
+  const primaryAfter = (
+    tokens: readonly SourceToken[],
+    before: DesignSystem | null,
+    { undone = false, unread = [] as readonly string[] } = {}
+  ) => {
+    const written = systemOf({ "color-primary": "#7c2d12" });
+    const codeSync = {
+      ...codeAgreement(written, { tokens, unread }, before),
+      at: 1,
+    };
+    const diffs = compareCode(
+      tokens,
+      designTokensOf(undone ? systemOf({}) : written),
+      codeSync,
+      new Set()
+    );
+    const diff = diffs.find((d) => d.name === "color-primary");
+    return diff?.outcome === "conflict" ? conflictSaid(diff) : diff?.outcome;
+  };
+
+  it("waits for the code where a new application's stylesheet has what it started with", () => {
+    expect(primaryAfter(starter(), null)).toBe("source-behind");
+  });
+
+  it("has changed on both sides where a new application's stylesheet was changed", () => {
+    expect(primaryAfter(starter({ "color-primary": "#14532d" }), null)).toBe(
+      "changed on both sides"
+    );
+  });
+
+  it("is offered to the design, not taken out of the code, once the design's own value is undone", () => {
+    expect(primaryAfter(starter(), null, { undone: true })).toBe("to-design");
+  });
+
+  it("waits for the code where the two shared a value before the design changed it", () => {
+    expect(
+      primaryAfter(
+        [code("color-primary", "#111")],
+        systemOf({ "color-primary": "#111" })
+      )
+    ).toBe("source-behind");
+  });
+
+  it("was never agreed where the design had another value than the code already", () => {
+    expect(primaryAfter(starter(), systemOf({ "color-primary": "#222" }))).toBe(
+      "never agreed"
+    );
+  });
+
+  it("was never agreed where the repository's own stylesheet had a value", () => {
+    expect(primaryAfter([code("color-primary", "#111")], null)).toBe(
+      "never agreed"
+    );
+  });
+
+  it("waits for the code over the style system's default where a new application declares no value", () => {
+    const byDefault = code("color-primary", "#111", false);
+    expect(primaryAfter([byDefault], null)).toBe("source-behind");
+    // What was not read may declare it, and a repository's own stylesheet is not a new one.
+    expect(primaryAfter([byDefault], null, { unread: ["./theme.css"] })).toBe(
+      "never agreed"
+    );
+    expect(primaryAfter([byDefault, code("color-accent", "#0f0")], null)).toBe(
+      "never agreed"
+    );
+  });
+
+  it("waits for the code over a default the starter's stylesheet leaves to the style system", () => {
+    const tokens = [...starter(), code("spacing", "0.25rem", false)];
+    const written = { ...systemOf({}), spacing: { base: "5px" } };
+    const { started } = codeAgreement(written, { tokens, unread: [] }, null);
+    expect(started).toEqual({ spacing: "0.25rem" });
+  });
+
+  it("forgets what another stylesheet started with when the setup names a new one", () => {
+    const written = systemOf({ "color-primary": "#7c2d12" });
+    const { agreed, started } = codeAgreement(
+      written,
+      { tokens: starter(), unread: [] },
+      null
+    );
+    expect(Object.keys(started ?? {})).toContain("color-primary");
+    expect(
+      codeAgreement(
+        { ...written, codeSync: { agreed, at: 1, started } },
+        { tokens: [code("color-primary", "#111")], unread: [] },
+        null
+      ).started
+    ).toEqual({});
+  });
+
+  it("tells a value never agreed from one changed on both sides by what was agreed", () => {
+    const compared = (agreed: Readonly<Record<string, string>>) =>
+      compareCode(
+        [code("color-primary", "#111")],
+        [design("color-primary", "#222")],
+        { agreed, at: 1 },
+        new Set()
+      ).map((d) => [d.outcome, conflictSaid(d)]);
+    expect(compared({ "color-primary": "#000" })).toEqual([
+      ["conflict", "changed on both sides"],
+    ]);
+    expect(compared({})).toEqual([["conflict", "never agreed"]]);
   });
 
   it("offers the design none of the code's tokens whose name says no kind: the design system has no list for one", () => {

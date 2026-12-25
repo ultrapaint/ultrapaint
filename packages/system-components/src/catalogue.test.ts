@@ -9,7 +9,7 @@ import type {
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { toCode } from "@ultrapaint/design-document/code";
 import { describe, expect, it } from "vitest";
-import { catalogueOf, systemComponentOf } from "./catalogue.ts";
+import { catalogueOf, drawsWords, systemComponentOf } from "./catalogue.ts";
 import { lookOf } from "./defaults.ts";
 
 /** Badge's built-in members (UP-252): the neutral three, the destructive, the three statuses. */
@@ -461,5 +461,45 @@ describe("the Radio group (UP-250)", () => {
 
 <RadioGroup items={["Starter","Pro"]} label="Plan" value="Pro" />`
     );
+  });
+});
+
+describe("whether a placed system component draws words (ADR 0013)", () => {
+  it.each([
+    ["Button", { text: "Save" }],
+    ["Checkbox", { props: { label: "Remember me" } }],
+    ["Tabs", { props: { items: ["Day", "Week"] } }],
+    // The months and the days are written in its locale, which it has by default.
+    ["Calendar", {}],
+    ["NumberInput", { props: { value: 3 } }],
+    ["Progress", { props: { showValue: true, value: 40 } }],
+    // A field writes the value it was given, whatever its list holds.
+    ["Select", { props: { items: [], value: "France" } }],
+  ])("%s does with what it is given", (component, given) => {
+    expect(drawsWords({ component, ...given })).toBe(true);
+  });
+
+  it.each([
+    ["Separator", {}],
+    ["Button", { text: "" }],
+    // The nodes it holds are drawn in place of its text.
+    [
+      "Button",
+      {
+        children: [
+          { alt: "", id: "i1", src: "logo.svg", type: "image" as const },
+        ],
+        text: "Save",
+      },
+    ],
+    ["Checkbox", { props: { label: "", name: "remember" } }],
+    ["Tabs", { props: { items: [] } }],
+    ["Tabs", { props: { items: [], value: "Day" } }],
+    ["Listbox", { props: { items: [], value: ["Day"] } }],
+    ["NumberInput", {}],
+    ["Progress", { props: { value: 40 } }],
+    ["Progress", { props: { indeterminate: true, showValue: true } }],
+  ])("%s does not with nothing to say", (component, given) => {
+    expect(drawsWords({ component, ...given })).toBe(false);
   });
 });

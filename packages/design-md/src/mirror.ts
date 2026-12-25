@@ -14,6 +14,7 @@ import type {
 } from "@ultrapaint/contracts/design-system";
 import type { Padding } from "@ultrapaint/contracts/document";
 import {
+  DEFAULT_FONT,
   shortName,
   tokenKindOf,
   tokensOfKind,
@@ -35,9 +36,6 @@ import { documentPathOf, tokenKeyOf } from "./tokens.ts";
 import { familyOf, isDimension, isPlainNumber } from "./values.ts";
 
 const DASHES_RE = /^--/;
-
-/** The font a text style without one is set in: Tailwind's, on the body. */
-const BODY_FONT = "font-sans";
 
 /** A bare line height below this is a multiple of the font size, as the renderer reads it. */
 const MAX_LINE_HEIGHT_FACTOR = 4;
@@ -192,7 +190,7 @@ const typographyOf = (
   };
 
   const font =
-    style.font ?? (values.has(BODY_FONT) ? `$${BODY_FONT}` : undefined);
+    style.font ?? (values.has(DEFAULT_FONT) ? `$${DEFAULT_FONT}` : undefined);
   if (font !== undefined) {
     const stack = settingOf(font, values);
     const family = stack === null ? null : familyOf(stack);

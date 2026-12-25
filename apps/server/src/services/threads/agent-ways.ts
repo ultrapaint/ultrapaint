@@ -281,7 +281,7 @@ export interface AgentWays {
    * after a comma, "each" the component.
    */
   readonly setLooks: (designsDir: string) => string;
-  /** Settling a token changed on both sides, once the user said which value to keep. */
+  /** Settling a token in conflict, once the user said which value to keep. */
   readonly settleTokens: string;
   /**
    * The editor's tools by their names, when they are offered: a text that names one gets it

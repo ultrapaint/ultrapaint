@@ -145,9 +145,13 @@ The file is longer than one read, so search it for a term's bold name or read it
   (contracts' `token-value`), with one notion of the same value, a length in pixels, and the
   code's `var()` and `calc()` worked out.
 - **Side**: somewhere else a design system's tokens live: the code, Figma, DESIGN.md (ADRs 0013 and 0014). Each is compared with the design against its **baseline**, what the two last
-  agreed on; the **agreement** rule gives a token's outcome. A baseline moves one way, outside
-  the undo history, under the design system's one write path (`moveBaseline`); an edit or an
-  undo keeps the file's baselines as they are. The **sync engine** compares any
+  agreed on; the **agreement** rule gives a token's outcome. A **conflict** is one of two cases,
+  said apart everywhere (`conflictSaid`): **changed on both sides** since the two agreed, or
+  **never agreed**. A new application's **starting values** (`startedWith`), what its code said
+  before the design system gave those tokens values of its own, are kept beside the agreement
+  and make no conflict. A baseline moves one way, outside the undo history, under the design
+  system's one write path (`moveBaseline`); an edit or an undo keeps the file's baselines as
+  they are. The **sync engine** compares any
   side, with what each side is to it in `sync-readings`; a **side adapter** (`sync-sides`) says
   how one side is read, matched and kept. Each side owns what it knows: the **code side**
   (`CodeSide`) the code's tokens, read once for every caller, its stylesheets written all or

@@ -6,6 +6,8 @@
  */
 import {
   baselineKey,
+  type ConflictCase,
+  conflictCaseOf,
   type TokenDiff,
   type TokenSourceKind,
 } from "@ultrapaint/contracts/sync";
@@ -309,8 +311,8 @@ ${userAdds(extra)}</ultrapaint-task>`;
         : "Nothing changed in the code alone.";
     const third =
       waiting.conflicts > 0
-        ? `For each token changed on both sides, ask the user which value to keep, with the design's\n   as the first option, then ${ways.settleTokens}.`
-        : "Nothing changed on both sides.";
+        ? `For each token changed on both sides or never agreed, ask the user which value to keep, with\n   the design's as the first option, then ${ways.settleTokens}.`
+        : "Nothing changed on both sides, and nothing differs that never agreed.";
     return `1. ${first}
 2. ${second}
 3. ${third}
@@ -340,6 +342,8 @@ ${userAdds(extra)}</ultrapaint-task>`;
       const toCode = by("source-behind");
       const toDesign = by("to-design");
       const conflicts = by("conflict");
+      const conflictsOf = (which: ConflictCase) =>
+        conflicts.filter((d) => conflictCaseOf(d) === which);
       if (toCode.length + toDesign.length + conflicts.length === 0) {
         return `<ultrapaint-task command="sync">
 The user ran /sync code. The code has every value of the design: say so, and stop.
@@ -358,10 +362,10 @@ The user ran /sync code. The code has every value of the design: say so, and sto
       return `<ultrapaint-task command="sync">
 Bring the code up to the design (ADR 0013). The design system holds every token's value and the
 stylesheets follow it: a token changed in the design alone waits for the code, one changed in the
-code alone is offered to the design, and where both changed since they last agreed the user
-picks. ${where}Do not edit design-system.json, design.tokens.json or the stylesheets' tokens by hand.
+code alone is offered to the design, and where both changed since they last agreed, or never
+agreed, the user picks. ${where}Do not edit design-system.json, design.tokens.json or the stylesheets' tokens by hand.
 
-${list("Tokens of the design that wait for the code:", toCode)}${list("Tokens changed in the code alone:", toDesign)}${list("Tokens changed on both sides:", conflicts)}${notes}
+${list("Tokens of the design that wait for the code:", toCode)}${list("Tokens changed in the code alone:", toDesign)}${list("Tokens changed on both sides:", conflictsOf("bothChanged"))}${list("Tokens never agreed, different on each side:", conflictsOf("neverAgreed"))}${notes}
 ${codeSteps({ conflicts: conflicts.length, toCode: toCode.length, toDesign: toDesign.length })}
 ${userAdds(extra)}</ultrapaint-task>`;
     });

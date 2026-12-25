@@ -6,6 +6,7 @@
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { CONFIG_FILE_NAMES } from "@ultrapaint/contracts/settings";
+import { DEFAULT_FONT } from "@ultrapaint/contracts/token-table";
 import { Effect, type FileSystem } from "effect";
 import { INSTRUCTION_FILES } from "../../procedure.ts";
 import { ProjectPaths } from "../project-paths.ts";
@@ -15,7 +16,7 @@ const QUOTED_FACE_RE = /^\s*["']([^"']+)["']/;
 
 /** The design system's sans by its family's name, when it names one: `"Figtree", …` is Figtree. */
 const faceOf = (ds: DesignSystem | null) => {
-  const sans = ds?.typography.fonts.find((f) => f.name === "font-sans");
+  const sans = ds?.typography.fonts.find((f) => f.name === DEFAULT_FONT);
   const quoted = sans ? QUOTED_FACE_RE.exec(sans.value) : null;
   return quoted ? quoted[1] : undefined;
 };
