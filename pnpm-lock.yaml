@@ -183,8 +183,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/client-runtime
       '@ultrapaint/skills':
-        specifier: github:ultrapaint/skills#v0.4.0
-        version: https://codeload.github.com/ultrapaint/skills/tar.gz/e369a939ee43f3cc51275367c2e38836507c3930
+        specifier: github:ultrapaint/skills#v0.5.0
+        version: https://codeload.github.com/ultrapaint/skills/tar.gz/b0f08afe0b97e1bcf25971c92b3ec50aebad9599
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1696,9 +1696,9 @@ packages:
       '@types/react':
         optional: true
 
-  '@ultrapaint/skills@https://codeload.github.com/ultrapaint/skills/tar.gz/e369a939ee43f3cc51275367c2e38836507c3930':
-    resolution: {gitHosted: true, integrity: sha512-9wHVbZuNZK33FulUzvhz4KEmJj6jwPv2GwAZlp2q5Iiz/YP2jpiwCwiz6YZmcyHes02K0cRv6+JBDsnuqqE+XQ==, tarball: https://codeload.github.com/ultrapaint/skills/tar.gz/e369a939ee43f3cc51275367c2e38836507c3930}
-    version: 0.4.0
+  '@ultrapaint/skills@https://codeload.github.com/ultrapaint/skills/tar.gz/b0f08afe0b97e1bcf25971c92b3ec50aebad9599':
+    resolution: {gitHosted: true, integrity: sha512-wnm5C7ThbKIeeXjPSk4wM/dcPS/ByQLCxxBJYEjGkITUySrfLw8Fos7ryuYpj+EhSrzhaj2lARLTXqVzQ2q41A==, tarball: https://codeload.github.com/ultrapaint/skills/tar.gz/b0f08afe0b97e1bcf25971c92b3ec50aebad9599}
+    version: 0.5.0
     engines: {node: '>=24'}
 
   '@ungap/structured-clone@1.4.0':
@@ -4779,7 +4779,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@ultrapaint/skills@https://codeload.github.com/ultrapaint/skills/tar.gz/e369a939ee43f3cc51275367c2e38836507c3930': {}
+  '@ultrapaint/skills@https://codeload.github.com/ultrapaint/skills/tar.gz/b0f08afe0b97e1bcf25971c92b3ec50aebad9599': {}
 
   '@ungap/structured-clone@1.4.0': {}
 
