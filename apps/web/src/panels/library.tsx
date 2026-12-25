@@ -13,6 +13,7 @@
 import type { ComponentMeta } from "@ultrapaint/contracts/catalogue";
 import { drawnWithout, ruleIdsOf } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { defaultTheme } from "@ultrapaint/contracts/themes";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import {
@@ -50,6 +51,7 @@ import {
   drawDragPicture,
   hideBrowserDragImage,
 } from "../canvas/library-drag.tsx";
+import { INK, paperFor } from "../canvas/specimen-paper.ts";
 import { drawSpecimen, hashOf } from "../canvas/specimens.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
@@ -316,9 +318,9 @@ const TILE =
 
 /**
  * A component's tile, its picture never larger than it was drawn: pictures of small nodes are
- * taken at twice their size, so half the picture's own is the component's. The picture lies on
- * the specimen paper, in its design's light look whatever the editor's theme; loading and no
- * picture are the panel's own muted fill.
+ * taken at twice their size, so half the picture's own is the component's. The picture is in the
+ * design's default theme (ADR 0011) and lies on that theme's paper, whatever the editor's own;
+ * loading and no picture are the panel's own muted fill.
  */
 const Thumbnail = ({
   failed,
@@ -330,6 +332,7 @@ const Thumbnail = ({
   name: string;
   src: string | undefined;
 }) => {
+  const theme = useDesignSystem((s) => defaultTheme(s.designSystem));
   // Its size and whether it loads, read from the picture before it is shown.
   const [read, setRead] = useState<{
     readonly failed: boolean;
@@ -376,7 +379,7 @@ const Thumbnail = ({
     );
   }
   return (
-    <span className={`${TILE} bg-specimen`}>
+    <span className={`${TILE} ${paperFor(theme)}`} data-paper>
       <img
         alt={name}
         className="size-full object-contain"
@@ -455,8 +458,10 @@ const useThumbnails = (
   const notHad = drawnWithout({ faceRules, faces });
   // And again once a stylesheet of the repository gains a rule for a face, or loses one.
   const rules = ruleIdsOf(faceRules);
+  // Those kept from version 1.0.0 are in light, whatever the default was.
+  const theme = defaultTheme(designSystem);
   const key = hashOf(
-    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}${rules.length > 0 ? `:${rules.join()}` : ""}`
+    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}${rules.length > 0 ? `:${rules.join()}` : ""}${theme === "light" ? "" : `:${theme}`}`
   );
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   // Made afresh by each read, so that the grid opened again draws again what failed.
@@ -472,7 +477,7 @@ const useThumbnails = (
     )
   );
   const draw = useEffectEvent((c: ComponentMeta) =>
-    drawSpecimen(instanceOf(c), designSystem)
+    drawSpecimen(instanceOf(c), designSystem, { color: INK })
   );
 
   useEffect(() => {

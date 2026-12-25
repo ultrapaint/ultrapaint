@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
-import type {
-  FaceProblem,
-  FaceRule,
+import {
+  emptyDesignSystem,
+  type FaceProblem,
+  type FaceRule,
 } from "@ultrapaint/contracts/design-system";
 import { defaultSettings } from "@ultrapaint/contracts/settings";
 import { act } from "react";
@@ -17,7 +18,7 @@ import { fakeApi } from "../testing/fake-api.ts";
 import { Library } from "./library.tsx";
 
 const { drawSpecimen, insertNode } = vi.hoisted(() => ({
-  drawSpecimen: vi.fn<() => Promise<string | null>>(),
+  drawSpecimen: vi.fn<(...drawn: unknown[]) => Promise<string | null>>(),
   insertNode: vi.fn(),
 }));
 
@@ -204,6 +205,71 @@ describe("the Library's grid", () => {
     it("asks for the same thumbnails with no rule, and with the same rules in another order", async () => {
       const both = [weight("400", true), weight("700", true)];
       expect(await keysAsked([], both, both.toReversed())).toHaveLength(2);
+    });
+  });
+
+  describe("in the design's default theme (ADR 0011)", () => {
+    const inThemes = (...themes: string[]) =>
+      act(() =>
+        useDesignSystem.setState({
+          designSystem: { ...emptyDesignSystem(), themes },
+        })
+      );
+    /** happy-dom loads no picture: each is loaded at once, as large as a small button's. */
+    beforeEach(() => {
+      vi.stubGlobal(
+        "Image",
+        class {
+          naturalHeight = 80;
+          naturalWidth = 160;
+          onload: (() => void) | null = null;
+          set src(_: string) {
+            this.onload?.();
+          }
+        }
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("lays the pictures on the paper of the theme they are drawn in, its default", async () => {
+      drawSpecimen.mockResolvedValue("data:image/png;base64,AA==");
+      inThemes("dark", "light");
+      act(() => mounted.render(<Library />));
+      const paper = () =>
+        tile("Button")?.querySelector("[data-paper]")?.classList;
+      await vi.waitFor(() => expect(paper()).toBeDefined());
+      expect(paper()).toContain("bg-specimen-dark");
+      inThemes("light", "dark");
+      await vi.waitFor(() => expect(paper()).toContain("bg-specimen"));
+      expect(paper()).not.toContain("bg-specimen-dark");
+    });
+
+    it("draws a text that has no colour in the design's own, as the component's board does", async () => {
+      drawSpecimen.mockResolvedValue("data:image/png;base64,AA==");
+      inThemes("dark", "light");
+      act(() => mounted.render(<Library />));
+      await vi.waitFor(() => expect(drawSpecimen).toHaveBeenCalled());
+      expect(drawSpecimen.mock.lastCall?.[2]).toEqual({
+        color: "$color-foreground",
+      });
+    });
+
+    it("keeps the pictures drawn in light apart from those in another default", async () => {
+      const keys: string[] = [];
+      fakeApi.respond("thumbnails.get", ({ key }) => {
+        keys.push(key);
+        return {};
+      });
+      inThemes("light");
+      act(() => mounted.render(<Library />));
+      await settled();
+      inThemes("dark");
+      await settled();
+      // With one theme the stylesheets are the same: what differs is the theme drawn.
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).not.toBe(keys[0]);
     });
   });
 

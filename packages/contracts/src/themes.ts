@@ -16,9 +16,9 @@ const LIGHT = "light";
 export const themesOf = (ds: DesignSystem): readonly string[] =>
   ds.themes && ds.themes.length > 0 ? ds.themes : [LIGHT];
 
-/** The theme a design system's plain values are in: its first. */
-export const defaultTheme = (ds: DesignSystem): string =>
-  ds.themes?.[0] ?? LIGHT;
+/** The theme a design system's plain values are in: its first; `light` with no design system. */
+export const defaultTheme = (ds: DesignSystem | null | undefined): string =>
+  ds?.themes?.[0] ?? LIGHT;
 
 /** A value that names another token as a page does, `$color-blue-600`, as the variable it is. */
 const asVar = (value: string) =>

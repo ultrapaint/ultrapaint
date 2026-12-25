@@ -60,9 +60,11 @@ shows a screen. It is drawn as `get_screenshot` draws a picture: by an open edit
 the server's browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's file,
 the components it draws as they look, the design system, the faces and weights it could not have,
 the frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
-unchanged page never shows as a change in git. A PNG drawn without a face, or one of its weights, is
-drawn again once it is had (ADR 0013); one drawn in all of them is kept when one is lost, or a clone
-with nothing installed yet would write every PNG over in the fallback.
+unchanged page never shows as a change in git. For a page in the design system's default theme
+because neither it nor its canvas names one (ADR 0011), the key says that theme only where the
+picture differs from the one in `light`, as version 1.0.0 drew it. A PNG drawn without a face, or
+one of its weights, is drawn again once it is had (ADR 0013); one drawn in all of them is kept when
+one is lost, or a clone with nothing installed yet would write every PNG over in the fallback.
 
 A PNG also says, in a `tEXt` chunk of its own, which `@font-face` rules of the repository's
 stylesheets it was drawn in, by their ids (ADR 0013), and is drawn again when the rules had are

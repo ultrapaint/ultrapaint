@@ -265,6 +265,20 @@ describe("drawPicture", () => {
     expect(fake.defaults).toEqual([{ fill: "$bg", theme: "dark" }]);
   });
 
+  it("draws a text with no colour in the one asked for, the canvas's own before it", async () => {
+    const fake = fakePreview("data:image/png;base64,AA");
+    preview = fake.value;
+    const inColour = async (color?: string) => {
+      provideCanvasDefaults(() => Promise.resolve(color ? { color } : {}));
+      const drawn = drawPicture(node, null, { canvas: "f", color: "$ink" });
+      await vi.advanceTimersByTimeAsync(200);
+      await drawn;
+    };
+    await inColour();
+    await inColour("$brand");
+    expect(fake.defaults).toEqual([{ color: "$ink" }, { color: "$brand" }]);
+  });
+
   it("draws a theme the design system does not have in its default", async () => {
     const fake = fakePreview("data:image/png;base64,AA");
     preview = fake.value;

@@ -7,13 +7,16 @@
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { assert, describe, it as plain } from "@effect/vitest";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { Effect, FileSystem, type Layer, type Scope, Stream } from "effect";
+import { OpenProject } from "./project.ts";
 import {
   BuildBrowser,
   type BuildReading,
   inPageSource,
   SESSION_PROFILE,
 } from "./services/build-browser.ts";
+import { DesignSystemService } from "./services/design-system.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { installedBrowsers } from "./services/picture-browser.ts";
 import { Screenshots } from "./services/screenshots.ts";
@@ -128,6 +131,12 @@ const PAGES: Record<string, string> = {
   "/broken": build("999px", "State", "#dc2626"),
   "/clean": build("6px", "Status", "#6b7280"),
   "/design": DESIGN,
+  // The design's page in a dark colour scheme, and another one in a light.
+  "/follows-the-scheme": build(
+    "6px",
+    "<style>.day { display: none } @media (prefers-color-scheme: light) { .day { display: inline } .night { display: none } }</style><span class=night>Status</span><span class=day>Day</span>",
+    "#6b7280"
+  ),
   "/login": `<!doctype html><html>${BODY}<h1>Sign in</h1></body></html>`,
 };
 
@@ -338,6 +347,28 @@ describe("handoff's check of a build against its design", () => {
         );
         assert.include(broken.text, "the differences numbered on both");
         assert.lengthOf(broken.pictures ?? [], 1);
+      })
+  );
+
+  withChrome(
+    "reads the build in the colour scheme of the theme a page that names none is drawn in (ADR 0011)",
+    (origin) =>
+      Effect.gen(function* () {
+        const url = `${origin}/follows-the-scheme`;
+        const defaultsTo = (...themes: string[]) =>
+          Effect.flatMap(OpenProject, (project) =>
+            project.use(
+              Effect.flatMap(DesignSystemService, (system) =>
+                system.write({ ...emptyDesignSystem(), themes })
+              )
+            )
+          );
+        yield* defaultsTo("dark", "light");
+        const dark = yield* check(url);
+        assert.match(dark.text, NO_DIFFERENCES, dark.text);
+        yield* defaultsTo("light", "dark");
+        const light = yield* check(url);
+        assert.include(light.text, 'Text "Status" → "Day"');
       })
   );
 

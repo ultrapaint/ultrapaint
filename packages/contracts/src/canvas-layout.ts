@@ -619,7 +619,8 @@ export const familyOf = <
 
 /**
  * The theme a frame of a page is drawn in (ADR 0011): its view's, else the page's, else the
- * canvas's (`defaults.theme`); undefined when none names one, drawn in the stylesheet's own.
+ * canvas's (`defaults.theme`); undefined when none names one, which the preview draws in the design
+ * system's default (`defaultTheme`).
  * Given the design system's themes, a view or a page set to one it does not have is drawn in its
  * default, the first; the canvas's own is drawn as it is named, as it always was. The canvas, the
  * pictures and the page PNGs all ask here, so a frame is in one theme wherever it is drawn.

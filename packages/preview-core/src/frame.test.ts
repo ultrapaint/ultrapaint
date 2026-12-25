@@ -649,6 +649,59 @@ describe("a frame's theme", () => {
     expect(body.matches(themeSelector("dark"))).toBe(false);
     expect(body.matches(themeSelector("mode"))).toBe(false);
   });
+
+  /** The body of a frame drawn with no theme named, or `named`, in a design system of `themes`. */
+  const drawnWith = (
+    designSystem: DesignSystem | null,
+    named?: string
+  ): HTMLElement => {
+    const { body, runtime } = open("a", "sepia");
+    runtime.render({
+      ...(named !== undefined && { defaults: { theme: named } }),
+      designSystem,
+      mode: "page",
+      renderId: 1,
+      root: null,
+    });
+    return body;
+  };
+  const inThemes = (...themes: string[]): DesignSystem => ({
+    ...emptyDesignSystem(),
+    themes,
+  });
+
+  it.each([
+    { default: "dark", designSystem: inThemes("dark", "light") },
+    { default: "light", designSystem: inThemes("light", "dark") },
+    { default: "day", designSystem: inThemes("day", "night") },
+    { default: "light", designSystem: emptyDesignSystem() },
+  ])(
+    "is the design system's default, $default, where none is named (ADR 0011)",
+    ({ default: first, designSystem }) => {
+      const body = drawnWith(designSystem);
+      expect(body.getAttribute("data-theme")).toBe(first);
+      expect([...body.classList]).toEqual([first]);
+    }
+  );
+
+  it.each([
+    { themes: ["dark", "light"] },
+    { themes: ["light", "dark"] },
+    { themes: [] },
+  ])(
+    "is the one named, whatever the design system's themes are: $themes",
+    ({ themes }) => {
+      const body = drawnWith(inThemes(...themes), "dark");
+      expect(body.getAttribute("data-theme")).toBe("dark");
+      expect([...body.classList]).toEqual(["dark"]);
+    }
+  );
+
+  it("is the preview's own, as an attribute alone, with no design system", () => {
+    const body = drawnWith(null);
+    expect(body.getAttribute("data-theme")).toBe("light");
+    expect([...body.classList]).toEqual([]);
+  });
 });
 
 describe("a frame unmounted", () => {

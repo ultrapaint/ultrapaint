@@ -6,6 +6,7 @@ import { inspectPng } from "./inspect-command.ts";
 import { readPngText, withPngText } from "./png-text.ts";
 import { OpenProject, type ProjectServices } from "./project.ts";
 import { ComponentService } from "./services/components.ts";
+import { DesignSystemService } from "./services/design-system.ts";
 import { DocumentService } from "./services/documents.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { PagePngs } from "./services/page-pngs.ts";
@@ -248,6 +249,111 @@ describe("page PNGs", () => {
       Effect.scoped
     )
   );
+
+  /**
+   * Home in a design system of these themes, and a PNG of it beside it that carries `key`, the
+   * one version 1.0.0 gave it, when a page naming no theme was drawn in light: what the next pass
+   * draws. A new `DRAWING` draws every PNG again, and these keys with them.
+   */
+  const drawnOver = Effect.fnUntraced(function* (
+    key: string,
+    themes: readonly string[],
+    named: { readonly canvas?: string; readonly page?: string } = {}
+  ) {
+    const { repo } = yield* ProjectFixture;
+    const fs = yield* FileSystem.FileSystem;
+    yield* project(
+      Effect.flatMap(DesignSystemService, (d) =>
+        d.write({ ...emptyDesignSystem(), themes: [...themes] })
+      )
+    );
+    if (named.page !== undefined) {
+      yield* homeIn(named.page);
+    }
+    if (named.canvas !== undefined) {
+      yield* fs.writeFileString(
+        `${repo}/designs/canvas.json`,
+        JSON.stringify({
+          defaults: { theme: named.canvas },
+          frames: {},
+          version: 1,
+        })
+      );
+    }
+    yield* fs.writeFile(
+      `${repo}/designs/home.page.png`,
+      withPngText(Buffer.from(PNG, "base64"), "ultrapaint", key)
+    );
+    yield* anEditorKeepingThemes;
+    return (yield* refreshed).drawn;
+  });
+
+  for (const { drawn, key, named, themes, what } of [
+    {
+      drawn: true,
+      key: "16a5cba21c38b8c1",
+      themes: ["dark", "light"],
+      what: "again when it was drawn in light, and its default is dark",
+    },
+    {
+      drawn: true,
+      key: "54071896b7e17fd0",
+      themes: ["dark"],
+      what: "again when it was drawn in the default look's light colours, and its one theme is dark",
+    },
+    {
+      drawn: true,
+      key: "e6833ca022c83baa",
+      themes: ["night", "light"],
+      what: "again when it was drawn in light, and its default has another name",
+    },
+    {
+      drawn: false,
+      key: "b030a16c2f72c098",
+      themes: ["light", "dark"],
+      what: "no more when its default is light",
+    },
+    {
+      drawn: false,
+      key: "fcee29f090052f70",
+      themes: [],
+      what: "no more when its design system names no theme",
+    },
+    {
+      drawn: false,
+      key: "3a90434e7f886b1e",
+      themes: ["day", "night"],
+      what: "no more when no theme is light, so it was drawn in the default",
+    },
+    {
+      drawn: false,
+      key: "dc8daf224efbd534",
+      named: { page: "dark" },
+      themes: ["dark", "light"],
+      what: "no more when the page is set to a theme",
+    },
+    {
+      drawn: false,
+      key: "d2b4c9c3980b8273",
+      named: { canvas: "dark" },
+      themes: ["dark", "light"],
+      what: "no more when its canvas is set to a theme",
+    },
+  ]) {
+    it.effect(`draw a page of the version before ${what} (ADR 0011)`, () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* drawnOver(key, themes, named),
+          drawn ? ["designs/home.page.png"] : []
+        );
+        // Once: the next pass finds it as it is.
+        assert.deepStrictEqual((yield* refreshed).drawn, []);
+      }).pipe(
+        Effect.provide(ProjectTest({ settings: { pagePngs: true } })),
+        Effect.scoped
+      )
+    );
+  }
 
   it.effect(
     "read neither a page nor its PNG again while neither was written",

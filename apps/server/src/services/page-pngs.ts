@@ -1,6 +1,7 @@
 import { pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { ComponentFile } from "@ultrapaint/contracts/components";
 import {
+  type DesignSystem,
   type DesignSystemState,
   drawnWithout,
   facesNotHad,
@@ -9,6 +10,8 @@ import {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
+import { defaultTheme, themesOf } from "@ultrapaint/contracts/themes";
+import { allTokens } from "@ultrapaint/contracts/token-table";
 import {
   componentFilesDrawn,
   componentsPlaced,
@@ -98,6 +101,28 @@ const pageRead = ({
   readonly hash: string;
   readonly root: DesignNode;
 }): PageRead => ({ hash, placed: componentsPlaced(root) });
+
+/**
+ * The default theme as a PNG's key says it, for a page that is in it because neither the page nor
+ * its canvas names one; undefined where version 1.0.0, which drew such a page in `light`, drew the
+ * same picture. So only a PNG drawn in the wrong theme is drawn again (ADR 0011): where the design
+ * system has `light` values beside its default's, or its default is `dark`, which the default look
+ * has other colours for.
+ */
+const keyedDefault = (
+  designSystem: DesignSystem | null
+): string | undefined => {
+  if (!designSystem) {
+    return;
+  }
+  const first = defaultTheme(designSystem);
+  const hasLight =
+    themesOf(designSystem).includes("light") ||
+    allTokens(designSystem).some((t) => t.values?.light !== undefined);
+  return first !== "light" && (first === "dark" || hasLight)
+    ? first
+    : undefined;
+};
 
 const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
 
@@ -237,12 +262,16 @@ export class PagePngs extends Context.Service<
         /** The size the page is drawn at, and the key of a PNG drawn from its file as read. */
         const drawingOf = Effect.fnUntraced(function* (page: Page) {
           const layout = yield* layoutOf(page.canvas);
-          // In the page's own theme, else its canvas's (ADR 0011).
+          // In the page's own theme, else its canvas's, else the design system's default, which
+          // the preview answers (ADR 0011).
           const { frame, theme } = pictureFrameOf(layout?.frames[page.path]);
           // The canvas's page defaults draw on every page of it (its fill, its type).
+          const inDefault =
+            theme === undefined && layout?.defaults?.theme === undefined;
+          const keyed = inDefault ? keyedDefault(system.designSystem) : theme;
           const keyFor = ({ hash, placed }: PageRead, drawnIn = context) =>
             hashContent(
-              `${drawnIn}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${theme === undefined ? "" : `:${theme}`}`
+              `${drawnIn}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${keyed === undefined ? "" : `:${keyed}`}`
             );
           return { defaults: layout?.defaults, frame, keyFor, theme };
         });

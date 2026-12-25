@@ -307,7 +307,10 @@ export interface PreviewSetup {
    * only (ADR 0005).
    */
   readonly remoteFiles: string;
-  /** Written on every frame as `data-theme`. */
+  /**
+   * The theme of a frame with no design system, as its `data-theme`: with one, a frame that names
+   * no theme is in the design system's default (ADR 0011).
+   */
   readonly theme: string;
 }
 

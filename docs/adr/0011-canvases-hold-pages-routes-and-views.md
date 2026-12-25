@@ -115,10 +115,14 @@ A page's theme is its own (`FrameLayout.theme`), else its canvas's (`defaults.th
 (`FrameView.theme`) is its own, else its page's. One function answers it (`frameThemeOf`,
 `packages/contracts/src/canvas-layout.ts`), used by the canvas, the presentation, variations and
 pictures, so a frame is in one theme wherever it is drawn; a theme the design system lacks draws in
-its default and is named struck through. A view in a theme at the page's own width does not make the
-page drawn in views for where edits land. A view's id names its theme (`w390-dark`, `dark`,
-`viewIdFor`). The code is the same in every theme: the theme switches the tokens' values, not the
-tree.
+its default and is named struck through. A page that names none on a canvas that names none is drawn
+in the design system's default, the first of its `themes` (`defaultTheme`). The preview resolves it
+from the design system it draws with (`applyDefaults`), so nothing that asks for a drawing has to
+name it; the default is `light` for a design system that names no themes, and where there is none.
+The boards and the Library's pictures follow the same default. A view in a theme at the page's own
+width does not make the page drawn in views for where edits land. A view's id names its theme
+(`w390-dark`, `dark`, `viewIdFor`). The code is the same in every theme: the theme switches the
+tokens' values, not the tree.
 
 `set_frame` takes views as strings (`"390 dark"`) because an object would cost the MCP tool budget
 (ADR 0003), and views given as widths alone leave the themed views as they are (`sizeFrame`). The

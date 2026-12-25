@@ -27,6 +27,7 @@ colors:
   blueprint-ink: oklch(0.5 0.13 255 / 14%)
   blueprint-line: oklch(0.47 0.15 258 / 85%)
   specimen: oklch(0.965 0.003 80)
+  specimen-dark: oklch(0.24 0.003 80)
   sidebar: oklch(1 0 0)
   rail: oklch(0.961 0.002 75)
   selection: "#3d7bff"
@@ -161,8 +162,8 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   {colors.warning} are status dots and icons beside a word, never fills.
 - {colors.specimen} is the paper a component's picture lies on (the Library's tiles): a dimmed
   paper in both themes, `oklch(0.965 0.003 80)` in light and `oklch(0.9 0.003 80)` in dark, so a
-  tile is never the brightest thing in the chrome. The pictures are drawn in the design's light
-  look, so it stays paper in both themes.
+  tile is never the brightest thing in the chrome. A picture in one of the design's dark themes lies
+  on {colors.specimen-dark} instead: the paper follows the picture's theme, never the editor's.
 - {colors.blueprint}, {colors.blueprint-ink} and {colors.blueprint-line} are Ultrapaint Dev's look
   (ADR 0005): blueprint paper and its grid under the whole tab strip from the window's left edge,
   fading out towards the right, its drawn lines in the room past the +, and a line of its blue along

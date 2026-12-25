@@ -187,7 +187,10 @@ export type SavedAnimation = typeof SavedAnimation.Type;
 export const CanvasLayout = Schema.Struct({
   /** Its saved animations, in the order they are listed; absent when it has none. */
   animations: Schema.optional(Schema.Array(SavedAnimation)),
-  /** What every page of the canvas is drawn in; the stylesheet's own defaults when absent. */
+  /**
+   * What every page of the canvas is drawn in; absent, the design system's default theme and the
+   * stylesheet's own fill and type.
+   */
   defaults: Schema.optional(PageDefaults),
   frames: Schema.Record(Schema.String, FrameLayout),
   /** URL the canvas opens on, which a page of it serves; `/`, or the first URL served, when absent. */

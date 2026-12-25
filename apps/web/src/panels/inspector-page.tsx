@@ -71,7 +71,7 @@ export const ThemeRow = ({ pageId }: { pageId: string }) => {
     return null;
   }
   // The canvas's theme, when it names one: picking it takes the page's own off. A canvas naming
-  // none draws its pages in the stylesheet's own, so a theme picked is the page's own.
+  // none draws its pages in the design system's default, so a theme picked is the page's own.
   const canvasTheme =
     canvas !== undefined && themes.includes(canvas) ? canvas : undefined;
   const options = [

@@ -3,16 +3,19 @@
  * whose copy of the row and its hover action is not shown: over the panels a chip with the
  * component's name, and its picture once drawn; over the canvas, where it would land, the
  * component itself (`DragOverlay`). The picture is drawn as it would land, in the canvas's theme,
- * and kept while the canvas, the design system and the components stay the same.
+ * and kept while the canvas, its theme, the design system and the components stay the same.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
+import { defaultTheme } from "@ultrapaint/contracts/themes";
 import type * as React from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/cn";
 import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
 import { type DragPicture, showDragPicture, useDrag } from "./drag.ts";
+import { paperFor } from "./specimen-paper.ts";
 import { drawSpecimen } from "./specimens.ts";
 
 /** A transparent pixel: the drag picture the browser is given in place of its own. */
@@ -51,9 +54,14 @@ let drawn: {
 
 /** A component's picture, drawn once for what it is drawn in: a change to any of it draws again. */
 const pictureOf = (make: () => DesignNode, name: string) => {
-  const { canvas } = useEditor.getState();
+  const { canvas, layout } = useEditor.getState();
   const { designSystem } = useDesignSystem.getState();
-  const now = [canvas, designSystem, useComponents.getState().components];
+  const now = [
+    canvas,
+    layout.defaults?.theme,
+    designSystem,
+    useComponents.getState().components,
+  ];
   if (now.some((part, i) => part !== drawn.in[i])) {
     drawn = { in: now, pictures: new Map() };
   }
@@ -99,6 +107,9 @@ export const DragChip = () => {
   const dragged = useDrag((s) => s.dragged);
   const landing = useDrag((s) => s.drop !== null);
   const picture = useDrag((s) => s.picture);
+  // The theme the picture is drawn in: the canvas's, else the design's default (ADR 0011).
+  const canvasTheme = useEditor((s) => s.layout.defaults?.theme);
+  const designTheme = useDesignSystem((s) => defaultTheme(s.designSystem));
   // Where the pointer was last heard, and in which drag.
   const [at, setAt] = useState<{
     readonly name: string;
@@ -125,7 +136,12 @@ export const DragChip = () => {
       style={{ left: at.x + 12, top: at.y + 12 }}
     >
       {picture ? (
-        <span className="flex h-16 items-center justify-center overflow-hidden rounded-sm bg-specimen p-1">
+        <span
+          className={cn(
+            "flex h-16 items-center justify-center overflow-hidden rounded-sm p-1",
+            paperFor(canvasTheme ?? designTheme)
+          )}
+        >
           <img
             alt=""
             className="max-h-full max-w-full object-contain"
