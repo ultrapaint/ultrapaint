@@ -109,16 +109,9 @@ export const swappedInstance = (
   const props = propsFor(old.props, meta);
   const children = childrenFor(old.children, meta);
   const text = takesChildren ? (old.text ?? meta.text) : meta.text;
-  const at = Object.entries(old.at ?? {}).flatMap(([name, set]) => {
-    const kept = placementOf(set as DesignNode);
-    return Object.keys(kept).length > 0 ? [[name, kept] as const] : [];
-  });
   return {
     ...(placementOf(old) as Partial<InstanceNode>),
     ...(old.order !== undefined && { order: old.order }),
-    ...(at.length > 0 && {
-      at: Object.fromEntries(at) as InstanceNode["at"],
-    }),
     ...(children && { children }),
     component: meta.name,
     from: meta.importFrom,

@@ -1,8 +1,9 @@
 import type { AppComponentFile } from "@ultrapaint/contracts/components";
-import type { InstanceNode } from "@ultrapaint/contracts/document";
+import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import {
   appComponentCycle,
+  appComponentFrom,
   componentsDrawn,
   componentsPlaced,
   detachedOf,
@@ -220,7 +221,123 @@ describe("an instance's overrides (ADR 0015)", () => {
   });
 });
 
+/** A row whose place and look both change at `lg`, and whose place alone does at `md`. */
+const CHECK_ROW: DesignNode = {
+  at: {
+    lg: { gap: 16, hidden: false, minHeight: 44, width: 400 },
+    md: { margin: { top: 8 } },
+    xl: { gap: 24 },
+  },
+  children: [{ id: "c", role: "paragraph", text: "Done", type: "text" }],
+  gap: 8,
+  id: "r1",
+  minHeight: 60,
+  type: "row",
+  width: "fill",
+};
+
+const COLUMN: DesignNode = { children: [], id: "col", type: "column" };
+
+describe("appComponentFrom", () => {
+  it("leaves where the layer sat on the instance at every breakpoint, and its look in the component", () => {
+    const { file, instance: made } = appComponentFrom(
+      "CheckRow",
+      [CHECK_ROW],
+      COLUMN,
+      makeIdGenerator()
+    );
+    expect(made).toEqual({
+      at: {
+        lg: { hidden: false, minHeight: 44, width: 400 },
+        md: { margin: { top: 8 } },
+      },
+      component: "CheckRow",
+      from: "#app",
+      id: "r1",
+      minHeight: 60,
+      type: "instance",
+      width: "fill",
+    });
+    expect(file.tree).toEqual({
+      at: { lg: { gap: 16 }, xl: { gap: 24 } },
+      children: [{ id: "c", role: "paragraph", text: "Done", type: "text" }],
+      gap: 8,
+      id: "r1",
+      type: "row",
+    });
+  });
+
+  it("leaves no breakpoint on the side that sets nothing at one", () => {
+    const sized = appComponentFrom(
+      "Sized",
+      [{ at: { lg: { width: 400 } }, children: [], id: "a", type: "row" }],
+      COLUMN,
+      makeIdGenerator()
+    );
+    expect(sized.file.tree).not.toHaveProperty("at");
+    const styled = appComponentFrom(
+      "Styled",
+      [{ at: { lg: { gap: 16 } }, children: [], id: "a", type: "row" }],
+      COLUMN,
+      makeIdGenerator()
+    );
+    expect(styled.instance).not.toHaveProperty("at");
+  });
+
+  it("keeps the size of each of several layers at every breakpoint", () => {
+    const { file, instance: made } = appComponentFrom(
+      "Rows",
+      [CHECK_ROW, { ...CHECK_ROW, id: "r2" }],
+      COLUMN,
+      makeIdGenerator()
+    );
+    expect(childrenOf(file.tree)).toEqual([
+      CHECK_ROW,
+      { ...CHECK_ROW, id: "r2" },
+    ]);
+    expect(made).not.toHaveProperty("at");
+  });
+});
+
 describe("detachedOf", () => {
+  it("gives back the layer a component was made of, its breakpoints too", () => {
+    const { file, instance: made } = appComponentFrom(
+      "CheckRow",
+      [CHECK_ROW],
+      COLUMN,
+      makeIdGenerator()
+    );
+    const back = detachedOf(file, made, makeIdGenerator());
+    expect(back).toEqual({
+      ...CHECK_ROW,
+      children: [{ ...childrenOf(CHECK_ROW)[0], id: childrenOf(back)[0]?.id }],
+      id: back.id,
+    });
+  });
+
+  it("puts the instance's place over the component's at each breakpoint, the rest of the component's kept", () => {
+    const tree = detachedOf(
+      {
+        ...PLAN,
+        properties: [],
+        slots: [],
+        tree: {
+          at: { lg: { gap: 16, maxWidth: 900, width: 400 }, xl: { gap: 24 } },
+          children: [],
+          id: "root",
+          type: "row",
+        },
+      },
+      instance({ at: { lg: { width: 320 }, md: { minHeight: 60 } } }),
+      makeIdGenerator()
+    );
+    expect(tree.at).toEqual({
+      lg: { gap: 16, maxWidth: 900, width: 320 },
+      md: { minHeight: 60 },
+      xl: { gap: 24 },
+    });
+  });
+
   it("gives the nodes new ids, keeps the page's children and where the instance sat", () => {
     const tree = detachedOf(
       PLAN,

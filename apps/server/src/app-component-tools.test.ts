@@ -280,6 +280,79 @@ onItsOwn(
     })
 );
 
+onItsOwn(
+  "leaves where a layer sat at every breakpoint on the page when it becomes a component",
+  () =>
+    Effect.gen(function* () {
+      yield* tool("apply_operations", {
+        ops: [
+          {
+            node: {
+              at: {
+                lg: {
+                  gap: 16,
+                  height: 44,
+                  hidden: false,
+                  margin: { top: 8 },
+                  maxHeight: 48,
+                  maxWidth: 480,
+                  minHeight: 44,
+                  minWidth: 320,
+                  width: 400,
+                },
+              },
+              children: [],
+              gap: 8,
+              id: "r1",
+              minHeight: 60,
+              type: "row",
+              width: "fill",
+            },
+            op: "insert",
+            parent: "root",
+          },
+        ],
+        route: "/home",
+      });
+      yield* tool("apply_operations", {
+        ops: [{ ids: ["r1"], name: "CheckRow", op: "makeComponent" }],
+        route: "/home",
+      });
+      const page = yield* tool("read_page", { full: true, route: "/home" });
+      assert.deepStrictEqual(findNode(rootOf(page.document), "r1"), {
+        at: {
+          lg: {
+            height: 44,
+            hidden: false,
+            margin: { top: 8 },
+            maxHeight: 48,
+            maxWidth: 480,
+            minHeight: 44,
+            minWidth: 320,
+            width: 400,
+          },
+        },
+        component: "CheckRow",
+        from: "#app",
+        id: "r1",
+        minHeight: 60,
+        type: "instance",
+        width: "fill",
+      });
+      const made = yield* tool("read_page", {
+        full: true,
+        route: "component:CheckRow",
+      });
+      assert.deepStrictEqual(rootOf(made.document), {
+        at: { lg: { gap: 16 } },
+        children: [],
+        gap: 8,
+        id: "r1",
+        type: "row",
+      });
+    })
+);
+
 withPromo(
   "gives makeComponent no name that is taken or a system component's",
   () =>
