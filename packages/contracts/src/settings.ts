@@ -90,7 +90,8 @@ const common = {
   /**
    * Writes a brief of every page beside its file (`orders.page.md`): what an agent without the
    * editor builds it from, written again when what it says changes: the page, its widths, themes
-   * and states, its notes and comments, its components (ADR 0017). Off when absent.
+   * and states, its notes and comments, its components, the values of its tokens, whether the
+   * project has a `DESIGN.md` (ADR 0017). Off when absent.
    */
   pageBriefs: Schema.optional(Schema.Boolean),
   /**

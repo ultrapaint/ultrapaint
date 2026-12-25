@@ -41,10 +41,12 @@ At 120,40 of /orders at 1440px wide (1440×900 px), deepest first:
 
 For agents that work without Ultrapaint, **Save a brief of every design** (`pageBriefs`, off by
 default) keeps a page in words beside its file, `orders.page.md`: its picture when PNGs are saved
-too, its widths and states, its behaviour notes and open comments, its components, its links and
-its outline. It changes when one of them does. Turning either switch off leaves the files, as
-you may have committed them; its row then has **Remove 12 briefs**, or **PNGs**. Only the files
-Ultrapaint wrote are removed.
+too, with the width and theme it shows, its widths and states, its behaviour notes and open
+comments, the tokens it uses with their value in each theme, its components, its links and its
+outline. It also names your `DESIGN.md`, if you have one. It changes when one of them does, so a
+new value for a color changes the brief of every page that uses it. Turning either switch off
+leaves the files, as you may have committed them; its row then has **Remove 12 briefs**, or
+**PNGs**. Only the files Ultrapaint wrote are removed.
 
 **Settings** › **Sources** › **Move…**, on the designs, moves them somewhere else, and the
 project file goes with them. Choose a folder inside the project, and only the designs move.

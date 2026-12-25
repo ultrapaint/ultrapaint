@@ -1,10 +1,19 @@
 import { assert, describe } from "@effect/vitest";
 import { APP_FROM, SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
-import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
+import {
+  type DesignSystem,
+  emptyDesignSystem,
+} from "@ultrapaint/contracts/design-system";
+import type { Settings } from "@ultrapaint/contracts/settings";
+import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { emptySystemComponent } from "@ultrapaint/contracts/testing/components";
+import { tokenOf } from "@ultrapaint/contracts/token-table";
 import { Effect, FileSystem } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
 import { CommentsService } from "./services/comments.ts";
+import { DesignFiles } from "./services/design-files.ts";
+import { DesignSystemService } from "./services/design-system.ts";
+import { writeDesignSystem } from "./services/design-system-files.ts";
 import { DocumentService } from "./services/documents.ts";
 import { History } from "./services/history.ts";
 import { PageBriefs } from "./services/page-briefs.ts";
@@ -69,6 +78,7 @@ const PLAN_CARD = {
   slots: [],
   tree: {
     children: [{ id: "title", role: "heading", text: "Monthly", type: "text" }],
+    fill: "$color-surface",
     id: "card",
     type: "column",
   },
@@ -81,6 +91,97 @@ const FILES = {
   ),
   "designs/components/PlanCard.component.json": JSON.stringify(PLAN_CARD),
   "designs/plans.page.json": JSON.stringify(PLANS),
+};
+
+/** Two themes, a colour that is another token, and one nothing drawn here uses. */
+const SYSTEM: DesignSystem = {
+  ...emptyDesignSystem(),
+  colors: [
+    {
+      name: "Palette",
+      tokens: [
+        { name: "color-moss-600", value: "#4d7c0f" },
+        { name: "color-moss-300", value: "#bef264" },
+      ],
+    },
+    {
+      name: "Roles",
+      tokens: [
+        {
+          name: "color-primary",
+          value: "var(--color-moss-600)",
+          values: { dark: "var(--color-moss-300)" },
+        },
+        {
+          name: "color-surface",
+          value: "#ffffff",
+          values: { dark: "#1c1917" },
+        },
+        { name: "color-line", value: "#e7e5e4", values: { dark: "#e7e5e4" } },
+        { name: "color-unused", value: "#ff00ff" },
+      ],
+    },
+  ],
+  themes: ["light", "dark"],
+  typography: {
+    fonts: [{ name: "font-sans", value: "Karla, sans-serif" }],
+    sizes: [{ lineHeight: "1.25rem", name: "text-sm", value: "0.875rem" }],
+    styles: [],
+    weights: [],
+  },
+};
+
+const systemFiles = (ds: DesignSystem) => {
+  const { system, tokens } = writeDesignSystem(ds);
+  return {
+    "designs/design-system.json": system,
+    "designs/design.tokens.json": tokens,
+  };
+};
+
+/** A page whose text and surfaces name the design system's tokens, and a step of its spacing. */
+const TINTED = {
+  root: {
+    border: { color: "$color-line", width: 1 },
+    children: [
+      {
+        color: "$color-primary",
+        id: "title",
+        role: "heading",
+        size: "$text-sm",
+        text: "Seeds",
+        type: "text",
+      },
+    ],
+    fill: "$color-surface",
+    id: "seeds",
+    padding: "$spacing-4",
+    type: "page",
+  },
+  version: 1,
+};
+
+/** A page of an app component whose tree places the one that names a colour. */
+const TOUR = {
+  root: {
+    children: [
+      { component: "Tour", from: APP_FROM, id: "tour-1", type: "instance" },
+    ],
+    id: "tour",
+    type: "page",
+  },
+  version: 1,
+};
+const TOUR_CARD = {
+  ...PLAN_CARD,
+  name: "Tour",
+  tree: {
+    children: [
+      { component: "PlanCard", from: APP_FROM, id: "inner", type: "instance" },
+    ],
+    id: "steps",
+    type: "column",
+  },
 };
 
 const project = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
@@ -135,6 +236,58 @@ const comment = (kind: "behaviour" | "comment", text: string) =>
 
 const withBriefs = withProject({ settings: { pageBriefs: true } });
 
+/** The briefs of a page that names tokens, and of Home, in a project with this design system. */
+const withSystem = (ds: DesignSystem, more: Partial<Settings> = {}) =>
+  withProject({
+    files: {
+      ...systemFiles(ds),
+      "designs/canvas.json": JSON.stringify({
+        frames: {
+          "seeds.page.json": {
+            height: 900,
+            preset: "desktop",
+            theme: "dark",
+            views: [
+              {
+                height: 844,
+                id: "phone",
+                theme: "light",
+                width: 390,
+                x: 0,
+                y: 0,
+              },
+            ],
+            width: 1440,
+            x: 0,
+            y: 0,
+          },
+        },
+        version: 1,
+      }),
+      "designs/seeds.page.json": JSON.stringify(TINTED),
+    },
+    settings: { pageBriefs: true, ...more },
+  });
+
+/** A design system whose one colour is `color-surface`, with this value. */
+const surfaceOf = (value: string): DesignSystem => ({
+  ...SYSTEM,
+  colors: [{ name: "Roles", tokens: [{ name: "color-surface", value }] }],
+});
+
+/** A project whose stylesheet has the value of a token its design system gives none. */
+const withValueInCode = withProject({
+  files: {
+    ...systemFiles(surfaceOf("")),
+    "designs/seeds.page.json": JSON.stringify(TINTED),
+    "styles/app.css": "@theme {\n  --color-surface: #fafaf9;\n}\n",
+  },
+  settings: {
+    code: [{ ...REPOSITORY_CODE, stylesheets: ["styles/app.css"] }],
+    pageBriefs: true,
+  },
+});
+
 describe("page briefs", () => {
   it.effect("are not written while the setting is off", () =>
     Effect.gen(function* () {
@@ -184,6 +337,8 @@ describe("page briefs", () => {
     "canvas.json",
     "comments.json",
     "design-system.json",
+    "design.tokens.json",
+    "components/PlanCard.component.json",
     "components/Button.component.json",
     "home.page.json",
   ]) {
@@ -200,23 +355,26 @@ describe("page briefs", () => {
           )
         );
         yield* refreshed;
-        const said = [
-          yield* textOf("home.page.md"),
-          yield* textOf("plans.page.md"),
-        ];
+        const briefs = Effect.all([
+          textOf("home.page.md"),
+          textOf("plans.page.md"),
+          textOf("tour.page.md"),
+        ]);
+        const said = yield* briefs;
         assert.include(said[0], "Greets by first name");
+        assert.include(said[0], "Karla, sans-serif");
         assert.include(said[1], "777 px");
+        assert.include(said[2], "`color-surface`: light `#ffffff`");
         yield* fs.writeFileString(`${repo}/designs/${file}`, "<<<<<<< HEAD\n");
         assert.deepStrictEqual(yield* refreshed, { removed: [], written: [] });
-        assert.deepStrictEqual(
-          [yield* textOf("home.page.md"), yield* textOf("plans.page.md")],
-          said
-        );
+        assert.deepStrictEqual(yield* briefs, said);
       }).pipe(
         withProject({
           files: {
             ...FILES,
-            "designs/design-system.json": JSON.stringify(emptyDesignSystem()),
+            ...systemFiles(SYSTEM),
+            "designs/components/Tour.component.json": JSON.stringify(TOUR_CARD),
+            "designs/tour.page.json": JSON.stringify(TOUR),
           },
           settings: { pageBriefs: true },
         })
@@ -288,6 +446,232 @@ describe("page briefs", () => {
       }).pipe(withProject({ files: FILES, settings: { pageBriefs: true } }))
   );
 
+  it.effect(
+    "say the tokens the page relies on, by name, with their values in each theme",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        const text = yield* textOf("seeds.page.md");
+        assert.include(
+          text,
+          [
+            "- `color-line`: `#e7e5e4`",
+            "- `color-moss-300`: `#bef264`",
+            "- `color-moss-600`: `#4d7c0f`",
+            "- `color-primary`: light `{color.moss-600}`, dark `{color.moss-300}`",
+            "- `color-surface`: light `#ffffff`, dark `#1c1917`",
+            "- `font-sans`: `Karla, sans-serif`",
+            "- `spacing`: `0.25rem`, the unit of the scale: `$spacing-4` is 4 times it",
+            "- `text-sm`: `0.875rem`, line height `1.25rem`",
+            "",
+          ].join("\n")
+        );
+        assert.include(text, "`{color.moss-600}` is `color-moss-600`");
+        assert.notInclude(text, "color-unused");
+      }).pipe(withSystem(SYSTEM))
+  );
+
+  it.effect(
+    "are written again when a token they say changes its value, and no other page's is",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        const valued = (name: string, value: string) =>
+          project(
+            Effect.flatMap(DesignSystemService, (service) =>
+              service.edit([{ name, op: "setValue", value }])
+            )
+          );
+        yield* valued("color-moss-600", "#3f6212");
+        assert.deepStrictEqual((yield* refreshed).written, [
+          "designs/seeds.page.md",
+        ]);
+        assert.include(
+          yield* textOf("seeds.page.md"),
+          "- `color-moss-600`: `#3f6212`"
+        );
+        yield* valued("color-unused", "#00ffff");
+        assert.deepStrictEqual((yield* refreshed).written, []);
+      }).pipe(withSystem(SYSTEM))
+  );
+
+  it.effect("stay as they are after a save that changes nothing drawn", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      yield* refreshed;
+      yield* fs.writeFileString(
+        `${repo}/designs/seeds.page.json`,
+        JSON.stringify(TINTED, null, 4)
+      );
+      yield* project(
+        Effect.flatMap(DesignSystemService, (service) =>
+          service.edit([
+            {
+              description: "What a person can act on.",
+              name: "color-primary",
+              op: "setDescription",
+            },
+          ])
+        )
+      );
+      assert.deepStrictEqual((yield* refreshed).written, []);
+    }).pipe(withSystem(SYSTEM))
+  );
+
+  it.effect(
+    "say of a token the design system gives no value that it has none, never the code's",
+    () =>
+      Effect.gen(function* () {
+        const { designSystem } = yield* project(
+          Effect.flatMap(DesignSystemService, (service) => service.get)
+        );
+        assert.strictEqual(
+          tokenOf(designSystem, "color-surface")?.value,
+          "#fafaf9"
+        );
+        yield* refreshed;
+        const text = yield* textOf("seeds.page.md");
+        assert.include(
+          text,
+          "- `color-surface`: no value in the design system: the application's own, where it has one\n"
+        );
+        assert.notInclude(text, "#fafaf9");
+      }).pipe(withValueInCode)
+  );
+
+  it.effect("say which token a role of a detailed system is", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      const text = yield* textOf("seeds.page.md");
+      assert.include(
+        text,
+        "- `background-color-brand-bold`, which the design names `$color-primary`: `#4d7c0f`\n"
+      );
+    }).pipe(
+      withSystem({
+        ...SYSTEM,
+        colors: [
+          {
+            name: "Backgrounds",
+            tokens: [{ name: "background-color-brand-bold", value: "#4d7c0f" }],
+          },
+        ],
+        tokenPreset: "detailed",
+      })
+    )
+  );
+
+  it.effect("take no price for a token", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      const text = yield* textOf("seeds.page.md");
+      assert.include(text, "$24 a box");
+      assert.notInclude(text, "- `24");
+      assert.notInclude(text, "- `12.4k");
+    }).pipe(
+      withProject({
+        files: {
+          ...systemFiles(SYSTEM),
+          "designs/seeds.page.json": JSON.stringify({
+            root: {
+              children: [
+                {
+                  id: "price",
+                  role: "paragraph",
+                  text: "$24 a box",
+                  type: "text",
+                },
+                { id: "sold", role: "paragraph", text: "$12.4k", type: "text" },
+              ],
+              id: "seeds",
+              type: "page",
+            },
+            version: 1,
+          }),
+        },
+        settings: { pageBriefs: true },
+      })
+    )
+  );
+
+  it.effect("say in which theme a token has no value", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      assert.include(
+        yield* textOf("seeds.page.md"),
+        "- `color-surface`: light none, dark `#1c1917`\n"
+      );
+    }).pipe(
+      withSystem({
+        ...SYSTEM,
+        colors: [
+          {
+            name: "Roles",
+            tokens: [
+              { name: "color-surface", value: "", values: { dark: "#1c1917" } },
+            ],
+          },
+        ],
+      })
+    )
+  );
+
+  it.effect("say nothing of tokens without a design system", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      assert.notInclude(yield* textOf("home.page.md"), "## Tokens");
+    }).pipe(withBriefs)
+  );
+
+  it.effect(
+    "say of a page without a URL that its name or a note may say whose state it is",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        assert.include(
+          yield* textOf("plans.page.md"),
+          "It has no URL in the design. When its name or a note below says it is a state of another page, build it as that state; otherwise ask where it belongs before building it."
+        );
+      }).pipe(
+        withProject({
+          files: {
+            ...FILES,
+            "designs/canvas.json": JSON.stringify({
+              frames: {},
+              routes: {},
+              version: 1,
+            }),
+          },
+          settings: { pageBriefs: true },
+        })
+      )
+  );
+
+  it.effect("point to DESIGN.md while the project has one", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      yield* refreshed;
+      const without = yield* textOf("home.page.md");
+      assert.notInclude(without, "DESIGN.md");
+      yield* fs.writeFileString(
+        `${repo}/DESIGN.md`,
+        "# Seeds\n\n## Overview\n\nQuiet, for gardeners.\n"
+      );
+      assert.deepStrictEqual((yield* refreshed).written, [
+        "designs/home.page.md",
+      ]);
+      assert.include(
+        yield* textOf("home.page.md"),
+        "`DESIGN.md` says what the product chose that this page does not show"
+      );
+      yield* fs.remove(`${repo}/DESIGN.md`);
+      yield* refreshed;
+      assert.strictEqual(yield* textOf("home.page.md"), without);
+    }).pipe(withBriefs)
+  );
+
   it.effect("show the page's picture while PNGs are kept", () =>
     Effect.gen(function* () {
       yield* refreshed;
@@ -295,6 +679,28 @@ describe("page briefs", () => {
       assert.include(text, "](<home.page.png>)");
       assert.include(text, "npx ultrapaint inspect designs/home.page.png");
     }).pipe(withProject({ settings: { pageBriefs: true, pagePngs: true } }))
+  );
+
+  it.effect("say the picture's width alone where the page has no other", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      assert.include(
+        yield* textOf("home.page.md"),
+        "The picture above shows it 1440 px wide.\n"
+      );
+    }).pipe(withProject({ settings: { pageBriefs: true, pagePngs: true } }))
+  );
+
+  it.effect(
+    "say the width and theme the picture shows, and where pictures of the others are",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        assert.include(
+          yield* textOf("seeds.page.md"),
+          "The picture above shows it 1440 px wide in the dark theme; `ultrapaint check`, below, writes pictures of the others beside the build's."
+        );
+      }).pipe(withSystem(SYSTEM, { pagePngs: true }))
   );
 
   it.effect("say a page's states, and of a state whose it is", () =>
@@ -407,6 +813,51 @@ describe("page briefs", () => {
           settings: { pageBriefs: true },
         })
       )
+  );
+
+  it.effect("go with their page while design.tokens.json does not read", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      yield* refreshed;
+      yield* fs.writeFileString(`${repo}/designs/design.tokens.json`, "{ <<<");
+      yield* fs.remove(`${repo}/designs/seeds.page.json`);
+      assert.deepStrictEqual(yield* refreshed, {
+        removed: ["designs/seeds.page.md"],
+        written: [],
+      });
+    }).pipe(withSystem(SYSTEM))
+  );
+
+  // real clock: the changes settle for a moment before the briefs are written.
+  it.live("follow a value the design system is given that the code has", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      const saying = (words: string) =>
+        waitFor(
+          Effect.orElseSucceed(textOf("seeds.page.md"), () => ""),
+          (text) => text.includes(words)
+        );
+      const file = `${repo}/designs/design.tokens.json`;
+      const given = Effect.fnUntraced(function* (value: string) {
+        const text = systemFiles(surfaceOf(value))[
+          "designs/design.tokens.json"
+        ];
+        yield* fs.writeFileString(file, text);
+        yield* project(
+          Effect.flatMap(DesignFiles, (designs) => designs.report(file, text))
+        );
+      });
+      yield* saying("- `color-surface`: no value");
+      yield* given("#4d7c0f");
+      yield* saying("- `color-surface`: `#4d7c0f`");
+      // Drawn as the code has it from here on, whether the design system says so or not.
+      yield* given("");
+      yield* saying("- `color-surface`: no value");
+      yield* given("#fafaf9");
+      yield* saying("- `color-surface`: `#fafaf9`");
+    }).pipe(withValueInCode)
   );
 
   // real clock: the changes settle for a moment before the briefs are written.
