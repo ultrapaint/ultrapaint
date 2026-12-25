@@ -263,6 +263,20 @@ app component draws; it does not behave beyond its system components. One with a
 component's name takes that one's place in the project, and no look of the system component is
 drawn on it.
 
+## An instance keeps where its layer sat, at every breakpoint
+
+Making a component of a layer splits it in two (`appComponentFrom`): where it sits (the fields of
+`PLACEMENT`, such as its size, margin and `hidden`) stays on the instance, and its look goes to the
+component's tree. The split takes the node's own values and each breakpoint's alike, so the page is
+drawn as before at every width, and another instance takes none of the first one's place. Several
+layers made one component each keep their size inside it.
+
+Detaching puts the two back together (`treeInPlaceOf`), the instance's place over the tree's at each
+breakpoint. Leaving a node's whole `at` on one side was turned down: in the tree, it gives every
+other instance the first one's size, and on the instance it takes the look's breakpoints out of the
+component. The cost: a root given a size at a breakpoint in its main component has two places that
+set one, and a detached instance takes the root's where it sets none at that breakpoint itself.
+
 ## An instance's layers are changed on the page, for that instance alone
 
 A click steps into an instance as into a group; a double-click goes one level deeper and never
@@ -288,12 +302,12 @@ not the component's.
 
 `swapInstance` (`apps/web/src/lib/swap.ts`) starts from a Components drag released with Alt over an
 instance (⌘ or Ctrl too for an instance layer) or **Swap component…** in an instance's menu. The new
-instance keeps the old one's id (so links and comment pins hold), its placement (`placementOf`),
-the props the new component accepts by name and kind, and its children when the new component
-has a default slot; a child naming a slot the new component lacks is dropped rather than poured
-into the default slot. Overrides of the old component's layers go. A page's instance is one
-`replace`; a nested instance is swapped as an instance override setting `component` and `from`,
-since a nested instance's component is a field, not structure (`layOverride`).
+instance keeps the old one's id (so links and comment pins hold), its placement at every
+breakpoint (`placementOf`), the props the new component accepts by name and kind, and its children
+when the new component has a default slot; a child naming a slot the new component lacks is dropped
+rather than poured into the default slot. Overrides of the old component's layers go. A page's
+instance is one `replace`; a nested instance is swapped as an instance override setting `component`
+and `from`, since a nested instance's component is a field, not structure (`layOverride`).
 
 ## Components change on the server, and documents are told as the nodes that changed
 

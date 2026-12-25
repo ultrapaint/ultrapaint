@@ -40,7 +40,7 @@ import type {
   Declarations,
 } from "@ultrapaint/contracts/node-style";
 import { type CodeSource, inCode } from "@ultrapaint/contracts/sources";
-import { placementOf } from "./app-components.ts";
+import { treeInPlaceOf } from "./app-components.ts";
 import {
   type Breakpoint,
   breakpointsUsed,
@@ -1218,8 +1218,7 @@ const expandApps = (
       return node;
     }
     const tree = {
-      ...instanceLayers(file, node),
-      ...placementOf(node),
+      ...treeInPlaceOf(instanceLayers(file, node), node),
       id: node.id,
     } as DesignNode;
     return expandApps(tree, fileOf, [...drawing, node.component]);

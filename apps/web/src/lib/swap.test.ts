@@ -68,6 +68,15 @@ describe("an instance swapped (ADR 0015)", () => {
     });
   });
 
+  it("keeps its size at each breakpoint, and leaves the look set at one", () => {
+    const placed = button({
+      at: { lg: { width: 200 }, md: { opacity: 0.5 } },
+    } as Partial<InstanceNode>);
+    expect(swappedInstance(placed, meta("Badge")).at).toEqual({
+      lg: { width: 200 },
+    });
+  });
+
   it("keeps the props the new component takes, by name and value", () => {
     const swapped = swappedInstance(
       button({ props: { size: "lg", variant: "primary" } }),

@@ -713,6 +713,46 @@ describe("toHtml", () => {
     );
   });
 
+  it("writes an app component's instance where it sits at each breakpoint, the component's look beside it", () => {
+    const files: Record<string, AppComponentFile> = {
+      CheckRow: {
+        name: "CheckRow",
+        origin: "app",
+        properties: [],
+        slots: [],
+        tree: {
+          at: { md: { gap: 16 } },
+          children: [],
+          gap: 8,
+          id: "r",
+          type: "row",
+        },
+        version: 1,
+      },
+    };
+    const row: DesignNode = {
+      at: { md: { width: 400 } },
+      component: "CheckRow",
+      from: APP_FROM,
+      id: "r1",
+      minHeight: 60,
+      type: "instance",
+      width: 200,
+    };
+    const placed: DesignNode = {
+      at: { md: { gap: 16, width: 400 } },
+      children: [],
+      gap: 8,
+      id: "r1",
+      minHeight: 60,
+      type: "row",
+      width: 200,
+    };
+    expect(
+      toHtml(row, writer, { breakpoints, fileOf: (name) => files[name] })
+    ).toBe(toHtml(placed, writer, { breakpoints }));
+  });
+
   describe("a system component's instance", () => {
     const catalogue: Catalogue = [
       {

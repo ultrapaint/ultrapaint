@@ -317,7 +317,7 @@ const PLACEMENT = [
 /**
  * An instance detached from its component (ADR 0015): the tree it draws, with its property values,
  * its choices' overrides and its slots' contents baked in, its nodes given new ids by `next`, and
- * its root where the instance was. Nested components stay instances.
+ * its root where the instance was at every breakpoint. Nested components stay instances.
  */
 export const detachedOf = (
   file: AppComponentFile,
@@ -333,30 +333,66 @@ export const detachedOf = (
   const { tree } = expandAppInstance(file, instance, (id) =>
     next(idPrefix(types.get(id) ?? "n"))
   );
-  return { ...tree, ...placementOf(instance) } as DesignNode;
+  return treeInPlaceOf(tree, instance);
 };
 
-/** Where a node sits, as `PLACEMENT` says. */
-export const placementOf = (node: DesignNode): Fields =>
-  Object.fromEntries(
-    PLACEMENT.flatMap((field) => {
-      const value = (node as unknown as Fields)[field];
-      return value === undefined ? [] : [[field, value] as const];
-    })
-  );
+/** A node's fields that `keep` takes, its own and each of its `at`'s; one left with none is out. */
+const fieldsWhere = (node: DesignNode, keep: (key: string) => boolean) => {
+  const { at, ...own } = node as DesignNode & { at?: Record<string, Fields> };
+  const kept = (fields: object): Fields =>
+    Object.fromEntries(
+      Object.entries(fields).filter(
+        ([key, value]) => value !== undefined && keep(key)
+      )
+    );
+  const keptAt = Object.entries(at ?? {}).flatMap(([name, set]) => {
+    const fields = kept(set);
+    return Object.keys(fields).length > 0 ? [[name, fields] as const] : [];
+  });
+  return {
+    ...kept(own),
+    ...(keptAt.length > 0 && { at: Object.fromEntries(keptAt) }),
+  };
+};
 
-/** A node without where it sits: what a component's tree keeps of it. */
+const isPlacement = (key: string) =>
+  (PLACEMENT as readonly string[]).includes(key);
+
+/** Where a node sits, as `PLACEMENT` says, its own and at each breakpoint. */
+export const placementOf = (
+  node: DesignNode
+): Fields & { readonly at?: Record<string, Fields> } =>
+  fieldsWhere(node, isPlacement);
+
+/** A node without where it sits at any width: what a component's tree keeps of it. */
 const unplaced = (node: DesignNode): DesignNode =>
-  Object.fromEntries(
-    Object.entries(node).filter(
-      ([key]) => !(PLACEMENT as readonly string[]).includes(key)
-    )
-  ) as unknown as DesignNode;
+  fieldsWhere(node, (key) => !isPlacement(key)) as unknown as DesignNode;
+
+/**
+ * The tree an instance draws, put where the instance sits: its place over the tree's own, at every
+ * breakpoint, and whatever else the tree sets at one kept.
+ */
+export const treeInPlaceOf = (
+  tree: DesignNode,
+  instance: DesignNode
+): DesignNode => {
+  const { at: placedAt = {}, ...placed } = placementOf(instance);
+  const at = { ...(tree.at as Record<string, Fields> | undefined) };
+  for (const [name, set] of Object.entries(placedAt)) {
+    at[name] = { ...at[name], ...set };
+  }
+  return {
+    ...tree,
+    ...placed,
+    ...(Object.keys(at).length > 0 && { at }),
+  } as DesignNode;
+};
 
 /**
  * Sibling nodes of a page made an app component named `name` (ADR 0015), as `detachedOf` undoes:
  * its tree is the one node without where it sits, or several in a row or a column as `container`
- * lays them out; the instance that takes their place keeps where the one node sat, and its id.
+ * lays them out; the instance that takes their place keeps where the one node sat at every
+ * breakpoint, and its id.
  */
 export const appComponentFrom = (
   name: string,
