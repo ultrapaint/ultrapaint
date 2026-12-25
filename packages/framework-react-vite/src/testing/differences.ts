@@ -30,37 +30,41 @@ interface Difference {
  * limits of what opens are settled in UP-215.
  */
 const KNOWN: readonly {
-  /** The canvas's size, where another one is a difference of its own. */
-  readonly canvas?: string;
+  /** The two sizes it holds for: others are a difference of their own. */
+  readonly between: (canvas: string, application: string) => boolean;
   readonly measured: RegExp;
   readonly part: RegExp;
   readonly why: string;
 }[] = [
   {
-    canvas: "160",
+    between: (canvas, application) =>
+      canvas === "160" && Number(application) < 160,
     measured: /^width$/,
     part: /^select-popup$/,
     why: "the canvas's list is 10rem wide at least, as every menu is on both sides, and the application's only as wide as its field",
   },
   {
-    canvas: "150",
+    between: (canvas, application) =>
+      canvas === "150" && Number(application) < 150,
     measured: /^width$/,
     part: /^select-item( \d+)?$/,
     why: "it is as wide as its list",
   },
   {
-    canvas: "160",
+    between: (canvas, application) => canvas === "160" && application === "0",
     measured: /^min-width$/,
     part: /^(popover|navigation-menu-popup)$/,
     why: "the canvas gives all it opens the least width of a list, and these have a wider one of their own on both sides",
   },
   {
-    canvas: "320",
+    between: (canvas, application) =>
+      canvas === "320" && application === "nothing",
     measured: /^max-height$/,
     part: /^(popover|hover-card|navigation-menu-popup)$/,
     why: "the canvas gives all it opens the most height of a list, which these meet only with more than 20rem in them",
   },
   {
+    between: (canvas) => canvas === "drawn",
     measured: /^part$/,
     part: /^drawer-handle$/,
     why: "the canvas hides the handle of a drawer at a side, and the application leaves it out",
@@ -73,7 +77,7 @@ export const reasonOf = (d: Difference): string | undefined =>
     (k) =>
       k.measured.test(d.measured) &&
       k.part.test(d.part) &&
-      (k.canvas ?? d.canvas) === d.canvas
+      k.between(d.canvas, d.application)
   )?.why;
 
 export const saidOf = (d: Difference): string =>

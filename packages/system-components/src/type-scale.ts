@@ -3,9 +3,14 @@
  * default look lists it (`default-look.ts`), and a component's text takes from it the line height
  * of its size, as `text-sm` gives both in the application (ADR 0015).
  */
-import { lineHeightName } from "@ultrapaint/contracts/token-table";
-import { parseNumber, ROOT_PX, toPx } from "@ultrapaint/contracts/token-value";
-import type { StyleContext } from "@ultrapaint/design-document/css";
+import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import { lineHeightName, variableOf } from "@ultrapaint/contracts/token-table";
+import {
+  parseNumber,
+  ROOT_PX,
+  resolveCalc,
+  toPx,
+} from "@ultrapaint/contracts/token-value";
 import { isToken, tokenName } from "@ultrapaint/design-document/tokens";
 
 /** Sizes and line heights in rem. */
@@ -24,16 +29,17 @@ export const TYPE_SCALE: readonly {
   { lineHeight: 2.5, name: "text-4xl", size: 2.25 },
 ];
 
-const pixelsOf = (size: string | number | undefined): number | null =>
-  typeof size === "string" ? toPx(size) : (size ?? null);
+const pixelsOf = (size: string | number): number | null =>
+  typeof size === "string" ? toPx(size) : size;
 
 /**
- * The line height of a look's font size: its token's, or the scale's. It is a share of the size,
- * never a length, so that a larger text in the part (the page's own, or the part's in a variant)
- * is not set on the smaller one's lines. Undefined for a size of neither, which adds nothing.
+ * The line height of a look's font size: its token's, or the scale's. It is a share of the size
+ * where one can be told, so that a larger text in the part (the page's own, or the part's in a
+ * variant) is not set on the smaller one's lines; the length it is where the size changes with the
+ * theme, as the share would. Undefined for a size of neither, which adds nothing.
  */
 export const lineHeightOf =
-  ({ resolver }: StyleContext) =>
+  (designSystem: DesignSystem | null) =>
   (size: string | number): string | undefined => {
     if (!isToken(size)) {
       const px = pixelsOf(size);
@@ -41,13 +47,18 @@ export const lineHeightOf =
       return step && `calc(${step.lineHeight} / ${step.size})`;
     }
     const name = tokenName(size);
-    const lineHeight = resolver.valueOf(lineHeightName(name));
-    if (lineHeight === undefined || parseNumber(lineHeight) !== null) {
-      return lineHeight;
+    const token = designSystem?.typography.sizes.find((t) => t.name === name);
+    if (!token?.lineHeight) {
+      return;
     }
-    const [line, text] = [
-      pixelsOf(lineHeight),
-      pixelsOf(resolver.valueOf(name)),
-    ];
-    return line && text ? `calc(${line} / ${text})` : undefined;
+    // Tailwind writes a share as a sum: `calc(1.25 / 0.875)`.
+    const lineHeight = resolveCalc(token.lineHeight) ?? token.lineHeight;
+    if (parseNumber(lineHeight) !== null) {
+      return token.lineHeight;
+    }
+    const [line, text] = [pixelsOf(lineHeight), pixelsOf(token.value)];
+    const isOneSize = Object.keys(token.values ?? {}).length === 0;
+    return line && text && isOneSize
+      ? `calc(${line} / ${text})`
+      : `var(${variableOf(lineHeightName(name))})`;
   };

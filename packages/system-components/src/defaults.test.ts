@@ -359,11 +359,26 @@ describe("the design's stylesheet", () => {
       variants: {
         size: {
           lg: { root: { fontSize: "$text-lead" } },
+          md: { root: { fontSize: "$text-scanned" } },
           sm: { root: { fontSize: "$text-bare" } },
+          xl: { root: { fontSize: "$text-themed" } },
         },
       },
     };
     const sizes = [
+      // As the scan of a Tailwind theme writes one.
+      {
+        lineHeight: "calc(1.25 / 0.875)",
+        name: "text-scanned",
+        value: "0.875rem",
+      },
+      // A share of one theme's size is not the other's: the length holds in both.
+      {
+        lineHeight: "20px",
+        name: "text-themed",
+        value: "14px",
+        values: { dark: "20px" },
+      },
       { lineHeight: "20px", name: "text-sm", value: "0.875rem" },
       { lineHeight: "1.6", name: "text-lead", value: "20px" },
       { name: "text-bare", value: "11px" },
@@ -379,6 +394,8 @@ describe("the design's stylesheet", () => {
     expect(css.match(/(?<=^ {2}line-height: ).*(?=;)/gm)).toEqual([
       "calc(20 / 14)",
       "1.6",
+      "calc(1.25 / 0.875)",
+      "var(--text-themed--line-height)",
     ]);
   });
 });

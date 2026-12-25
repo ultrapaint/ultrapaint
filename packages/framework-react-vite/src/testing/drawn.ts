@@ -95,7 +95,11 @@ const DRAWN_WITH: Readonly<Record<string, Props>> = {
 /** What is drawn besides, for the parts that only a prop of their own draws. */
 const DRAWN_TOO: Readonly<Record<string, readonly Props[]>> = {
   Autocomplete: [{ items: [] }],
-  Avatar: [{ src: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }],
+  Avatar: [
+    {
+      src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+    },
+  ],
   Button: [{ loading: true }],
   Combobox: [{ value: "" }, { items: [], value: "" }],
   Command: [{ dialog: true }, { items: [] }],

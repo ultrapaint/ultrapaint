@@ -361,8 +361,9 @@ both sides. Where they differ, the side whose value is on the type scale
 corrected when neither is.
 
 A look has no field for a line height, so a text takes the one its size has: its token's, or the
-type scale's. It is a share of the size, never a length, so a larger text inside is not set on a
-smaller one's lines. A line height the component's layout sets wins over it, and a size that is
+type scale's. It is a share of the size, so a larger text inside is not set on a smaller
+one's lines; only a token whose size changes with the theme gives its own length, as a share of one
+theme's size is not the other's. A line height the component's layout sets wins over it, and a size that is
 neither a token nor on the scale adds none. A look the project gives a component keeps its values:
 only the line height that comes with its size is added.
 
