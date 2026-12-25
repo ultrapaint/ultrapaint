@@ -1,10 +1,14 @@
 /**
  * The pictures of what threads work on, for their turns' cards: the node a thread was started
  * on, or its page, drawn by the preview with the system and app components. Drawn again only
- * when the document or the default theme changed, and kept in the state directory so a card has
- * them at once.
+ * when the document or the theme it is drawn in changed, and kept in the state directory so a card
+ * has them at once.
  */
-import { defaultTheme, themeWord } from "@ultrapaint/contracts/themes";
+import {
+  defaultTheme,
+  themesOf,
+  themeWord,
+} from "@ultrapaint/contracts/themes";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
@@ -13,6 +17,7 @@ import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { frameOfCanvasNode, rootOfFrame, useDocuments } from "./documents.ts";
 import { useEditor } from "./editor.ts";
+import { frameThemeIn } from "./page-layout.ts";
 import { useProject } from "./project.ts";
 
 const KEY = "threads";
@@ -80,6 +85,20 @@ const shrink = (dataUrl: string, whole: boolean) =>
     img.src = dataUrl;
   });
 
+/**
+ * The theme a frame's picture is drawn in, as what it was drawn from says it: its own, else its
+ * canvas's, else the design system's default (ADR 0011). `light` is not said: the pictures kept
+ * from version 1.0.0 are in it.
+ */
+const inTheme = (frameId: string) => {
+  const { designSystem } = useDesignSystem.getState();
+  const themes = designSystem ? themesOf(designSystem) : undefined;
+  const theme =
+    frameThemeIn(useEditor.getState(), frameId, themes) ??
+    defaultTheme(designSystem);
+  return theme === "light" ? "" : `-${themeWord(theme)}`;
+};
+
 /** The document, the root to draw and how, for a thread's scope; null when it is not open here. */
 const sourceOf = (thread: Thread) => {
   const { scope } = thread;
@@ -94,11 +113,12 @@ const sourceOf = (thread: Thread) => {
     const frame = frames[page.id];
     return doc?.root
       ? {
-          from: `${doc.hash}-${scope.nodeId ?? "page"}`,
+          from: `${doc.hash}-${scope.nodeId ?? "page"}${inTheme(page.id)}`,
           options: {
             canvas: page.canvas,
             height: frame?.height ?? 900,
             mode: "page" as const,
+            theme: frame?.theme,
             width: frame?.width ?? 1440,
             ...(scope.nodeId === undefined ? {} : { nodeId: scope.nodeId }),
           },
@@ -113,27 +133,17 @@ const sourceOf = (thread: Thread) => {
   const frame = frameOfCanvasNode(docs, canvas, scope.nodeId);
   const root = frame ? rootOfFrame(docs, canvas, frame) : null;
   const hash = docs[canvasDocOf(canvas)]?.hash;
-  return root
+  return frame && root
     ? {
-        from: `${hash}-${scope.nodeId}`,
+        from: `${hash}-${scope.nodeId}${inTheme(frame)}`,
         options: { canvas, mode: "fit" as const, nodeId: scope.nodeId },
         root,
       }
     : null;
 };
 
-/**
- * The default theme, which a picture naming none is drawn in (ADR 0011). `light` is not said: the
- * pictures kept from version 1.0.0 are in it.
- */
-const inTheme = () => {
-  const theme = defaultTheme(useDesignSystem.getState().designSystem);
-  return theme === "light" ? "" : `-${themeWord(theme)}`;
-};
-
 const draw = async (thread: Thread) => {
-  const found = sourceOf(thread);
-  const source = found && { ...found, from: `${found.from}${inTheme()}` };
+  const source = sourceOf(thread);
   if (!source || drawnFrom.get(thread.id) === source.from) {
     return;
   }

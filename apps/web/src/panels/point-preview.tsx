@@ -2,7 +2,7 @@
  * A point of the history, clicked: each page it changed as it was before and after, drawn by the
  * canvas's own renderer from the documents the point and the one before it kept (ADR 0018), with
  * the way back to it. What a point kept never changes, so a picture drawn once is kept for the
- * session.
+ * session, one for each theme its page is set to meanwhile.
  */
 import type { HistoryPoint, PageChange } from "@ultrapaint/contracts/snapshots";
 import { basename, humanise } from "@ultrapaint/shared/path";
@@ -22,7 +22,7 @@ const PICTURE_WIDTH = 360;
 
 const PAGE_SUFFIX_RE = /\.page\.json$/;
 
-/** The pictures drawn, by point, page and side: a point's pages never change. */
+/** The pictures drawn, by point, page, side and the page's own theme: a point's pages never change. */
 const drawn = new Map<string, Promise<string | null>>();
 
 /** Scales a page's picture down to the width it is shown at, from its top. */
@@ -58,19 +58,21 @@ const pictureOf = (
   change: PageChange,
   side: "before" | "after"
 ) => {
-  const key = `${point.id}:${change.file}:${side}`;
   const root = change[side];
   if (!root) {
     return Promise.resolve(null);
   }
+  const page = pageOf(change.file);
+  const frame = page ? useEditor.getState().frames[page.id] : undefined;
+  const theme = frame?.theme;
+  const key = `${point.id}:${change.file}:${side}:${theme ?? ""}`;
   let picture = drawn.get(key);
   if (!picture) {
-    const page = pageOf(change.file);
-    const frame = page ? useEditor.getState().frames[page.id] : undefined;
     picture = drawSpecimen(root, useDesignSystem.getState().designSystem, {
       canvas: page?.canvas ?? "",
       height: frame?.height ?? 900,
       mode: "page",
+      theme,
       width: frame?.width ?? 1440,
     })
       .then((shot) => (shot ? scaled(shot) : null))

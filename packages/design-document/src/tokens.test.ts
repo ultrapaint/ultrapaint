@@ -283,6 +283,31 @@ describe("the design's tokens as CSS", () => {
     );
   });
 
+  it("gives a default no colours but its plain ones, whatever it was given while it was not the default", () => {
+    const css = designTokenCss({
+      ...emptyDesignSystem(),
+      colors: [
+        {
+          name: "Semantic",
+          tokens: [
+            {
+              name: "color-background",
+              value: "#123456",
+              values: { day: "#fff", night: "#000" },
+            },
+          ],
+        },
+      ],
+      themes: ["night", "day"],
+    });
+    expect(css).toBe(
+      [
+        ":host {\n  --spacing: 0.25rem;\n  --color-background: #123456;\n}",
+        '.day, [data-theme~="day"] {\n  --color-background: #fff;\n}',
+      ].join("\n\n")
+    );
+  });
+
   it("gives a dark default the roles of a detailed system under its name too", () => {
     const css = designTokenCss({
       ...emptyDesignSystem(),

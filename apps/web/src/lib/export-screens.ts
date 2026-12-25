@@ -5,6 +5,7 @@
  * (`drawPicture`), from the documents as the server has them, so another canvas than the one
  * open exports too. A page that cannot be drawn is named, and the rest are exported.
  */
+import { ownThemeOf } from "@ultrapaint/contracts/canvas-layout";
 import {
   EXPORT_SCALE,
   type ExportedScreen,
@@ -24,10 +25,11 @@ import { type ZipEntry, zipOf } from "./zip.ts";
 const zipName = (canvas: string) =>
   `${(canvas.trim() || "screens").replace(/[\\/:*?"<>|]+/g, "-")} screens.zip`;
 
-/** One screen drawn, or null when the preview could not draw it. */
+/** One screen drawn, in its page's own theme if it has one, or null when it could not be. */
 const drawn = async (
   screen: ExportedScreen,
-  root: Parameters<typeof drawPicture>[0]
+  root: Parameters<typeof drawPicture>[0],
+  theme: string | undefined
 ): Promise<ZipEntry | null> => {
   const { picture } = await drawPicture(
     root,
@@ -37,6 +39,7 @@ const drawn = async (
       height: screen.height,
       mode: "page",
       scale: EXPORT_SCALE,
+      theme,
       width: screen.width,
     }
   ).catch(() => ({ picture: null }));
@@ -80,7 +83,11 @@ export const exportScreens = async (
       const file =
         root?.type === "page"
           ? // biome-ignore lint/performance/noAwaitInLoops: one frame draws them, one after the other.
-            await drawn(screen, root)
+            await drawn(
+              screen,
+              root,
+              ownThemeOf(layout.frames[screen.page.path], null)
+            )
           : null;
       if (file) {
         files.push(file);

@@ -23,6 +23,7 @@ const asked = vi.hoisted(
       height?: number;
       root: string;
       scale?: number;
+      theme?: string;
       width?: number;
     }[]
 );
@@ -31,12 +32,18 @@ vi.mock("../canvas/specimens.ts", () => ({
   drawPicture: (
     root: DesignNode,
     _designSystem: unknown,
-    options: { height?: number; scale?: number; width?: number }
+    options: {
+      height?: number;
+      scale?: number;
+      theme?: string;
+      width?: number;
+    }
   ) => {
     asked.push({
       height: options.height,
       root: root.id,
       scale: options.scale,
+      ...(options.theme !== undefined && { theme: options.theme }),
       width: options.width,
     });
     return Promise.resolve({
@@ -170,6 +177,25 @@ describe("Export screens…", () => {
       kind: "success",
       message: "Exported 4 screens",
     });
+  });
+
+  it("draws a page set to a theme in that one, and says none for a page that names none (ADR 0011)", async () => {
+    fakeApi.respond("canvas.get", () => ({
+      frames: {
+        [BASKET.path]: frame(0, 0, {
+          theme: "light",
+          views: [{ height: 844, id: "w390", width: 390, x: 1520, y: 0 }],
+        }),
+        [PAY.path]: frame(2000, 0),
+      },
+      version: 1,
+    }));
+    await exportScreens("flow", [BASKET.id, PAY.id]);
+    expect(asked.map(({ root, theme }) => [root, theme])).toEqual([
+      [BASKET.path, "light"],
+      [BASKET.path, "light"],
+      [PAY.path, undefined],
+    ]);
   });
 
   it("exports only the pages picked", async () => {

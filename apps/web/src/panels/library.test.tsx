@@ -15,6 +15,7 @@ import { useDesignSystem } from "../state/design-system.ts";
 import { usePreferences } from "../state/preferences.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
+import { loadImagesAtOnce } from "../testing/loaded-image.ts";
 import { Library } from "./library.tsx";
 
 const { drawSpecimen, insertNode } = vi.hoisted(() => ({
@@ -54,8 +55,8 @@ const clickInserts = () =>
 /** Resolves once every component listed has been drawn, or has failed to be. */
 let allDrawn: Promise<void>;
 
-/** Every component is drawn as nothing, as a specimen that does not render is. */
-const drawNothing = () => {
+/** Every component is drawn as `picture`: as nothing, null, as a specimen that does not render is. */
+const drawEach = (picture: string | null) => {
   const count = useComponents.getState().catalogue.length;
   let drawn = 0;
   let done: () => void = () => undefined;
@@ -67,9 +68,10 @@ const drawNothing = () => {
     if (drawn === count) {
       done();
     }
-    return Promise.resolve(null);
+    return Promise.resolve(picture);
   });
 };
+const drawNothing = () => drawEach(null);
 
 /**
  * Waits for the stored thumbnails' read to land, which starts the draws, then for the draws, then
@@ -215,42 +217,33 @@ describe("the Library's grid", () => {
           designSystem: { ...emptyDesignSystem(), themes },
         })
       );
-    /** happy-dom loads no picture: each is loaded at once, as large as a small button's. */
+    const PICTURE = "data:image/png;base64,AA==";
     beforeEach(() => {
-      vi.stubGlobal(
-        "Image",
-        class {
-          naturalHeight = 80;
-          naturalWidth = 160;
-          onload: (() => void) | null = null;
-          set src(_: string) {
-            this.onload?.();
-          }
-        }
-      );
+      loadImagesAtOnce();
+      drawEach(PICTURE);
     });
     afterEach(() => {
       vi.unstubAllGlobals();
     });
 
     it("lays the pictures on the paper of the theme they are drawn in, its default", async () => {
-      drawSpecimen.mockResolvedValue("data:image/png;base64,AA==");
       inThemes("dark", "light");
       act(() => mounted.render(<Library />));
       const paper = () =>
         tile("Button")?.querySelector("[data-paper]")?.classList;
-      await vi.waitFor(() => expect(paper()).toBeDefined());
+      await settled();
       expect(paper()).toContain("bg-specimen-dark");
+      drawEach(PICTURE);
       inThemes("light", "dark");
-      await vi.waitFor(() => expect(paper()).toContain("bg-specimen"));
+      await settled();
+      expect(paper()).toContain("bg-specimen");
       expect(paper()).not.toContain("bg-specimen-dark");
     });
 
     it("draws a text that has no colour in the design's own, as the component's board does", async () => {
-      drawSpecimen.mockResolvedValue("data:image/png;base64,AA==");
       inThemes("dark", "light");
       act(() => mounted.render(<Library />));
-      await vi.waitFor(() => expect(drawSpecimen).toHaveBeenCalled());
+      await settled();
       expect(drawSpecimen.mock.lastCall?.[2]).toEqual({
         color: "$color-foreground",
       });
@@ -265,6 +258,7 @@ describe("the Library's grid", () => {
       inThemes("light");
       act(() => mounted.render(<Library />));
       await settled();
+      drawEach(PICTURE);
       inThemes("dark");
       await settled();
       // With one theme the stylesheets are the same: what differs is the theme drawn.

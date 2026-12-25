@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
+import { loadImagesAtOnce } from "../testing/loaded-image.ts";
 import { useDrag } from "./drag.ts";
 import { DragChip, drawDragPicture } from "./library-drag.tsx";
 
@@ -41,18 +42,7 @@ const canvasIn = (theme?: string) =>
 beforeEach(() => {
   drawSpecimen.mockReset();
   drawSpecimen.mockResolvedValue("data:image/png;base64,AA==");
-  /** happy-dom loads no picture: each is loaded at once. */
-  vi.stubGlobal(
-    "Image",
-    class {
-      naturalHeight = 80;
-      naturalWidth = 160;
-      onload: (() => void) | null = null;
-      set src(_: string) {
-        this.onload?.();
-      }
-    }
-  );
+  loadImagesAtOnce();
   useDesignSystem.setState({
     designSystem: { ...emptyDesignSystem(), themes: ["dark", "light"] },
   });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { useDocuments } from "./documents.ts";
+import { useEditor } from "./editor.ts";
 import { useProject } from "./project.ts";
 import { refreshPreviews, useThreadPreviews } from "./thread-previews.ts";
 
@@ -14,15 +15,20 @@ vi.mock(
   async () => (await import("../testing/fake-api.ts")).connectionModule
 );
 
-/** What the preview answers each drawing with, in order: a picture, none (it timed out), or a throw. */
+/**
+ * What the preview answers each drawing with, in order: a picture, none (it timed out), or a throw;
+ * and the theme each was asked for in, undefined where the page names none.
+ */
 const shots = vi.hoisted(() => ({
   asked: 0,
   next: [] as (string | null | Error)[],
+  themes: [] as (string | undefined)[],
 }));
 
 vi.mock("../canvas/specimens.ts", () => ({
-  drawSpecimen: () => {
+  drawSpecimen: (_root: unknown, _ds: unknown, options: { theme?: string }) => {
     shots.asked += 1;
+    shots.themes.push(options.theme);
     const shot = shots.next.shift() ?? null;
     return shot instanceof Error ? Promise.reject(shot) : Promise.resolve(shot);
   },
@@ -55,6 +61,7 @@ beforeEach(() => {
   fakeApi.respond("thumbnails.put", () => undefined);
   shots.asked = 0;
   shots.next = [];
+  shots.themes = [];
   // A picture that does not load is kept as it was drawn: no canvas to scale it on here.
   vi.stubGlobal(
     "Image",
@@ -71,6 +78,7 @@ beforeEach(() => {
   useDocuments.setState({ canvas: "main", docs: { [HOME]: home } });
   useThreadPreviews.setState({ pictures: {} });
   useDesignSystem.setState({ designSystem: null });
+  useEditor.setState({ frames: {}, layout: { frames: {}, version: 1 } });
 });
 
 afterEach(() => {
@@ -101,6 +109,50 @@ describe("refreshPreviews", () => {
     expect(shots.asked).toBe(1);
     await refreshIn("dark", "light");
     expect(shots.asked).toBe(2);
+  });
+
+  describe("where the design system's default is dark (ADR 0011)", () => {
+    beforeEach(() => {
+      shots.next = [PICTURE, PICTURE, PICTURE];
+      useDesignSystem.setState({
+        designSystem: { ...emptyDesignSystem(), themes: ["dark", "light"] },
+      });
+    });
+    const setPageTo = (theme?: string) =>
+      useEditor.setState({
+        frames: {
+          [HOME]: {
+            height: 900,
+            preset: "desktop",
+            width: 1440,
+            x: 0,
+            y: 0,
+            ...(theme !== undefined && { theme }),
+          },
+        },
+      });
+
+    it("draws a page set to a theme in that one, again once it is set to another", async () => {
+      const thread = threadOn("set-to");
+      setPageTo("light");
+      await refreshPreviews([thread]);
+      await refreshPreviews([thread]);
+      setPageTo();
+      await refreshPreviews([thread]);
+      expect(shots.themes).toEqual(["light", undefined]);
+    });
+
+    it("draws a page that names none again once its canvas is set to another", async () => {
+      const thread = threadOn("canvas-set-to");
+      setPageTo();
+      await refreshPreviews([thread]);
+      useEditor.setState({
+        layout: { defaults: { theme: "light" }, frames: {}, version: 1 },
+      });
+      await refreshPreviews([thread]);
+      await refreshPreviews([thread]);
+      expect(shots.asked).toBe(2);
+    });
   });
 
   it("draws a picture that could not be drawn at the next refresh, not before", async () => {
