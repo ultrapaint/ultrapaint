@@ -8,7 +8,11 @@ import { useDesignSystem } from "./design-system.ts";
 import { useDocuments } from "./documents.ts";
 import { useEditor } from "./editor.ts";
 import { useProject } from "./project.ts";
-import { refreshPreviews, useThreadPreviews } from "./thread-previews.ts";
+import {
+  drawnFromIn,
+  refreshPreviews,
+  useThreadPreviews,
+} from "./thread-previews.ts";
 
 vi.mock(
   "./connection.ts",
@@ -83,6 +87,15 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("a stored picture's name", () => {
+  it("says the thread and all of what it was drawn from, a theme's own underscores with it", () => {
+    expect(drawnFromIn("t-1__hash-page-dark__mode")).toEqual({
+      from: "hash-page-dark__mode",
+      threadId: "t-1",
+    });
+  });
 });
 
 describe("refreshPreviews", () => {

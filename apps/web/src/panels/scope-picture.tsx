@@ -1,6 +1,6 @@
 /**
  * The picture of what a thread works on, in its turn's card: the node it was started on, or its
- * page, drawn again a moment after the document changes. A quiet tile while there is none.
+ * page, drawn again a moment after the document, or the theme it is drawn in, changes. A quiet tile while there is none.
  */
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { MessageSquare } from "lucide-react";
@@ -9,14 +9,16 @@ import { cn } from "@/lib/cn";
 import { useDocuments } from "../state/documents.ts";
 import {
   refreshPreviews,
+  usePictureTheme,
   useThreadPreviews,
 } from "../state/thread-previews.ts";
 
-/** Keeps a thread's picture in step with its document, a moment after it settles. */
+/** Keeps a thread's picture in step with its document and its theme, a moment after they settle. */
 const usePicture = (thread: Thread) => {
   const docs = useDocuments((s) => s.docs);
-  // A document that changed is drawn again: its hash is what the picture is kept by.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: docs is what the picture is drawn from.
+  const theme = usePictureTheme(thread);
+  // A document or a theme that changed is drawn again: they are what the picture is kept by.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: docs and theme are what the picture is drawn from.
   useEffect(() => {
     if (!thread.scope) {
       return;
@@ -25,7 +27,7 @@ const usePicture = (thread: Thread) => {
       refreshPreviews([thread]).catch(() => undefined);
     }, 600);
     return () => clearTimeout(timer);
-  }, [thread, docs]);
+  }, [thread, docs, theme]);
   return useThreadPreviews((s) => s.pictures[thread.id]);
 };
 
