@@ -10,8 +10,9 @@ export const BASICS_LAYOUT = `
   [data-system="button"]:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
   [data-system="button"]:disabled { cursor: not-allowed; }
   [data-system="button"][data-loading] { opacity: 0.75; cursor: progress; }
+  [data-slot="button-spinner"] { width: 0.875rem; height: 0.875rem; }
   [data-slot="button-spinner"], [data-system="spinner"] {
-    display: inline-block; width: 0.875rem; height: 0.875rem; border-radius: 50%; flex: none;
+    display: inline-block; border-radius: 50%; flex: none;
     border: 2px solid currentColor; border-right-color: transparent;
     animation: ed-system-spin 0.7s linear infinite;
   }
@@ -19,7 +20,7 @@ export const BASICS_LAYOUT = `
   @keyframes ed-system-spin { to { rotate: 360deg; } }
 
   /* ---- Badge, Avatar, Separator, Card ---- */
-  [data-system="badge"] { display: inline-flex; align-items: center; line-height: 1.25rem; white-space: nowrap; }
+  [data-system="badge"] { display: inline-flex; align-items: center; white-space: nowrap; }
   [data-system="avatar"] { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex: none; }
   [data-slot="avatar-image"] { width: 100%; height: 100%; object-fit: cover; }
   [data-system="separator"] { display: block; flex: none; border: 0; }

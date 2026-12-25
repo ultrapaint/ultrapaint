@@ -2,7 +2,7 @@
 const overPage = (at: string) => `
   [data-slot="${at}-backdrop"] { position: fixed; inset: 0; z-index: 40; }
   [data-slot="${at}-header"] { display: flex; flex-direction: column; }
-  [data-slot="${at}-title"] { margin: 0; line-height: 1.3; }
+  [data-slot="${at}-title"] { margin: 0; line-height: 1.375; }
   [data-slot="${at}-description"] { margin: 0; }
   [data-slot="${at}-content"] { display: flex; flex-direction: column; }
   [data-slot="${at}-footer"] { display: flex; justify-content: flex-end; }`;
@@ -42,7 +42,7 @@ export const OVERLAYS_LAYOUT = `
 
   [data-slot="popover"] { outline: 0; transform-origin: var(--transform-origin); transition: opacity 0.14s, scale 0.14s; }
   [data-slot="popover"]:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: 0.96; }
-  [data-slot="popover-title"] { margin: 0 0 0.5rem; }
+  [data-slot="popover-title"] { margin: 0 0 0.5rem; line-height: 1.375; }
   [data-slot="popover-content"] { display: flex; flex-direction: column; }
 
   [data-slot="tooltip"] {

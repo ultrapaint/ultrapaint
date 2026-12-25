@@ -12,9 +12,9 @@ const buttonVariants = cva(
     variants: {
       size: {
         icon: "size-9",
-        lg: "h-11 px-6 text-[0.9375rem]",
+        lg: "h-11 px-6 text-[0.9375rem] leading-none",
         md: "h-9 px-4",
-        sm: "h-8 px-3 text-[0.8125rem]",
+        sm: "h-8 px-3 text-[0.8125rem] leading-none",
       },
       variant: {
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",

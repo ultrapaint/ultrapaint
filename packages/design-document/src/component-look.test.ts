@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ComponentLook,
   lookCss,
+  lookLineHeightsCss,
   variantAttributeOf,
 } from "./component-look.ts";
 import { makeStyleContext } from "./css.ts";
@@ -364,5 +365,39 @@ describe("lookCss", () => {
         `:where(:not(:disabled, [data-disabled])) [data-slot="tab"]${mark}`
       );
     }
+  });
+});
+
+describe("lookLineHeightsCss", () => {
+  const lineHeightOf = (size: string | number) =>
+    size === "0.875rem" ? "1.25rem" : undefined;
+
+  it("sets the line height of each text whose size a look sets, wherever it sets it, at no weight", () => {
+    const css = lookLineHeightsCss(
+      [
+        button({
+          base: { label: { fontSize: "0.875rem" }, root: { fill: "red" } },
+          states: { hover: { label: { fontSize: "0.875rem" } } },
+        }),
+      ],
+      lineHeightOf
+    );
+    const rules = css.split("\n\n");
+    expect(rules).toHaveLength(2);
+    for (const rule of rules) {
+      expect(rule.startsWith(":where(")).toBe(true);
+      expect(rule).toContain(") {\n  line-height: 1.25rem;\n}");
+      expect(rule).toContain('[data-slot="label"]');
+    }
+    expect(rules[1]).toContain(":hover");
+  });
+
+  it("says nothing of a size that has no line height, nor of a look that sets no size", () => {
+    expect(
+      lookLineHeightsCss(
+        [button({ base: { label: { fontSize: "13px" }, root: { gap: 4 } } })],
+        lineHeightOf
+      )
+    ).toBe("");
   });
 });

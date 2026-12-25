@@ -407,7 +407,7 @@ function Popover({
         sideOffset={8}
       >
         {title ? (
-          <PopoverTitle className="mb-2 font-semibold text-[0.9375rem]" data-slot="popover-title">
+          <PopoverTitle className="mb-2 font-semibold text-[0.9375rem] leading-snug" data-slot="popover-title">
             {title}
           </PopoverTitle>
         ) : null}

@@ -332,6 +332,55 @@ describe("the design's stylesheet", () => {
       css.indexOf('[data-ed-c="Card"]')
     );
   });
+
+  it("gives a text the line height of the size a project's look gives it, under every rule of its own", () => {
+    const badge = {
+      ...emptySystemComponent("Badge"),
+      base: { root: { fontSize: "0.875rem", height: "26px" } },
+      variants: { size: { lg: { root: { fontSize: "13px" } } } },
+    };
+    const css = designCss([badge], null);
+    const [lineHeights = "", look] = css.split("\n}\n}\n\n");
+    // The one size on the scale: the other takes the share of it that the default look's size has.
+    expect(lineHeights.split("\n")).toEqual([
+      "@layer system-components {",
+      ':where([data-ed-c="Badge"]) {',
+      "  line-height: calc(1.25 / 0.875);",
+    ]);
+    expect(look).toContain("font-size: 0.875rem;");
+    expect(look).toContain("height: 26px;");
+    expect(look).not.toContain("line-height");
+  });
+
+  it("gives a text set in a token the token's line height, as a share of its size", () => {
+    const badge = {
+      ...emptySystemComponent("Badge"),
+      base: { root: { fontSize: "$text-sm" } },
+      variants: {
+        size: {
+          lg: { root: { fontSize: "$text-lead" } },
+          sm: { root: { fontSize: "$text-bare" } },
+        },
+      },
+    };
+    const sizes = [
+      { lineHeight: "20px", name: "text-sm", value: "0.875rem" },
+      { lineHeight: "1.6", name: "text-lead", value: "20px" },
+      { name: "text-bare", value: "11px" },
+    ];
+    const css = designCss([badge], {
+      colors: [],
+      radius: [],
+      shadows: [],
+      spacing: { base: "0.25rem" },
+      typography: { fonts: [], sizes, styles: [], weights: [] },
+      version: 1,
+    } as unknown as DesignSystem);
+    expect(css.match(/(?<=^ {2}line-height: ).*(?=;)/gm)).toEqual([
+      "calc(20 / 14)",
+      "1.6",
+    ]);
+  });
 });
 
 describe("Badge's status members (UP-252)", () => {

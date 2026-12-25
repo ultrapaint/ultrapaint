@@ -26,9 +26,10 @@ const slots = (names: readonly string[]) =>
 export const FIELDS_LAYOUT = `
   /* ---- Fields ---- */
   [data-system="field"] { display: flex; flex-direction: column; min-width: 0; }
-  [data-slot="field-label"] { line-height: 1.25; }
+  /* A label over its box; the one beside a box is a line of text. */
+  [data-slot="field-label"]:where(:not([data-system="check"] *)) { line-height: 1.25; }
   ${slots(BOXES)} {
-    width: 100%; min-width: 0; font: inherit;
+    width: 100%; min-width: 0;
     transition: border-color 0.15s, box-shadow 0.15s; outline: none;
   }
   [data-slot="textarea"] { resize: vertical; min-height: 4rem; }
@@ -79,7 +80,7 @@ export const FIELDS_LAYOUT = `
   [data-slot="file-input-dropzone"] { display: flex; min-width: 0; transition: background-color 0.15s, border-color 0.15s; }
   [data-slot="file-input-trigger"] {
     display: inline-flex; align-items: center; justify-content: center; max-width: 100%;
-    font-family: inherit; line-height: 1; white-space: nowrap; cursor: pointer; outline: none;
+    white-space: nowrap; cursor: pointer; outline: none;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
   :is([data-slot="file-input-trigger"], [data-slot="file-input-item-remove"]):disabled { cursor: not-allowed; }

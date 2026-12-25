@@ -352,3 +352,25 @@ ui-sdk at the exact release the editor runs on, as published, so a starter compo
 the props this workspace's patches add, and a test refuses them. A new system component comes with
 its starter component; the package's tests ask for it. An application keeps the library it was
 generated on.
+
+## A system component is the same size on the canvas and in a new application
+
+With the same props, each part has the same width, height, padding, text size and line height on
+both sides. Where they differ, the side whose value is on the type scale
+(`packages/system-components/src/type-scale.ts`) or among ADR 0023's sizes is right, and both are
+corrected when neither is.
+
+A look has no field for a line height, so a text takes the one its size has: its token's, or the
+type scale's. It is a share of the size, never a length, so a larger text inside is not set on a
+smaller one's lines. A line height the component's layout sets wins over it, and a size that is
+neither a token nor on the scale adds none. A look the project gives a component keeps its values:
+only the line height that comes with its size is added.
+
+The default looks hold on the type scale a new application starts from; they do not follow a
+project that changes that scale.
+
+`component-sizes.test.ts` compares what the two stylesheets declare for each part, and a difference
+fails it with the component, the part, the props and both sizes. It reads the declared values
+because the tests have no browser; `pnpm measure:components` measures both sides in one, by hand,
+for what only a layout knows. The two share a list of the differences there is a reason for
+(`testing/differences.ts`), kept by hand: a difference is either corrected or named there.

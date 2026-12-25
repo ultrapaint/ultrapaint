@@ -3,7 +3,6 @@
  * The starter's components as the application runs them: `vitest.config.ts` serves the sources the
  * scaffold writes under `./.starter/`. What each imports and marks is read in `scaffold.test.ts`.
  */
-import { applicationFileOf } from "@ultrapaint/contracts/catalogue";
 import { SYSTEM_COMPONENTS } from "@ultrapaint/system-components/catalogue";
 import {
   press,
@@ -11,22 +10,12 @@ import {
   settled,
   typeIn,
 } from "@ultrapaint/system-components/testing/controls";
-import {
-  act,
-  type ComponentType,
-  createElement,
-  type ReactNode,
-  StrictMode,
-} from "react";
+import { act, createElement, type ReactNode, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-type Parts = Readonly<
-  Record<
-    string,
-    ComponentType<Record<string, unknown> & { children?: ReactNode }>
-  >
->;
+import type { Parts } from "./testing/application-side.ts";
+import { COMMANDS, PAGES } from "./testing/drawn.ts";
+import { partsOf } from "./testing/starter-parts.ts";
 
 let root: Root;
 beforeEach(() => {
@@ -42,12 +31,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-/** A starter component and its parts, from the source the scaffold writes. */
-const partsOf = (name: string): Promise<Parts> =>
-  import(
-    /* @vite-ignore */ `./.starter/components/ui/${applicationFileOf(name)}`
-  );
 
 /** Draws a starter component with `props`; `parts` puts its parts among its children. */
 const draw = async (
@@ -80,28 +63,6 @@ const isOpen = (slot: string) => part(slot)?.hasAttribute("data-open") === true;
 const withTrigger = (name: string) => (parts: Parts) => [
   createElement(parts[name] ?? "i", { key: "trigger" }, "Open"),
   "Content",
-];
-
-/** The items of a command list and of a bar of menus, and of a site's navigation. */
-const COMMANDS = [
-  "File:",
-  { label: "New", shortcut: "⌘N" },
-  "-",
-  "Print",
-  "Edit:",
-  "Undo",
-  "-",
-  "Cut",
-  "-",
-  "Print",
-];
-const PAGES = [
-  "Products:",
-  { href: "/analytics", label: "Analytics" },
-  "Reports",
-  "-",
-  { href: "/pricing", label: "Pricing" },
-  "Docs",
 ];
 
 /** The text of a TokenInput once its one token is taken out. */
@@ -986,6 +947,13 @@ describe("the starter's components", () => {
   it("Select is named by its placeholder where it has no label", async () => {
     await draw("Select", { items: ["One", "Two"] }, () => null);
     expect(part("select-trigger")?.getAttribute("aria-label")).toBe("Choose…");
+  });
+
+  it("Select and ColorPicker given no words for a value start as if given none", async () => {
+    await draw("Select", { items: ["One"], value: "" }, () => null);
+    expect(part("select-value")?.textContent).toBe("Choose…");
+    await draw("ColorPicker", { value: "" }, () => null);
+    expect(part("color-picker-value")?.textContent).toBe("#000000");
   });
 
   it("Select shows and says what was picked in it, and closes", async () => {

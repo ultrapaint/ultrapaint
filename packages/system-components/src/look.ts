@@ -20,7 +20,10 @@ import {
 } from "@ultrapaint/contracts/components";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import { themeSelector } from "@ultrapaint/contracts/themes";
-import { lookCss } from "@ultrapaint/design-document/component-look";
+import {
+  lookCss,
+  lookLineHeightsCss,
+} from "@ultrapaint/design-document/component-look";
 import { makeStyleContext } from "@ultrapaint/design-document/css";
 import { designTokenCss } from "@ultrapaint/design-document/tokens";
 import { looksOf, SYSTEM_DEFAULTS } from "./defaults.ts";
@@ -34,6 +37,7 @@ import { NAVIGATION_LAYOUT } from "./families/navigation/layout.ts";
 import { OVERLAYS_LAYOUT } from "./families/overlays/layout.ts";
 import { PANES_LAYOUT } from "./families/panes/layout.ts";
 import { PICKERS_LAYOUT } from "./families/pickers/layout.ts";
+import { lineHeightOf } from "./type-scale.ts";
 
 /**
  * The status roles Badge's `warning`, `success` and `info` draw with (ADR 0015), each a fill and
@@ -130,9 +134,18 @@ const DEFAULT_TOKENS = `
 /** The default looks as rules: what each part looks like, over the tokens. */
 const DEFAULT_LOOK = lookCss(looksOf(SYSTEM_DEFAULTS), makeStyleContext(null));
 
+/** The line height of each text of the default looks, which a layout's own wins over. */
+const DEFAULT_LINE_HEIGHTS = lookLineHeightsCss(
+  looksOf(SYSTEM_DEFAULTS),
+  lineHeightOf(makeStyleContext(null))
+);
+
 export const SYSTEM_COMPONENTS_CSS = `
 @layer system-components {
 ${DEFAULT_TOKENS}
+  /* A control's text is the text around it, as an application's reset has it, not the browser's own. */
+  :where([data-system], [data-system-portal], [data-system] *, [data-system-portal] *):where(button, input, textarea) { font: inherit; }
+${DEFAULT_LINE_HEIGHTS}
 ${DEFAULT_LOOK}
   [data-system] { box-sizing: border-box; font-family: inherit; }
   [data-system] *, :is([data-slot="dialog-backdrop"], [data-slot="alert-dialog-backdrop"], [data-slot="drawer-backdrop"], [data-slot="command-backdrop"]), [data-system-portal], [data-system-portal] * { box-sizing: border-box; }
@@ -164,19 +177,22 @@ ${MENUS_LAYOUT}
 
 /**
  * The design's stylesheet (ADRs 0013 and 0015): every token's value in every theme, and the looks of
- * the system components the project owns, unlayered over the default ones. Made once per look
- * (`Preview.setLook`), not per frame.
+ * the system components the project owns, unlayered over the default ones. The line height of a size a
+ * look sets is in the default looks' layer, where a layout's own still wins over it. Made once per
+ * look (`Preview.setLook`), not per frame.
  */
 export const designCss = (
   components: readonly ComponentFile[],
   designSystem: DesignSystem | null
-): string =>
-  [
+): string => {
+  const looks = looksOf(systemComponentsIn(components));
+  const ctx = makeStyleContext(designSystem);
+  const lineHeights = lookLineHeightsCss(looks, lineHeightOf(ctx));
+  return [
     designTokenCss(designSystem),
-    lookCss(
-      looksOf(systemComponentsIn(components)),
-      makeStyleContext(designSystem)
-    ),
+    lineHeights && `@layer system-components {\n${lineHeights}}`,
+    lookCss(looks, ctx),
   ]
     .filter(Boolean)
     .join("\n\n");
+};

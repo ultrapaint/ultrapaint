@@ -500,6 +500,12 @@ importers:
       '@ui-sdk/react':
         specifier: 'catalog:'
         version: 0.1.0-beta.26(patch_hash=56dfabe69142a2b1eed6685f4337da354d85971a5b0cf3c9fb945c9c26306b4d)(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.26(patch_hash=3a87084a9934155c4a8db12e73b4f32051b01d418a432b6b2767805b3d49544e))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@ultrapaint/preview-core':
+        specifier: workspace:*
+        version: link:../preview-core
+      '@ultrapaint/renderer-react':
+        specifier: workspace:*
+        version: link:../renderer-react
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -509,6 +515,9 @@ importers:
       happy-dom:
         specifier: ^20.14.5
         version: 20.14.5
+      postcss:
+        specifier: ^8.5.28
+        version: 8.5.28
       react:
         specifier: ^19.3.0
         version: 19.3.0
@@ -518,6 +527,9 @@ importers:
       tailwind-merge:
         specifier: ^3.7.0
         version: 3.7.0
+      tailwindcss:
+        specifier: ^4.3.3
+        version: 4.3.3
       typescript:
         specifier: 7.0.2
         version: 7.0.2

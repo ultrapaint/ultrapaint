@@ -22,7 +22,7 @@ export const DATES_LAYOUT = `
   [data-slot="calendar-grid"] { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0 0.125rem; }
   [data-slot="calendar-weekday"] { padding: 0; text-align: center; vertical-align: middle; }
   [data-slot="calendar-day"] {
-    padding: 0; text-align: center; vertical-align: middle; line-height: 1; font-variant-numeric: tabular-nums;
+    padding: 0; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums;
     cursor: pointer; outline: none; transition: box-shadow 0.15s;
   }
   /* The ring of one shows over the days beside it. */
