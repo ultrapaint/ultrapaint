@@ -268,6 +268,24 @@ const ENCODERS: Partial<
   tracking: encodeDimension,
 };
 
+/** A value that is another token: the token's name, and the format's alias of it. */
+export interface Alias {
+  /** `{color.moss-600}` for `color-moss-600`. */
+  readonly alias: string;
+  readonly name: string;
+}
+
+/** A `var()` of a token of the file as the format's alias; undefined for other CSS. */
+const aliasOf = (
+  css: string,
+  refs: ReadonlyMap<string, string>
+): Alias | undefined => {
+  const found: RegExpExecArray | null = VAR_RE.exec(css);
+  const name = found?.[1] === undefined ? "" : nameOfVariable(found[1]);
+  const ref = refs.get(name);
+  return ref === undefined ? undefined : { alias: `{${ref}}`, name };
+};
+
 /**
  * What the format holds for a token's CSS: an alias for a `var()` of a token of the file, the
  * structured value of its kind, or nothing when the format has no type for it.
@@ -277,14 +295,8 @@ const encode = (
   css: string,
   refs: ReadonlyMap<string, string>
 ): Encoded | undefined => {
-  const found: RegExpExecArray | null = VAR_RE.exec(css);
-  const ref = refs.get(
-    found?.[1] === undefined ? "" : nameOfVariable(found[1])
-  );
-  if (ref !== undefined) {
-    return { value: `{${ref}}` };
-  }
-  return ENCODERS[kind]?.(css);
+  const found = aliasOf(css, refs);
+  return found === undefined ? ENCODERS[kind]?.(css) : { value: found.alias };
 };
 
 const quoteFamily = (name: string) =>
@@ -433,6 +445,16 @@ const place = (ds: DesignSystem): Placed[] => {
   });
 };
 
+/** Where each token is in the file, `color.moss-600`, by its name. */
+const refsOf = (placed: readonly Placed[]): ReadonlyMap<string, string> =>
+  new Map(placed.map((p) => [p.token.name, `${p.group}.${p.key}`]));
+
+/** A design system's values that are another of its tokens, as the file writes them (`aliasOf`). */
+export const aliasesOf = (ds: DesignSystem) => {
+  const refs = refsOf(place(ds));
+  return (css: string): Alias | undefined => aliasOf(css, refs);
+};
+
 const themeOrder = (
   ds: DesignSystem,
   values: Readonly<Record<string, string>>
@@ -486,9 +508,7 @@ export const designTokensDocument = (
   ds: DesignSystem
 ): Record<string, unknown> => {
   const placed = place(ds);
-  const refs = new Map(
-    placed.map((p) => [p.token.name, `${p.group}.${p.key}`])
-  );
+  const refs = refsOf(placed);
   const doc: Rec = {};
   for (const group of GROUP_ORDER) {
     const tokens = placed.filter((p) => p.group === group);

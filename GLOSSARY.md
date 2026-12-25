@@ -679,7 +679,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   server knows its own from another's by what is written in it, and writes over and removes only
   those.
 - **Page brief**: `<name>.page.md`, a page in words for an agent with a shell and the repository
-  only (ADR 0017; `PageBriefs`, `briefOf`), kept while `pageBriefs` is on.
+  only (ADR 0017; `PageBriefs`, `briefOf`), kept while `pageBriefs` is on: among the rest, the
+  values of the tokens it relies on, as the design system's own files hold them (`inFiles`).
   _Avoid_: brief alone beside a round's **content brief** or a thread's **brief**.
 - **Procedure**: the paragraph setup adds to a project's `AGENTS.md` or `CLAUDE.md` on how its
   designs are built and checked, with the editor and without it (ADR 0017; `procedure`).

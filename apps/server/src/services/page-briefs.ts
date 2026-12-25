@@ -1,12 +1,17 @@
-import { familyOf } from "@ultrapaint/contracts/canvas-layout";
+import { familyOf, pictureFrameOf } from "@ultrapaint/contracts/canvas-layout";
 import type { Comment } from "@ultrapaint/contracts/comments";
 import { componentFileOf } from "@ultrapaint/contracts/components";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
 import { themesOf } from "@ultrapaint/contracts/themes";
-import { componentsPlaced } from "@ultrapaint/design-document/app-components";
+import {
+  componentsDrawn,
+  componentsPlaced,
+} from "@ultrapaint/design-document/app-components";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
+import { tokensUsed } from "@ultrapaint/design-document/tokens";
+import { drawsWords } from "@ultrapaint/system-components/catalogue";
 import {
   Context,
   Effect,
@@ -21,7 +26,13 @@ import { EventBus } from "../events.ts";
 import { briefOf, isBrief } from "../page-brief.ts";
 import { CommentsService } from "./comments.ts";
 import { ComponentService } from "./components.ts";
-import { linksOf, themesDrawnOf, widthsOf } from "./design-facts.ts";
+import {
+  linksOf,
+  themesDrawnOf,
+  tokenFactsOf,
+  widthsOf,
+} from "./design-facts.ts";
+import { DesignFiles } from "./design-files.ts";
 import { DesignSystemService } from "./design-system.ts";
 import { pageComments, pageNotes } from "./implementation.ts";
 import {
@@ -49,10 +60,11 @@ const NOTHING: BriefRefresh = { removed: [], written: [] };
  * an agent with only a shell and the repository builds the page from (ADR 0017).
  *
  * A brief is written again only when its text changes, so it shows up as a change only when the
- * page, its notes, its comments, its states or its components did. While a file it says something
- * of does not read (a comments file mid-merge), it keeps the text it had: a brief never leaves out
- * a note without saying so. The brief of a page gone is removed; a `.page.md` this service did not
- * write is never touched.
+ * page, its notes, its comments, its states, its components or the values of its tokens did, or
+ * the project gained or lost its `DESIGN.md`. While a file it says something of does not read (a
+ * comments file mid-merge), it keeps the text it had: a brief never leaves out a note without
+ * saying so. The brief of a page gone is removed; a `.page.md` this service did not write is never
+ * touched.
  */
 export class PageBriefs extends Context.Service<
   PageBriefs,
@@ -76,6 +88,7 @@ export class PageBriefs extends Context.Service<
       const designSystem = yield* DesignSystemService;
       const comments = yield* CommentsService;
       const events = yield* EventBus;
+      const designFiles = yield* DesignFiles;
       const writeAtomic = makeWriteAtomic(fs, path);
       const { settings } = paths;
 
@@ -85,6 +98,7 @@ export class PageBriefs extends Context.Service<
           root: treeForAgent(root, OUTLINE_DEPTH).tree,
         }),
         placed: componentsPlaced(root),
+        root,
       }));
 
       const textOf = (abs: string) =>
@@ -98,10 +112,13 @@ export class PageBriefs extends Context.Service<
         if (!settings.pageBriefs) {
           return NOTHING;
         }
-        const { designSystem: system, problem } = yield* designSystem.get;
-        if (system === null && problem !== undefined) {
-          return NOTHING;
-        }
+        const { document } = yield* designSystem.get;
+        const {
+          designSystem: system,
+          problem,
+          tokensProblem,
+        } = yield* designSystem.inFiles;
+        const unreadable = (problem ?? tokensProblem) !== null;
         const { pages: all } = yield* pages.list;
         const { components } = yield* componentFiles.list;
         const files = new Map(
@@ -109,6 +126,7 @@ export class PageBriefs extends Context.Service<
             component ? [[component.name, component] as const] : []
           )
         );
+        const drawnFrom = [...files.values()];
         const unread = new Set(
           components.flatMap((entry) => (entry.component ? [] : [entry.file]))
         );
@@ -140,14 +158,19 @@ export class PageBriefs extends Context.Service<
             Option.fromUndefinedOr(canvases.get(page.canvas))
           );
           if (
+            unreadable ||
             read === null ||
             Option.isNone(canvas) ||
-            [...read.placed].some((name) => unread.has(componentFileOf(name)))
+            [...componentsDrawn(read.placed, drawnFrom)].some((name) =>
+              unread.has(componentFileOf(name))
+            )
           ) {
             return null;
           }
           const { comments: said, layout } = canvas.value;
           const frame = layout.frames[page.path];
+          const widths = widthsOf(frame);
+          const drawnIn = themesDrawnOf(frame, layout.defaults?.theme, themes);
           const family = familyOf(all, page);
           return briefOf({
             base: family.find((p) => p.state === undefined),
@@ -155,19 +178,34 @@ export class PageBriefs extends Context.Service<
             components: [...read.placed]
               .sort()
               .map((name) => ({ file: files.get(name), name })),
+            designMd: document?.path,
             designsDir: settings.designsDir,
             links: read.links,
             notes: pageNotes(page, said),
             outline: read.outline,
             page,
-            picture: settings.pagePngs === true,
+            // The PNG is the page's own frame, whose theme is the first it is drawn in.
+            picture: settings.pagePngs
+              ? {
+                  theme: themes.length > 1 ? drawnIn[0] : undefined,
+                  width: pictureFrameOf(frame).frame.width,
+                }
+              : undefined,
             states:
               page.state === undefined
                 ? family.filter((p) => p.state !== undefined)
                 : [],
-            themes: themesDrawnOf(frame, layout.defaults?.theme, themes),
-            tokens: system !== null,
-            widths: widthsOf(frame),
+            themes: drawnIn,
+            tokens: system
+              ? tokenFactsOf(
+                  tokensUsed(read.root, system, drawnFrom, {
+                    drawsWords,
+                    font: layout.defaults?.font,
+                  }),
+                  system
+                )
+              : null,
+            widths,
           });
         });
 
@@ -201,7 +239,13 @@ export class PageBriefs extends Context.Service<
       if (settings.pageBriefs) {
         yield* followDesigns({
           // The project opening too: the designs may have changed while it was closed.
-          also: [Stream.make(true), events.subscribe("comments")],
+          // The design system's own files too: its event is of the design system with the code's
+          // values, which a file given one the code already has leaves as it was.
+          also: [
+            Stream.make(true),
+            events.subscribe("comments"),
+            designFiles.changes(["designSystem", "tokens"]),
+          ],
           name: "page briefs",
           pass: refresh(),
         });

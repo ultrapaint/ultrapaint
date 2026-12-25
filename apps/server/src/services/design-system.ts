@@ -163,6 +163,11 @@ export class DesignSystemService extends Context.Service<
     >;
     readonly get: Effect.Effect<DesignSystemState>;
     /**
+     * The design system as its two files alone have it, nothing read from the code: a value
+     * neither has is empty, where `get` gives the code's.
+     */
+    readonly inFiles: Effect.Effect<DesignSystemRead>;
+    /**
      * The state read again, the stylesheets and the components from scratch: after a change to
      * them that the files read last time would not show, such as a stylesheet that was not there.
      */
@@ -299,6 +304,18 @@ export class DesignSystemService extends Context.Service<
         return lastRead.read;
       });
       const filesRead = Effect.flatMap(filesCache.get, designSystemOf);
+
+      /** The files' own, the last one kept while their texts are the same. */
+      let lastInFiles: {
+        readonly read: DesignSystemRead;
+        readonly texts: DesignSystemTexts;
+      } | null = null;
+      const inFiles = Effect.map(filesCache.get, (texts) => {
+        if (lastInFiles?.texts !== texts) {
+          lastInFiles = { read: readDesignSystem(texts, new Map()), texts };
+        }
+        return lastInFiles.read;
+      });
 
       /** The design system as a step finds it: its own writes included, under the journal's lock. */
       const readIn = Effect.fnUntraced(function* (tx: EditTransaction) {
@@ -721,6 +738,7 @@ export class DesignSystemService extends Context.Service<
         detect,
         edit,
         get,
+        inFiles,
         moveBaseline: (side, move) =>
           moveBaseline(side, move).pipe(
             Effect.withSpan("DesignSystemService.moveBaseline")

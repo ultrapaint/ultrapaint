@@ -68,16 +68,27 @@ repository, the folder alone, and the person changes it. `save_setup` answers wi
 added to.
 
 With `pageBriefs: true` (ADR 0004) the server keeps a **page brief**, `<name>.page.md`, beside each
-page file, as it keeps the PNGs (ADR 0009): the page's picture when PNGs are kept, its route,
-widths and themes, its behaviour notes and open comments, its states, the components it places,
-where it leads, its outline (the one a large page's Implement task has) and the command that
-checks the build. It holds no date and nothing in an order that varies, so it changes only when
-what it says does. An agent with a shell and the repository builds from it and checks the build,
-with no editor open.
+page file, as it keeps the PNGs (ADR 0009): the page's picture when PNGs are kept, with the width
+and theme it shows, its route, widths and themes, the project's `DESIGN.md` when it has one, its
+behaviour notes and open comments, its states, the tokens it relies on with their value in each
+theme, the components it places, where it leads, its outline (the one a large page's Implement
+task has) and the command that checks the build. A page without a URL may be a state of another
+that its name or a note tells of: the brief says to read them for it, and the server guesses no
+page. It holds no date and nothing in an order that varies, so it changes only when what it says
+does. An agent with a shell and the repository builds from it and checks the build, with no editor
+open.
 
-The brief says nothing the committed files beside it do not (the page, `comments.json`, the
-canvas), so it opens no design to a chat kept from it (ADR 0021): no tool serves it, a round's
-working copies have none, and a Fresh round's task forbids the original's with the original.
+The brief says nothing the committed files do not (the page, `comments.json`, the canvas, the
+design system's files, whether there is a `DESIGN.md`), so it opens no design to a chat kept from
+it (ADR 0021): no tool serves it, a round's working copies have none, and a Fresh round's task
+forbids the original's with the original.
+
+A token's value there is the one the design system's own files hold, written as
+`design.tokens.json` writes it when it is another token (`{color.moss-600}`), with that token
+listed too; a detailed system's token (ADR 0007) is said with the role the design names it by. A
+token those files give no value has none in the brief, though the editor draws the stylesheet's:
+the brief would otherwise change with the code, and say the design holds what it does not. It says
+to bring over what the stylesheet lacks, and never which tokens those are.
 
 Rejected: a committed HTML, JSX or SVG of each page, a second copy of the design that an agent
 would build from instead of the design.
