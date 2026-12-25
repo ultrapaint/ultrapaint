@@ -326,13 +326,15 @@ const Thumbnail = ({
   failed,
   name,
   src,
+  theme,
 }: {
   /** Not drawn and not to be drawn while the grid stays open. */
   failed: boolean;
   name: string;
   src: string | undefined;
+  /** The one the picture was drawn in. */
+  theme: string;
 }) => {
-  const theme = useDesignSystem((s) => defaultTheme(s.designSystem));
   // Its size and whether it loads, read from the picture before it is shown.
   const [read, setRead] = useState<{
     readonly failed: boolean;
@@ -402,12 +404,15 @@ const GridItem = ({
   failed,
   lit,
   tabIndex,
+  theme,
   thumbnail,
 }: {
   component: ComponentMeta;
   failed: boolean;
   lit: boolean;
   tabIndex: number;
+  /** The one the thumbnail was drawn in. */
+  theme: string;
   thumbnail: string | undefined;
 }) => (
   <li
@@ -426,7 +431,7 @@ const GridItem = ({
       type="button"
       {...entryHandlers(() => instanceOf(c), c.name)}
     >
-      <Thumbnail failed={failed} name={c.name} src={thumbnail} />
+      <Thumbnail failed={failed} name={c.name} src={thumbnail} theme={theme} />
       <span className="flex h-6 w-full min-w-0 items-center pr-6 pl-2">
         <ComponentName
           className="min-w-0 flex-1 truncate font-body-medium"
@@ -465,7 +470,10 @@ const useThumbnails = (
   );
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   // Made afresh by each read, so that the grid opened again draws again what failed.
-  const [loaded, setLoaded] = useState<{ readonly key: string } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    readonly key: string;
+    readonly theme: string;
+  } | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   // What is drawn follows the names shown, not the identity of the list holding them, and skips
   // what is drawn already, as it stands when the drawing starts.
@@ -490,7 +498,7 @@ const useThumbnails = (
       if (!cancelled) {
         setThumbnails(stored);
         setFailed(new Set());
-        setLoaded({ key });
+        setLoaded({ key, theme });
       }
     };
     api()
@@ -501,7 +509,7 @@ const useThumbnails = (
     return () => {
       cancelled = true;
     };
-  }, [key, active]);
+  }, [key, active, theme]);
 
   useEffect(() => {
     if (!(active && loaded?.key === key)) {
@@ -535,7 +543,8 @@ const useThumbnails = (
     };
   }, [active, loaded, key, names]);
 
-  return { failed, thumbnails };
+  // The thumbnails shown are in the theme before, on its paper, until those in this one are read.
+  return { failed, theme: loaded?.theme ?? theme, thumbnails };
 };
 
 /**
@@ -805,11 +814,14 @@ const InsertHint = () => {
 const InsertRows = ({
   failed,
   items,
+  theme,
   thumbnails,
   view,
 }: {
   failed: ReadonlySet<string>;
   items: readonly ComponentMeta[];
+  /** The one the thumbnails were drawn in. */
+  theme: string;
   thumbnails: Readonly<Record<string, string>>;
   view: View;
 }) => {
@@ -835,6 +847,7 @@ const InsertRows = ({
           key={`${c.importFrom}:${c.name}`}
           lit={c.name === open}
           tabIndex={roving.tabIndexOf(i)}
+          theme={theme}
           thumbnail={thumbnails[c.name]}
         />
       ))}
@@ -852,7 +865,7 @@ const InsertList = () => {
   const [view, setView] = useState<View>(storedView);
   const sections = librarySections(components, query, recent);
   // Recent's are drawn once, in their own group's place.
-  const { failed, thumbnails } = useThumbnails(
+  const { failed, theme, thumbnails } = useThumbnails(
     sections.flatMap((s) => (s.title === "Recent" ? [] : s.items)),
     view === "grid"
   );
@@ -892,6 +905,7 @@ const InsertList = () => {
                   <InsertRows
                     failed={failed}
                     items={section.items}
+                    theme={theme}
                     thumbnails={thumbnails}
                     view={view}
                   />

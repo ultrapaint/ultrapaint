@@ -4,6 +4,7 @@
  * when the document or the theme it is drawn in changed, and kept in the state directory so a card
  * has them at once.
  */
+import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import {
   defaultTheme,
   themesOf,
@@ -17,6 +18,7 @@ import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { frameOfCanvasNode, rootOfFrame, useDocuments } from "./documents.ts";
 import { useEditor } from "./editor.ts";
+import { nodeFrameOf } from "./frame-ref.ts";
 import { frameThemeIn } from "./page-layout.ts";
 import { useProject } from "./project.ts";
 
@@ -36,17 +38,25 @@ export const useThreadPreviews = create<PreviewsStore>(() => ({
 const drawnFrom = new Map<string, string>();
 let loaded: Promise<void> | null = null;
 
-/** The pictures drawn in earlier sessions, named `<thread>__<what it was drawn from>`. */
+/** A stored picture's name, `<thread>__<what it was drawn from>`, read; null when it is none. */
+export const drawnFromIn = (name: string) => {
+  const at = name.indexOf("__");
+  const from = name.slice(at + 2);
+  // What it was drawn from may hold the mark too: a theme's name can.
+  return at > 0 && from !== "" ? { from, threadId: name.slice(0, at) } : null;
+};
+
+/** The pictures drawn in earlier sessions. */
 const loadStored = () => {
   loaded ??= api()
     .request("thumbnails.get", { key: KEY })
     .then((stored) => {
       const pictures: Record<string, string> = {};
       for (const [name, dataUrl] of Object.entries(stored)) {
-        const [threadId, from] = name.split("__");
-        if (threadId && from) {
-          pictures[threadId] = dataUrl;
-          drawnFrom.set(threadId, from);
+        const read = drawnFromIn(name);
+        if (read) {
+          pictures[read.threadId] = dataUrl;
+          drawnFrom.set(read.threadId, read.from);
         }
       }
       useThreadPreviews.setState((s) => ({
@@ -86,16 +96,38 @@ const shrink = (dataUrl: string, whole: boolean) =>
   });
 
 /**
- * The theme a frame's picture is drawn in, as what it was drawn from says it: its own, else its
- * canvas's, else the design system's default (ADR 0011). `light` is not said: the pictures kept
+ * The theme a frame's picture is drawn in: its own, else its canvas's, else the design system's
+ * default (ADR 0011).
+ */
+const pictureTheme = (
+  editor: Parameters<typeof frameThemeIn>[0],
+  designSystem: DesignSystem | null,
+  frameId: string
+) =>
+  frameThemeIn(
+    editor,
+    frameId,
+    designSystem ? themesOf(designSystem) : undefined
+  ) ?? defaultTheme(designSystem);
+
+/** The theme a thread's picture is drawn in, as it changes. */
+export const usePictureTheme = ({ scope }: Thread) => {
+  const designSystem = useDesignSystem((s) => s.designSystem);
+  const page = useProject((s) => s.pages.find((p) => p.file === scope?.file));
+  const frameId = page?.id ?? nodeFrameOf(scope?.nodeId ?? "");
+  return useEditor((s) => pictureTheme(s, designSystem, frameId));
+};
+
+/**
+ * That theme, as what the picture was drawn from says it. `light` is not said: the pictures kept
  * from version 1.0.0 are in it.
  */
 const inTheme = (frameId: string) => {
-  const { designSystem } = useDesignSystem.getState();
-  const themes = designSystem ? themesOf(designSystem) : undefined;
-  const theme =
-    frameThemeIn(useEditor.getState(), frameId, themes) ??
-    defaultTheme(designSystem);
+  const theme = pictureTheme(
+    useEditor.getState(),
+    useDesignSystem.getState().designSystem,
+    frameId
+  );
   return theme === "light" ? "" : `-${themeWord(theme)}`;
 };
 

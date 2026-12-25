@@ -235,6 +235,8 @@ describe("the Library's grid", () => {
       expect(paper()).toContain("bg-specimen-dark");
       drawEach(PICTURE);
       inThemes("light", "dark");
+      // The pictures shown are the dark ones until those in light are read.
+      expect(paper()).toContain("bg-specimen-dark");
       await settled();
       expect(paper()).toContain("bg-specimen");
       expect(paper()).not.toContain("bg-specimen-dark");
