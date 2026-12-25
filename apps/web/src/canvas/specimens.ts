@@ -141,6 +141,8 @@ const rendered = (renderId: number, timeoutMs: number) =>
 
 interface SpecimenOptions {
   readonly canvas?: string;
+  /** The colour of a text that has none, where the canvas's defaults name none either. */
+  readonly color?: string;
   readonly height?: number;
   /** `fit` draws the node at its own size; `page` as a window of `width` shows it. */
   readonly mode?: RenderMode;
@@ -229,7 +231,7 @@ interface Readings {
   readonly record: boolean;
 }
 
-/** A canvas's defaults: one whose defaults are not read in time draws in the stylesheet's own. */
+/** A canvas's defaults: one whose defaults are not read in time draws as one that has none. */
 const defaultsWithin = (canvas: string) =>
   within(defaultsOf(canvas), DEFAULTS_MS, undefined).catch(() => undefined);
 
@@ -287,7 +289,12 @@ const draw = (
       defaultsWithin(options.canvas ?? ""),
       facesDeclared(),
     ]);
-    const defaults = inTheme(read, designSystem, options.theme);
+    const { color } = options;
+    const defaults = inTheme(
+      color === undefined ? read : { color, ...read },
+      designSystem,
+      options.theme
+    );
     // As the page is at the window's width: its breakpoints' values (ADR 0011).
     const breakpoints = breakpointsOf(designSystem);
     const at = breakpointAt(breakpoints, options.width ?? WIDTH)?.name;

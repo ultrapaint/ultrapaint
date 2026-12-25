@@ -20,7 +20,11 @@ import type {
   InstanceNode,
   TextNode,
 } from "@ultrapaint/contracts/document";
-import { themeSelector } from "@ultrapaint/contracts/themes";
+import {
+  defaultTheme,
+  themeSelector,
+  themeWord,
+} from "@ultrapaint/contracts/themes";
 import {
   DETAILED_ROLES,
   detailedTokenOf,
@@ -308,8 +312,8 @@ const roleAliases = (ds: DesignSystem, names: ReadonlySet<string>) =>
 /**
  * Every token of the design system as the custom property it is (`--color-primary`), on the
  * frame's root (`:host`, a frame being a shadow root, ADR 0001), and each other theme's values
- * under that theme (ADR 0015): the frames draw with
- * the design's values alone, the system components' look and every node's style alike. A font size's
+ * under that theme, a default that is `dark` under its own name too (ADR 0015): the frames draw
+ * with the design's values alone, the system components' look and every node's style alike. A font size's
  * line height is `--text-sm--line-height`, as Tailwind names it. A detailed system's roles are its
  * detailed tokens, and the icons' stroke is `--icon-stroke`.
  */
@@ -336,13 +340,17 @@ export const designTokenCss = (ds: DesignSystem | null | undefined): string => {
   // design gives in one theme only is the same in the others, never the neutral look's value
   // for that theme, which is declared on the theme's element and so wins over what it inherits.
   // A role is declared again too, so it reads the theme's token rather than the one it inherited.
+  // A default that is `dark` declares its own there as well: the default look has values for it.
+  const first = defaultTheme(ds);
+  const darkFirst = themeWord(first) === "dark";
   const themes = new Set([
+    ...(darkFirst ? [first] : []),
     ...(ds.themes ?? []).slice(1),
     ...tokens.flatMap((t) => Object.keys(t.values ?? {})),
   ]);
   const themed = [...themes].map((theme) => {
     const declarations = tokens.flatMap((t) => {
-      const own = t.values?.[theme];
+      const own = darkFirst && theme === first ? undefined : t.values?.[theme];
       return own !== undefined || tokenKindOf(t.name) === "color"
         ? [`  ${variableOf(t.name)}: ${own ?? t.value};`]
         : [];

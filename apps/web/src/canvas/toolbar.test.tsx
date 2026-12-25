@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import {
   pressKey,
   settled,
@@ -9,6 +10,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressWindowKey } from "../lib/keymap.ts";
 import { stepBack } from "../lib/shortcuts.ts";
+import { useBoard } from "../state/board.ts";
+import { useDesignSystem } from "../state/design-system.ts";
 import { type Mode, useEditor } from "../state/editor.ts";
 import { pressEnter } from "../testing/press-enter.ts";
 import { pressWithPointer } from "../testing/press-with-pointer.ts";
@@ -226,5 +229,45 @@ describe("Escape", () => {
     expect(useEditor.getState().mode).toBe("select");
     // Select already: the key is the browser's.
     expect(stepBack()).toBe(false);
+  });
+});
+
+describe("the theme of the boards", () => {
+  const initialSystem = useDesignSystem.getState();
+  const initialBoard = useBoard.getState();
+  afterEach(() => {
+    act(() => {
+      useDesignSystem.setState(initialSystem, true);
+      useBoard.setState(initialBoard, true);
+    });
+  });
+
+  /** The boards' two themes as the switch shows them: each one's icon, and the one pressed. */
+  const shownFor = (...themes: string[]) => {
+    act(() => {
+      useDesignSystem.setState({
+        designSystem: { ...emptyDesignSystem(), themes },
+      });
+      useBoard.setState({ open: { item: "spacing", view: "system" } });
+    });
+    return themes.map((theme) => {
+      const button = host.querySelector(`[aria-label="Draw in ${theme}"]`);
+      return [
+        theme,
+        button?.querySelector(".lucide-moon") ? "moon" : "sun",
+        button?.getAttribute("aria-pressed") === "true",
+      ];
+    });
+  };
+
+  it("has the moon on the dark one, first or second, and the default pressed", () => {
+    expect(shownFor("light", "dark")).toEqual([
+      ["light", "sun", true],
+      ["dark", "moon", false],
+    ]);
+    expect(shownFor("dark", "light")).toEqual([
+      ["dark", "moon", true],
+      ["light", "sun", false],
+    ]);
   });
 });

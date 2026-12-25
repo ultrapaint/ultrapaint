@@ -25,6 +25,7 @@ import {
 import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
 import { BuildBrowser, type CheckBrowser } from "../build-browser.ts";
+import { DesignSystemService } from "../design-system.ts";
 import { type View, viewsOf } from "../drawn-views.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
@@ -211,7 +212,7 @@ export const makeBuildCheck = Effect.gen(function* () {
     const build = yield* browser
       .read(url, {
         // A dark theme reaches the build as the one thing it can be asked for: a dark colour scheme.
-        dark: view.theme !== undefined && isDarkTheme(view.theme),
+        dark: isDarkTheme(view.drawnIn),
         height: view.height,
         width: view.width,
       })
@@ -343,7 +344,13 @@ export const makeBuildCheck = Effect.gen(function* () {
         Effect.flatMap(PagesService, (pages) => pages.readCanvas(page.canvas))
       )
     );
-    const views = viewsOf(layout.frames[page.path], asked.width, asked.theme);
+    const { designSystem } = yield* reported(
+      project.use(Effect.flatMap(DesignSystemService, (system) => system.get))
+    );
+    const views = viewsOf(layout, page.path, designSystem, {
+      ...(asked.theme !== undefined && { theme: asked.theme }),
+      ...(asked.width !== undefined && { width: asked.width }),
+    });
     return { layers: layersOf(root), page, root, views };
   });
 

@@ -10,7 +10,7 @@
 
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { TextRun } from "@ultrapaint/contracts/document";
-import { themeWord } from "@ultrapaint/contracts/themes";
+import { defaultTheme, themeWord } from "@ultrapaint/contracts/themes";
 import {
   makeStyleContext,
   pageDefaultsStyle,
@@ -248,15 +248,19 @@ const applyDefaults = (
   request: RenderRequest,
   theme: string
 ) => {
-  const { defaults } = request;
+  const { defaults, designSystem } = request;
+  // A page that names none, on a canvas that names none, is in the design system's default
+  // (ADR 0011); `theme` is only for a frame with no design system to ask.
+  const named =
+    defaults?.theme ?? (designSystem ? defaultTheme(designSystem) : undefined);
   // `dark` is a class to Tailwind, any other theme its `data-theme`: both are set, to the one
   // word the theme's selector reads (`themeSelector`).
-  body.setAttribute(THEME_ATTRIBUTE, themeWord(defaults?.theme ?? theme));
-  const own = themeWord(defaults?.theme ?? "");
+  body.setAttribute(THEME_ATTRIBUTE, themeWord(named ?? theme));
+  const own = themeWord(named ?? "");
   writeClasses(body, own === "" ? [] : [own]);
   writeStyle(
     body,
-    defaults ? pageDefaultsStyle(defaults, stylesIn(request.designSystem)) : {}
+    defaults ? pageDefaultsStyle(defaults, stylesIn(designSystem)) : {}
   );
 };
 

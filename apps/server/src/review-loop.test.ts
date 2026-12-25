@@ -10,6 +10,7 @@
 import path from "node:path";
 import { assert, describe } from "@effect/vitest";
 import type { CreateElicitationRequest } from "@ultrapaint/acp/acp-agent";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { MAX_ROUNDS, type ReviewSettings } from "@ultrapaint/contracts/review";
 import type {
   RenderedFinding,
@@ -1700,6 +1701,68 @@ describe("the checks' findings", () => {
         [
           [1440, undefined],
           [390, "dark"],
+        ]
+      );
+      yield* reviewing.turn.say(answer([], true));
+      yield* reviewing.turn.end();
+    }).pipe(Effect.scoped));
+
+  test("show the reviewers no view in the theme the page is drawn in, the design system's default (ADR 0011)", () =>
+    Effect.gen(function* () {
+      const asked = yield* anEditor();
+      const fs = yield* FileSystem.FileSystem;
+      const { repo } = yield* ThreadFixture;
+      yield* fs.makeDirectory(path.join(repo, "designs"), {
+        recursive: true,
+      });
+      yield* fs.writeFileString(
+        path.join(repo, "designs/canvas.json"),
+        JSON.stringify({
+          frames: {
+            "home.page.json": {
+              height: 900,
+              preset: "desktop",
+              views: [
+                {
+                  height: 844,
+                  id: "w390-light",
+                  theme: "light",
+                  width: 390,
+                  x: 1520,
+                  y: 0,
+                },
+                {
+                  height: 844,
+                  id: "w390-dark",
+                  theme: "dark",
+                  width: 390,
+                  x: 1990,
+                  y: 0,
+                },
+              ],
+              width: 1440,
+              x: 0,
+              y: 0,
+            },
+          },
+          version: 1,
+        })
+      );
+      yield* fs.writeFileString(
+        path.join(repo, "designs/design-system.json"),
+        JSON.stringify({ ...emptyDesignSystem(), themes: ["dark", "light"] })
+      );
+      yield* designed();
+      const reviewing = yield* nextReviewer;
+      assert.include(
+        reviewing.turn.texts.join("\n"),
+        "The same page in the light theme, 390px wide:"
+      );
+      assert.deepStrictEqual(
+        (yield* Ref.get(asked)).map((r) => [r.width, r.theme]),
+        [
+          [1440, undefined],
+          [390, "light"],
         ]
       );
       yield* reviewing.turn.say(answer([], true));

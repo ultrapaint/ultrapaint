@@ -1,5 +1,6 @@
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { ShapeKind } from "@ultrapaint/contracts/document";
+import { isDarkTheme } from "@ultrapaint/contracts/themes";
 import {
   type ElementId,
   newInstance,
@@ -516,8 +517,8 @@ const InsertMenu = ({ components = false }: { components?: boolean }) => {
 };
 
 /**
- * The theme a board view's boards are drawn in, its first two (light and dark): not on Color,
- * which draws them side by side, nor for a design with one theme.
+ * The theme a board view's boards are drawn in, of the design's first two, its default first: not
+ * on Color, which draws them side by side, nor for a design with one theme.
  */
 const ThemeSwitch = () => {
   const themes = useDesignSystem(
@@ -527,15 +528,17 @@ const ThemeSwitch = () => {
     (s) => s.open?.view === "system" && s.open.item === "color"
   );
   const theme = useBoard((s) => s.theme);
-  const [light, dark] = themes;
-  if (color || light === undefined || dark === undefined) {
+  const [first, second] = themes;
+  if (color || first === undefined || second === undefined) {
     return null;
   }
+  // The moon is the dark one's, whichever comes first, and the second's where the names do not say.
+  const moon = isDarkTheme(first) && !isDarkTheme(second) ? first : second;
   // The first theme is the design's own: drawn in it, a board names none.
   const onChange = (next: readonly unknown[]) => {
     const picked = next[0] as string | undefined;
     if (picked !== undefined) {
-      setBoardTheme(picked === light ? null : picked);
+      setBoardTheme(picked === first ? null : picked);
     }
   };
   return (
@@ -544,28 +547,25 @@ const ThemeSwitch = () => {
       <ToggleGroup
         onValueChange={onChange}
         spacing={0.5}
-        value={[theme ?? light]}
+        value={[theme ?? first]}
       >
-        {[
-          { icon: <Sun />, label: `Draw in ${light}`, value: light },
-          { icon: <Moon />, label: `Draw in ${dark}`, value: dark },
-        ].map((t) => (
-          <Tooltip key={t.value}>
+        {[first, second].map((t) => (
+          <Tooltip key={t}>
             <TooltipTrigger
               render={
                 <Toggle
-                  aria-label={t.label}
+                  aria-label={`Draw in ${t}`}
                   className={cn(
                     TOOL,
                     "aria-pressed:bg-accent data-pressed:bg-accent"
                   )}
-                  value={t.value}
+                  value={t}
                 >
-                  {t.icon}
+                  {t === moon ? <Moon /> : <Sun />}
                 </Toggle>
               }
             />
-            <TooltipContent side="top">{t.label}</TooltipContent>
+            <TooltipContent side="top">{`Draw in ${t}`}</TooltipContent>
           </Tooltip>
         ))}
       </ToggleGroup>

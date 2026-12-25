@@ -6,6 +6,7 @@
  */
 import type { Page } from "@ultrapaint/contracts/pages";
 import { Clock, Duration, Effect, Fiber } from "effect";
+import { DesignSystemService } from "../design-system.ts";
 import { DocumentService } from "../documents.ts";
 import { layoutOf, type View, viewsOf } from "../drawn-views.ts";
 import { ScreenshotFailure, Screenshots, whatItShows } from "../screenshots.ts";
@@ -22,9 +23,12 @@ interface DesignPictures {
   readonly section: string;
 }
 
-/** A picture as the text names it: the page, its state, the width and the theme. */
-const shownAs = (page: Page, view: View) =>
-  `${page.file}${page.state === undefined ? "" : `, the ${page.state} state,`} at ${view.width}px wide${view.theme === undefined ? "" : `, in ${view.theme}`}`;
+/**
+ * A picture as the text names it: the page, its state, the width, and the theme where the page
+ * names one or is pictured in several.
+ */
+const shownAs = (page: Page, view: View, inSeveral: boolean) =>
+  `${page.file}${page.state === undefined ? "" : `, the ${page.state} state,`} at ${view.width}px wide${view.theme === undefined && !inSeveral ? "" : `, in ${view.drawnIn}`}`;
 
 const sectionOf = (
   drawn: readonly string[],
@@ -52,6 +56,7 @@ const sectionOf = (
 export const makeDesignPictures = Effect.map(Screenshots, (screenshots) =>
   Effect.fnUntraced(function* (pages: readonly Page[], ways: AgentWays) {
     const documents = yield* DocumentService;
+    const { designSystem } = yield* (yield* DesignSystemService).get;
     const pictures: Uint8Array[] = [];
     const drawn: string[] = [];
     const missed: string[] = [];
@@ -94,8 +99,10 @@ export const makeDesignPictures = Effect.map(Screenshots, (screenshots) =>
         missed.push(`${page.file}: ${problem}`);
         continue;
       }
-      for (const view of viewsOf(layout?.frames[page.path])) {
-        const name = shownAs(page, view);
+      const views = viewsOf(layout, page.path, designSystem);
+      const inSeveral = new Set(views.map((v) => v.drawnIn)).size > 1;
+      for (const view of views) {
+        const name = shownAs(page, view, inSeveral);
         if (stopped !== undefined) {
           missed.push(`${name}: ${stopped.message}`);
           continue;

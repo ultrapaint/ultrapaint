@@ -1,8 +1,10 @@
 /**
  * The pictures of what threads work on, for their turns' cards: the node a thread was started
  * on, or its page, drawn by the preview with the system and app components. Drawn again only
- * when the document changed, and kept in the state directory so a card has them at once.
+ * when the document or the default theme changed, and kept in the state directory so a card has
+ * them at once.
  */
+import { defaultTheme, themeWord } from "@ultrapaint/contracts/themes";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
@@ -120,8 +122,18 @@ const sourceOf = (thread: Thread) => {
     : null;
 };
 
+/**
+ * The default theme, which a picture naming none is drawn in (ADR 0011). `light` is not said: the
+ * pictures kept from version 1.0.0 are in it.
+ */
+const inTheme = () => {
+  const theme = defaultTheme(useDesignSystem.getState().designSystem);
+  return theme === "light" ? "" : `-${themeWord(theme)}`;
+};
+
 const draw = async (thread: Thread) => {
-  const source = sourceOf(thread);
+  const found = sourceOf(thread);
+  const source = found && { ...found, from: `${found.from}${inTheme()}` };
   if (!source || drawnFrom.get(thread.id) === source.from) {
     return;
   }

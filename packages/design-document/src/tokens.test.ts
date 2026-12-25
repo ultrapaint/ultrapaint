@@ -256,6 +256,50 @@ describe("the design's tokens as CSS", () => {
     );
   });
 
+  it("gives a dark default its own colours under its name too, over the default look's for dark", () => {
+    const css = designTokenCss({
+      ...emptyDesignSystem(),
+      colors: [
+        {
+          name: "Semantic",
+          tokens: [
+            {
+              name: "color-background",
+              value: "#123456",
+              values: { light: "#fff" },
+            },
+          ],
+        },
+      ],
+      radius: [{ name: "radius-md", value: "0.5rem" }],
+      themes: ["dark", "light"],
+    });
+    expect(css).toBe(
+      [
+        ":host {\n  --spacing: 0.25rem;\n  --color-background: #123456;\n  --radius-md: 0.5rem;\n}",
+        '.dark, [data-theme~="dark"] {\n  --color-background: #123456;\n}',
+        '.light, [data-theme~="light"] {\n  --color-background: #fff;\n}',
+      ].join("\n\n")
+    );
+  });
+
+  it("gives a dark default the roles of a detailed system under its name too", () => {
+    const css = designTokenCss({
+      ...emptyDesignSystem(),
+      colors: [
+        {
+          name: "Background",
+          tokens: [{ name: "background-color-default", value: "#123456" }],
+        },
+      ],
+      themes: ["dark"],
+      tokenPreset: "detailed",
+    });
+    expect(css.split("\n\n")[1]).toBe(
+      '.dark, [data-theme~="dark"] {\n  --background-color-default: #123456;\n  --color-background: var(--background-color-default);\n}'
+    );
+  });
+
   it("draws a step named with a dot as the variable Tailwind declares for it", () => {
     const ds = {
       ...emptyDesignSystem(),

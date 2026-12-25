@@ -474,6 +474,7 @@ body,
   --color-blueprint-ink: var(--blueprint-ink);
   --color-blueprint-line: var(--blueprint-line);
   --color-specimen: var(--specimen);
+  --color-specimen-dark: var(--specimen-dark);
   /* One family by size: keys and checkboxes, controls, menus and inner cards, the floating
      cards, dialogs. */
   --radius-xs: 0.1875rem;
@@ -528,9 +529,11 @@ body,
   --blueprint: oklch(0.95 0.025 250);
   --blueprint-ink: oklch(0.5 0.13 255 / 14%);
   --blueprint-line: oklch(0.47 0.15 258 / 85%);
-  /* The paper a component's picture lies on, a step under the panel: the pictures are drawn in the
-     design's light look, and a white card in one still shows its edge. */
+  /* The paper a component's picture lies on (`paperFor`), by the theme the picture is in: a light
+     one's is a step under the panel, so a white card still shows its edge; a dark one's is light
+     enough for a black card to show its own. */
   --specimen: oklch(0.965 0.003 80);
+  --specimen-dark: oklch(0.24 0.003 80);
   --sidebar: var(--card);
   --rail: var(--muted);
   --sidebar-foreground: var(--foreground);

@@ -14,7 +14,9 @@ import type { RenderedFinding } from "@ultrapaint/contracts/screenshots";
 import { offSystemValues } from "@ultrapaint/design-document/off-system";
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import { OpenProject } from "../../project.ts";
+import { DesignSystemService } from "../design-system.ts";
 import { DocumentService } from "../documents.ts";
+import { drawnThemeOf } from "../drawn-views.ts";
 import { PagesService } from "../pages.ts";
 import { Screenshots } from "../screenshots.ts";
 import { checksOnChanges } from "./check-findings.ts";
@@ -64,12 +66,16 @@ export const makePageViews = Effect.fnUntraced(function* () {
    */
   const themeViewsOf = Effect.fnUntraced(function* (
     views: readonly FrameView[],
+    drawnIn: (own: string | undefined) => string,
     pageTheme: string | undefined,
     drawing: { readonly canvas: string; readonly root: DesignNode }
   ) {
     const shown: ThemeView[] = [];
     for (const view of views) {
-      if (view.theme === undefined || view.theme === pageTheme) {
+      if (
+        view.theme === undefined ||
+        drawnIn(view.theme) === drawnIn(pageTheme)
+      ) {
         continue;
       }
       const shot = yield* screenshots
@@ -122,6 +128,7 @@ export const makePageViews = Effect.fnUntraced(function* () {
             };
           }
           const layout = yield* pages.readCanvas(page.canvas);
+          const { designSystem } = yield* (yield* DesignSystemService).get;
           const saved = layout.frames[page.path];
           const { frame, theme } = pictureFrameOf(saved);
           // Measured as it is drawn, in its own theme: the checks on the rendered page (ADR 0020).
@@ -135,7 +142,8 @@ export const makePageViews = Effect.fnUntraced(function* () {
           });
           const themeViews = yield* themeViewsOf(
             saved?.views ?? [],
-            theme ?? layout.defaults?.theme,
+            (own) => drawnThemeOf(designSystem, layout, own),
+            theme,
             { canvas: page.canvas, root: state.root }
           );
           return {

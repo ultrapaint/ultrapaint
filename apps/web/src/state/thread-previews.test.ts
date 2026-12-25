@@ -1,8 +1,10 @@
 import "../testing/fake-browser.ts";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DocumentState } from "@ultrapaint/contracts/document";
 import type { Thread } from "@ultrapaint/contracts/threads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
+import { useDesignSystem } from "./design-system.ts";
 import { useDocuments } from "./documents.ts";
 import { useProject } from "./project.ts";
 import { refreshPreviews, useThreadPreviews } from "./thread-previews.ts";
@@ -68,6 +70,7 @@ beforeEach(() => {
   });
   useDocuments.setState({ canvas: "main", docs: { [HOME]: home } });
   useThreadPreviews.setState({ pictures: {} });
+  useDesignSystem.setState({ designSystem: null });
 });
 
 afterEach(() => {
@@ -82,6 +85,22 @@ describe("refreshPreviews", () => {
     await refreshPreviews([thread]);
     expect(useThreadPreviews.getState().pictures).toEqual({ drawn: PICTURE });
     expect(shots.asked).toBe(1);
+  });
+
+  it("draws a picture again once the design system's default is a theme that is not light (ADR 0011)", async () => {
+    shots.next = [PICTURE, PICTURE];
+    const thread = threadOn("in-default");
+    const refreshIn = (...themes: string[]) => {
+      useDesignSystem.setState({
+        designSystem: { ...emptyDesignSystem(), themes },
+      });
+      return refreshPreviews([thread]);
+    };
+    await refreshIn("light", "dark");
+    await refreshIn("light");
+    expect(shots.asked).toBe(1);
+    await refreshIn("dark", "light");
+    expect(shots.asked).toBe(2);
   });
 
   it("draws a picture that could not be drawn at the next refresh, not before", async () => {

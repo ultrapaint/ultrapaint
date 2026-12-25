@@ -4,6 +4,7 @@ import {
   APP_FROM,
   type AppComponentFile,
 } from "@ultrapaint/contracts/components";
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { commandOf, type TaskRequest } from "@ultrapaint/contracts/tasks";
 import type { ThreadPurpose } from "@ultrapaint/contracts/threads";
@@ -1959,6 +1960,30 @@ describe("a page's Implement task, its pictures and its check (ADR 0017)", () =>
 2. designs/home.page.json at 390px wide
 3. designs/home@empty.page.json, the empty state, at 1440px wide
 4. designs/home@empty.page.json, the empty state, at 390px wide
+`
+            );
+          })
+      );
+
+      it.effect(
+        "names the theme of each picture when the page's views are in several (ADR 0011)",
+        () =>
+          Effect.gen(function* () {
+            const project = yield* OpenProject;
+            yield* project.use(
+              Effect.flatMap(DesignSystemService, (d) =>
+                d.write({ ...emptyDesignSystem(), themes: ["dark", "light"] })
+              )
+            );
+            yield* callTool(EditorTools, "set_frame", {
+              frames: [{ route: "/home", views: ["1440 light"] }],
+            });
+            yield* aPicturePage;
+            const text = yield* textOf({ _tag: "Implement", target: "/home" });
+            assert.include(
+              text,
+              `1. designs/home.page.json at 1440px wide, in dark
+2. designs/home.page.json at 1440px wide, in light
 `
             );
           })
