@@ -281,7 +281,10 @@ const aliasOf = (
   refs: ReadonlyMap<string, string>
 ): Alias | undefined => {
   const found: RegExpExecArray | null = VAR_RE.exec(css);
-  const name = found?.[1] === undefined ? "" : nameOfVariable(found[1]);
+  if (found?.[1] === undefined) {
+    return;
+  }
+  const name = nameOfVariable(found[1]);
   const ref = refs.get(name);
   return ref === undefined ? undefined : { alias: `{${ref}}`, name };
 };
