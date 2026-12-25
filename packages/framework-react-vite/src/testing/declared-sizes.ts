@@ -423,7 +423,10 @@ export const sizesIn = (rules: readonly Rule[]) => {
       named,
       sizes: new Map(
         [...PADDINGS, ...SIZES].flatMap((name) => {
-          const value = read(name, fontSize)?.value ?? "laid out";
+          const value =
+            declared.get(name) === "inherit"
+              ? (outer.sizes.get(name) ?? 0)
+              : (read(name, fontSize)?.value ?? "laid out");
           return declared.has(name) ? [[name, value] as const] : [];
         })
       ),

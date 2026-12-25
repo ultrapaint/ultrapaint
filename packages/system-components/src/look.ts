@@ -137,7 +137,7 @@ const DEFAULT_LOOK = lookCss(looksOf(SYSTEM_DEFAULTS), makeStyleContext(null));
 /** The line height of each text of the default looks, which a layout's own wins over. */
 const DEFAULT_LINE_HEIGHTS = lookLineHeightsCss(
   looksOf(SYSTEM_DEFAULTS),
-  lineHeightOf(makeStyleContext(null))
+  lineHeightOf(null)
 );
 
 export const SYSTEM_COMPONENTS_CSS = `
@@ -187,7 +187,7 @@ export const designCss = (
 ): string => {
   const looks = looksOf(systemComponentsIn(components));
   const ctx = makeStyleContext(designSystem);
-  const lineHeights = lookLineHeightsCss(looks, lineHeightOf(ctx));
+  const lineHeights = lookLineHeightsCss(looks, lineHeightOf(designSystem));
   return [
     designTokenCss(designSystem),
     lineHeights && `@layer system-components {\n${lineHeights}}`,

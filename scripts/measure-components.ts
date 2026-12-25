@@ -179,18 +179,11 @@ const pageOf = async (page: Page, script: string, css: string) => {
   return measure;
 };
 
-const pixels = (value: string | number) =>
-  String(value)
-    .split(" ")
-    .map((v) => Number.parseFloat(v));
-
 const isOther = (a: string | number = "", b: string | number = "") => {
-  const [x, y] = [pixels(a), pixels(b)];
-  return x.some((n, i) =>
-    Number.isNaN(n) || Number.isNaN(y[i] ?? 0)
-      ? String(a) !== String(b)
-      : Math.abs(n - (y[i] ?? 0)) > TOLERANCE
-  );
+  const [x, y] = [Number.parseFloat(`${a}`), Number.parseFloat(`${b}`)];
+  return Number.isNaN(x) || Number.isNaN(y)
+    ? a !== b
+    : Math.abs(x - y) > TOLERANCE;
 };
 
 const sizesOf = (parts: readonly Part[]): Parts<string | number> =>

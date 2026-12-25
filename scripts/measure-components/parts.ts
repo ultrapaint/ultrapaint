@@ -7,7 +7,10 @@ export interface Part {
   readonly fontSize: string;
   readonly height: number;
   readonly lineHeight: string;
-  readonly padding: string;
+  readonly paddingBottom: string;
+  readonly paddingLeft: string;
+  readonly paddingRight: string;
+  readonly paddingTop: string;
   /** Its slot, and its place among the elements of it. */
   readonly part: string;
   readonly width: number;
@@ -31,13 +34,16 @@ export const partsUnder = (
       const at = seen.get(slot) ?? 0;
       seen.set(slot, at + 1);
       const { height, width } = el.getBoundingClientRect();
-      const { fontSize, lineHeight, padding } = getComputedStyle(el);
+      const style = getComputedStyle(el);
       return [
         {
-          fontSize,
+          fontSize: style.fontSize,
           height: round(height),
-          lineHeight,
-          padding,
+          lineHeight: style.lineHeight,
+          paddingBottom: style.paddingBottom,
+          paddingLeft: style.paddingLeft,
+          paddingRight: style.paddingRight,
+          paddingTop: style.paddingTop,
           part: partAt(slot, at),
           width: round(width),
         },
