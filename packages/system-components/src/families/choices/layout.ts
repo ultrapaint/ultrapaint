@@ -3,7 +3,7 @@ export const CHOICES_LAYOUT = `
   [data-system="check"] { display: inline-flex; align-items: center; cursor: pointer; }
   [data-slot="checkbox"] { display: inline-grid; place-items: center; padding: 0; flex: none; cursor: pointer; }
   [data-slot="checkbox-indicator"] { display: flex; }
-  [data-slot="checkbox-indicator"] svg { width: 0.75rem; height: 0.75rem; }
+  [data-slot="checkbox-indicator"] svg { width: 0.875rem; height: 0.875rem; }
   [data-slot="switch"] {
     position: relative; display: inline-flex; align-items: center; flex: none;
     border: 0; cursor: pointer; transition: background-color 0.15s;
@@ -17,7 +17,7 @@ export const CHOICES_LAYOUT = `
   [data-slot="radio-item"][data-disabled], [data-slot="radio"][data-disabled] { cursor: not-allowed; }
   :is([data-system="toggle"], [data-slot="toggle-group-item"], [data-slot="segmented-control-item"]) {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
-    font-family: inherit; line-height: 1; white-space: nowrap; cursor: pointer; outline: 0;
+    white-space: nowrap; cursor: pointer; outline: 0;
     transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
   }
   :is([data-system="toggle"], [data-slot="toggle-group-item"], [data-slot="segmented-control-item"])[data-disabled] {

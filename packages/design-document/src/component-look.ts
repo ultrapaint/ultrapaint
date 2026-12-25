@@ -338,12 +338,18 @@ const ruleOf = (
     .join("\n")}\n}`;
 };
 
+/** What a stylesheet says of each part a look styles, and how strongly its selectors hold. */
+interface RuleKind {
+  readonly declare: (style: PartStyle) => Record<string, string>;
+  readonly scope: (selectors: readonly string[]) => readonly string[];
+}
+
 /** The rules of one style record, a rule per slot, matched by any of `matches`. */
 const rulesOf = (
   look: ComponentLook,
   styles: PartStyles | undefined,
   matches: readonly Match[],
-  ctx: StyleContext
+  { declare, scope }: RuleKind
 ): string[] => {
   if (!styles) {
     return [];
@@ -353,8 +359,8 @@ const rulesOf = (
     const rule =
       style &&
       ruleOf(
-        [...new Set(matches.flatMap((m) => selectorsOf(look, slot, m)))],
-        partStyleCss(style, ctx)
+        scope([...new Set(matches.flatMap((m) => selectorsOf(look, slot, m)))]),
+        declare(style)
       );
     return rule ? [rule] : [];
   });
@@ -422,7 +428,7 @@ const variantStateMatches = (
 const variantStateRules = (
   look: ComponentLook,
   state: ComponentState,
-  ctx: StyleContext
+  kind: RuleKind
 ): string[] =>
   Object.entries(look.variantStates ?? {}).flatMap(([axis, members]) =>
     Object.entries(members).flatMap(([member, states]) =>
@@ -433,7 +439,7 @@ const variantStateRules = (
           variantHosts(axis, member, look.defaults[axis] === member),
           state
         ),
-        ctx
+        kind
       )
     )
   );
@@ -471,13 +477,12 @@ const colorRules = (look: ComponentLook, ctx: StyleContext): string[] => {
 };
 
 /**
- * A look's rules, each later one winning over an earlier one as specific: its colour variables,
- * the base, the variant members, the states, the states in a member, and disabled last, its own
- * in a member after it.
+ * What a look says of its parts, each later rule winning over an earlier one as specific: the
+ * base, the variant members, the states, the states in a member, and disabled last, its own in a
+ * member after it.
  */
-const lookRules = (look: ComponentLook, ctx: StyleContext): string[] => [
-  ...colorRules(look, ctx),
-  ...rulesOf(look, look.base, [{ host: "", target: "" }], ctx),
+const partRules = (look: ComponentLook, kind: RuleKind): string[] => [
+  ...rulesOf(look, look.base, [{ host: "", target: "" }], kind),
   ...Object.entries(look.variants).flatMap(([axis, members]) =>
     Object.entries(members).flatMap(([member, styles]) =>
       rulesOf(
@@ -486,19 +491,18 @@ const lookRules = (look: ComponentLook, ctx: StyleContext): string[] => [
         variantHosts(axis, member, look.defaults[axis] === member).map(
           (host) => ({ host, target: "" })
         ),
-        ctx
+        kind
       )
     )
   ),
   ...STATES_BUT_DISABLED.flatMap((state) =>
-    rulesOf(look, look.states[state], stateMatches(state), ctx)
+    rulesOf(look, look.states[state], stateMatches(state), kind)
   ),
   ...STATES_BUT_DISABLED.flatMap((state) =>
-    variantStateRules(look, state, ctx)
+    variantStateRules(look, state, kind)
   ),
-  ...rulesOf(look, look.states.disabled, stateMatches("disabled"), ctx),
-  ...variantStateRules(look, "disabled", ctx),
-  ...hiddenRules(look),
+  ...rulesOf(look, look.states.disabled, stateMatches("disabled"), kind),
+  ...variantStateRules(look, "disabled", kind),
 ];
 
 /** The optional parts a look leaves out, drawn as nothing. */
@@ -514,16 +518,49 @@ const hiddenRules = (look: ComponentLook): string[] => {
   return rule ? [rule] : [];
 };
 
+const sheetOf = (rules: readonly string[]): string =>
+  rules.length === 0 ? "" : `${rules.join("\n\n")}\n`;
+
 /**
- * The stylesheet that draws looks over their components: base, then each variant axis' members,
- * then the states, then the states in a member, with disabled last.
+ * The stylesheet that draws looks over their components: each look's colour variables, its base,
+ * then each variant axis' members, then the states, then the states in a member, with disabled
+ * last, and the parts it leaves out.
  */
 export const lookCss = (
   looks: readonly ComponentLook[],
   ctx: StyleContext
 ): string => {
-  const rules = looks.flatMap((look) => lookRules(look, ctx));
-  return rules.length === 0 ? "" : `${rules.join("\n\n")}\n`;
+  const kind: RuleKind = {
+    declare: (style) => partStyleCss(style, ctx),
+    scope: (selectors) => selectors,
+  };
+  return sheetOf(
+    looks.flatMap((look) => [
+      ...colorRules(look, ctx),
+      ...partRules(look, kind),
+      ...hiddenRules(look),
+    ])
+  );
+};
+
+/**
+ * The line height of each text whose size looks set (ADR 0015), as `lineHeightOf` gives it for the
+ * size. A look has no field for one, so nobody chose it: its rules weigh nothing (`:where()`), and
+ * any rule of the same layer that sets a part's line height wins.
+ */
+export const lookLineHeightsCss = (
+  looks: readonly ComponentLook[],
+  lineHeightOf: (fontSize: string | number) => string | undefined
+): string => {
+  const kind: RuleKind = {
+    declare: ({ fontSize }): Record<string, string> => {
+      const lineHeight =
+        fontSize === undefined ? undefined : lineHeightOf(fontSize);
+      return lineHeight === undefined ? {} : { "line-height": lineHeight };
+    },
+    scope: (selectors) => [`:where(${selectors.join(", ")})`],
+  };
+  return sheetOf(looks.flatMap((look) => partRules(look, kind)));
 };
 
 // ---- A look at rest, as declarations ----

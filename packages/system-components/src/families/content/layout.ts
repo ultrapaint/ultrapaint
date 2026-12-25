@@ -6,7 +6,7 @@ export const CONTENT_LAYOUT = `
   [data-slot="accordion-header"] { margin: 0; font: inherit; }
   :is([data-slot="accordion-trigger"], [data-slot="collapsible-trigger"]) {
     display: flex; align-items: center; justify-content: space-between; border: 0; background: none;
-    font-family: inherit; line-height: 1.5; text-align: start; cursor: pointer; outline: 0;
+    text-align: start; cursor: pointer; outline: 0;
     transition: color 0.15s, box-shadow 0.15s;
   }
   [data-slot="accordion-trigger"] { width: 100%; }
@@ -48,6 +48,7 @@ export const CONTENT_LAYOUT = `
   [data-slot="timeline-connector"][data-orientation="horizontal"] { width: auto; height: 1px; margin-inline-end: 0.25rem; }
   [data-slot="timeline-content"] { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.25; }
   [data-system="timeline"][data-orientation="vertical"] > :last-child > [data-slot="timeline-content"] { padding-bottom: 0; }
+  [data-slot="timeline-title"] { line-height: 1.25; }
   [data-slot="timeline-description"] { line-height: 1.5; }
 
   /* ---- Tree: a row for each item, those of a branch under it ---- */
@@ -60,7 +61,7 @@ export const CONTENT_LAYOUT = `
   [data-slot="tree-indicator"] { display: flex; flex: none; width: 1rem; rotate: -90deg; transition: rotate 0.15s; }
   [data-slot="tree-indicator"][data-expanded] { rotate: none; }
   /* An item with nothing under it keeps an arrow's room, so that names line up, and shows none of its look. */
-  [data-slot="tree-indicator"]:empty { visibility: hidden; }
+  [data-slot="tree-indicator"]:empty { rotate: none; visibility: hidden; }
   [data-slot="tree-indicator"] svg { width: 1rem; height: 1rem; }
 
   /* ---- Waterfall: a column of names, one of details where an item has one, and one of time ---- */

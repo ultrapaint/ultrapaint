@@ -62,7 +62,7 @@ function Select({
     <SelectPrimitive
       container={overlayContainer()}
       defaultOpen={open}
-      defaultValue={value ?? null}
+      defaultValue={value || null}
       disabled={disabled}
       items={options.map((option) => ({ label: option.label, value: option.label }))}
       name={name}
@@ -373,7 +373,7 @@ function ColorPicker({
   open,
   size = "md",
   swatches = [],
-  value = "#000000",
+  value,
 }: {
   /** Whether it may be see-through. */
   alpha?: boolean;
@@ -400,7 +400,7 @@ function ColorPicker({
     <ColorPickerPrimitive
       {...named}
       className={cn("flex min-w-0 flex-col gap-1.5", className)}
-      defaultValue={value}
+      defaultValue={value || "#000000"}
       disabled={disabled || off}
       name={name}
       onValueChange={(next) => onValueChange?.(next)}
@@ -467,7 +467,7 @@ function ColorPicker({
             <div className="flex items-center gap-1">
               <ColorPickerInput
                 aria-label="Color value"
-                className="h-8 px-2 tabular-nums ${FIELD_BOX}"
+                className="h-8 tabular-nums ${FIELD_BOX.replace("px-3", "px-2")}"
                 data-slot="color-picker-input"
               />
               <ColorPickerEyeDropper

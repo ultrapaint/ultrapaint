@@ -118,7 +118,11 @@ export const CONTENT_LOOKS: Readonly<Record<string, Look>> = {
   Timeline: {
     base: {
       "timeline-connector": { fill: "$timeline-line" },
-      "timeline-content": { gap: "0.125rem", padding: { bottom: "1.5rem" } },
+      "timeline-content": {
+        fontSize: "0.875rem",
+        gap: "0.125rem",
+        padding: { bottom: "1.5rem" },
+      },
       "timeline-description": {
         color: "$timeline-quiet-text",
         fontSize: "0.875rem",

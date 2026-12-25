@@ -13,6 +13,7 @@ import {
 } from "@ultrapaint/contracts/design-system";
 import { SYSTEM_DEFAULTS } from "./defaults.ts";
 import { NEUTRAL_COLORS, NEUTRAL_SHADOWS } from "./look.ts";
+import { TYPE_SCALE } from "./type-scale.ts";
 
 const token = (name: string, value: string, description?: string): Token => ({
   ...(description === undefined ? {} : { description }),
@@ -53,16 +54,10 @@ const fonts = [
   ),
 ];
 
-const sizes = [
-  { ...token("text-xs", "0.75rem"), lineHeight: "1rem" },
-  { ...token("text-sm", "0.875rem"), lineHeight: "1.25rem" },
-  { ...token("text-base", "1rem"), lineHeight: "1.5rem" },
-  { ...token("text-lg", "1.125rem"), lineHeight: "1.75rem" },
-  { ...token("text-xl", "1.25rem"), lineHeight: "1.75rem" },
-  { ...token("text-2xl", "1.5rem"), lineHeight: "2rem" },
-  { ...token("text-3xl", "1.875rem"), lineHeight: "2.25rem" },
-  { ...token("text-4xl", "2.25rem"), lineHeight: "2.5rem" },
-];
+const sizes = TYPE_SCALE.map(({ lineHeight, name, size }) => ({
+  ...token(name, `${size}rem`),
+  lineHeight: `${lineHeight}rem`,
+}));
 
 const weights = [
   token("font-weight-normal", "400"),

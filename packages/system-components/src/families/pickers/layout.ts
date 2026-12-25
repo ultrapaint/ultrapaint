@@ -14,7 +14,8 @@ export const PICKERS_LAYOUT = `
   [data-slot="select-trigger"] { display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; }
   [data-slot="select-value"][data-placeholder] { color: var(--color-muted-foreground); }
   [data-slot="select-icon"] { display: flex; color: var(--color-muted-foreground); }
-  [data-slot="select-icon"] svg, ${INDICATORS} svg { width: 1rem; height: 1rem; }
+  [data-slot="select-icon"] svg { width: 1rem; height: 1rem; }
+  ${INDICATORS} svg { width: 0.875rem; height: 0.875rem; }
 
   ${INDICATORS} { position: absolute; left: 0.5rem; display: flex; }
   /*

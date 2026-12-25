@@ -134,6 +134,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   ADR 0024). The code declares a token in Tailwind's `@theme` or, as a **variable-only** token, in a
   plain root block (`:root { --color-panel: … }`), of which Tailwind makes no utility class
   (`SourceToken.variableOnly`, ADR 0013).
+- **Type scale**: the text sizes a new application starts from, each with its line height
+  (system-components' `type-scale.ts`, `TYPE_SCALE`). The default look lists it, and a system
+  component's text whose look names a size on it has that size's line height (ADR 0015).
 - **Token naming**: how a token another tool writes (a Figma variable or style, a Design Tokens
   file's token) becomes one of the design's: its **foreign path** (`Color/Text/Primary`,
   `font.size.sm`) and a **value hint** (what the tool says the value is) give its kind and name
@@ -896,8 +899,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   `describeLink`).
 - **Starter component**: a component of the starter application (`ultrapaint new --template
   starter`; framework-react-vite's `starter-components.ts`): the application's own counterpart of
-  one system component, with its name, props, parts and variant axes, on ui-sdk where that is (ADR
-  0015).
+  one system component, with its name, props, parts, variant axes and sizes, on ui-sdk where that is
+  (ADR 0015).
 - **Section** (of a list): the items of a list prop after a **heading**, a label that ends in a colon
   (`File:`): a Menubar's menu, a NavigationMenu's panel, a Command's group. A **separator** is the
   item `-` (`sectionsOf`, `isSeparator`, ADR 0015). A **section** of an Accordion is another thing:
@@ -919,7 +922,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   states, layout per part, content for a slot given nothing, the
   optional parts left out, the item template of one that lists items (a Select, a Menu…), and its **own members**; without
   a file, its default look (`packages/system-components/src/defaults.ts`, drawn by `look.ts` through
-  `lookCss`). Its behavioural parts are fixed.
+  `lookCss`, and through `lookLineHeightsCss` the line height each text's size has). Its behavioural
+  parts are fixed.
 - **Own member**: a variant member a system component's look adds (`members.<axis>.add`, ADR
   0015), offered after the catalogue's, or an axis it lacks, the product's own axis, its first
   member the default; appearance alone. A built-in member the look takes out

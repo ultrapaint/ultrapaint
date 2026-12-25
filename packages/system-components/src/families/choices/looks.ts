@@ -83,7 +83,7 @@ export const CHOICES_LOOKS: Readonly<Record<string, Look>> = {
         radius: ROUND,
         width: "0.5rem",
       },
-      "radio-item": { gap: "0.5rem" },
+      "radio-item": { fontSize: "0.875rem", gap: "0.5rem" },
       "radio-label": {
         color: "$radio-group-option-text",
         fontSize: "0.875rem",
