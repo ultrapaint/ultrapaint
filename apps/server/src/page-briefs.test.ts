@@ -562,6 +562,66 @@ describe("page briefs", () => {
     )
   );
 
+  it.effect("list the token a role inside another token's value is", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      assert.include(
+        yield* textOf("seeds.page.md"),
+        "- `border-color-focus`, which the design names `$color-ring`: `#4d7c0f`\n"
+      );
+    }).pipe(
+      withSystem({
+        ...SYSTEM,
+        colors: [
+          {
+            name: "Roles",
+            tokens: [
+              {
+                name: "color-surface",
+                value: "color-mix(in oklab, var(--color-ring) 8%, white)",
+              },
+              { name: "border-color-focus", value: "#4d7c0f" },
+            ],
+          },
+        ],
+        tokenPreset: "detailed",
+      })
+    )
+  );
+
+  it.effect("list a size whose line height alone a text takes", () =>
+    Effect.gen(function* () {
+      yield* refreshed;
+      assert.include(
+        yield* textOf("seeds.page.md"),
+        "- `text-sm`: `0.875rem`, line height `1.25rem`\n"
+      );
+    }).pipe(
+      withProject({
+        files: {
+          ...systemFiles(SYSTEM),
+          "designs/seeds.page.json": JSON.stringify({
+            root: {
+              children: [
+                {
+                  id: "title",
+                  lineHeight: "$text-sm--line-height",
+                  role: "paragraph",
+                  text: "Seeds",
+                  type: "text",
+                },
+              ],
+              id: "seeds",
+              type: "page",
+            },
+            version: 1,
+          }),
+        },
+        settings: { pageBriefs: true },
+      })
+    )
+  );
+
   it.effect("take no price for a token", () =>
     Effect.gen(function* () {
       yield* refreshed;

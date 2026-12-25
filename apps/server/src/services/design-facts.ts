@@ -86,6 +86,7 @@ interface TokenValue {
 }
 
 const VARIABLES_RE = /var\(\s*--([\w-]+)/g;
+const LINE_HEIGHT_RE = /--line-height$/;
 
 /** The tokens a token's value names in turn, as `color-primary` names `color-moss-600`. */
 const namedBy = (value: string): string[] =>
@@ -95,11 +96,15 @@ const namedBy = (value: string): string[] =>
         variable === undefined ? [] : [nameOfVariable(variable)]
       );
 
+const isNamespaced = (name: string) =>
+  isTokenName(name) && tokenKindOf(name) !== "other";
+
 /**
  * The tokens a design relies on (`tokensUsed`) with their values as the design system holds them,
  * sorted by name: a role of a detailed system as the token it is (ADR 0007), a step of the
- * spacing scale as `spacing`, and the tokens their values are made of too. A name the design
- * system does not have is one only in a token's namespace: a text's `$24` is a price.
+ * spacing scale as `spacing`, a size's line height as the size, and the tokens their values are
+ * made of too. A name the design system does not have is one only in a token's namespace: a
+ * text's `$24` is a price.
  */
 export const tokenFactsOf = (
   used: ReadonlySet<string>,
@@ -108,7 +113,7 @@ export const tokenFactsOf = (
   const known = new Set(allTokens(ds).map(({ name }) => name));
   const themes = themesOf(ds);
   const aliasOf = aliasesOf(ds);
-  const roles = new Map<string, string[]>();
+  const roles = new Map<string, Set<string>>();
   const facts = new Map<string, Omit<TokenFact, "roles">>();
   const add = (name: string) => {
     if (facts.has(name)) {
@@ -130,32 +135,38 @@ export const tokenFactsOf = (
     });
     for (const css of [...held.map(({ value }) => value), lineHeight ?? ""]) {
       for (const inner of namedBy(css)) {
-        if (known.has(inner)) {
-          add(inner);
-        }
+        addHeld(inner);
       }
     }
   };
-  for (const name of used) {
+  /** Adds the token the design system has for a name, and says whether it has one. */
+  const addHeld = (name: string): boolean => {
     if (known.has(name)) {
       add(name);
-      continue;
+      return true;
     }
     const detailed =
-      ds.tokenPreset === "detailed" ? detailedTokenOf(name, known) : undefined;
-    if (detailed !== undefined) {
-      add(detailed);
-      roles.set(detailed, [...(roles.get(detailed) ?? []), name].sort());
-    } else if (
-      isTokenName(name) &&
-      tokenKindOf(name) !== "other" &&
-      spacingStepOf(name) === null
-    ) {
+      ds.tokenPreset === "detailed" && isNamespaced(name)
+        ? detailedTokenOf(name, known)
+        : undefined;
+    if (detailed === undefined) {
+      return false;
+    }
+    add(detailed);
+    roles.set(detailed, (roles.get(detailed) ?? new Set()).add(name));
+    return true;
+  };
+  for (const written of used) {
+    const name = written.replace(LINE_HEIGHT_RE, "");
+    if (!addHeld(name) && isNamespaced(name) && spacingStepOf(name) === null) {
       add(name);
     }
   }
   return [...facts.values()]
-    .map((fact) => ({ ...fact, roles: roles.get(fact.name) ?? [] }))
+    .map((fact) => ({
+      ...fact,
+      roles: [...(roles.get(fact.name) ?? [])].sort(),
+    }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 };
 
