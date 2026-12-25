@@ -32,6 +32,7 @@ import { PagesService } from "./services/pages.ts";
 import { PictureBrowser } from "./services/picture-browser.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
 import { Screenshots } from "./services/screenshots.ts";
+import { SetupService } from "./services/setup.ts";
 import { ProjectBriefing } from "./services/threads/briefing.ts";
 import { SlashCommands } from "./services/threads/commands.ts";
 import { AgentTasks } from "./services/threads/tasks.ts";
@@ -145,6 +146,9 @@ const designChanges = Effect.gen(function* () {
     )
   );
 });
+
+/** The value a stylesheet's theme gives `--color-primary`, after what comes before it. */
+const PRIMARY_RE = /(@theme \{[\s\S]*?--color-primary: )[^;]+/;
 
 describe("tasks, with the editor's MCP server", () => {
   eachTest(ProjectTest({ mcp: true }))((it) => {
@@ -847,6 +851,251 @@ describe("a token the code declares outside @theme (ADR 0013)", () => {
           assert.strictEqual(
             yield* fs.readFileString(css),
             "@theme {\n  --color-panel: #ffffff;\n}\n:root {\n  --color-panel: #eeeeee;\n}\n"
+          );
+        })
+    );
+  });
+});
+
+describe("the tokens an implement task brings over first (ADR 0013)", () => {
+  /** The design's own colour and font, written as a first design system. */
+  const ownSystem = {
+    colors: [
+      {
+        name: "Brand",
+        tokens: [{ name: "color-primary", value: "#7c2d12" }],
+      },
+    ],
+    radius: [],
+    shadows: [],
+    spacing: { base: "0.25rem" },
+    typography: {
+      fonts: [{ name: "font-sans", value: "Inter, sans-serif" }],
+      sizes: [],
+      styles: [],
+      weights: [],
+    },
+    version: 1 as const,
+  };
+
+  /** Home, whose heading names no font, with that heading in the design's colour. */
+  const homeInColor = callTool(EditorTools, "apply_operations", {
+    ops: [{ id: "heading", op: "update", set: { color: "$color-primary" } }],
+    route: "/home",
+  });
+
+  const writeSystem = Effect.flatMap(OpenProject, (p) =>
+    p.use(Effect.flatMap(DesignSystemService, (d) => d.write(ownSystem)))
+  );
+
+  /** A new application from the starter, `change` made to its stylesheet by hand, then the design. */
+  const newApplication = (change: (css: string) => string = (css) => css) =>
+    Effect.gen(function* () {
+      const { reopen, repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      const { settings } = yield* (yield* SetupService).scaffold({
+        dir: "app",
+        install: false,
+        name: "Acme",
+        repoPath: repo,
+      });
+      const css = path.join(repo, "app/src/index.css");
+      yield* fs.writeFileString(css, change(yield* fs.readFileString(css)));
+      yield* reopen({ code: settings.code });
+      yield* homeInColor;
+      yield* writeSystem;
+    });
+
+  const THEME_FILE = "styles/app.css";
+  const themeWritten = (declared: string) =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      yield* fs.makeDirectory(path.join(repo, "styles"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(repo, THEME_FILE),
+        `@import "tailwindcss";\n@theme {\n  ${declared}\n}\n`
+      );
+    });
+
+  eachTest(ProjectTest({ mcp: true }))((it) => {
+    it.effect(
+      "lists the font a page's text inherits, and asks about nothing the design alone changed, in a new application",
+      () =>
+        Effect.gen(function* () {
+          yield* newApplication();
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(text, "- color-primary: design #7c2d12, code ");
+          assert.include(text, "- font-sans: design Inter, sans-serif, code ");
+          assert.notInclude(text, "changed on both sides");
+          assert.notInclude(text, "never agreed");
+          assert.notInclude(text, "ask the user which value to keep");
+          assert.notInclude(text, "of the design wait for the code too");
+        })
+    );
+
+    it.effect(
+      "asks about a value the new application's stylesheet changed as well",
+      () =>
+        Effect.gen(function* () {
+          yield* newApplication((css) => css.replace(PRIMARY_RE, "$1#14532d"));
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(
+            text,
+            "- color-primary: design #7c2d12, code #14532d, changed on both sides"
+          );
+          assert.include(
+            text,
+            "color-primary changed on both sides: ask the user which value to keep"
+          );
+        })
+    );
+
+    /** The repository's own stylesheet, with a colour of its own before the design system. */
+    const neverAgreed = Effect.gen(function* () {
+      yield* themeWritten("--color-primary: #14532d;");
+      const { reopen } = yield* ProjectFixture;
+      yield* reopen({
+        code: [{ ...REPOSITORY_CODE, stylesheets: [THEME_FILE] }],
+      });
+      yield* homeInColor;
+      yield* writeSystem;
+    });
+
+    it.effect(
+      "asks about a value the repository's stylesheet had before the design system, as one never agreed",
+      () =>
+        Effect.gen(function* () {
+          yield* neverAgreed;
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(
+            text,
+            "- color-primary: design #7c2d12, code #14532d, never agreed"
+          );
+          assert.include(
+            text,
+            "color-primary never agreed: ask the user which value to keep"
+          );
+          assert.notInclude(text, "changed on both sides");
+        })
+    );
+
+    it.effect("lists a value never agreed apart in /sync code", () =>
+      Effect.gen(function* () {
+        yield* neverAgreed;
+        assert.include(
+          yield* textOf({ _tag: "Sync", source: "code" }),
+          "Tokens never agreed, different on each side:\n- color-primary: code #14532d"
+        );
+      })
+    );
+
+    it.effect(
+      "leaves a value never agreed to the user when an agent exports",
+      () =>
+        Effect.gen(function* () {
+          yield* neverAgreed;
+          const { text } = yield* callTool(EditorTools, "handoff", {
+            action: "export",
+          });
+          assert.include(text, "color-primary (code #14532d, design #7c2d12)");
+          assert.include(text, " never agreed");
+        })
+    );
+
+    /** An application written from the design system, its stylesheet then named by the setup. */
+    const writtenFromDesign = Effect.gen(function* () {
+      yield* homeInColor;
+      yield* writeSystem;
+      yield* themeWritten(
+        "--color-primary: #7c2d12;\n  --font-sans: Inter, sans-serif;"
+      );
+      const { settings } = yield* ProjectFixture;
+      yield* (yield* ProjectManager).set({ ...settings, code: [] });
+      yield* callTool(EditorTools, "save_setup", { stylesheet: THEME_FILE });
+    });
+
+    it.effect(
+      "asks about nothing when the application is started after the design system",
+      () =>
+        Effect.gen(function* () {
+          const { repo, settings } = yield* ProjectFixture;
+          const manager = yield* ProjectManager;
+          yield* manager.set({ ...settings, code: [] });
+          yield* homeInColor;
+          yield* writeSystem;
+          const { settings: started } = yield* (yield* SetupService).scaffold({
+            dir: "app",
+            install: false,
+            name: "Acme",
+            repoPath: repo,
+          });
+          yield* manager.set({ ...settings, code: started.code });
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(text, "- color-primary: design #7c2d12, code ");
+          assert.notInclude(text, "ask the user which value to keep");
+
+          // Another stylesheet beside the application's leaves what it started with as it was,
+          // though the developer has renamed a token of the starter's since.
+          const fs = yield* FileSystem.FileSystem;
+          const css = path.join(repo, "app/src/index.css");
+          const starter = yield* fs.readFileString(css);
+          assert.include(starter, "--color-info:");
+          yield* fs.writeFileString(
+            css,
+            starter.replaceAll("--color-info:", "--color-hint:")
+          );
+          yield* fs.writeFileString(
+            path.join(repo, "extra.css"),
+            "@theme {\n  --color-accent: #0f766e;\n}\n"
+          );
+          yield* manager.set({
+            ...settings,
+            code: started.code.map((source) => ({
+              ...source,
+              stylesheets: [...(source.stylesheets ?? []), "/extra.css"],
+            })),
+          });
+          assert.strictEqual(
+            yield* textOf({ _tag: "Implement", target: "/home" }),
+            text
+          );
+        })
+    );
+
+    it.effect(
+      "brings over a value the design changed since the application was written from it",
+      () =>
+        Effect.gen(function* () {
+          yield* writtenFromDesign;
+          const project = yield* OpenProject;
+          yield* project.use(
+            Effect.flatMap(DesignSystemService, (d) =>
+              d.edit([
+                { name: "color-primary", op: "setValue", value: "#1d4ed8" },
+              ])
+            )
+          );
+          const text = yield* textOf({ _tag: "Implement", target: "/home" });
+          assert.include(
+            text,
+            "- color-primary: design #1d4ed8, code #7c2d12\n"
+          );
+          assert.notInclude(text, "ask the user which value to keep");
+        })
+    );
+
+    it.effect(
+      "offers the design a value the code changed since the application was written from it",
+      () =>
+        Effect.gen(function* () {
+          yield* writtenFromDesign;
+          yield* themeWritten(
+            "--color-primary: #14532d;\n  --font-sans: Inter, sans-serif;"
+          );
+          assert.include(
+            yield* textOf({ _tag: "Sync", source: "code" }),
+            "Tokens changed in the code alone:\n- color-primary: code #14532d"
           );
         })
     );

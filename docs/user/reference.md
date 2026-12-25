@@ -18,7 +18,7 @@ type after it is added to it.
 | `/sync describe` | An agent describes in the design system what the code has that it does not list: new tokens, asking you what they are for |
 | `/sync figma` | An agent matches the imported Figma file's tokens to the design system's, asking you where the meaning is yours to say; you review and write them in Sync |
 | `/sync design` | An agent matches `DESIGN.md`'s tokens to the design system's and settles its text styles with you; you review and write them in Sync |
-| `/sync code` | An agent brings the code up to the design: exports the tokens waiting for it, and asks you about what the code changed alone or on both sides |
+| `/sync code` | An agent brings the code up to the design: exports the tokens waiting for it, and asks you about what the code changed alone, what changed on both sides, and what the two never agreed on |
 
 The agent's own slash commands are listed after these.
 

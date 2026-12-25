@@ -9,6 +9,8 @@ import type {
   SetupStepStatus,
 } from "@ultrapaint/contracts/design-system-setup";
 import {
+  CONFLICTS_SAID,
+  conflictCaseOf,
   driftCount,
   emptyDrift,
   type SyncCase,
@@ -165,7 +167,7 @@ const figmaStepOf = (facts: SyncFacts, synced: boolean) => {
     synced ? "done" : "attention",
     synced
       ? `${name ?? "The Figma file"} and ${target} agree on every token matched.`
-      : `Each variable and style of ${name ?? "the Figma file"} is matched to a token of ${target}, added under a name you choose, or left out: rules take the plain matches, an agent the rest with you. Then what Figma changed is taken, and you pick where both changed.`
+      : `Each variable and style of ${name ?? "the Figma file"} is matched to a token of ${target}, added under a name you choose, or left out: rules take the plain matches, an agent the rest with you. Then what Figma changed is taken, and you pick where both changed or the two never agreed.`
   );
 };
 
@@ -211,7 +213,7 @@ const documentSteps = (facts: SyncFacts): SyncStep[] => {
         "design-tokens",
         "Take DESIGN.md's tokens into the design system",
         "attention",
-        `${plural(facts.designMd.held, "value")} of ${facts.designMd.path}'s front matter changed there, or differ from the design system's. Each of its tokens is matched to a token of the design system, added under a name you choose, or left out: rules take the plain matches, an agent the rest with you. Then what the document changed is taken into the design system, and you pick where both changed.`
+        `${plural(facts.designMd.held, "value")} of ${facts.designMd.path}'s front matter changed there, or differ from the design system's. Each of its tokens is matched to a token of the design system, added under a name you choose, or left out: rules take the plain matches, an agent the rest with you. Then what the document changed is taken into the design system, and you pick where both changed or the two never agreed.`
       ),
     ];
   }
@@ -257,7 +259,7 @@ const describeStepOf = (drift: SyncDrift, facts: SyncFacts) => {
 
 /**
  * The code against the design system (ADR 0013): what waits to be written to the code, what the
- * code changed alone, and what changed on both sides.
+ * code changed alone, and what is in conflict, by case.
  */
 const codeStepsOf = (facts: SyncFacts): SyncStep[] => {
   const counts = facts.codeTokens;
@@ -274,8 +276,11 @@ const codeStepsOf = (facts: SyncFacts): SyncStep[] => {
     counts.toDesign > 0
       ? `${plural(counts.toDesign, "token")} changed in the code alone`
       : null,
-    counts.conflicts > 0
-      ? `${plural(counts.conflicts, "token")} changed on both sides`
+    counts.conflicts > counts.neverAgreed
+      ? `${plural(counts.conflicts - counts.neverAgreed, "token")} ${CONFLICTS_SAID.bothChanged}`
+      : null,
+    counts.neverAgreed > 0
+      ? `${plural(counts.neverAgreed, "token")} ${CONFLICTS_SAID.neverAgreed}`
       : null,
   ].filter((p): p is string => p !== null);
   return [
@@ -283,7 +288,7 @@ const codeStepsOf = (facts: SyncFacts): SyncStep[] => {
       "code-tokens",
       "Bring the code up to the design",
       "attention",
-      `${parts.join("; ")}. Export writes the design's values into the stylesheets; what the code changed is taken into the design or written over, and you pick where both changed.`
+      `${parts.join("; ")}. Export writes the design's values into the stylesheets; what the code changed is taken into the design or written over, and you pick where both changed or the two never agreed.`
     ),
   ];
 };
@@ -363,8 +368,13 @@ export const summaryOf = (
 };
 
 /** How many of a code comparison's tokens wait for each side, and for the user. */
-export const codeCounts = (diffs: readonly TokenDiff[]) => ({
-  conflicts: diffs.filter((d) => d.outcome === "conflict").length,
-  toCode: diffs.filter((d) => d.outcome === "source-behind").length,
-  toDesign: diffs.filter((d) => d.outcome === "to-design").length,
-});
+export const codeCounts = (diffs: readonly TokenDiff[]) => {
+  const conflicts = diffs.filter((d) => d.outcome === "conflict");
+  return {
+    conflicts: conflicts.length,
+    neverAgreed: conflicts.filter((d) => conflictCaseOf(d) === "neverAgreed")
+      .length,
+    toCode: diffs.filter((d) => d.outcome === "source-behind").length,
+    toDesign: diffs.filter((d) => d.outcome === "to-design").length,
+  };
+};

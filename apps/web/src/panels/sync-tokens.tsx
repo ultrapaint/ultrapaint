@@ -5,8 +5,8 @@
  * is none yet, Figma's are compared with the code's, which it is then made from. Each of the
  * source's tokens is first matched — by rules where it is certain, by an agent with the user, or
  * by the user here — and nothing unmatched is taken. Then what the source changed alone is taken;
- * where it is behind, the design system is kept; where both changed, or there is no earlier
- * agreement to tell, the user picks, token by token or all at once. Applying keeps where the two
+ * where it is behind, the design system is kept; where both changed, or the two never
+ * agreed, the user picks, token by token or all at once. Applying keeps where the two
  * agree, and the matches, for the next sync.
  */
 
@@ -18,7 +18,7 @@ import type {
   TokenMatchInput,
   TokenSourceKind,
 } from "@ultrapaint/contracts/sync";
-import { baselineKey } from "@ultrapaint/contracts/sync";
+import { baselineKey, conflictsByCase } from "@ultrapaint/contracts/sync";
 import { TOKEN_NAME_SHAPE } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
 import { Check, ChevronDown, Wand2 } from "lucide-react";
@@ -339,14 +339,12 @@ const Listed = ({
   ) : null;
 
 export const Conflicts = ({
-  baseline,
   conflicts,
   label,
   onPick,
   picks,
   target,
 }: {
-  baseline: boolean;
   conflicts: readonly TokenDiff[];
   label: string;
   onPick: (picks: Picks) => void;
@@ -362,9 +360,10 @@ export const Conflicts = ({
   return (
     <div className="flex flex-col gap-1">
       <span>
-        {baseline
-          ? `${conflicts.length} changed on both sides: pick which to keep.`
-          : `${conflicts.length} differ, and there is no earlier sync to tell which changed: pick which to keep.`}
+        {conflictsByCase(conflicts)
+          .map((group) => `${group.conflicts.length} ${group.said}`)
+          .join(", ")}
+        : pick which to keep.
       </span>
       <div className="flex gap-1.5">
         <Button onClick={() => all("source")} size="sm" variant="outline">
@@ -583,7 +582,6 @@ export const TokensStep = ({
         }
       />
       <Conflicts
-        baseline={comparison.baseline}
         conflicts={conflicts}
         label={label}
         onPick={setPicks}

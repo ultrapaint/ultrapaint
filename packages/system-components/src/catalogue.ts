@@ -16,7 +16,7 @@ import {
   type SystemComponentFile,
   systemComponentsIn,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode } from "@ultrapaint/contracts/document";
+import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { componentSlotOf } from "@ultrapaint/design-document/app-components";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { BASICS } from "./families/basics/catalogue.ts";
@@ -53,6 +53,83 @@ const byName = new Map(SYSTEM_COMPONENTS.map((p) => [p.name, p]));
 export const systemComponentOf = (
   name: string
 ): SystemComponentMeta | undefined => byName.get(name);
+
+/**
+ * The props that hold text no one reads on the design: an address, a form's name, a date, the
+ * items that are open or current, which its `items` draw.
+ */
+const UNSEEN = new Set([
+  "accept",
+  "alt",
+  "current",
+  "expanded",
+  "href",
+  "max",
+  "min",
+  "month",
+  "name",
+  "src",
+  "today",
+]);
+
+/**
+ * Whether a component's `value` only says which of its items is picked (Tabs, a RadioGroup): the
+ * items draw the words. A field with items (a Select, a Combobox) writes its value itself, and is
+ * told by its placeholder.
+ */
+const picksItem = ({ props }: SystemComponentMeta): boolean =>
+  props.some((p) => p.name === "items") &&
+  !props.some((p) => p.name === "placeholder");
+
+/** Whether a prop at this value draws words or figures in its component, as it is placed. */
+const drawsProp = (
+  meta: SystemComponentMeta,
+  { name, type }: SystemComponentMeta["props"][number],
+  value: unknown,
+  placed: Pick<InstanceNode, "props">
+): boolean => {
+  if (type.kind === "boolean") {
+    // A Progress, a Meter and a Slider write their figure where it is asked for; a Progress that
+    // does not know how far it is has none.
+    return (
+      name === "showValue" &&
+      value === true &&
+      placed.props?.indeterminate !== true
+    );
+  }
+  if (type.kind === "number") {
+    return (
+      meta.name === "NumberInput" && name === "value" && value !== undefined
+    );
+  }
+  if (
+    (type.kind !== "string" && type.kind !== "list") ||
+    UNSEEN.has(name) ||
+    (name === "value" && picksItem(meta))
+  ) {
+    return false;
+  }
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+};
+
+/**
+ * Whether a system component, as it is placed, draws words or figures of its own: its text, which
+ * the nodes it holds take the place of, or a prop that holds some, given or by default. What tells that it is set in the font it inherits
+ * (`tokensUsed`); the nodes it holds are the design's own.
+ */
+export const drawsWords = (
+  placed: Pick<InstanceNode, "children" | "component" | "props" | "text">
+): boolean => {
+  if (placed.text && !placed.children?.length) {
+    return true;
+  }
+  const meta = systemComponentOf(placed.component);
+  return (
+    meta?.props.some((p) =>
+      drawsProp(meta, p, placed.props?.[p.name] ?? p.defaultValue, placed)
+    ) ?? false
+  );
+};
 
 /** One variant axis of a system component, as a project's look makes it (ADR 0015). */
 export interface LookAxis {

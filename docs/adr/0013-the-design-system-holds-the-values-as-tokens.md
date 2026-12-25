@@ -14,14 +14,29 @@ normal state: Sync counts the tokens that wait for the code.
 The code is compared with the design system against `codeSync` in `design-system.json`, the
 values the two last agreed on (keyed `name` and `name@theme`). Changed only in the design, a token
 waits for the code; changed only in the code, Sync offers to take it; changed on both, the person
-picks. Tokens the design system leaves out on purpose (`omitted`) are not compared. A token edit
-is one undoable step in the designs directory; with `codeTokens: "auto"` the stylesheet is written
+picks. The agreement is recorded where the values meet: writing the design system records what it
+and the code share, before the write and after it. Where they meet for the first time (a value the
+design system did not have, or a stylesheet the setup names), what a new application's code
+started with is kept beside the agreement (`codeSync.started`, `startedWith`): the starter's
+values, in a stylesheet that still declares every token the starter does, and the style system's
+defaults for what that one, or one that declares nothing, leaves out, unless something it brings
+in could not be read. A stylesheet named beside the ones already there leaves what was kept as it
+is. No one chose those values, so the design's own waits for the code; undone, the token stays in
+the code. Any other value that differs with nothing agreed is one the
+repository had: the person picks, and Sync, the tasks and the tools say it was *never agreed*, not
+changed on both sides (`conflictSaid`). The cost, accepted: a project from before this keeps that
+question for the values it never agreed on, and a starter's value from another release reads as
+the developer's change.
+
+Tokens the design system leaves out on purpose (`omitted`) are not compared. A token edit is one
+undoable step in the designs directory; with `codeTokens: "auto"` the stylesheet is written
 too and the baseline moves with it, by default (`manual`) Sync's `code` step lists what waits. Agents
 bring the code up through `handoff` (`export` writes the design's values through the style
 system, `import` takes the code's) and `/sync code`.
 
-A design's implementation waits on the tokens it uses that the code lacks: they are listed with
-its status, named in its `/implement` task, and an agent's `handoff` "mark" is refused while one
+A design's implementation waits on the tokens it uses that the code lacks, the font its text
+inherits included (the canvas's, else `font-sans`), where a text or a system component's words are
+set in no other (`tokensUsed`): they are listed with its status, named in its `/implement` task, and an agent's `handoff` "mark" is refused while one
 waits. Every frame adopts a stylesheet of the design's values after the application's (ADR 0008),
 so the repository's components draw the design.
 

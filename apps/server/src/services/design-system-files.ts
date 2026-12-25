@@ -204,29 +204,31 @@ export const keepBaselines = (
   };
 };
 
-/** Whether a baseline agrees on the same values: nothing agreed is `{}`. */
-const sameAgreement = (
-  previous: DocumentBaseline | undefined,
-  agreed: Readonly<Record<string, string>>
+/** Whether a baseline keeps the same values: none kept is `{}`. */
+const sameValues = (
+  previous: Readonly<Record<string, string>> = {},
+  next: Readonly<Record<string, string>> = {}
 ): boolean => {
-  const before = Object.entries(previous?.agreed ?? {});
+  const before = Object.entries(previous);
   return (
-    before.length === Object.keys(agreed).length &&
-    before.every(([key, value]) => agreed[key] === value)
+    before.length === Object.keys(next).length &&
+    before.every(([key, value]) => next[key] === value)
   );
 };
 
 /**
- * A side agreeing with the design system on these values from `at`, the matches it keeps kept;
- * the baseline as it is when it agrees on the same values already.
+ * A side agreeing with the design system on these values from `at`, the matches it keeps kept,
+ * with what the code `started` with; the baseline as it is when it keeps the same values already.
  */
 export const agreeOn =
   (
     agreed: Readonly<Record<string, string>>,
-    at: number
+    at: number,
+    started: Readonly<Record<string, string>> = {}
   ): BaselineMove<"codeSync" | "designMd"> =>
   (previous) =>
-    sameAgreement(previous, agreed)
+    sameValues(previous?.agreed, agreed) &&
+    sameValues(previous?.started, started)
       ? previous
       : {
           agreed,
@@ -234,6 +236,7 @@ export const agreeOn =
           ...(previous?.matches !== undefined && {
             matches: previous.matches,
           }),
+          ...(Object.keys(started).length > 0 && { started }),
         };
 
 /**

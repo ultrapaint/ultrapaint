@@ -13,7 +13,7 @@ import {
   isComponentTarget,
 } from "@ultrapaint/contracts/implementation";
 import type { PageList } from "@ultrapaint/contracts/pages";
-import { baselineKey } from "@ultrapaint/contracts/sync";
+import { baselineKey, conflictsByCase } from "@ultrapaint/contracts/sync";
 import type { TokenWrite } from "@ultrapaint/contracts/tokens";
 import { plural } from "@ultrapaint/shared/text";
 import { systemComponentOf } from "@ultrapaint/system-components/catalogue";
@@ -453,13 +453,18 @@ export const HandoffToolsLive = HandoffTools.toLayer(
       }
       if (left.length > 0) {
         lines.push(
-          `Changed on both sides, left for the user: ${left
+          `Left for the user: ${conflictsByCase(left)
             .map(
-              (d) =>
-                `${baselineKey(d.name, d.theme)} (code ${d.source ?? "none"}, design ${d.design ?? "none"})`
+              ({ conflicts, said }) =>
+                `${conflicts
+                  .map(
+                    (d) =>
+                      `${baselineKey(d.name, d.theme)} (code ${d.source ?? "none"}, design ${d.design ?? "none"})`
+                  )
+                  .join(", ")} ${said}`
             )
             .join(
-              ", "
+              "; "
             )}. Ask which value to keep, then export or import them by name.`
         );
       }

@@ -129,7 +129,7 @@ The design is what the UI looks like and which states it has; the code is what i
   designs directory and are committed. A page renamed, or moved to another canvas, keeps its
   link; a copy is a new design and starts as a draft.
 - **Tokens waiting for the code.** A token changed in the design and not exported yet is not in
-  the application: a page that uses one says so ("Implemented · tokens wait for the code"), the
+  the application: a page that uses one, the font its text is set in included, says so ("Implemented · tokens wait for the code"), the
   inspector names them with an **Export** button, and `/implement` brings them over before
   writing the page. An agent cannot mark a page implemented while one of its tokens waits.
 - **Implement what changed.** An implement chat is told the changes since the page was

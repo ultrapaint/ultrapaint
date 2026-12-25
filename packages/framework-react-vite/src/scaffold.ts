@@ -10,7 +10,7 @@
  * component directory is there, empty. Pure: the server writes the files.
  */
 import type { ScaffoldTemplate } from "@ultrapaint/contracts/setup";
-import { DEFAULT_LOOK } from "@ultrapaint/system-components/default-look";
+import { STARTER_TOKENS } from "@ultrapaint/system-components/default-look";
 import { STARTER_APP, STARTER_COMPONENTS } from "./starter-components.ts";
 
 /** A new application's files, repo-relative, and the settings that point the tool at it. */
@@ -24,24 +24,13 @@ interface Scaffolded {
   };
 }
 
-/**
- * What a theme declares of the default look: its colours, fonts, radii and shadows. Its type
- * scale and spacing are Tailwind's own, which the stylesheet imports.
- */
-const LOOK_TOKENS = [
-  ...DEFAULT_LOOK.colors.flatMap((group) => group.tokens),
-  ...DEFAULT_LOOK.typography.fonts,
-  ...DEFAULT_LOOK.radius,
-  ...DEFAULT_LOOK.shadows,
-];
-
 /** The theme a new application starts with when nothing else is given: the default look's. */
-const STARTER_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(
-  LOOK_TOKENS.map((token) => [token.name, token.value])
+const LIGHT_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(
+  STARTER_TOKENS.map((token) => [token.name, token.value])
 );
 
 const DARK_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(
-  LOOK_TOKENS.flatMap((token) =>
+  STARTER_TOKENS.flatMap((token) =>
     token.values?.dark === undefined ? [] : [[token.name, token.values.dark]]
   )
 );
@@ -57,7 +46,7 @@ const declarations = (tokens: Readonly<Record<string, string>>) =>
 
 const stylesheet = (tokens: Readonly<Record<string, string>>) => {
   const own = Object.keys(tokens).length > 0;
-  const theme = own ? tokens : STARTER_TOKENS;
+  const theme = own ? tokens : LIGHT_TOKENS;
   // ui-sdk's layer is declared before Tailwind's, so any class wins over what ui-sdk adds.
   return `@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";

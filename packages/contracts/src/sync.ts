@@ -91,11 +91,13 @@ export const SyncFacts = Schema.Struct({
   app: Schema.Boolean,
   /**
    * The design system against the code (ADR 0013), when there is a design system: tokens waiting
-   * to be written to the code, changed in the code alone, and changed on both sides.
+   * to be written to the code, changed in the code alone, and in conflict.
    */
   codeTokens: Schema.optional(
     Schema.Struct({
       conflicts: Schema.Number,
+      /** Of the conflicts, those never agreed (`conflictSaid`). */
+      neverAgreed: Schema.Number,
       toCode: Schema.Number,
       toDesign: Schema.Number,
     })
@@ -197,7 +199,8 @@ export const baselineKey = (name: string, theme?: string) =>
  *   system takes it.
  * - `source-behind`: the design system changed it since; the source is behind. For the code
  *   that is what an export writes; Figma and DESIGN.md are left as they are.
- * - `conflict`: both changed it, or nothing was agreed and they differ: the user picks.
+ * - `conflict`: both changed it, or nothing was agreed and they differ: the user picks, told
+ *   which of the two it is (`conflictSaid`).
  * - `unmatched`: no one has said what it is in the design system yet; nothing is written.
  * - `ignored`: left out of the design system on purpose.
  */
@@ -244,6 +247,37 @@ export const TokenDiff = Schema.Struct({
   write: Schema.optional(TokenWrite),
 });
 export type TokenDiff = typeof TokenDiff.Type;
+
+/** The two cases of a conflict, as every task, answer and the Sync view say them. */
+export const CONFLICTS_SAID = {
+  bothChanged: "changed on both sides",
+  neverAgreed: "never agreed",
+} as const;
+export type ConflictCase = keyof typeof CONFLICTS_SAID;
+
+/**
+ * Which case a conflict is: changed on both sides since they agreed, or two values that never
+ * agreed, so nothing tells which side changed.
+ */
+export const conflictCaseOf = (conflict: TokenDiff): ConflictCase =>
+  conflict.base === undefined ? "neverAgreed" : "bothChanged";
+
+export const conflictSaid = (conflict: TokenDiff): string =>
+  CONFLICTS_SAID[conflictCaseOf(conflict)];
+
+/** Conflicts by case, those changed on both sides first; a case that has none is left out. */
+export const conflictsByCase = (
+  conflicts: readonly TokenDiff[]
+): readonly {
+  readonly conflicts: readonly TokenDiff[];
+  readonly said: string;
+}[] =>
+  (["bothChanged", "neverAgreed"] as const)
+    .map((which) => ({
+      conflicts: conflicts.filter((d) => conflictCaseOf(d) === which),
+      said: CONFLICTS_SAID[which],
+    }))
+    .filter((group) => group.conflicts.length > 0);
 
 export const TokenComparison = Schema.Struct({
   /** Whether an earlier agreement with this source was there to compare against. */

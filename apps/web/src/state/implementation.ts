@@ -91,7 +91,7 @@ export const statusLabel = (item: ImplementationItem | undefined): string => {
 
 /**
  * The design's values of these tokens written to the code (ADR 0013). What changed on both
- * sides is left for the Sync view, where the user picks.
+ * sides, or never agreed, is left for the Sync view, where the user picks.
  */
 export const exportTokens = async (names: readonly string[]) => {
   try {
@@ -103,7 +103,7 @@ export const exportTokens = async (names: readonly string[]) => {
     });
     toast.success(
       written === 0
-        ? "Nothing was written: they changed in the code as well. Pick which to keep in Sync."
+        ? "Nothing was written: the code has values of its own for them. Pick which to keep in Sync."
         : `${written} token value${written === 1 ? "" : "s"} written to ${files.join(", ")}.`
     );
   } catch (error) {

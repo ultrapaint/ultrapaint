@@ -196,6 +196,12 @@ export const DocumentBaseline = Schema.Struct({
   agreed: Schema.Record(Schema.String, Schema.String),
   at: Schema.Number,
   matches: Schema.optional(Schema.Record(Schema.String, DocumentMatch)),
+  /**
+   * What a new application's code started with, by the same keys, for the values the design
+   * system gave of its own and the two have not shared since (ADR 0013): the code's alone, so it
+   * counts only against a value the design system has.
+   */
+  started: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });
 export type DocumentBaseline = typeof DocumentBaseline.Type;
 

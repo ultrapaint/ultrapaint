@@ -8,6 +8,7 @@
  */
 
 import type { Comment } from "@ultrapaint/contracts/comments";
+import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
 import {
   type ComponentFile,
   type ComponentNote,
@@ -35,12 +36,17 @@ import {
 import type { Page } from "@ultrapaint/contracts/pages";
 import type { TokenDiff } from "@ultrapaint/contracts/sync";
 import { describeDiff, diffTrees } from "@ultrapaint/design-document/diff";
-import { serialise } from "@ultrapaint/design-document/factories";
+import { newInstance, serialise } from "@ultrapaint/design-document/factories";
+import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import {
   componentTokensIn,
   tokensUsed,
 } from "@ultrapaint/design-document/tokens";
 import { plural } from "@ultrapaint/shared/text";
+import {
+  drawsWords,
+  systemComponentOf,
+} from "@ultrapaint/system-components/catalogue";
 import {
   Clock,
   Context,
@@ -133,6 +139,8 @@ export type Implemented =
 
 /** A design as it is now: what it is, what it hashes to, and what is kept of it once implemented. */
 export interface Current {
+  /** The font its text inherits: the page's canvas's (`PageDefaults`), where it gives one. */
+  readonly font?: string | undefined;
   readonly hash: string;
   readonly name: string;
   readonly page?: Page | undefined;
@@ -140,8 +148,13 @@ export interface Current {
   readonly target: string;
 }
 
-/** A canvas's comments, as one reading of the designs has them. */
-type Pinned = (canvas: string) => Effect.Effect<readonly Comment[]>;
+/** What a canvas gives its pages, as one reading of the designs has it. */
+interface CanvasGives {
+  readonly comments: readonly Comment[];
+  /** The font a page's text inherits, where the canvas gives one. */
+  readonly font: string | undefined;
+}
+type ReadCanvas = (canvas: string) => Effect.Effect<CanvasGives>;
 
 /** A page as it was last read: its tree, and what the tree and its notes hash to. */
 interface PageRead {
@@ -161,23 +174,46 @@ interface TokenContext {
   readonly waiting: ReadonlyMap<string, readonly TokenDiff[]>;
 }
 
+/** A system component as its board places it: with the props and the text a new one starts with. */
+const placedOnBoard = (name: string) => {
+  const meta = systemComponentOf(name);
+  return newInstance(
+    {
+      example: meta?.example,
+      importFrom: SYSTEM_FROM,
+      name,
+      text: meta?.text,
+    },
+    makeIdGenerator()
+  );
+};
+
 /**
- * The tokens a design relies on (ADR 0013): a page's, with its text styles and the components it
- * places, or a component's, the components its tree places included.
+ * The tokens a design relies on (ADR 0013): a page's, with its text styles, the components it
+ * places and the font its text inherits, or a component's, the components its tree places
+ * included.
  */
-const usesOf = (snapshot: Implemented, ctx: TokenContext): Set<string> => {
+const usesOf = (
+  { font, snapshot }: Pick<Current, "font" | "snapshot">,
+  ctx: TokenContext
+): Set<string> => {
+  const uses = (root: DesignNode) =>
+    tokensUsed(root, ctx.designSystem, ctx.components, { drawsWords, font });
   if (snapshot.kind === "page") {
-    return tokensUsed(snapshot.root, ctx.designSystem, ctx.components);
+    return uses(snapshot.root);
   }
   const { component } = snapshot;
   return component.origin === "app"
-    ? tokensUsed(component.tree, ctx.designSystem, ctx.components)
-    : componentTokensIn(component);
+    ? uses(component.tree)
+    : new Set([
+        ...componentTokensIn(component),
+        ...uses(placedOnBoard(component.name)),
+      ]);
 };
 
 /** The tokens a design relies on that wait for the code, sorted. */
-const waitingOf = (snapshot: Implemented, ctx: TokenContext): string[] =>
-  [...usesOf(snapshot, ctx)].filter((name) => ctx.waiting.has(name)).sort();
+const waitingOf = (found: Current, ctx: TokenContext): string[] =>
+  [...usesOf(found, ctx)].filter((name) => ctx.waiting.has(name)).sort();
 
 /** What changed between a design as it was implemented and as it is, a line each. */
 const changedLines = (before: Implemented, now: Implemented): string[] => {
@@ -353,20 +389,27 @@ export class ImplementationService extends Context.Service<
         paths.relative(path.join(paths.designsDir, implementedFileOf(target)));
 
       /**
-       * The comments of each canvas, read once for however many of its pages one reading of the
+       * What each canvas gives its pages, read once for however many of them one reading of the
        * designs asks about.
        */
-      const pinnedOnce = (): Pinned => {
-        const read = new Map<string, readonly Comment[]>();
+      const canvasesOnce = (): ReadCanvas => {
+        const read = new Map<string, CanvasGives>();
         return Effect.fnUntraced(function* (canvas: string) {
           const known = read.get(canvas);
           if (known !== undefined) {
             return known;
           }
-          const found = yield* comments.list(canvas).pipe(
-            Effect.map((pinned) => pinned.comments),
-            Effect.orElseSucceed((): readonly Comment[] => [])
-          );
+          const found: CanvasGives = {
+            comments: yield* comments.list(canvas).pipe(
+              Effect.map((pinned) => pinned.comments),
+              Effect.orElseSucceed((): readonly Comment[] => [])
+            ),
+            // A layout that does not read gives its pages nothing: they draw in their own font.
+            font: yield* pages.readCanvas(canvas).pipe(
+              Effect.map((layout) => layout.defaults?.font),
+              Effect.orElseSucceed(() => undefined)
+            ),
+          };
           read.set(canvas, found);
           return found;
         });
@@ -385,7 +428,7 @@ export class ImplementationService extends Context.Service<
 
       const pageCurrent = Effect.fnUntraced(function* (
         page: Page,
-        pinned: Pinned
+        canvases: ReadCanvas
       ): Effect.fn.Return<Current | null> {
         // Stamped before it is read: a write made meanwhile is seen by the next reading.
         const stamp = yield* stampOf([path.resolve(paths.root, page.file)]);
@@ -401,7 +444,8 @@ export class ImplementationService extends Context.Service<
           pagesRead.delete(page.id);
           return null;
         }
-        const open = pageNotes(page, yield* pinned(page.canvas));
+        const canvas = yield* canvases(page.canvas);
+        const open = pageNotes(page, canvas.comments);
         const notes = stableJson(open);
         const hash =
           before?.root === root && before.notes === notes
@@ -410,6 +454,7 @@ export class ImplementationService extends Context.Service<
         pagesRead.set(page.id, { hash, notes, root, stamp });
         const snapshot: Implemented = { kind: "page", notes: open, root };
         const found: Current = {
+          font: canvas.font,
           hash,
           name: pageName(page),
           page,
@@ -431,9 +476,9 @@ export class ImplementationService extends Context.Service<
         components: readonly ComponentFile[]
       ) {
         const { pages: all } = yield* pages.list;
-        const pinned = pinnedOnce();
+        const canvases = canvasesOnce();
         const fromPages = yield* Effect.forEach(all, (page) =>
-          pageCurrent(page, pinned)
+          pageCurrent(page, canvases)
         );
         const there = new Set(all.map((page) => page.id));
         for (const id of pagesRead.keys()) {
@@ -460,7 +505,7 @@ export class ImplementationService extends Context.Service<
         }
         const { pages: all } = yield* pages.list;
         const page = all.find((p) => p.id === target);
-        const found = page ? yield* pageCurrent(page, pinnedOnce()) : null;
+        const found = page ? yield* pageCurrent(page, canvasesOnce()) : null;
         if (!found) {
           return yield* new NotFound({
             message: `no page ${target}: name a page by its id, or a component as component:<Name>`,
@@ -512,7 +557,7 @@ export class ImplementationService extends Context.Service<
         const binding = entry?.implemented;
         const ready = entry?.ready ?? false;
         const kind = isComponentTarget(found.target) ? "component" : "page";
-        const waiting = waitingOf(found.snapshot, ctx);
+        const waiting = waitingOf(found, ctx);
         const tokens = waiting.length > 0 ? { tokens: waiting } : {};
         if (!binding) {
           return {
@@ -595,7 +640,7 @@ export class ImplementationService extends Context.Service<
       ) {
         const found = yield* current(target);
         const ctx = yield* tokenContext;
-        const used = new Set(waitingOf(found.snapshot, ctx));
+        const used = new Set(waitingOf(found, ctx));
         return {
           others: [...ctx.waiting.keys()].filter((name) => !used.has(name))
             .length,
@@ -728,10 +773,10 @@ export class ImplementationService extends Context.Service<
               "name the files that implement it, repository-relative or name:path in another code source: src/routes/orders.tsx, api:src/orders.ts",
           });
         }
-        const waiting = faithful && ctx ? waitingOf(found.snapshot, ctx) : [];
+        const waiting = faithful && ctx ? waitingOf(found, ctx) : [];
         if (waiting.length > 0) {
           return yield* new BadRequest({
-            message: `${found.name} uses tokens whose design value has not reached the code: ${waiting.join(", ")}. Bring them over first (${handoffCall("export", "tokens, their names")}; where both sides changed one, ask the user which value to keep), then mark it.`,
+            message: `${found.name} uses tokens whose design value has not reached the code: ${waiting.join(", ")}. Bring them over first (${handoffCall("export", "tokens, their names")}; where both sides changed one or never agreed on it, ask the user which value to keep), then mark it.`,
           });
         }
         const checked = yield* Effect.forEach(files, (file) =>
@@ -896,6 +941,7 @@ export class ImplementationService extends Context.Service<
       yield* Stream.mergeAll(
         [
           poke((yield* DesignFiles).changes(["implementation"])),
+          // A canvas too, whose font its pages' text inherits: its file is a document.
           poke(events.subscribe("document")),
           poke(events.subscribe("pages")),
           poke(events.subscribe("components")),

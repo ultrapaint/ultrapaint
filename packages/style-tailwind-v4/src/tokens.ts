@@ -47,7 +47,10 @@ import {
 
 const ALIAS_RE = /^var\(\s*(--[\w-]+)\s*\)$/;
 const NODE_MODULES_RE = /[\\/]node_modules[\\/]/;
-const IMPORT_RE = /@import\s+(?:url\()?\s*["']([^"']+)["']/g;
+/** What sets tokens from JavaScript: `@config "../tailwind.config.js"`, `@plugin "…"`. */
+const SCRIPT_RE = /@(?:config|plugin)\s+["']([^"']+)["']/g;
+const IMPORT_RE =
+  /@import\s+(?:(?:url\()?\s*["']([^"']+)["']|url\(\s*([^"')\s]+)\s*\))/g;
 const DARK_RE =
   /\.dark(?![\w-])|\[data-theme=["']?dark["']?\]|prefers-color-scheme:\s*dark|@(?:custom-)?variant\s+dark(?![\w-])/;
 /** A theme's name in quotes is any text (`"dark mode"`, as `selectorOf` writes it); bare, one word. */
@@ -198,6 +201,8 @@ export interface Collected {
   tailwind: boolean;
   /** Tailwind's own theme stylesheet, when it can be found. */
   tailwindTheme: string | null;
+  /** What they bring in that was not read (`TokenSource.unread`). */
+  readonly unread: string[];
 }
 
 /** The stylesheets the entries import, in the order Tailwind reads them, Tailwind's own aside. */
@@ -210,21 +215,23 @@ export const collect = (
     files: [],
     tailwind: false,
     tailwindTheme: null,
+    unread: [],
   };
   const seen = new Set<string>();
-  const visit = (file: string) => {
+  const visit = (file: string, specifier = file) => {
     if (seen.has(file)) {
       return;
     }
     seen.add(file);
     const css = readFile(file);
     if (css === null) {
+      out.unread.push(specifier);
       return;
     }
     out.files.push(file);
     for (const match of masked(css).matchAll(IMPORT_RE)) {
-      const specifier = match[1] as string;
-      if (TAILWIND_IMPORT_RE.test(specifier)) {
+      const imported = (match[1] ?? match[2]) as string;
+      if (TAILWIND_IMPORT_RE.test(imported)) {
         out.tailwind = true;
         out.tailwindTheme ??= resolveImport(
           "tailwindcss/theme.css",
@@ -233,10 +240,15 @@ export const collect = (
         );
         continue;
       }
-      const target = resolveImport(specifier, file, anchorDir);
+      const target = resolveImport(imported, file, anchorDir);
       if (target?.endsWith(".css")) {
-        visit(target);
+        visit(target, imported);
+      } else {
+        out.unread.push(imported);
       }
+    }
+    for (const match of masked(css).matchAll(SCRIPT_RE)) {
+      out.unread.push(match[1] as string);
     }
     out.cascade.push(file);
   };
@@ -269,11 +281,20 @@ const stylesheetFile = (
   );
 };
 
-/** The stylesheets the settings name, as files. */
-const stylesheetEntries = (ctx: DesignSystemContext): string[] =>
-  codeStylesheetsOf(ctx.settings)
-    .map((spec) => stylesheetFile(spec, ctx))
-    .filter((file): file is string => file !== null);
+/** The stylesheets the settings name, as files, and those that are not there. */
+const stylesheetEntries = (ctx: DesignSystemContext) => {
+  const entries: string[] = [];
+  const missing: string[] = [];
+  for (const spec of codeStylesheetsOf(ctx.settings)) {
+    const file = stylesheetFile(spec, ctx);
+    if (file === null) {
+      missing.push(spec);
+    } else {
+      entries.push(file);
+    }
+  }
+  return { entries, missing };
+};
 
 /** The variable a value is an alias of, `var(--primary)`; undefined for anything else. */
 const aliasOf = (value: string): string | undefined => {
@@ -532,7 +553,7 @@ const resolverOf =
     });
 
 export const read = (ctx: DesignSystemContext): Reading => {
-  const entries = stylesheetEntries(ctx);
+  const { entries, missing } = stylesheetEntries(ctx);
   const found = collect(entries, ctx.anchorDir);
   const notes =
     entries.length === 0
@@ -637,7 +658,13 @@ export const read = (ctx: DesignSystemContext): Reading => {
       return raw === undefined ? undefined : resolve(raw, "");
     },
     resolve,
-    source: { files: found.files.map(relative), notes, themes, tokens },
+    source: {
+      files: found.files.map(relative),
+      notes,
+      themes,
+      tokens,
+      unread: [...missing, ...found.unread],
+    },
     tailwind: found.tailwind,
     writable,
   };

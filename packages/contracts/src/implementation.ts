@@ -113,7 +113,7 @@ export const ImplementationItem = Schema.Struct({
   target: Schema.String,
   /**
    * The design system's tokens the design relies on whose value has not reached the code (ADR
-   * 0028): changed in the design alone, waiting for an export, or changed on both sides. Left
+   * 0028): changed in the design alone, waiting for an export, or in conflict. Left
    * out when there are none. The code does not draw the design faithfully until they are brought
    * over.
    */

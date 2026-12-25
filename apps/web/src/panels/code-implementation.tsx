@@ -44,7 +44,7 @@ import { Row, Section } from "./inspector-fields.tsx";
 
 /**
  * The tokens a design uses whose value has not reached the code (ADR 0013), and a way to bring
- * them over; what changed on both sides is left for the Sync view.
+ * them over; what changed on both sides, or never agreed, is left for the Sync view.
  */
 const TokensWaiting = ({ tokens }: { tokens: readonly string[] }) => (
   <div className="flex items-start gap-2">

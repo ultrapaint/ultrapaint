@@ -33,6 +33,9 @@ import type { TokenChange, TokenKind } from "./tokens.ts";
 /** The spacing base's name: `--spacing`, the step every spacing utility multiplies. */
 export const SPACING_BASE = "spacing";
 
+/** The font text is drawn in where nothing names another: the page's own, `--font-sans`. */
+export const DEFAULT_FONT = "font-sans";
+
 /** The spacing base a design system that sets none has: Tailwind's, a step of 4px. */
 export const DEFAULT_SPACING_BASE = "0.25rem";
 const DEFAULT_BASE_PX = 0.25 * ROOT_PX;

@@ -75,6 +75,11 @@ export const TokenSource = Schema.Struct({
   /** Themes besides the default the values are given in. */
   themes: Schema.Array(Schema.String),
   tokens: Schema.Array(SourceToken),
+  /**
+   * What the stylesheets bring in that was not read, as they name it: an import that was not
+   * found, a JavaScript config or plugin. The code may declare tokens there that `tokens` lacks.
+   */
+  unread: Schema.Array(Schema.String),
 });
 export type TokenSource = typeof TokenSource.Type;
 
