@@ -589,6 +589,30 @@ describe("page briefs", () => {
     )
   );
 
+  it.effect(
+    "list a token another's value names, that has no value itself",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        assert.include(
+          yield* textOf("seeds.page.md"),
+          "- `color-missing`: no value in the design system"
+        );
+      }).pipe(
+        withSystem({
+          ...SYSTEM,
+          colors: [
+            {
+              name: "Roles",
+              tokens: [
+                { name: "color-surface", value: "var(--color-missing)" },
+              ],
+            },
+          ],
+        })
+      )
+  );
+
   it.effect("list a size whose line height alone a text takes", () =>
     Effect.gen(function* () {
       yield* refreshed;

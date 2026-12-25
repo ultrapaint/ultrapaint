@@ -135,32 +135,31 @@ export const tokenFactsOf = (
     });
     for (const css of [...held.map(({ value }) => value), lineHeight ?? ""]) {
       for (const inner of namedBy(css)) {
-        addHeld(inner);
+        addNamed(inner);
       }
     }
   };
-  /** Adds the token the design system has for a name, and says whether it has one. */
-  const addHeld = (name: string): boolean => {
+  /** Adds the token a name in the design, or in another token's value, stands for. */
+  const addNamed = (written: string) => {
+    const name = written.replace(LINE_HEIGHT_RE, "");
     if (known.has(name)) {
       add(name);
-      return true;
+      return;
+    }
+    if (!isNamespaced(name)) {
+      return;
     }
     const detailed =
-      ds.tokenPreset === "detailed" && isNamespaced(name)
-        ? detailedTokenOf(name, known)
-        : undefined;
-    if (detailed === undefined) {
-      return false;
-    }
-    add(detailed);
-    roles.set(detailed, (roles.get(detailed) ?? new Set()).add(name));
-    return true;
-  };
-  for (const written of used) {
-    const name = written.replace(LINE_HEIGHT_RE, "");
-    if (!addHeld(name) && isNamespaced(name) && spacingStepOf(name) === null) {
+      ds.tokenPreset === "detailed" ? detailedTokenOf(name, known) : undefined;
+    if (detailed !== undefined) {
+      add(detailed);
+      roles.set(detailed, (roles.get(detailed) ?? new Set()).add(name));
+    } else if (spacingStepOf(name) === null) {
       add(name);
     }
+  };
+  for (const name of used) {
+    addNamed(name);
   }
   return [...facts.values()]
     .map((fact) => ({
