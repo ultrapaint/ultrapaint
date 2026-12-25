@@ -10,7 +10,11 @@ import {
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
-import { defaultTheme, themesOf } from "@ultrapaint/contracts/themes";
+import {
+  defaultTheme,
+  themesOf,
+  themeWord,
+} from "@ultrapaint/contracts/themes";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import {
   componentFilesDrawn,
@@ -119,7 +123,7 @@ const keyedDefault = (
   const hasLight =
     themesOf(designSystem).includes("light") ||
     allTokens(designSystem).some((t) => t.values?.light !== undefined);
-  return first !== "light" && (first === "dark" || hasLight)
+  return first !== "light" && (themeWord(first) === "dark" || hasLight)
     ? first
     : undefined;
 };

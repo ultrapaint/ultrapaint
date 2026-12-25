@@ -367,8 +367,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   both (ADR 0011); an edit lands at the **breakpoint** of the view it is made in once the
   page is drawn at more than one width (contracts' `drawnAtWidths`). What a page is pictured and
   checked at counts the frame among its views (the server's `viewsOf`, ADR 0017). A page's **theme** is its own
-  (`FrameLayout.theme`), else its canvas's (`defaults.theme`), else the design system's default, and
-  a view's its own else its page's (contracts' `frameThemeOf`), a page's or view's one the design
+  (`FrameLayout.theme`), else its canvas's (`defaults.theme`), else the design system's default
+  (contracts' `defaultTheme`), and a view's its own else its page's (`frameThemeOf`), a page's or view's one the design
   system lacks drawn in its default. The breakpoint a frame is at is the one its width falls in, a node on the canvas's its own fixed width (the web's `frameBreakpoint`),
   whose frame is as large as the node is drawn there (`nodeFrameLayout`). A page's **family** is its base page with its
   **page states** (`orders@empty.page.json`), which are named after it and move and go with it

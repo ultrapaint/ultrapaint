@@ -341,6 +341,8 @@ export const designTokenCss = (ds: DesignSystem | null | undefined): string => {
   // for that theme, which is declared on the theme's element and so wins over what it inherits.
   // A role is declared again too, so it reads the theme's token rather than the one it inherited.
   // A default that is `dark` declares its own there as well: the default look has values for it.
+  // Values left under any other default's name, from when it was not the default, are not its own
+  // (`valueInTheme`), so they are not declared; `light`'s are, as they have always been.
   const first = defaultTheme(ds);
   const darkFirst = themeWord(first) === "dark";
   const themes = new Set([
@@ -348,6 +350,9 @@ export const designTokenCss = (ds: DesignSystem | null | undefined): string => {
     ...(ds.themes ?? []).slice(1),
     ...tokens.flatMap((t) => Object.keys(t.values ?? {})),
   ]);
+  if (!darkFirst && first !== "light") {
+    themes.delete(first);
+  }
   const themed = [...themes].map((theme) => {
     const declarations = tokens.flatMap((t) => {
       const own = darkFirst && theme === first ? undefined : t.values?.[theme];

@@ -95,6 +95,7 @@ import {
 } from "./frame.tsx";
 import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { PreviewSurface } from "./preview-surface.tsx";
+import { INK } from "./specimen-paper.ts";
 import { useFramePointer } from "./use-frame-pointer.ts";
 import { CHOOSING_LIFT, VariationPreviewChrome } from "./variation-preview.tsx";
 import { VariationsBeside } from "./variations-beside.tsx";
@@ -336,7 +337,7 @@ const useBoardDefaults = (board: Board) => {
   const page = board.defaults;
   return useMemo(
     () => ({
-      color: "$color-foreground",
+      color: INK,
       ...page,
       ...(theme && { theme }),
     }),
