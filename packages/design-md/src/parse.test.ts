@@ -118,7 +118,7 @@ describe("parse", () => {
   });
 
   it("says when a section is there twice, or the front matter never closes", () => {
-    expect(parse("## Colors\n\n## Colours\n\n## Colors\n").problems).toEqual([
+    expect(parse("## Colors\n\n## Motion\n\n## Colours\n").problems).toEqual([
       "There are two Colors sections; the format allows one.",
     ]);
     expect(parse("---\nname: x\n## Colors\n").problems).toEqual([

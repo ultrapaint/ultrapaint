@@ -72,6 +72,21 @@ describe("the themes line (ADR 0011)", () => {
     ]).toEqual([true, true, ["light", "dark"]]);
   });
 
+  it.each(["Color", "Colour", "Colours"])(
+    "writes the themes in a section headed %s, and adds no Colors beside it",
+    (heading) => {
+      const written = withThemes(
+        `## ${heading}\n\nInk on paper.\n\n## Typography\n\nInter.\n`,
+        ["light", "dark"]
+      );
+      expect(written.match(/^## .*$/gm)).toEqual([
+        `## ${heading}`,
+        "## Typography",
+      ]);
+      expect(shippedThemes(written)).toEqual(["light", "dark"]);
+    }
+  );
+
   it("writes nothing for a design system of one theme", () => {
     expect(withThemes(COLORS, ["light"])).toBe(COLORS);
   });

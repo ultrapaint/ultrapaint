@@ -14,7 +14,7 @@ export const FORMAT_VERSION = "alpha";
  */
 export const SECTIONS = [
   { aliases: ["Brand & Style"], name: "Overview" },
-  { aliases: [], name: "Colors" },
+  { aliases: ["Color", "Colours", "Colour"], name: "Colors" },
   { aliases: [], name: "Typography" },
   { aliases: ["Layout & Spacing"], name: "Layout" },
   { aliases: ["Elevation"], name: "Elevation & Depth" },
