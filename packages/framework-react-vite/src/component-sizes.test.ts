@@ -27,7 +27,6 @@ import {
   differencesOf,
   type Parts,
   partAt,
-  reasonOf,
   saidOf,
   TOLERANCE,
 } from "./testing/differences.ts";
@@ -116,7 +115,7 @@ it.each(SYSTEM_COMPONENTS.map((meta) => [meta.name, meta] as const))(
       expect(canvas.size).toBeGreaterThan(0);
       expect(
         differencesOf(drawn, canvas, application, isOther)
-          .filter((d) => reasonOf(d) === undefined)
+          .filter((d) => d.why === undefined)
           .map(saidOf)
       ).toEqual([]);
     }

@@ -20,7 +20,6 @@ import {
   COLUMN,
   differencesOf,
   type Parts,
-  reasonOf,
   saidOf,
   TOLERANCE,
 } from "../packages/framework-react-vite/src/testing/differences.ts";
@@ -239,11 +238,10 @@ try {
   };
   await Promise.all(Array.from({ length: LANES }, lane));
   const differences = results.flatMap((r) => r.differences);
-  const unknown = differences.filter((d) => reasonOf(d) === undefined);
+  const unknown = differences.filter((d) => d.why === undefined);
   const measured = results.reduce((sum, r) => sum + r.parts, 0);
   for (const d of differences) {
-    const why = reasonOf(d);
-    console.log(`${saidOf(d)}${why ? ` (known: ${why})` : ""}`);
+    console.log(`${saidOf(d)}${d.why ? ` (known: ${d.why})` : ""}`);
   }
   console.log(
     `${wanted.length} drawings of ${new Set(wanted.map((it) => it.component)).size} components, ${measured} parts: ${differences.length} differences over ${TOLERANCE}px, ${differences.length - unknown.length} of them known`
