@@ -44,7 +44,8 @@ export interface RecordedElement {
   readonly tag: string;
   /**
    * The words it shows itself, outside its children, as shown (in capitals when it shows them
-   * so): a field's placeholder or value too. Empty when it shows none.
+   * so): a field's value too, or its placeholder when it is empty, whose own colour and face are
+   * then the element's. Empty when it shows none.
    */
   readonly text: string;
   readonly width: number;
@@ -99,13 +100,15 @@ export const recordInBrowser = (
   const paint = canvas.getContext("2d", { willReadFrequently: true });
   const colours = new Map<string, string | undefined>();
   const hex = (n: number) => n.toString(16).padStart(2, "0");
-  const colourOf = (css: string): string | undefined => {
-    if (colours.has(css)) {
-      return colours.get(css);
+  const colourOf = (css: string, opacity = 1): string | undefined => {
+    const key = `${css} ${opacity}`;
+    if (colours.has(key)) {
+      return colours.get(key);
     }
     let read: string | undefined;
     if (paint) {
       paint.clearRect(0, 0, 1, 1);
+      paint.globalAlpha = opacity;
       paint.fillStyle = "#000";
       paint.fillStyle = css;
       paint.fillRect(0, 0, 1, 1);
@@ -115,7 +118,7 @@ export const recordInBrowser = (
           ? undefined
           : `#${hex(r)}${hex(g)}${hex(b)}${a === 255 ? "" : hex(a)}`;
     }
-    colours.set(css, read);
+    colours.set(key, read);
     return read;
   };
 
@@ -194,8 +197,11 @@ export const recordInBrowser = (
     return words;
   };
 
+  const isField = (el: Element) =>
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
   const ownText = (el: Element) => {
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (isField(el)) {
       return el.value || el.placeholder;
     }
     let text = "";
@@ -210,7 +216,7 @@ export const recordInBrowser = (
   // The lines its own words take: the words' extent across, and each line's height down, as the
   // words' glyphs sit centred in their line.
   const wordsOf = (el: Element, style: CSSStyleDeclaration) => {
-    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    if (isField(el)) {
       return;
     }
     const range = document.createRange();
@@ -253,9 +259,16 @@ export const recordInBrowser = (
     Number(style.opacity) === 0 ||
     (rect.width <= 1 && rect.height <= 1 && style.overflow !== "visible");
 
+  // What draws an element's words: an empty field's are its placeholder's, styled on its own.
+  const wordsStyleOf = (el: Element, style: CSSStyleDeclaration) =>
+    isField(el) && el.value === "" && el.placeholder !== ""
+      ? getComputedStyle(el, "::placeholder")
+      : style;
+
   // How it looks: its fill, border, corners and the face of its words.
   const looksOf = (
     style: CSSStyleDeclaration,
+    wordsStyle: CSSStyleDeclaration,
     width: number,
     height: number
   ) => {
@@ -268,13 +281,18 @@ export const recordInBrowser = (
     return {
       ...(fill === undefined ? {} : { fill }),
       ...(border === undefined ? {} : { border }),
-      color: colourOf(style.color) ?? "#00000000",
-      fontFamily: (style.fontFamily.split(",")[0] ?? "")
+      // An element's own opacity fades all of it, and is not read; a placeholder's, its words alone.
+      color:
+        colourOf(
+          wordsStyle.color,
+          wordsStyle === style ? 1 : Number(wordsStyle.opacity)
+        ) ?? "#00000000",
+      fontFamily: (wordsStyle.fontFamily.split(",")[0] ?? "")
         .trim()
         .replace(/^["']|["']$/g, "")
         .toLowerCase(),
-      fontSize: Number.parseFloat(style.fontSize) || 0,
-      fontWeight: Number.parseFloat(style.fontWeight) || 400,
+      fontSize: Number.parseFloat(wordsStyle.fontSize) || 0,
+      fontWeight: Number.parseFloat(wordsStyle.fontWeight) || 400,
       radius: radiusOf(style, width, height),
     };
   };
@@ -309,7 +327,8 @@ export const recordInBrowser = (
     const width = round(rect.width / scale);
     const height = round(rect.height / scale);
     const id = el.getAttribute(idAttribute);
-    const text = shownText(ownText(el), style.textTransform);
+    const wordsStyle = wordsStyleOf(el, style);
+    const text = shownText(ownText(el), wordsStyle.textTransform);
     const words = text === "" ? undefined : wordsOf(el, style);
     return {
       ...(id ? { id } : {}),
@@ -321,7 +340,7 @@ export const recordInBrowser = (
       width,
       x: round((rect.left - origin.left) / scale),
       y: round((rect.top - origin.top) / scale),
-      ...looksOf(style, width, height),
+      ...looksOf(style, wordsStyle, width, height),
       text,
       ...(words ? { words } : {}),
       ...meaningOf(el, tag),

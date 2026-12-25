@@ -555,6 +555,119 @@ describe.skipIf(CHROME === undefined)("a label with tight lines", () => {
   );
 });
 
+/** A page of one empty field showing its placeholder, drawn as `css` says. */
+const searchPage = (css: string) =>
+  `<style>input::placeholder { ${css} }</style><body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;width:1440px;height:900px;padding:16px;box-sizing:border-box;align-items:flex-start"><input data-ed-node="search" placeholder="Boat or berth" style="all:unset;color:#111827;font:14px/20px sans-serif;width:240px"></div></body>`;
+const SEARCH_LAYERS: DesignLayers = {
+  root: { name: "Page", type: "page" },
+  search: { name: "Search", type: "instance" },
+};
+
+const FIELD_BOX =
+  "box-sizing:border-box;border:1px solid #e4e4e7;height:36px;width:";
+/** An empty field, drawn as `css` says. */
+const emptyField = (css: string) =>
+  `<input placeholder="Boat or berth" style="all:unset;display:block;color:#111827;font:14px/20px sans-serif;${css}">`;
+/** An empty field `wide` px wide, filling the label the editor draws around it. */
+const labelled = (wide = 240) =>
+  `<label data-ed-node="search" style="display:flex">${emptyField(`${FIELD_BOX}${wide}px`)}</label>`;
+/** A box `wide` px wide around a field that fills it and an icon laid over the field. */
+const withIcon = (wide = 240) =>
+  `<div data-ed-node="search" style="position:relative;${FIELD_BOX}${wide}px"><i data-ed-node="icon" style="position:absolute;left:8px;top:9px;width:16px;height:16px;background:#71717a"></i>${emptyField("height:34px;width:100%;box-sizing:border-box;padding-left:32px")}</div>`;
+
+describe.skipIf(CHROME === undefined)("a field the design labels", () => {
+  /** What the check says of a build drawing `built` where the design draws `drawn`. */
+  const against = async (drawn: string, built: string) => {
+    const page = (field: string) =>
+      `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;height:900px;padding:24px;box-sizing:border-box"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${field}</div></body>`;
+    const check = checkBuild(
+      await recorded(page(drawn), undefined),
+      await recorded(page(built), undefined),
+      {
+        icon: { name: "Icon", type: "image" },
+        root: { crossAlign: "start", name: "Page", type: "page" },
+        search: { name: "Search", type: "instance", width: 240 },
+        title: { name: "Title", type: "text" },
+      }
+    );
+    return checkText(check).split("\n");
+  };
+
+  it(
+    "is a build's bare field",
+    async () => {
+      assert.deepStrictEqual(
+        await against(labelled(), emptyField(`${FIELD_BOX}240px`)),
+        ["No differences. 3 of 3 layers found in the build (100%)."]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has the bare field's size and border held to its own",
+    async () => {
+      const wide = await against(labelled(), emptyField(`${FIELD_BOX}300px`));
+      assert.deepStrictEqual(wide.slice(1), [
+        "1. *Search* (search): size 240×36 → 300×36",
+      ]);
+      const red = await against(
+        labelled(),
+        emptyField(`${FIELD_BOX}240px;border-color:#dc2626`)
+      );
+      assert.deepStrictEqual(red.slice(1), [
+        "1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the build's own box where it has one, whatever its size",
+    async () => {
+      assert.deepStrictEqual(
+        (await against(labelled(), labelled(300))).slice(1),
+        ["1. *Search* (search): size 240×36 → 300×36"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not the field of a box that holds an icon too",
+    async () => {
+      assert.deepStrictEqual(await against(withIcon(), withIcon()), [
+        "No differences. 4 of 4 layers found in the build (100%).",
+      ]);
+      assert.deepStrictEqual(
+        (await against(withIcon(), withIcon(900))).slice(1),
+        ["1. *Search* (search): size 240×36 → 900×36"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
+  it(
+    "is held to the opacity it is drawn with, not its colour alone",
+    async () => {
+      const design = await recorded(searchPage("color: #000000"), undefined);
+      const faint = await recorded(
+        searchPage("color: #000000; opacity: 0.5"),
+        undefined
+      );
+      const check = checkBuild(design, faint, SEARCH_LAYERS);
+      assert.deepStrictEqual(
+        check.differences.map((d) => [d.what, d.design, d.build]),
+        [["colour", "#000000", "#00000080"]],
+        checkText(check)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 /** An element as the browser records it, with the looks every element here shares. */
 const element = (
   shown: Pick<
@@ -737,6 +850,186 @@ const KEY_LAYERS: DesignLayers = {
   note: { name: "Note", type: "text" },
   root: { name: "Page", type: "page" },
 };
+
+const LINE = "1 #e4e4e7";
+const BOATS = [
+  "Skylark",
+  "Petrel II",
+  "Marigold",
+  "Tern",
+  "Kittiwake",
+  "Osprey",
+  "Halcyon",
+  "Curlew",
+  "Sandpiper",
+  "Avocet",
+  "Dunlin",
+  "Plover",
+];
+
+/**
+ * A list of boats, one row for each in the order given: a line over every row but the first, or
+ * the border `borderAt` gives a place. A row's id is its boat's, wherever it stands.
+ */
+const boatsPage = (
+  ids: boolean,
+  boats: readonly string[],
+  borderAt: (place: number) => string | undefined = (place) =>
+    place === 0 ? undefined : LINE
+) => {
+  const id = (name: string) => (ids ? { id: name } : {});
+  const box = { height: 900, width: 390, x: 0 };
+  return [
+    element({ ...id("root"), ...box, parent: -1, tag: "div", y: 0 }),
+    element({ ...id("list"), ...box, parent: 0, tag: "ul", y: 0 }),
+    ...boats.flatMap((boat, place) => {
+      const border = borderAt(place);
+      return [
+        element({
+          ...id(`row-${boat}`),
+          ...(border !== undefined && { border }),
+          flow: "row",
+          height: 48,
+          parent: 1,
+          tag: "li",
+          width: 390,
+          x: 0,
+          y: place * 48,
+        }),
+        element({
+          ...id(`name-${boat}`),
+          height: 24,
+          parent: 2 + place * 2,
+          tag: "span",
+          text: boat,
+          width: 100,
+          x: 16,
+          y: place * 48 + 12,
+        }),
+      ];
+    }),
+  ];
+};
+const BOATS_LAYERS: DesignLayers = {
+  list: { name: "Boats", type: "column" },
+  root: { name: "Page", type: "page" },
+  ...Object.fromEntries(
+    BOATS.flatMap((boat) => [
+      [`row-${boat}`, { name: boat, type: "row" }],
+      [`name-${boat}`, { name: "Name", type: "text" }],
+    ])
+  ),
+};
+/** Each border difference of a check, on its own or under another: its row and the two borders. */
+const bordersOf = (differences: readonly Difference[]) =>
+  differences
+    .filter((d) => d.what === "border")
+    .map((d) => `${d.layer?.name}: ${d.design} → ${d.build}`);
+
+describe("a list whose rows changed places", () => {
+  const [first = "", second = "", third = "", ...rest] = BOATS;
+
+  it("says how many of the children the stretch that moved is", () => {
+    const moved = [...BOATS.slice(1, 10), first, ...BOATS.slice(10)];
+    const check = checkBuild(
+      boatsPage(true, BOATS),
+      boatsPage(false, moved),
+      BOATS_LAYERS
+    );
+    const report = checkText(check);
+    assert.include(
+      report,
+      "Avocet, Skylark (the stretch that moved, 10 of 12 children)"
+    );
+  });
+
+  it("lists every child without a count when all of them moved", () => {
+    const check = checkBuild(
+      boatsPage(true, [first, second]),
+      boatsPage(false, [second, first]),
+      BOATS_LAYERS
+    );
+    assert.include(
+      checkText(check),
+      "*Boats* (list): order Skylark, Petrel II → Petrel II, Skylark\n"
+    );
+  });
+
+  it("lists the line only the first row lacks under the order", () => {
+    const check = checkBuild(
+      boatsPage(true, BOATS),
+      boatsPage(false, [second, first, third, ...rest]),
+      BOATS_LAYERS
+    );
+    const [order] = check.differences;
+    assert.lengthOf(check.differences, 1, checkText(check));
+    assert.strictEqual(order?.kind, "order");
+    assert.sameMembers(bordersOf(order?.knockOns ?? []), [
+      `Skylark: none → ${LINE}`,
+      `Petrel II: ${LINE} → none`,
+    ]);
+  });
+
+  /** The borders listed on their own when the build draws `border` at `place` of the swapped list. */
+  const wrongAt = (place: number, border: string) =>
+    bordersOf(
+      checkBuild(
+        boatsPage(true, BOATS),
+        boatsPage(false, [second, first, third, ...rest], (at) => {
+          const right = at === 0 ? undefined : LINE;
+          return at === place ? border : right;
+        }),
+        BOATS_LAYERS
+      ).differences
+    );
+
+  it("lists a border wrong at its place on its own, on a row that moved", () => {
+    assert.deepStrictEqual(wrongAt(1, "2 #ef4444"), [
+      "Skylark: none → 2 #ef4444",
+    ]);
+  });
+
+  it("lists a border wrong at its place on its own, on a row that did not move", () => {
+    assert.deepStrictEqual(wrongAt(2, "3 #ef4444"), [
+      `Marigold: ${LINE} → 3 #ef4444`,
+    ]);
+  });
+
+  it("lists a line the build lacks on its own when the row now at its place does not show it", () => {
+    const check = checkBuild(
+      boatsPage(true, BOATS),
+      boatsPage(false, [second, first, third, ...rest], (place) =>
+        place < 2 ? undefined : LINE
+      ),
+      BOATS_LAYERS
+    );
+    assert.deepStrictEqual(
+      bordersOf(check.differences),
+      [`Petrel II: ${LINE} → none`],
+      checkText(check)
+    );
+  });
+});
+
+describe("the share of the design found in the build", () => {
+  const shareOf = (paired: number, layers: number) =>
+    checkText({ differences: [], layers, paired });
+
+  it("is under 100% while a layer is missing", () => {
+    assert.include(
+      shareOf(209, 210),
+      "209 of 210 layers found in the build (99%)"
+    );
+  });
+
+  it("is 100% when every layer is found", () => {
+    assert.include(shareOf(210, 210), "(100%)");
+  });
+
+  it("is a whole share as it is, not one under it", () => {
+    assert.include(shareOf(29, 100), "(29%)");
+  });
+});
 
 describe("a build checked against its design, element by element", () => {
   it("pairs a box its texts hold where a longer text above moved it, by its size", () => {

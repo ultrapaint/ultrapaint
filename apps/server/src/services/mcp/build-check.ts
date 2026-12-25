@@ -3,7 +3,7 @@
  * that implements it. The editor's drawing gives the design's elements, each with its layer's
  * id; the check's browser opens the build at the frame's width and theme, and at each view's,
  * and reads its elements; `checkBuild` pairs the two without ids and says every difference by
- * the design's layer, with a side-by-side picture of the two, the differences numbered on both.
+ * the design's layer, with a side-by-side picture of the two, the differences on it numbered.
  * Given a picture of the build instead of its address, as for a build behind a login the check
  * cannot reach, it compares the pictures alone and says so.
  */
@@ -146,6 +146,8 @@ const layerAt = (
 /** The whole report: its count, what it checked, and each view's differences. */
 export const reportText = (report: {
   readonly differences: number;
+  /** The differences numbered on the pictures: one that is of the whole build has no place there. */
+  readonly numbered: number;
   readonly pictureOnly: boolean;
   readonly reports: readonly string[];
   readonly what: string;
@@ -162,7 +164,7 @@ export const reportText = (report: {
         ]
       : []),
     ...report.reports,
-    "The picture: the design on the left, the build on the right, the differences numbered on both.",
+    `The picture: the design on the left, the build on the right${report.numbered > 0 ? ", the differences numbered on both" : ""}.`,
   ].join("\n");
 };
 
@@ -242,6 +244,7 @@ export const makeBuildCheck = Effect.gen(function* () {
       .pipe(Effect.catchTag("BrowserUnavailable", browserFailure));
     return {
       count: check.differences.length + went.length,
+      numbered: marks.length,
       picture,
       text: [...went, checkText(check)].join("\n"),
     };
@@ -288,6 +291,7 @@ export const makeBuildCheck = Effect.gen(function* () {
     const count = regions.length + taller.length;
     return {
       count,
+      numbered: regions.length,
       picture,
       text: [
         count === 0
@@ -387,6 +391,7 @@ export const makeBuildCheck = Effect.gen(function* () {
     const reports: string[] = [];
     const pictures: Uint8Array[] = [];
     let differences = 0;
+    let numbered = 0;
     for (const view of views) {
       const design = yield* drawn(page, root, view);
       const one =
@@ -394,6 +399,7 @@ export const makeBuildCheck = Effect.gen(function* () {
           ? yield* againstBuild(browser, url, design, layers, view)
           : yield* againstPicture(browser, picture, design, layers, view);
       differences += one.count;
+      numbered += one.numbered;
       reports.push(
         views.length > 1 ? `${viewLine(view)}\n${one.text}` : one.text
       );
@@ -405,6 +411,7 @@ export const makeBuildCheck = Effect.gen(function* () {
       pictures,
       text: reportText({
         differences,
+        numbered,
         pictureOnly: picture !== undefined,
         reports,
         what: `${page.route ?? page.file} against ${url}`,
