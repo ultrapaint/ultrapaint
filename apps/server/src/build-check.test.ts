@@ -23,7 +23,7 @@ import { callTool, ProjectTest } from "./testing/project.ts";
 import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const NO_DIFFERENCES = /^No differences/;
-const TWO_DIFFERENCES = /^2 differences/;
+const THREE_DIFFERENCES = /^3 differences/;
 const SOME_DIFFERENCES = /^\d+ differences?:/;
 
 /** The installed Chrome this machine has, which the check drives. */
@@ -32,7 +32,7 @@ const chrome = installedBrowsers(
   { env: {}, home: "/nonexistent", path: "" }
 ).find((file) => existsSync(file));
 
-/** The page: a title, a button in a row, and a status line. */
+/** The page: a title, an empty search field, a button in a row, and a status line. */
 const PAGE = `${JSON.stringify({
   root: {
     children: [
@@ -44,6 +44,13 @@ const PAGE = `${JSON.stringify({
         text: "Orders",
         type: "text",
         weight: 700,
+      },
+      {
+        component: "Input",
+        from: "@ultrapaint/system",
+        id: "search",
+        props: { placeholder: "Boat or berth" },
+        type: "instance",
       },
       {
         children: [
@@ -80,10 +87,16 @@ const PAGE = `${JSON.stringify({
 
 const BODY = `<body style="margin:0;font:16px/1.5 sans-serif">`;
 
+/** The search field's box, its text in the page's own colour. */
+const FIELD =
+  "all:unset;display:block;height:24px;color:#111827;font:14px/24px sans-serif";
+
 /** The page as the editor draws it: each element named by its node's id. */
 const DESIGN = `<!doctype html><html>${BODY}
+<style>input::placeholder { color: #6b7280 }</style>
 <div data-ed-node="root" style="display:flex;flex-direction:column;gap:12px;padding:16px">
   <div data-ed-node="title" style="font-size:24px;font-weight:700">Orders</div>
+  <label data-ed-node="search" style="display:flex"><input placeholder="Boat or berth" style="${FIELD};width:100%"></label>
   <div data-ed-node="actions" style="display:flex;gap:8px">
     <div data-ed-node="new" style="display:flex;background:#2563eb;border-radius:6px;padding:8px">
       <span data-ed-node="new-label" style="color:#fff">New order</span>
@@ -92,10 +105,19 @@ const DESIGN = `<!doctype html><html>${BODY}
   <div data-ed-node="status">Status</div>
 </div></body></html>`;
 
-/** A build of the page: other tags, margins for gaps, a wrapper more, the same look. */
-const build = (radius: string, status: string) => `<!doctype html><html>${BODY}
+/**
+ * A build of the page: other tags, margins for gaps, a wrapper more, the same look. Its field's
+ * text is of another colour than the design's, which shows only once something is typed.
+ */
+const build = (
+  radius: string,
+  status: string,
+  placeholder: string
+) => `<!doctype html><html>${BODY}
+<style>input { color: #1d4ed8 !important } input::placeholder { color: ${placeholder} }</style>
 <main style="padding:16px">
   <h1 style="margin:0 0 12px;font-size:24px;font-weight:700;line-height:1.5">Orders</h1>
+  <input placeholder="Boat or berth" style="${FIELD};margin-bottom:12px">
   <section><div style="display:flex">
     <button style="all:unset;display:flex;background:#2563eb;border-radius:${radius};padding:8px;color:#fff;font:inherit">New order</button>
   </div></section>
@@ -103,8 +125,8 @@ const build = (radius: string, status: string) => `<!doctype html><html>${BODY}
 </main></body></html>`;
 
 const PAGES: Record<string, string> = {
-  "/broken": build("999px", "State"),
-  "/clean": build("6px", "Status"),
+  "/broken": build("999px", "State", "#dc2626"),
+  "/clean": build("6px", "Status", "#6b7280"),
   "/design": DESIGN,
   "/login": `<!doctype html><html>${BODY}<h1>Sign in</h1></body></html>`,
 };
@@ -297,6 +319,7 @@ describe("handoff's check of a build against its design", () => {
     Effect.gen(function* () {
       const clean = yield* check(`${origin}/clean`);
       assert.match(clean.text, NO_DIFFERENCES, clean.text);
+      assert.notInclude(clean.text, "numbered");
       assert.lengthOf(clean.pictures ?? [], 1);
     })
   );
@@ -306,9 +329,14 @@ describe("handoff's check of a build against its design", () => {
     (origin) =>
       Effect.gen(function* () {
         const broken = yield* check(`${origin}/broken`);
-        assert.match(broken.text, TWO_DIFFERENCES, broken.text);
+        assert.match(broken.text, THREE_DIFFERENCES, broken.text);
         assert.include(broken.text, "(new): radius 6 → 999");
         assert.include(broken.text, 'Text "Status" → "State"');
+        assert.include(
+          broken.text,
+          'Text "Boat or berth" (search): colour #6b7280 → #dc2626'
+        );
+        assert.include(broken.text, "the differences numbered on both");
         assert.lengthOf(broken.pictures ?? [], 1);
       })
   );

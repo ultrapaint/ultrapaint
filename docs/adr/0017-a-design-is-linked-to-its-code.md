@@ -107,23 +107,29 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by
   its place beside the nearest once-written text sharing its box. Boxes holding texts pair by
   their texts, deepest first, and a box whose one text the build draws in the same element (a
-  button holding its label) pairs with that element, its words measured where they sit. Textless
-  boxes pair by their place within their parent's pair and their size; a control by its role and
-  label, an image by its file or alt text.
+  button holding its label, or the bare field of a label holding nothing else) pairs with that
+  element, its words measured where they sit. Textless boxes pair by their place within their
+  parent's pair and their size; a control by its role and label, an image by its file or alt text.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
-  extra wrappers match. A page with no fill leaves its background to the application, so that is
-  not compared. Spacing is measured between boxes (insets, and gaps along the direction),
+  extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
+  looks, not the field's own. A page with no fill leaves its background to the application, so that
+  is not compared. Spacing is measured between boxes (insets, and gaps along the direction),
   never read from CSS, so margins standing for a gap match; the side the layout leaves free, or
   the one after a text, is not compared, so a wider face is not a spacing mistake. Sizes are
   compared where the design fixes them, and order among paired siblings.
-- **Reporting.** Each difference names the design's layer, its id and the two values (`*New
-  order* (new): radius 6 → 999`); a difference that follows from another (a gap grown around a
-  missing element) is listed under it. The report gives how many layers were found in the build,
-  and one picture, the design on the left and the build on the right, the differences numbered on
-  both. The command prints the report, keeps the pictures in files, and exits 1 on any
-  difference, 0 on none and 2 when the check could not be made; a server it started stops with
-  it, unless an editor is connected.
+- **Reporting.** Each difference names the design's layer, its id and the two values (`*New order*
+  (new): radius 6 → 999`); a difference that follows from another (a gap grown around a missing
+  element) is listed under it. A border that follows the place and not the row (all but the last
+  have a line) differs on each row that changed places: it goes under the order's difference when
+  the build draws the right one where the row is now and where it was, and stays a difference of
+  its own when either is wrong and no other row says so. The order lists only the stretch that
+  moved and says so, with how many of the children it is. The report gives how many layers were
+  found in the build, the share rounded down so that 100% is every layer, and one picture, the
+  design on the left and the build on the right, the differences that have a place numbered on
+  both. The command prints the report, keeps the pictures in files, and exits 1 on any difference,
+  0 on none and 2 when the check could not be made; a server it started stops with it, unless an
+  editor is connected.
 - **An address that does not answer** is an error that says so (and a 401 or 403 says how to log
   in), never an empty report. A build that sends the check to another page (a sign-in page) is
   compared as it showed, and the report says where it went, which counts as a difference.

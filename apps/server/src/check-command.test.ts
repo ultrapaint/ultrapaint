@@ -18,6 +18,7 @@ const STARTS_WITH_NO_DIFFERENCES = /^No differences/;
 const reportOf = (differences: readonly string[]) =>
   reportText({
     differences: differences.length,
+    numbered: differences.length,
     pictureOnly: false,
     reports: differences,
     what: "/orders against http://localhost:5173/orders",

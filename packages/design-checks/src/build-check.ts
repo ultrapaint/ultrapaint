@@ -7,7 +7,8 @@
  * written several times, by its place beside the nearest once-written text of its box; a control
  * by its role and label, an image by its file or alt text; a box by the texts it holds, deepest
  * first, or by the element of its one text when the build draws the two as one (a button holding
- * its label, its words measured where they sit); a box with no text by its place within its
+ * its label, its words measured where they sit; the bare field of a label holding nothing else);
+ * a box with no text by its place within its
  * parent's pair, and its size.
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
@@ -16,8 +17,8 @@
  * what it holds, and the gaps between its children. The design's layout says which sides are free
  * space the layout hands out, so a text that is wider in another face is not a spacing mistake.
  *
- * A difference that follows from another, a gap that grew around an element taken out, is a
- * knock-on, listed under the mistake that caused it.
+ * A difference that follows from another, a gap that grew around an element taken out or a line
+ * between rows that changed places, is a knock-on, listed under the mistake that caused it.
  */
 
 import type { RecordedElement } from "./record.ts";
@@ -56,6 +57,12 @@ export type DifferenceKind =
   | "gap"
   | "order";
 
+/** The children an order lists, `moved`, of all the design has there. */
+interface Stretch {
+  readonly children: number;
+  readonly moved: number;
+}
+
 /** One way the build is not the design. */
 export interface Difference {
   /** Others alike (the same change on other layers), by their layers' ids. */
@@ -69,6 +76,8 @@ export interface Difference {
   readonly knockOns: readonly Difference[];
   /** The design's layer it is on: for an extra text, the one the build shows it in. */
   readonly layer?: { readonly id: string; readonly name: string };
+  /** For an order that lists only the stretch that moved: how many children it lists, of how many. */
+  readonly stretch?: Stretch;
   /** The text it is about, for a text's difference. */
   readonly text?: string;
   /** What differs: `radius`, `fill`, `inset left`, `weight`… */
@@ -145,6 +154,9 @@ const textsOf = (nodes: readonly Node[]) => {
 
 const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) =>
   a.size === b.size && [...a].every((x) => b.has(x));
+
+/** Whether it is a field, whose words are its value or its placeholder. */
+const isField = (n: Node) => n.tag === "input" || n.tag === "textarea";
 
 /**
  * The elements drawn at `n`'s place showing the same texts: `n`, the wrappers around it, and the
@@ -297,8 +309,23 @@ interface Found {
   cause?: Found;
   readonly design: string;
   readonly kind: DifferenceKind;
+  readonly stretch?: Stretch;
   readonly text?: string;
   readonly what: string;
+}
+
+/** Children the build shows in another order: the difference saying so, and them in each order. */
+interface Reordered {
+  readonly buildOrder: readonly number[];
+  readonly designOrder: readonly number[];
+  readonly difference: Found;
+}
+
+/** What the elements drawn at one place show on each side, and their borders' difference if any. */
+interface Looks {
+  border?: Found;
+  readonly mine: ReturnType<typeof lookOf>;
+  readonly theirs: ReturnType<typeof lookOf>;
 }
 
 /** The build checked against the design: every difference, and how much was paired. */
@@ -539,6 +566,14 @@ export const checkBuild = (
       apart(d, first) + 4 < apart(itsText, first)
     );
   };
+  /** Whether `d` is a label drawn around one field and nothing else, at the field's own place. */
+  const labelsAlone = (d: Node): boolean => {
+    let at = d;
+    while (at.kids.length === 1 && !isField(at)) {
+      at = D[at.kids[0] as number] as Node;
+    }
+    return isField(at) && sameBox(at, d);
+  };
   /** The build's box that holds what `d` holds, the closest in texts, place and depth. */
   const holderOf = (d: Node): Node | undefined => {
     const want = [...(dTexts[d.i] as Set<number>)]
@@ -572,7 +607,9 @@ export const checkBuild = (
         bestKey = key;
       }
     }
-    return best;
+    // A build with no box of its own around that field draws the label as the field.
+    const bare = (best ? (bTexts[best.i]?.size ?? 0) : 2) > 1;
+    return bare && isField(first) && labelsAlone(d) ? first : best;
   };
   const pairHolding = () => {
     for (const d of holding) {
@@ -593,7 +630,8 @@ export const checkBuild = (
     for (const d of holding) {
       const b = B[pair.get(d.i) ?? -1];
       const t = b && b.text !== "" ? taken.get(b.i) : undefined;
-      if (t !== undefined && t !== d.i) {
+      // A field standing for its label has its looks compared itself.
+      if (t !== undefined && t !== d.i && !(b && isField(b))) {
         drawnWithBox.add(t);
       }
     }
@@ -716,7 +754,7 @@ export const checkBuild = (
   reportExtraTexts();
 
   // What shows: a text's colour and face, and each stack's looks, once.
-  const looked = new Set<number>();
+  const looked = new Map<number, Looks>();
   const layerOf = (d: Node): number => {
     for (let at = d.i; at >= 0; at = D[at]?.parent ?? -1) {
       if (D[at]?.id !== undefined) {
@@ -772,19 +810,27 @@ export const checkBuild = (
     if (stack.some((n) => looked.has(n.i))) {
       return;
     }
-    for (const n of stack) {
-      looked.add(n.i);
-    }
     const mine = lookOf(stack);
     const theirs = lookOf(stackOf(B, bTexts, b));
     const at = d.text === "" ? layerOf(d) : d.i;
-    const differs = (what: string, design: string, build: string) =>
-      found.push({ at, build, buildAt: b.i, design, kind: "look", what });
+    const looks: Looks = { mine, theirs };
+    for (const n of stack) {
+      looked.set(n.i, looks);
+    }
+    const differs = (what: string, design: string, build: string): Found => {
+      const f: Found = { at, build, buildAt: b.i, design, kind: "look", what };
+      found.push(f);
+      return f;
+    };
     if (!sameFill(at, mine.fill, theirs.fill)) {
       differs("fill", mine.fill ?? "none", theirs.fill ?? "none");
     }
     if (!sameBorder(mine.border, theirs.border)) {
-      differs("border", mine.border ?? "none", theirs.border ?? "none");
+      looks.border = differs(
+        "border",
+        mine.border ?? "none",
+        theirs.border ?? "none"
+      );
     }
     if (
       (mine.fill !== undefined || mine.border !== undefined) &&
@@ -989,6 +1035,7 @@ export const checkBuild = (
     const n = D[k] as Node;
     return n.text || layers[n.id ?? ""]?.name || n.id || n.tag;
   };
+  const reordered: Reordered[] = [];
   /** Whether the build shows `ordered` in another order along `pos`, reported if so. */
   const compareOrder = (
     d: Node,
@@ -1031,14 +1078,20 @@ export const checkBuild = (
       const id = D[k]?.id;
       return repeated.has(name) && id !== undefined ? `${name} (${id})` : name;
     };
-    found.push({
+    const children = layerKids(d).length;
+    const difference: Found = {
       at: d.i,
       build: byBuild.slice(from, to).map(named).join(", "),
       buildAt: b.i,
       design: moved.map(named).join(", "),
       kind: "order",
       what: "order",
-    });
+      ...(moved.length < children && {
+        stretch: { children, moved: moved.length },
+      }),
+    };
+    found.push(difference);
+    reordered.push({ buildOrder: byBuild, designOrder: ordered, difference });
     return true;
   };
   /**
@@ -1174,6 +1227,32 @@ export const checkBuild = (
   };
   linkKnockOns();
 
+  /**
+   * The borders that follow from an order: a line between rows belongs to the place, not the row,
+   * so a child that moved has the border of the place it is at now. The place it left must be as
+   * the design has it too, or said wrong by the child now there: a border the build lacks is
+   * never put down to the order alone.
+   */
+  const linkBorders = ({ buildOrder, designOrder, difference }: Reordered) => {
+    const looksAt = (k?: number) => looked.get(k ?? -1);
+    const rightAt = (place: number) =>
+      sameBorder(
+        looksAt(designOrder[place])?.mine.border,
+        looksAt(buildOrder[place])?.theirs.border
+      );
+    for (const [place, k] of buildOrder.entries()) {
+      const placeLeft = designOrder.indexOf(k);
+      const border = looksAt(k)?.border;
+      const said = looksAt(buildOrder[placeLeft])?.border !== undefined;
+      if (border && rightAt(place) && (rightAt(placeLeft) || said)) {
+        border.cause = difference;
+      }
+    }
+  };
+  for (const order of reordered) {
+    linkBorders(order);
+  }
+
   // Each difference once, its knock-ons under it, alike looks together.
   const layerNameOf = (k: number) => {
     const layer = k >= 0 ? layerOf(D[k] as Node) : -1;
@@ -1192,6 +1271,7 @@ export const checkBuild = (
       knockOns,
       what: f.what,
       ...(layer && { layer }),
+      ...(f.stretch && { stretch: f.stretch }),
       ...(f.text !== undefined && { text: f.text }),
       ...(d && f.kind !== "extra" && { designBox: boxOf(d) }),
       ...(b && { buildBox: boxOf(b) }),
@@ -1254,7 +1334,7 @@ export const differenceText = (d: Difference): string => {
         ? `${layerText(d.layer)}${alike}: ${d.what} ${d.design} → ${d.build}`
         : `Text ${JSON.stringify(d.text)} (${d.layer?.id ?? "no id"})${alike}: ${d.what} ${d.design} → ${d.build}`;
     case "order":
-      return `${layerText(d.layer)}: order ${d.design} → ${d.build}`;
+      return `${layerText(d.layer)}: order ${d.design} → ${d.build}${d.stretch ? ` (the stretch that moved, ${d.stretch.moved} of ${d.stretch.children} children)` : ""}`;
     default:
       return `${layerText(d.layer)}: ${d.what} ${d.design} → ${d.build}`;
   }
@@ -1262,7 +1342,10 @@ export const differenceText = (d: Difference): string => {
 
 /** The check as an agent or a person reads it: the score, then each difference numbered. */
 export const checkText = (check: BuildCheck): string => {
-  const score = `${check.paired} of ${check.layers} layers found in the build (${check.layers === 0 ? 100 : Math.round((check.paired / check.layers) * 100)}%).`;
+  // Rounded down, so 100% is every layer.
+  const share =
+    check.layers === 0 ? 100 : Math.floor((check.paired * 100) / check.layers);
+  const score = `${check.paired} of ${check.layers} layers found in the build (${share}%).`;
   if (check.differences.length === 0) {
     return `No differences. ${score}`;
   }

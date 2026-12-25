@@ -688,8 +688,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   `handoff`'s `check` and `ultrapaint check`, the pairing and comparing in `design-checks`'
   `build-check.ts` over the elements `record.ts` reads on both sides, the build read by the
   server's `BuildBrowser`. It reports each **difference** by the design's layer and id with the
-  two values, its **knock-ons** listed under the mistake they follow from, and a side-by-side
-  picture numbered on both. Given a PNG of the build it compares pictures only. Not one of the
+  two values, its **knock-ons** listed under the mistake they follow from, an order by the
+  **stretch** of children that moved, and a side-by-side picture, the differences numbered on
+  both. Given a PNG of the build it compares pictures only. Not one of the
   **design checks**, which measure a drawn page against rules.
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
   contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
