@@ -139,7 +139,7 @@ export const RecordedElement = Schema.Struct({
     Schema.Struct({
       height: Schema.Number,
       line: Schema.optional(Schema.Number),
-      right: Schema.optional(Schema.Literal(true)),
+      side: Schema.optional(Schema.Literals(["center", "right"])),
       width: Schema.Number,
       x: Schema.Number,
       y: Schema.Number,
