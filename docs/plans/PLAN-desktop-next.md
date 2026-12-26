@@ -109,5 +109,5 @@ Each phase ends with `pnpm typecheck`, `pnpm test` and `pnpm lint` passing.
 | Q4 | The Changes panel | Kept with git's status and diff; folded into History ([PLAN-revision-history](PLAN-revision-history.md) Phase 4); removed | Fold into History once revisions exist; until then, keep it as it is |
 | Q5 | macOS signing | An Apple Developer account (99 USD a year); unsigned builds opened with a right click | Unsigned while it is only you; an account before anyone else installs it. ADR 0006 (2026-11-03) ships it unsigned, installed through the Homebrew tap; signing is 7.1, done in ADR 0006 |
 | Q6 | The Linux package | AppImage, deb, both | Both, the deb recommended (it carries the AppArmor profile and depends on bubblewrap). ADR 0006 (2026-11-03) ships both |
-| Q7 | Agent versions | Pinned (now: Claude Code 2.1.308, Codex 0.160.1, matched to the adapters); following the latest | Pinned, raised with the adapters in one change |
+| Q7 | Agent versions | Pinned (now: Claude Code 2.1.355, Codex 0.160.1, matched to the adapters); following the latest | Pinned, raised with the adapters in one change |
 | Q8 | The order of Phases 4 to 7 | As listed; releases (7) before machines without tools (5) | As listed: 4 makes it work elsewhere, 5 and 6 widen who it works for, 7 ships it |

@@ -2,6 +2,7 @@
  * The settings of the agents: the MCP connection they reach the editor by, the skills they are
  * given, the key that sends a prompt, and what a new chat starts with.
  */
+
 import {
   OUTSIDE_AGENTS,
   type OutsideAgent,
@@ -10,6 +11,7 @@ import {
   type OutsideAgents,
   outsideLine,
 } from "@ultrapaint/contracts/outside-agents";
+import { cannotRun } from "@ultrapaint/contracts/shell-bridge";
 import {
   type DesignSkillChoice,
   type DesignSkillCopy,
@@ -1233,6 +1235,7 @@ const STATE_WORDS: Record<
   { tone: "success" | "warning" | "muted"; word: string }
 > = {
   missing: { tone: "muted", word: "Not installed" },
+  outdated: { tone: "warning", word: "Too old" },
   ready: { tone: "success", word: "Signed in" },
   "signed-out": { tone: "warning", word: "Signed out" },
 };
@@ -1259,8 +1262,9 @@ const MachineAgentRow = ({
   const status = downloading
     ? { tone: "muted" as const, word: downloadLabel(progress) }
     : STATE_WORDS[agent.state];
+  const unusable = cannotRun(agent);
   let next: ReactNode = null;
-  if (agent.state === "missing" && agent.download && !downloading) {
+  if (unusable && agent.download && !downloading) {
     next = (
       <Button
         disabled={busy}
@@ -1299,7 +1303,7 @@ const MachineAgentRow = ({
             {agent.detail ? (
               <span className="block">{agent.detail}</span>
             ) : null}
-            {agent.state === "missing" ? (
+            {unusable ? (
               <span className="block">
                 <a
                   className="underline underline-offset-3 hover:text-foreground"
@@ -1307,7 +1311,8 @@ const MachineAgentRow = ({
                   rel="noreferrer"
                   target="_blank"
                 >
-                  Install {agent.name}
+                  {agent.state === "missing" ? "Install" : "Update"}{" "}
+                  {agent.name}
                 </a>
                 {agent.download
                   ? `, or download ${agent.download.version} into the app.`

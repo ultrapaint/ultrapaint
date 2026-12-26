@@ -1,7 +1,8 @@
 /**
  * The built-in agents as the app runs them (PLAN-desktop D8): their ACP adapters bundled into
  * the app and started on Electron's own binary, each told where its agent is. The agent is found
- * at the path set in the app's settings, or on the login shell's PATH. Its sign-in is asked of
+ * at the path set in the app's settings, or on the login shell's PATH, where it is new enough for
+ * its adapter. Its sign-in is asked of
  * the agent itself, so the editor can say which agents are ready. What each agent is (its
  * program, adapter, sign-in, key and variables) is its descriptor in acp's
  * `built-in`; nothing here names one.
@@ -80,24 +81,25 @@ interface FoundAgent {
 
 /**
  * The runtime for the agents found: each built-in agent's adapter, told where its agent is; an
- * agent not found still gets its adapter, which then fails to start with `hints`' word on how to
- * install it.
+ * agent not found still gets its adapter, which then fails to start with `unable`'s hint on how to
+ * install or update it.
  */
 export const makeRuntime = (
   layout: AppLayout,
   found: Readonly<Partial<Record<BuiltInAgentId, FoundAgent>>>,
-  hints: Readonly<Partial<Record<BuiltInAgentId, string>>> = {},
+  unable: Readonly<
+    Partial<Record<BuiltInAgentId, Pick<RuntimeAgent, "hint" | "outdated">>>
+  > = {},
   agents: BuiltInAgents = BUILT_IN_AGENTS
 ): AgentRuntime => {
   const adapters: Record<string, RuntimeAgent> = {};
   for (const agent of Object.values(agents)) {
     const at = found[agent.id];
-    const hint = hints[agent.id];
     adapters[agent.id] = {
       adapter: path.join(layout.adaptersDir, `${agent.adapter.bundle}.mjs`),
       ...(at?.downloaded ? { downloaded: true } : {}),
       env: at ? { ...at.env, [agent.executable.env]: at.executable } : {},
-      ...(hint === undefined ? {} : { hint }),
+      ...unable[agent.id],
     };
   }
   return {
@@ -124,6 +126,14 @@ export type Located =
       readonly executable: string;
       readonly source: ExecutableSource;
     }
+  | {
+      /** The user's own, older than its adapter works with: no session would start on it. */
+      readonly _tag: "Outdated";
+      readonly executable: string;
+      readonly minimum: string;
+      readonly source: "path" | "setting";
+      readonly version: string;
+    }
   | { readonly _tag: "Missing"; readonly reason: string };
 
 const VERSION_RE = /\d+\.\d+\.\d+[\w.-]*/;
@@ -132,6 +142,31 @@ const VERSION_RE = /\d+\.\d+\.\d+[\w.-]*/;
 const versionIn = (output: string) => {
   const match: RegExpExecArray | null = VERSION_RE.exec(output);
   return match ? match[0] : undefined;
+};
+
+/** Whether version `a` comes before `b`, by their numbers. */
+const isOlder = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true }) < 0;
+
+/** Why no session starts on what was found, after the agent's name. */
+const whyNot = (located: Exclude<Located, { readonly _tag: "Found" }>) =>
+  located._tag === "Missing"
+    ? `is not installed: ${located.reason}`
+    : `${located.version} is too old: this app needs ${located.minimum} or newer, and ${located.executable} is the one it found.`;
+
+/**
+ * What a chat with an agent that cannot run says: why, and what to do. A path set in Settings is
+ * what runs, whatever the app downloads beside it.
+ */
+const hintFor = (
+  { executable: { install }, name }: BuiltInAgent,
+  located: Exclude<Located, { readonly _tag: "Found" }>
+) => {
+  let fix = `Install it (${install}), download it or set where it is`;
+  if (located._tag === "Outdated") {
+    fix = `Update it (${install}), ${located.source === "setting" ? "or set another" : "download it or set where a newer one is"}`;
+  }
+  return `${name} ${whyNot(located)} ${fix} in Settings, under Agents.`;
 };
 
 class SignInError extends Schema.TaggedError<SignInError>()("SignInError", {
@@ -205,6 +240,46 @@ export class Agents extends Context.Service<
         const settingOf = (id: BuiltInAgentId) =>
           Effect.orElseSucceed(settings.get(id), (): AgentSetting => ({}));
 
+        /** Runs the agent itself, as the user would in a terminal. */
+        const ask = (executable: string, args: readonly string[]) =>
+          runCommand(executable, args, { env, timeout: "20 seconds" }).pipe(
+            Effect.provideService(
+              ChildProcessSpawner.ChildProcessSpawner,
+              spawner
+            ),
+            Effect.option
+          );
+
+        const versionOf = (executable: string) =>
+          Effect.map(
+            ask(executable, ["--version"]),
+            Option.flatMap((v) => Option.fromNullishOr(versionIn(v.stdout)))
+          );
+
+        /** The user's own agent, unless it says it is older than its adapter works with. */
+        const own = Effect.fnUntraced(function* (
+          agent: BuiltInAgent,
+          executable: string,
+          source: "path" | "setting"
+        ) {
+          const { minimum } = agent.executable;
+          const version =
+            minimum === undefined
+              ? Option.none<string>()
+              : yield* versionOf(executable);
+          return minimum !== undefined &&
+            Option.isSome(version) &&
+            isOlder(version.value, minimum)
+            ? ({
+                _tag: "Outdated",
+                executable,
+                minimum,
+                source,
+                version: version.value,
+              } as Located)
+            : ({ _tag: "Found", executable, source } as Located);
+        });
+
         const locate = Effect.fn("Agents.locate")(function* (
           id: BuiltInAgentId
         ) {
@@ -212,31 +287,25 @@ export class Agents extends Context.Service<
           const setting = yield* settingOf(id);
           if (setting.path !== undefined) {
             return (yield* isExecutable(setting.path))
-              ? ({
-                  _tag: "Found",
-                  executable: setting.path,
-                  source: "setting",
-                } as Located)
+              ? yield* own(agents[id], setting.path, "setting")
               : ({
                   _tag: "Missing",
                   reason: `${setting.path}, set in the app's settings, is not a program that runs.`,
                 } as Located);
           }
-          // The user's own first; the one the app downloaded only where there is none.
+          // The user's own first; the one the app downloaded only where there is none that runs.
           const onPath = yield* findExecutable(program, searchPath);
-          if (Option.isSome(onPath)) {
-            return {
-              _tag: "Found",
-              executable: onPath.value,
-              source: "path",
-            } as Located;
+          const mine: Located = Option.isSome(onPath)
+            ? yield* own(agents[id], onPath.value, "path")
+            : {
+                _tag: "Missing",
+                reason: `\`${program}\` is not on your PATH.`,
+              };
+          if (mine._tag === "Found") {
+            return mine;
           }
-          const downloaded = yield* downloads.installed(id);
-          return Option.match(downloaded, {
-            onNone: (): Located => ({
-              _tag: "Missing",
-              reason: `\`${program}\` is not on your PATH.`,
-            }),
+          return Option.match(yield* downloads.installed(id), {
+            onNone: () => mine,
             onSome: (executable): Located => ({
               _tag: "Found",
               executable,
@@ -253,17 +322,7 @@ export class Agents extends Context.Service<
               : Effect.option(secrets.decrypt(setting.apiKey))
           );
 
-        /** Runs the agent itself, as the user would in a terminal. */
-        const ask = (executable: string, args: readonly string[]) =>
-          runCommand(executable, args, { env, timeout: "20 seconds" }).pipe(
-            Effect.provideService(
-              ChildProcessSpawner.ChildProcessSpawner,
-              spawner
-            ),
-            Effect.option
-          );
-
-        /** What the settings can do for a missing agent: download it, and how far that got. */
+        /** What the settings can do for an agent missing or too old: download it, and how far that got. */
         const offerFor = Effect.fnUntraced(function* (id: BuiltInAgentId) {
           const release = downloads.offer(id);
           const progress = yield* downloads.progress(id);
@@ -350,9 +409,21 @@ export class Agents extends Context.Service<
               state: "missing",
             } satisfies PlatformAgent;
           }
+          if (located._tag === "Outdated") {
+            return {
+              ...common,
+              // A path the user chose is what runs, whatever the app downloads beside it.
+              ...(located.source === "path" ? yield* offerFor(agent.id) : {}),
+              detail: `This app needs ${located.minimum} or newer.`,
+              executable: located.executable,
+              source: located.source,
+              state: "outdated",
+              version: located.version,
+            } satisfies PlatformAgent;
+          }
           const [version, signIn] = yield* Effect.all(
             [
-              ask(located.executable, ["--version"]),
+              versionOf(located.executable),
               signInOf(agent, located.executable),
             ],
             { concurrency: 2 }
@@ -361,12 +432,10 @@ export class Agents extends Context.Service<
             ...common,
             executable: located.executable,
             source: located.source,
-            ...Option.match(
-              Option.flatMap(version, (v) =>
-                Option.fromNullishOr(versionIn(v.stdout))
-              ),
-              { onNone: () => ({}), onSome: (v) => ({ version: v }) }
-            ),
+            ...Option.match(version, {
+              onNone: () => ({}),
+              onSome: (v) => ({ version: v }),
+            }),
             ...signInState(
               agent,
               agent.apiKeyEnv !== undefined && setting.apiKey !== undefined,
@@ -394,7 +463,9 @@ export class Agents extends Context.Service<
 
         const runtime = Effect.gen(function* () {
           const found: Partial<Record<BuiltInAgentId, FoundAgent>> = {};
-          const hints: Partial<Record<BuiltInAgentId, string>> = {};
+          const unable: Partial<
+            Record<BuiltInAgentId, Pick<RuntimeAgent, "hint" | "outdated">>
+          > = {};
           for (const agent of all) {
             const located = yield* locate(agent.id);
             if (located._tag === "Found") {
@@ -404,11 +475,15 @@ export class Agents extends Context.Service<
                 executable: located.executable,
               };
             } else {
-              hints[agent.id] =
-                `${agent.name} is not installed: ${located.reason} Install it (${agent.executable.install}), download it or set where it is in Settings, under Agents.`;
+              unable[agent.id] = {
+                hint: hintFor(agent, located),
+                ...(located._tag === "Outdated"
+                  ? { outdated: located.executable }
+                  : {}),
+              };
             }
           }
-          return makeRuntime(layout, found, hints, agents);
+          return makeRuntime(layout, found, unable, agents);
         });
 
         const setApiKey = Effect.fn("Agents.setApiKey")(function* (
@@ -444,9 +519,9 @@ export class Agents extends Context.Service<
               });
             }
             const located = yield* locate(id);
-            if (located._tag === "Missing") {
+            if (located._tag !== "Found") {
               return yield* new SignInError({
-                message: `${agent.name} is not installed: ${located.reason}`,
+                message: `${agent.name} ${whyNot(located)}`,
               });
             }
             const launch = runtimeLaunch(

@@ -101,7 +101,7 @@ describe("the built-in agents", () => {
   it("are launched through npx by the command, as they were before the descriptors", () => {
     const [claude, codex] = builtInLaunches;
     expect(claude).toMatchObject({
-      args: ["-y", "@agentclientprotocol/claude-agent-acp@^0.95.0"],
+      args: ["-y", "@agentclientprotocol/claude-agent-acp@^0.119.2"],
       builtIn: true,
       command: "npx",
       env: { CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1" },
@@ -130,5 +130,14 @@ describe("the built-in agents", () => {
       BUILT_IN_AGENTS["claude-code"].launch.env?.MCP_TOOL_TIMEOUT
     );
     expect(timeout).toBeGreaterThan(300_000);
+  });
+
+  it("start Claude Code with no compaction of an idle chat, which the adapter would prompt on its own", () => {
+    // Past the largest context there is, so that no chat holds enough for it (ADR 0002).
+    const tokens = Number(
+      BUILT_IN_AGENTS["claude-code"].launch.env
+        ?.CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS
+    );
+    expect(tokens).toBeGreaterThan(100_000_000);
   });
 });

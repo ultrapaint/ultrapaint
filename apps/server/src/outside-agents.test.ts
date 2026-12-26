@@ -274,6 +274,28 @@ describe("the outside agents' connection (ADR 0003)", () => {
     }).pipe(Effect.provide(desktop))
   );
 
+  it.effect("runs the person's own program that is too old for a chat", () =>
+    Effect.gen(function* () {
+      const agents = yield* OutsideAgents;
+      yield* agents.state;
+      const commands = (yield* agents.ran).map((r) => r.command);
+      assert.deepStrictEqual(commands, ["/opt/claude/bin/claude"]);
+    }).pipe(
+      Effect.provide(
+        on(
+          { answer: () => ok, programs: { claude: both.claude } },
+          runtimeWith({
+            "claude-code": {
+              adapter: "/app/claude-agent-acp.mjs",
+              env: {},
+              outdated: "/opt/claude/bin/claude",
+            },
+          })
+        )
+      )
+    )
+  );
+
   it.effect(
     "reads the copy the desktop app downloaded as no agent of the person's, and runs nothing of it",
     () =>

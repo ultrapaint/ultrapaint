@@ -61,8 +61,10 @@ The agents' ACP adapters ship inside the app, bundled with esbuild and run throu
 drops `ELECTRON_RUN_AS_NODE`; the server learns of them through `ULTRAPAINT_AGENT_RUNTIME`, read
 and deleted in `apps/server/src/bin.ts`. The agents themselves do not ship: each is found at the
 path set in Settings, then on the login shell's `PATH`, then as a pinned release the app downloads
-on request, checked by size and SHA-256. Claude Code is never signed in from the app, as a
-third-party product may not offer its sign-in without approval: the person runs `claude` once or
+on request, checked by size and SHA-256. One older than its adapter runs with
+(`executable.minimum`) starts no session: found on `PATH` it gives way to the download, and without
+one, or set in Settings, it is said to be too old. Claude Code is never signed in from the app, as
+a third-party product may not offer its sign-in without approval: the person runs `claude` once or
 gives an API key, kept encrypted with `safeStorage`.
 
 ## A project needs neither git nor a repository

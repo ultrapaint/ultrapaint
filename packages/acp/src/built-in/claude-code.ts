@@ -38,7 +38,7 @@ export const claudeCode: BuiltInAgent<"claude-code"> = {
     // Every version in the range speaks MCP 2026-07-28 by default, as 0.79 and later do
     // (ADR 0003); npx fetches one when the cache is older. On 0.x a caret takes one minor
     // only: the one the desktop app bundles, so that the command runs what the app does.
-    range: "^0.95.0",
+    range: "^0.119.2",
   },
   apiKeyEnv: "ANTHROPIC_API_KEY",
   env: {
@@ -50,6 +50,8 @@ export const claudeCode: BuiltInAgent<"claude-code"> = {
     /** claude-agent-acp's `claudeCliPath()` takes it before its own SDK's binary. */
     env: "CLAUDE_CODE_EXECUTABLE",
     install: "https://code.claude.com/docs/en/setup",
+    /** The adapter's own `minimumClaudeCodeVersion`: no session starts on an older one. */
+    minimum: "2.1.327",
     program: "claude",
   },
   id: "claude-code",
@@ -59,6 +61,10 @@ export const claudeCode: BuiltInAgent<"claude-code"> = {
     env: {
       // Its shell goes back to the repository after every command, so it never has to `cd` there.
       CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1",
+      // The adapter prompts a chat left idle for most of an hour with a `/compact` of its own once
+      // it holds this many tokens: set past any context, as nothing prompts an agent on its own
+      // (ADR 0002). Claude Code still compacts a context that fills up during a turn.
+      CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS: "1000000000",
       // In milliseconds, Claude Code's own default for a tool call (about 28 h), set so that its
       // HTTP requests to MCP servers lose their 300 s limit too, which it lifts only for a
       // `MCP_TOOL_TIMEOUT` above 300,000. With that limit the editor's `subscriptions/listen`

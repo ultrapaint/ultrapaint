@@ -3,6 +3,7 @@
  * project's name from the prompt, and the models it offers from what the chat remembers, with
  * no server behind it.
  */
+import { cannotRun } from "@ultrapaint/contracts/shell-bridge";
 import type {
   ChatPreferencesFile,
   ConfigOption,
@@ -104,7 +105,7 @@ const currentName = (option: ConfigOption | undefined) =>
   option?.options.find((o) => o.value === option.currentValue)?.name;
 
 /**
- * Every model of the agents that can run here (found, signed in or not), in the agents' order,
+ * Every model of the agents that can run here (found and new enough, signed in or not), in the agents' order,
  * from the options their sessions offered last; an agent that never ran is offered as itself.
  */
 export const startModels = (
@@ -112,7 +113,7 @@ export const startModels = (
   preferences: ChatPreferencesFile
 ): readonly StartModel[] =>
   agents
-    .filter((agent) => agent.state !== "missing")
+    .filter((agent) => !cannotRun(agent))
     .flatMap((agent): StartModel[] => {
       const known = preferences.agents.find((a) => a.agentId === agent.id);
       const options = withNamedChoices(known?.configOptions ?? []);
