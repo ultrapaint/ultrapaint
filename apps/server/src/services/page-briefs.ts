@@ -9,6 +9,11 @@ import {
   componentsDrawn,
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
+import {
+  breakpointAt,
+  breakpointsOf,
+  resolveAtBreakpoint,
+} from "@ultrapaint/design-document/breakpoints";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
 import { onDarkPaper } from "@ultrapaint/design-document/paper";
 import { tokensUsed } from "@ultrapaint/design-document/tokens";
@@ -132,6 +137,7 @@ export class PageBriefs extends Context.Service<
           components.flatMap((entry) => (entry.component ? [] : [entry.file]))
         );
         const themes = themesOf(system ?? emptyDesignSystem());
+        const breakpoints = breakpointsOf(system);
         /** Each canvas's layout and comments; none for one with a file that does not read. */
         const canvases = new Map<
           string,
@@ -170,6 +176,7 @@ export class PageBriefs extends Context.Service<
           }
           const { comments: said, layout } = canvas.value;
           const frame = layout.frames[page.path];
+          const { width } = pictureFrameOf(frame).frame;
           const widths = widthsOf(frame);
           const drawnIn = themesDrawnOf(frame, layout.defaults?.theme, themes);
           const family = familyOf(all, page);
@@ -189,12 +196,17 @@ export class PageBriefs extends Context.Service<
             picture: settings.pagePngs
               ? {
                   onDarkPaper: onDarkPaper(
-                    read.root,
+                    // As the picture has it: a fill may be its width's alone.
+                    resolveAtBreakpoint(
+                      read.root,
+                      breakpoints,
+                      breakpointAt(breakpoints, width)?.name ?? null
+                    ),
                     layout.defaults,
                     drawnIn[0] ?? defaultTheme(system)
                   ),
                   theme: themes.length > 1 ? drawnIn[0] : undefined,
-                  width: pictureFrameOf(frame).frame.width,
+                  width,
                 }
               : undefined,
             states:

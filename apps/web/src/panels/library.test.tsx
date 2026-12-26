@@ -246,9 +246,7 @@ describe("the Library's grid", () => {
       inThemes("dark", "light");
       act(() => mounted.render(<Library />));
       await settled();
-      expect(drawSpecimen.mock.lastCall?.[2]).toEqual({
-        color: "$color-foreground",
-      });
+      expect(drawSpecimen.mock.lastCall?.[2]).toEqual({ onPaper: true });
     });
 
     it("keeps the pictures drawn in light apart from those in another default", async () => {

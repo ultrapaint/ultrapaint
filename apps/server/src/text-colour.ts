@@ -7,12 +7,14 @@
  * Pure.
  */
 import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
+import type { VectorNode } from "@ultrapaint/contracts/document";
 import { defaultTheme } from "@ultrapaint/contracts/themes";
 import {
   givesRole,
   LIGHT_TEXT,
   roleIn,
 } from "@ultrapaint/design-document/paper";
+import { drawVector } from "@ultrapaint/design-document/vector-draw";
 import {
   type PagePicture,
   type PictureLayer,
@@ -21,6 +23,8 @@ import {
 
 const ROLE = "color-foreground";
 const CURRENT_COLOUR = /\bcurrentcolor\b/i;
+/** A `color` that is the one around it. */
+const AROUND = /^\s*(?:currentcolor|inherit|unset)\s*$/i;
 /**
  * The system components with something in the colour of the text around them: every other's looks
  * give each of its words, marks and lines a colour. They are those of the versions that drew it
@@ -36,10 +40,23 @@ const IN_TEXT_COLOUR: ReadonlySet<string> = new Set([
   "Switch",
 ]);
 
+/** Whether a vector paints a path in the colour around it: with no fill, or by name. */
+const paintsInIt = (vector: VectorNode): boolean =>
+  drawVector(vector).paths.some(
+    ({ fill, stroke }) =>
+      fill === undefined ||
+      CURRENT_COLOUR.test(fill) ||
+      (stroke !== undefined && CURRENT_COLOUR.test(stroke))
+  );
+
+/** Whether a layer sets a colour of its own, for itself and for what is in it. */
+const setsColour = ({ style }: PictureLayer): boolean =>
+  "color" in style && !AROUND.test(String(style.color));
+
 /** Whether a layer that sets no colour draws something in the one around it. */
 const inTextColour = ({ drawn, style }: PictureLayer): boolean =>
   drawn.type === "text" ||
-  (drawn.type === "vector" && drawn.fill === undefined) ||
+  (drawn.type === "vector" && paintsInIt(drawn)) ||
   (drawn.type === "instance" &&
     drawn.from === SYSTEM_FROM &&
     IN_TEXT_COLOUR.has(drawn.component)) ||
@@ -51,7 +68,7 @@ const inTextColour = ({ drawn, style }: PictureLayer): boolean =>
 const drawsTextColour = (page: PagePicture): boolean => {
   let draws = false;
   walkDrawn(page, (layer) => {
-    if (draws || layer.drawn.hidden || "color" in layer.style) {
+    if (draws || layer.drawn.hidden || setsColour(layer)) {
       return false;
     }
     draws = inTextColour(layer);

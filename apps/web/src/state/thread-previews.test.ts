@@ -22,29 +22,32 @@ vi.mock(
 
 /**
  * What the preview answers each drawing with, in order: a picture, none (it timed out), or a throw;
- * and the theme and the text colour each was asked for in, undefined where none was named.
+ * and the theme each was asked for in, undefined where none was named, and whether it was on paper.
  */
 const shots = vi.hoisted(() => ({
   asked: 0,
-  colors: [] as (string | undefined)[],
   next: [] as (string | null | Error)[],
+  onPaper: [] as (boolean | undefined)[],
   themes: [] as (string | undefined)[],
 }));
 
-vi.mock("../canvas/specimens.ts", () => ({
+vi.mock("../canvas/specimens.ts", async (original) => ({
   drawSpecimen: (
     _root: unknown,
     _ds: unknown,
-    options: { color?: string; theme?: string }
+    options: { onPaper?: boolean; theme?: string }
   ) => {
     shots.asked += 1;
-    shots.colors.push(options.color);
+    shots.onPaper.push(options.onPaper);
     shots.themes.push(options.theme);
     const shot = shots.next.shift() ?? null;
     return shot instanceof Error ? Promise.reject(shot) : Promise.resolve(shot);
   },
+  hashOf: (await original<typeof import("../canvas/specimens.ts")>()).hashOf,
 }));
 
+/** A picture in `dark`: the theme, how it is drawn and the paper under it. */
+const DARK_NAME = /^in-dark__home\.page\.json@0-page-dark-2-[\da-f]{8}$/;
 const HOME = "home.page.json";
 const FILE = `designs/${HOME}`;
 const PICTURE = "data:image/png;base64,AAAA";
@@ -71,7 +74,7 @@ beforeEach(() => {
   fakeApi.respond("thumbnails.get", () => ({}));
   fakeApi.respond("thumbnails.put", () => undefined);
   shots.asked = 0;
-  shots.colors = [];
+  shots.onPaper = [];
   shots.next = [];
   shots.themes = [];
   // A picture that does not load is kept as it was drawn: no canvas to scale it on here.
@@ -216,9 +219,14 @@ describe("refreshPreviews", () => {
       id: string,
       themes: readonly string[],
       {
+        background = "#101820",
         fill,
         nodeId,
-      }: { readonly fill?: string; readonly nodeId?: string } = {}
+      }: {
+        readonly background?: string;
+        readonly fill?: string;
+        readonly nodeId?: string;
+      } = {}
     ) => {
       shots.next = [PICTURE];
       useDesignSystem.setState({
@@ -227,7 +235,7 @@ describe("refreshPreviews", () => {
           colors: [
             {
               name: "Colours",
-              tokens: [{ name: "color-background", value: "#101820" }],
+              tokens: [{ name: "color-background", value: background }],
             },
           ],
           themes: [...themes],
@@ -298,7 +306,19 @@ describe("refreshPreviews", () => {
 
     it("has a text that names no colour in the theme's, in an element beside the pages", async () => {
       await drawBeside("beside-ink");
-      expect(shots.colors).toEqual(["$color-foreground"]);
+      expect(shots.onPaper).toEqual([true]);
+    });
+
+    it("is drawn again when the design's background changes, only where it lies on it", async () => {
+      const repapered = { background: "#0b1026" };
+      await paperOf("repapered", ["dark"]);
+      expect(await paperOf("repapered", ["dark"], repapered)).toEqual([
+        "#101820",
+        "#0b1026",
+      ]);
+      await paperOf("repapered-light", ["light"]);
+      await paperOf("repapered-light", ["light"], repapered);
+      expect(papers).toHaveLength(3);
     });
 
     it("is white in a light theme, for a page and for an element", async () => {
@@ -330,9 +350,7 @@ describe("refreshPreviews", () => {
     expect(await namedIn("in-light", "light", "dark")).toBe(
       `in-light__${HOME}@0-page`
     );
-    expect(await namedIn("in-dark", "dark", "light")).toBe(
-      `in-dark__${HOME}@0-page-dark-2`
-    );
+    expect(await namedIn("in-dark", "dark", "light")).toMatch(DARK_NAME);
     useEditor.setState({
       layout: { defaults: { theme: "light" }, frames: {}, version: 1 },
     });

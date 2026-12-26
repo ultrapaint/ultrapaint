@@ -52,7 +52,7 @@ import {
   drawDragPicture,
   hideBrowserDragImage,
 } from "../canvas/library-drag.tsx";
-import { INK, paperFor } from "../canvas/specimen-paper.ts";
+import { paperFor } from "../canvas/specimen-paper.ts";
 import { drawSpecimen, hashOf } from "../canvas/specimens.ts";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
@@ -488,7 +488,7 @@ const useThumbnails = (
     )
   );
   const draw = useEffectEvent((c: ComponentMeta) =>
-    drawSpecimen(instanceOf(c), designSystem, { color: INK })
+    drawSpecimen(instanceOf(c), designSystem, { onPaper: true })
   );
 
   useEffect(() => {

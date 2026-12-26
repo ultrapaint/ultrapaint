@@ -276,7 +276,7 @@ const recorded = async (
       await inPage(page, restructureInBrowser, undefined);
     }
     return (await page.evaluate(
-      `(${recordInBrowser.toString()})(document.querySelector(".ed-host"))`
+      `(${recordInBrowser.toString()})((host => host.shadowRoot ?? host)(document.querySelector(".ed-host")))`
     )) as RecordedElement[];
   } finally {
     await page.close();
@@ -559,13 +559,22 @@ describe.skipIf(CHROME === undefined)("a page with no fill", () => {
   it(
     "records none on the dark paper its frame lays it on, which is the editor's own",
     async () => {
-      // As a frame has it: the paper is on the body around the page.
-      const page = (paper: string) =>
-        `<body style="margin:0"><div class="ed-host"><div ${paper} style="background:#09090b;color:#fafafa;width:1440px;height:900px"><div data-ed-node="root"><h1 data-ed-node="title">Moorings</h1></div></div></div></body>`;
-      const fillsOf = async (paper: string) =>
-        (await recorded(page(paper), undefined)).flatMap((e) => e.fill ?? []);
-      assert.deepStrictEqual(await fillsOf("data-ed-paper"), []);
-      assert.deepStrictEqual(await fillsOf(""), ["#09090b"]);
+      const body = (paper: string) =>
+        `<div ${paper} style="background:#09090b;color:#fafafa;width:1440px;height:900px"><div data-ed-node="root"><h1 data-ed-node="title">Moorings</h1></div></div>`;
+      // As a frame has it: in a shadow root, the paper on the body around the page.
+      const frame = (paper: string) =>
+        `<template shadowrootmode="open">${body(paper)}</template>`;
+      const fillsOf = async (inside: string) =>
+        (
+          await recorded(
+            `<body style="margin:0"><div class="ed-host">${inside}</div></body>`,
+            undefined
+          )
+        ).flatMap((e) => e.fill ?? []);
+      assert.deepStrictEqual(await fillsOf(frame("data-ed-paper")), []);
+      assert.deepStrictEqual(await fillsOf(frame("")), ["#09090b"]);
+      // A build has no paper, whatever its elements are marked with.
+      assert.deepStrictEqual(await fillsOf(body("data-ed-paper")), ["#09090b"]);
     },
     BROWSER_TIMEOUT
   );

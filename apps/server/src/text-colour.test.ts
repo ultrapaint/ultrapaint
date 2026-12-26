@@ -4,7 +4,11 @@ import {
   type DesignSystem,
   emptyDesignSystem,
 } from "@ultrapaint/contracts/design-system";
-import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
+import type {
+  DesignNode,
+  InstanceNode,
+  VectorNode,
+} from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import { textColourMoved } from "./text-colour.ts";
 
@@ -14,6 +18,14 @@ const title = (color?: string): DesignNode => ({
   text: "Moorings",
   type: "text",
   ...(color !== undefined && { color }),
+});
+const mark = (more: Partial<VectorNode> = {}): DesignNode => ({
+  height: 16,
+  id: "mark",
+  paths: [{ d: "M0 0H16V16Z" }],
+  type: "vector",
+  width: 16,
+  ...more,
 });
 const placed = (
   component: string,
@@ -61,15 +73,20 @@ describe("what a page draws in the colour of a text that names none (ADR 0011)",
       "a border with no colour",
       { border: { width: 1 }, children: [], id: "box", type: "row" },
     ],
+    ["a vector with no fill", mark()],
+    ["a text in the colour around it", title("currentColor")],
+    ["a text that inherits it", title("inherit")],
+    ["a vector filled with it by name", mark({ fill: "currentColor" })],
     [
-      "a vector with no fill",
-      {
-        height: 16,
-        id: "mark",
-        paths: [{ d: "M0 0H16V16Z" }],
-        type: "vector",
-        width: 16,
-      } as DesignNode,
+      "a vector whose stroke is in it",
+      mark({ fill: "none", stroke: "currentColor" }),
+    ],
+    [
+      "a vector with one path in it",
+      mark({
+        fill: "#222222",
+        paths: [{ d: "M0 0H16V16Z", fill: "currentColor" }],
+      }),
     ],
   ])("is %s", (_, node) => {
     expect(movedInDark([node])).toBe(true);
@@ -80,6 +97,15 @@ describe("what a page draws in the colour of a text that names none (ADR 0011)",
     ["a hidden text", { ...title(), hidden: true }],
     ["a text in a component whose look sets it", placed("Card", [title()])],
     ["a line between two parts", placed("Separator")],
+    ["a vector with a fill", mark({ fill: "#222222" })],
+    [
+      "a vector whose every path has a fill",
+      mark({ paths: [{ d: "M0 0H16V16Z", fill: "#222222" }] }),
+    ],
+    [
+      "a text in the colour around it, in a component whose look sets one",
+      placed("Card", [title("currentColor")]),
+    ],
     ["a component whose looks give each part its own", placed("Input")],
     ["one with parts to choose from", placed("SegmentedControl")],
     [

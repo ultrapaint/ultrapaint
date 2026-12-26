@@ -1094,13 +1094,15 @@ describe("a text that names no colour (ADR 0011)", () => {
     mode: "fit" | "page",
     defaults: PageDefaults,
     designSystem: DesignSystem | null = null,
-    fill?: string
+    fill?: string,
+    onPaper = false
   ) => {
     const { body, runtime } = open("text", "light");
     runtime.render({
       defaults,
       designSystem,
       mode,
+      onPaper,
       renderId: 1,
       root: {
         children: [],
@@ -1168,12 +1170,14 @@ describe("a text that names no colour (ADR 0011)", () => {
     expect(givenIn("fit", {}, midnight).foreground).toBe("");
   });
 
-  it("is the theme's in an element drawn over its paper, which gives the colour", () => {
-    const { color, foreground } = givenIn(
-      "fit",
-      { color: "$color-foreground" },
-      midnight
-    );
+  it("is left so on a canvas whose own colour is the design's text colour", () => {
+    expect(
+      givenIn("fit", { color: "$color-foreground" }, midnight).foreground
+    ).toBe("");
+  });
+
+  it("is the theme's in an element the editor lays on that theme's paper", () => {
+    const { color, foreground } = givenIn("fit", {}, midnight, undefined, true);
     expect(color).toBe("var(--color-foreground)");
     expect(foreground).toBe("#fafafa");
   });

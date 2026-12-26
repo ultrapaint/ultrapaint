@@ -91,6 +91,8 @@ export interface RenderRequest {
   readonly isolate?: FrameRequest["isolate"];
   readonly message?: string;
   readonly mode: RenderMode;
+  /** An element drawn by itself lies on its theme's paper (ADR 0011). */
+  readonly onPaper?: FrameRequest["onPaper"];
   readonly root: DesignNode | null;
 }
 
@@ -146,6 +148,7 @@ interface Shown {
   readonly isolate: RenderRequest["isolate"];
   readonly message: string | undefined;
   readonly mode: RenderMode;
+  readonly onPaper: RenderRequest["onPaper"];
   readonly renderId: number;
   readonly root: DesignNode | null;
   readonly runtime: FrameRuntime;
@@ -573,6 +576,7 @@ export class EditorFrame {
       shown.isolate === request.isolate &&
       shown.root === request.root &&
       shown.mode === request.mode &&
+      shown.onPaper === request.onPaper &&
       shown.message === request.message
     ) {
       return shown.renderId;
@@ -591,6 +595,7 @@ export class EditorFrame {
       isolate: request.isolate,
       message: request.message,
       mode: request.mode,
+      onPaper: request.onPaper,
       renderId: renders,
       root: request.root,
       runtime,
@@ -603,6 +608,7 @@ export class EditorFrame {
       ...(request.frames && { frames: request.frames }),
       ...(request.isolate && { isolate: request.isolate }),
       mode: request.mode,
+      ...(request.onPaper && { onPaper: true }),
       renderId: renders,
       root: request.root,
       ...(request.message !== undefined && { message: request.message }),

@@ -325,6 +325,23 @@ describe("what a frame says", () => {
   });
 });
 
+describe("what a frame is told", () => {
+  it("is drawn again on its theme's paper and off it (ADR 0011), and not twice on it", () => {
+    const { drawn, preview } = fakePreview();
+    const frame = m.frameOf("p1");
+    frame.open({ canvas: "c", holder: holder(), preview });
+    const told = only(drawn).runtime.render;
+    const onPaper = { ...page, mode: "fit" as const, onPaper: true };
+    frame.render(onPaper);
+    frame.render(onPaper);
+    frame.render({ ...onPaper, onPaper: false });
+    expect(told.mock.calls.map(([request]) => request.onPaper)).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+});
+
 describe("the pool", () => {
   it("parks a kept frame that drew, and gives it back as it was", () => {
     const { drawn, preview } = fakePreview();
