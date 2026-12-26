@@ -87,12 +87,13 @@ setting would.
 ## Variations are chosen beside their page, and choosing writes only on Use this
 
 There is one way to choose, for every kind of thing: the canvas lays the variations out beside the
-thing's page, straight on the canvas background, with the rest of the canvas faded under a scrim in
-the canvas's own colour. The thing in its page is the **variation preview**; a click shows a
-variation there, outlined dashed while not in use, and writes nothing. **Use this** puts the
-preview in use as one undo step; a preview mixing parts of several variations (Use in preview, Add
-to preview, keeping each node id in one place) joins the set as a variation of its own. Escape,
-selecting, or a press on the scrim closes the variations, keeping the one in use.
+thing's page, straight on the canvas background (a part of a page in a dark theme, on that theme's
+paper, ADR 0011), with the rest of the canvas faded under a scrim in the canvas's own colour. The
+thing in its page is the **variation preview**; a click shows a variation there, outlined dashed
+while not in use, and writes nothing. **Use this** puts the preview in use as one undo step; a
+preview mixing parts of several variations (Use in preview, Add to preview, keeping each node id in
+one place) joins the set as a variation of its own. Escape, selecting, or a press on the scrim
+closes the variations, keeping the one in use.
 
 While they are open, every frame that crowds their room (`besideRoom`) is drawn right, past it, by
 one distance, those beyond moving with it (`roomFor`). Nothing is written: the store's `room`

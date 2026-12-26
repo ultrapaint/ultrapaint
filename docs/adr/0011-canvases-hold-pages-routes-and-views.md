@@ -132,12 +132,16 @@ which knows the theme it draws, paints it under a whole page (`onDarkPaper`, des
 document never holds it, a build's record of the page says no fill for it, and a node beside the
 pages lies on what it lay on. A page's text that names no colour is in its canvas's own
 (`defaults.color`), else in the `color-foreground` of the theme drawn, set on the element that has
-the theme: a colour computed on the frame's root would be the default's. So is an element's in a picture that lies on the theme's paper (the Library's, a
-drag's, a chat's); an element on the canvas by itself lies on the editor's ground and keeps the
-root's. The default look has dark colours for a theme named `dark` alone; on the paper of another
-dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a page
-with a fill there keeps the look's light ones. A page's PNG says either in its key only where it changes the picture, so no other is
-drawn again.
+the theme: a colour computed on the frame's root would be the default's. So is an element's in a
+picture that lies on the theme's paper (the Library's, a drag's, a chat's). A variation of a part of
+a page, laid out beside it (ADR 0021), lies on that paper in a dark theme, also where the page has a
+fill, since it is shown without what is behind it there; a fill the canvas gives its pages
+(`defaults.fill`) is drawn over the paper, and in a light theme the variation lies on the editor's
+ground. An element on the canvas by itself, and its variations, lie on the editor's ground and keep
+the root's. The default look has dark colours for a theme named `dark` alone; on the paper of
+another dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a
+page with a fill there keeps the look's light ones. A page's PNG says either in its key only where
+it changes the picture, so no other is drawn again.
 
 `set_frame` takes views as strings (`"390 dark"`) because an object would cost the MCP tool budget
 (ADR 0003), and views given as widths alone leave the themed views as they are (`sizeFrame`). The

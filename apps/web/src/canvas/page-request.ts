@@ -35,6 +35,8 @@ interface PageDrawing {
   readonly isolate?: RenderRequest["isolate"];
   /** A page fills its frame; a node on the canvas is drawn as large as it is (`fit`). */
   readonly mode: RenderMode;
+  /** An element of a page drawn by itself, on its theme's paper (ADR 0011). */
+  readonly onPaper?: boolean | undefined;
   /** Why the page's file cannot be read, when it cannot. */
   readonly problem?: string | undefined;
   /** The page's tree, or the node on the canvas; null while there is none. */
@@ -105,6 +107,7 @@ export const pageRequest = (page: PageDrawing): RenderRequest => {
     designSystem,
     ...(page.isolate && { isolate: page.isolate }),
     mode: page.mode,
+    ...(page.onPaper && { onPaper: true }),
     root:
       root &&
       withHeldSize(

@@ -132,8 +132,8 @@ export interface RenderRequest {
   readonly mode: RenderMode;
   /**
    * An element the editor lays on its theme's paper by itself, as a page with no fill is (ADR
-   * 0011): its picture in a chat, in the Library or under a drag, and a board. A text of it that
-   * names no colour is in that theme's.
+   * 0011): its picture in a chat, in the Library or under a drag, a board, and a variation of a
+   * part of a page beside it in a dark theme. A text of it that names no colour is in that theme's.
    */
   readonly onPaper?: boolean | undefined;
   readonly renderId: number;
