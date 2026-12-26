@@ -199,13 +199,18 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   not is one line, on the nearest layer the build shows it in, with its size, its place there and
   its looks: `*Row* (row): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design`. Of
   those added one in the other, with nothing of the design's between them, only the outermost is
-  listed; one that holds only texts the design has not is told by them. A space it is drawn in, or
-  a size it made larger, follows from it. The share of layers found stays. A wrapper that draws
-  nothing, or whose fill is the colour behind it, is only structure, and a layer of the same size
-  is not told it has a fill. Not listed either: what is as large as the page, or lies above or
-  beside it, as a dialog's backdrop and a closed panel do; what its holder clips away; the build's
-  own background where the design's page has no fill; and a panel laid over the window beside the
-  page that holds nothing of the design's, which may be the application's.
+  listed; one that holds only texts the design has not is told by them. A space it is drawn in, or a
+  size it made larger, follows from it. A layer the build shows a picture on, where the design has
+  none, has that alone: `*Hero* (hero): its picture, 420×120, is not in the design`; a fill it is
+  drawn in the place of follows from it, and a part of the layer has its size and its place there.
+  Only a photo is told so: a drawing, a `<canvas>` or what styles draw in the layer may be its own
+  looks, and nothing is said where the design has lost a box, a sign or a border there, or draws
+  there what is read nowhere, which the photo may show. The share of layers found stays. A wrapper
+  that draws nothing, or whose fill is the colour behind it, is only structure, and a layer of the
+  same size is not told it has a fill. Not listed either: what is as large as the page, or lies
+  above or beside it, as a dialog's backdrop and a closed panel do; what its holder clips away; the
+  build's own background where the design's page has no fill; and a panel laid over the window
+  beside the page that holds nothing of the design's, which may be the application's.
 - **Parts a build draws another way.** A component's parts are its own affair, so where the build
   may draw one in a way that cannot be told from a part that is lost, nothing is said; a wrong line
   costs more than a silence. That is so where:
