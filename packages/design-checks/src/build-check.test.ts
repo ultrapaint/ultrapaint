@@ -6068,6 +6068,45 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
       inner: { align: "between", name: "Inner", type: "row" },
     }
   );
+  lists(
+    [
+      [
+        "that has a border drawn in it around an icon is still missing it",
+        boxed(
+          `${QUAY}<div data-ed-node="inner" style="display:flex;width:40px;height:24px"><div style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:40px;height:24px;border:1px solid #dc2626">${icon('data-ed-node="icon"')}</div></div>`
+        ),
+        boxed(QUAY + icon("", "margin-left:12px")),
+        "1. *Inner* (inner): a box in it, 40×24 at 0, 0, is missing",
+      ],
+    ],
+    {
+      icon: { name: "Icon", type: "image" },
+      inner: { name: "Inner", type: "row" },
+    }
+  );
+  lists(
+    [
+      [
+        "straight in the page is one difference where its text has moved",
+        inGroup(PIER, "justify-content:center;padding:6px 12px"),
+        word("Pier", "margin:6px 32px"),
+        "1. *Inner* (inner): inset left 12 → 32",
+      ],
+      [
+        "straight in the page is no difference where its text has not moved",
+        inGroup(PIER, "justify-content:center;padding:6px 12px"),
+        word("Pier", "margin:6px 12px"),
+      ],
+    ],
+    {
+      inner: {
+        align: "center",
+        crossAlign: "center",
+        name: "Inner",
+        type: "row",
+      },
+    }
+  );
   /** The build's text at a place of its own in its box. */
   const setAt = (text: string, left: number, top: number) =>
     word(text, `position:absolute;left:${left}px;top:${top}px`);
