@@ -322,8 +322,8 @@ how it moves when its page enters, when it is left or when an element of it is p
 its URL, or its file when it has none; a node reference the user pastes (/orders#c_8x2k1q,
 drafts.page.json#c_8x2k1q) is a page and a node id. Before changing
 nodes, pass their ids to ${TOOLS.focus} with a few words as action, so the user watches you work;
-after, look with ${TOOLS.get_screenshot} and fix what is off. ${TOOLS.read_page} gives a page's outline,
-then each node you need with every field (node). ${ASK_PAGES} A decision that is the user's goes to ${TOOLS.ask_user}: its
+once a section or the change asked for is whole, look with ${TOOLS.get_screenshot} and fix what is off.
+${TOOLS.read_page} gives a page's outline, then each node you need with every field (node). ${ASK_PAGES} A decision that is the user's goes to ${TOOLS.ask_user}: its
 result is their answers, unless it says they were shown, when you end your turn. Start other chats
 with ${TOOLS.chats} only when the user's prompt asks for one.`,
   compareBuild: (pages) =>

@@ -2710,6 +2710,10 @@ describe("the editor's tools in what an agent is told", () => {
 /** The design skill's line in a briefing that tells summaries: where its core is read. */
 const DESIGN_SKILL_LINE_RE = /^- Ultrapaint \(([^)]+)\): \S/m;
 
+/** A briefing read as one line: its text wraps where its lines do. */
+const oneLine = (text: string | null | undefined) =>
+  (text ?? "").replaceAll(WHITESPACE_RE, " ");
+
 describe("the briefing", () => {
   test.effect(
     "tells a design thread how to change a system component's look, with the tools or in its file (UP-227)",
@@ -2798,6 +2802,38 @@ describe("the briefing", () => {
           assert.include(text, "apply_operations");
           assert.include(text, 'handoff with action "change"');
         }
+      }).pipe(Effect.provide(ProjectTest()), Effect.scoped)
+  );
+
+  test.effect(
+    "tells every agent to build a page one small piece per call, so the user watches it grow (UP-248)",
+    () =>
+      Effect.gen(function* () {
+        const briefing = yield* ProjectBriefing;
+        for (const purpose of ["design", "implement"] as const) {
+          for (const tools of [true, false]) {
+            const text = oneLine(yield* briefing.text(purpose, { tools }));
+            assert.include(
+              text,
+              "the user watches the page grow to stop a wrong turn early: build it one small piece per call (a section's frame, then its header, then each row or group of controls), never a whole section or page in one, and look at it once a section is whole rather than after every call."
+            );
+            assert.notInclude(text, "one step at a time");
+          }
+        }
+      }).pipe(Effect.provide(ProjectTest()), Effect.scoped)
+  );
+
+  test.effect(
+    "tells an agent with the tools to look once a section or the change asked for is whole, not after each call (UP-248)",
+    () =>
+      Effect.gen(function* () {
+        const briefing = yield* ProjectBriefing;
+        const text = oneLine(yield* briefing.text("design", { tools: true }));
+        assert.include(
+          text,
+          "once a section or the change asked for is whole, look with get_screenshot and fix what is off."
+        );
+        assert.notInclude(text, "after, look with");
       }).pipe(Effect.provide(ProjectTest()), Effect.scoped)
   );
 

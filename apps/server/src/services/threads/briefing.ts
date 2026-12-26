@@ -705,9 +705,12 @@ ${ways.changingDesigns}
 
 ${componentsOf(settings.designsDir, files, ways)}${codeNote(settings.code, paths.codeRoots)}${referencesNote(references)}
 Your shell already starts in ${paths.root}, the repository: use paths relative to it, and
-stay inside it${outsideIt(paths.codeRoots.length > 0, references.length > 0)}. Changes land on the canvas as you make them, so make them one
-step at a time rather than rewriting a page wholesale. ultrapaint.config.json is the user's:
-never write it; when styles are missing, send the user to Sync in the Design system panel.${dotGitNote(confined, gitRepository)}
+stay inside it${outsideIt(paths.codeRoots.length > 0, references.length > 0)}. Changes land on the canvas as you make them, and the user
+watches the page grow to stop a wrong turn early: build it one small piece per call (a section's
+frame, then its header, then each row or group of controls), never a whole section or page in
+one, and look at it once a section is whole rather than after every call.
+ultrapaint.config.json is the user's: never write it; when styles are missing, send the user to
+Sync in the Design system panel.${dotGitNote(confined, gitRepository)}
 </ultrapaint>`;
       });
 
