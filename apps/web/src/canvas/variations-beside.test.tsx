@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
 import type {
   VariationRound,
@@ -17,9 +18,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pressWindowKey } from "../lib/keymap.ts";
 import { isMac } from "../lib/keys.ts";
 import { Inspector } from "../panels/inspector.tsx";
+import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
-import { nodeFrameOf } from "../state/frame-ref.ts";
+import { nodeFrameOf, viewFrameOf } from "../state/frame-ref.ts";
 import { rightHasSubject } from "../state/panels.ts";
 import {
   DEFAULT_PREFERENCES,
@@ -212,6 +214,7 @@ const switchSays = () =>
   document.querySelector("[data-variation-switch]")?.textContent ?? null;
 
 const initialEditor = useEditor.getState();
+const initialDesignSystem = useDesignSystem.getState();
 const initialDocuments = useDocuments.getState();
 const initialVariations = useVariations.getState();
 
@@ -255,6 +258,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   stop();
   usePreferences.getState().setAll(DEFAULT_PREFERENCES);
+  useDesignSystem.setState(initialDesignSystem, true);
 });
 
 describe("a thing's variations laid out beside its page", () => {
@@ -586,6 +590,160 @@ describe("the rest of the canvas while they are open (ADR 0021)", () => {
   });
 });
 
+describe("what a part's variations lie on (ADR 0011)", () => {
+  /** The design's background: `#ffffff`, and `#101820` in `dark`. */
+  const drawnWith = (themes: readonly string[]) =>
+    useDesignSystem.setState({
+      designSystem: {
+        ...emptyDesignSystem(),
+        colors: [
+          {
+            name: "Colours",
+            tokens: [
+              {
+                name: "color-background",
+                value: themes[0] === "dark" ? "#101820" : "#ffffff",
+                values: { dark: "#101820", light: "#ffffff" },
+              },
+            ],
+          },
+        ],
+        themes: [...themes],
+      },
+    });
+
+  /** The paper under a variation, and whether it is drawn as on it: a text of no colour is its theme's. */
+  const groundOf = (variation: string) => {
+    const box = document.querySelector<HTMLElement>(
+      `[data-variation="${variation}"]`
+    );
+    // As wide as it draws: past its box where a variation is wider than the thing.
+    const drawn = box?.querySelector<HTMLElement>(":scope > :nth-child(2)");
+    return {
+      drawnOn: drawn?.style.background,
+      onPaper: renders.findLast((r) => r.frame.endsWith(`/${variation}`))
+        ?.request.onPaper,
+      paper: box?.style.background,
+    };
+  };
+  const ON_DARK = { drawnOn: "#101820", onPaper: true, paper: "#101820" };
+  const AS_THE_CANVAS_IS = { drawnOn: "", onPaper: undefined, paper: "" };
+
+  it("is the dark paper of its page's theme, the one in use and the others", () => {
+    drawnWith(["light", "dark"]);
+    useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "dark" } } });
+    show();
+    expect(["original", "v2", "v3"].map(groundOf)).toEqual([
+      ON_DARK,
+      ON_DARK,
+      ON_DARK,
+    ]);
+  });
+
+  it("is so on a page that names no theme, where the design system starts with a dark one", () => {
+    drawnWith(["dark", "light"]);
+    show();
+    expect(groundOf("v2")).toEqual(ON_DARK);
+  });
+
+  it("is so where the canvas is in the dark theme, with a fill of its own too", () => {
+    drawnWith(["light", "dark"]);
+    useEditor.setState((s) => ({
+      layout: { ...s.layout, defaults: { fill: "#222222", theme: "dark" } },
+    }));
+    show();
+    expect(groundOf("v2")).toEqual(ON_DARK);
+  });
+
+  it("is that of the view they are laid out beside, whose page is light", () => {
+    drawnWith(["light", "dark"]);
+    const view = viewFrameOf(HOME, "dark");
+    const dark = { height: 900, id: "dark", theme: "dark", width: 1440 };
+    useEditor.setState({
+      frames: {
+        [HOME]: { ...PAGE, views: [{ ...dark, x: 1520, y: 0 }] },
+        [view]: { ...PAGE, x: 1520 },
+      },
+      rects: { [view]: { title: { height: 40, width: 600, x: 32, y: 120 } } },
+    });
+    act(() => closeVariations());
+    act(() => openVariations({ frame: view, nodeId: "title" }));
+    show();
+    expect(groundOf("v2")).toEqual(ON_DARK);
+  });
+
+  it("leaves the fill a variation has of its own over it, written nowhere in its tree", () => {
+    drawnWith(["dark"]);
+    const filled = { ...heading("On green"), fill: "#114422" } as DesignNode;
+    act(() =>
+      fakeApi.emit("variations", {
+        doc: HOME,
+        sets: {
+          title: {
+            inUse: "original",
+            variations: [
+              { id: "original", name: "Original" },
+              { id: "v2", name: "Green", tree: filled },
+            ],
+          },
+        } as VariationSets,
+      })
+    );
+    show();
+    const fillOf = (variation: string) =>
+      (
+        renders.findLast((r) => r.frame.endsWith(`/${variation}`))?.request
+          .root as { fill?: string } | undefined
+      )?.fill;
+    expect([fillOf("original"), fillOf("v2")]).toEqual([undefined, "#114422"]);
+    expect(groundOf("v2")).toEqual(ON_DARK);
+  });
+
+  it("is the canvas's own ground beside a page in a light theme", () => {
+    drawnWith(["dark", "light"]);
+    useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "light" } } });
+    show();
+    expect(groundOf("v2")).toEqual(AS_THE_CANVAS_IS);
+  });
+
+  it("is the canvas's own ground for an element placed on the canvas by itself", async () => {
+    drawnWith(["dark"]);
+    const canvasDoc = canvasDocOf("");
+    const frame = nodeFrameOf("note");
+    useEditor.setState({
+      frames: {},
+      rects: { [frame]: { title: { height: 40, width: 600, x: 32, y: 20 } } },
+    });
+    useDocuments.setState({
+      docs: {
+        [canvasDoc]: stateOf(canvasDoc, {
+          children: [
+            {
+              children: [heading("A note")],
+              height: 200,
+              id: "note",
+              type: "column",
+              width: 900,
+              x: 0,
+              y: 0,
+            },
+          ],
+          id: "canvas-root",
+          type: "group",
+        } as unknown as DesignNode),
+      },
+    });
+    fakeApi.respond("variations.list", () => ({
+      documents: [{ doc: canvasDoc, sets: SETS }],
+      rounds: [],
+    }));
+    await loadVariations("");
+    act(() => openVariations({ frame, nodeId: "title" }));
+    show();
+    expect(groundOf("v2")).toEqual(AS_THE_CANVAS_IS);
+  });
+});
+
 describe("a whole page's variations (ADR 0021)", () => {
   beforeEach(async () => {
     fakeApi.respond("variations.list", () => ({
@@ -617,6 +775,18 @@ describe("a whole page's variations (ADR 0021)", () => {
     act(() => closeVariations());
     await loadVariations("");
     act(() => openVariations({ frame: HOME, nodeId: "page" }));
+  });
+
+  it("leaves the paper of a page in a dark theme to the page drawn, which may have a fill", () => {
+    useDesignSystem.setState({
+      designSystem: { ...emptyDesignSystem(), themes: ["dark"] },
+    });
+    show();
+    const bold = document.querySelector<HTMLElement>('[data-variation="bold"]');
+    expect(bold?.style.background).toBe("");
+    expect(
+      renders.findLast((r) => r.frame.endsWith("/bold"))?.request.onPaper
+    ).toBeUndefined();
   });
 
   it("draws each filling its box, as its page fills its frame", () => {

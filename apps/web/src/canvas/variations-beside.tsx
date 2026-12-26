@@ -1,22 +1,25 @@
 /**
  * A thing's variations laid out beside its page (ADR 0021), while they are open: each drawn
- * straight on the canvas background, with no card around it, its name and what it varied over
- * it, the one in use marked. A click shows it in the preview, the thing in its page. Opening them
- * fits the camera to the page and its variations. After them, an agent's takes still coming are
- * placeholders in its colour, and those that failed red boxes with Try again. They never lie
- * over anything: what is in their way is drawn aside while they are open (ADR 0021). The rest of
- * the canvas fades back under them, and a press on it closes them.
+ * straight on the canvas background, with no card around it (a part of a page in a dark theme, on
+ * that theme's paper, ADR 0011), its name and what it varied over it, the one in use marked. A
+ * click shows it in the preview, the thing in its page. Opening them fits the camera to the page
+ * and its variations. After them, an agent's takes still coming are placeholders in its colour,
+ * and those that failed red boxes with Try again. They never lie over anything: what is in their
+ * way is drawn aside while they are open (ADR 0021). The rest of the canvas fades back under
+ * them, and a press on it closes them.
  */
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
 import { componentOfDoc } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import type { Rect as FrameRect } from "@ultrapaint/contracts/preview";
+import { defaultTheme, isDarkTheme } from "@ultrapaint/contracts/themes";
 import type {
   Variation,
   VariationRound,
 } from "@ultrapaint/contracts/variations";
 import { resolveAtBreakpoint } from "@ultrapaint/design-document/breakpoints";
+import { paperIn } from "@ultrapaint/design-document/paper";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -42,7 +45,7 @@ import { useComponents } from "../state/components.ts";
 import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import { canvasNodes, drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
-import { frameRefOf, ownWidthOf } from "../state/frame-ref.ts";
+import { frameRefOf, ownWidthOf, pageOfRef } from "../state/frame-ref.ts";
 import {
   framesOnCanvas,
   nodeFrameLayout,
@@ -128,6 +131,25 @@ const useFrameBox = (frameId: string | null): Box | null => {
   return node ? nodeFrameLayout(node, size, breakpoints) : null;
 };
 
+/**
+ * The paper the variations of a thing in a page are laid on beside it (ADR 0011): in a dark theme,
+ * that theme's, also where the page has a fill, as in a chat's picture of an element. None in a
+ * light one, on the canvas's ground, and for what is in no page: a node beside the pages, a
+ * component's board.
+ */
+const usePaperBeside = (
+  /** The frame the thing is in; null for a board, and for a page laid out whole. */
+  frame: string | null,
+  defaults: PageDefaults | undefined
+): string | undefined => {
+  const designSystem = useDesignSystem((s) => s.designSystem);
+  const inPage = frame !== null && pageOfRef(frameRefOf(frame)) !== null;
+  const theme = defaults?.theme ?? defaultTheme(designSystem);
+  return inPage && isDarkTheme(theme)
+    ? paperIn(designSystem, theme)
+    : undefined;
+};
+
 /** One variation, drawn as wide as the thing, at the canvas's zoom. */
 const VariationFrame = memo(
   ({
@@ -140,6 +162,7 @@ const VariationFrame = memo(
     onHeight,
     page,
     pageWidth,
+    paper,
     shown,
     sized,
     tree,
@@ -161,6 +184,8 @@ const VariationFrame = memo(
     page: boolean;
     /** The width whose breakpoint it is drawn at: its page's, or the own one of a canvas's node. */
     pageWidth: number;
+    /** The paper under it (`usePaperBeside`); none on the canvas's own ground. */
+    paper: string | undefined;
     shown: boolean;
     /** It is a part of its page, drawn at the thing's width there. */
     sized: boolean;
@@ -193,11 +218,12 @@ const VariationFrame = memo(
             defaults,
             designSystem,
             mode: page ? "page" : "fit",
+            onPaper: paper !== undefined,
             root,
             // A part is drawn at its page's breakpoint, as the page draws it.
             width: pageWidth,
           }),
-        [defaults, designSystem, page, root, pageWidth]
+        [defaults, designSystem, page, paper, root, pageWidth]
       )
     );
     const listeners = useMemo(
@@ -212,6 +238,7 @@ const VariationFrame = memo(
         className="absolute"
         data-variation={variation.id}
         style={{
+          background: paper,
           height: box.height,
           left: box.x,
           outline: shown ? `${screenPx(2)} solid var(--selection)` : undefined,
@@ -235,7 +262,12 @@ const VariationFrame = memo(
           frameId={frameId}
           listeners={listeners}
           stillAsPicture
-          style={page ? { height: box.height, width: box.width } : undefined}
+          // One wider than the thing has its paper as far as it draws.
+          style={
+            page
+              ? { height: box.height, width: box.width }
+              : { background: paper }
+          }
           title={variation.name}
         />
         <button
@@ -642,6 +674,7 @@ export const VariationsBeside = ({
   // A page's own root is drawn as a page; a component's main tree as wide as it draws.
   const whole = open !== null && docRoot?.id === open.node;
   const isPage = whole && componentOfDoc(open.doc) === null;
+  const paper = usePaperBeside(isPage ? null : besidePage, defaults);
   // The thing on the canvas: its rect in its frame, or the whole frame for the frame's own.
   const thing: Box | null =
     page && rect && !whole
@@ -714,6 +747,7 @@ export const VariationsBeside = ({
               onHeight={onHeight}
               page={isPage}
               pageWidth={onCanvas ? ownWidthOf(onCanvas) : page.width}
+              paper={paper}
               shown={variation.id === open.preview}
               sized={!whole}
               tree={
