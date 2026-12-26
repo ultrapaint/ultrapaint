@@ -195,6 +195,17 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   of layers found stays. A box whose nearest layer is the page, or that is as large as the page, is
   not listed, nor a picture whose nearest layer is the page: a dialog draws its backdrop outside
   its instance. A box of a component's that holds texts is not listed either, only its picture.
+- **What a build adds.** A box (a fill or a border) or a picture the build draws and the design has
+  not is one line, on the nearest layer the build shows it in, with its size, its place there and
+  its looks: `*Row* (row): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design`. Of
+  those added one in the other, with nothing of the design's between them, only the outermost is
+  listed; one that holds only texts the design has not is told by them. A space it is drawn in, or
+  a size it made larger, follows from it. The share of layers found stays. A wrapper that draws
+  nothing, or whose fill is the colour behind it, is only structure, and a layer of the same size
+  is not told it has a fill. Not listed either: what is as large as the page, or lies above or
+  beside it, as a dialog's backdrop and a closed panel do; what its holder clips away; the build's
+  own background where the design's page has no fill; and a panel laid over the window beside the
+  page that holds nothing of the design's, which may be the application's.
 - **Parts a build draws another way.** A component's parts are its own affair, so where the build
   may draw one in a way that cannot be told from a part that is lost, nothing is said; a wrong line
   costs more than a silence. That is so where:
@@ -213,6 +224,11 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
     they give it, else anywhere in it), a gradient, a filter over a picture, a shadow that fills
     the box. So a select left to the browser is not told it lacks an arrow, and one that lacks the
     icon before its words is.
+
+  It holds the other way round too: what the design draws in any of these ways is not added when
+  the build draws it as an element. Nor is a box or a picture listed where the design has one that
+  is lost: at its place, or elsewhere with its size and looks, one of the design's for one of the
+  build's. The line the design draws along a row may be the borders of its cells.
 - **Reporting.** Each difference names the design's layer, its id and the two values (`*New order*
   (new): radius 6 → 999`); a difference that follows from another (a gap grown around a missing
   element) is listed under it. A border that follows the place and not the row (all but the last

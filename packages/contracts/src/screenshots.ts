@@ -112,6 +112,7 @@ const RecordedPlace = Schema.Struct({
 export const RecordedElement = Schema.Struct({
   alt: Schema.optional(Schema.String),
   border: Schema.optional(Schema.String),
+  clipped: Schema.optional(Schema.Literal(true)),
   color: Schema.String,
   cutOut: Schema.optional(Schema.Literal(true)),
   depth: Schema.Number,

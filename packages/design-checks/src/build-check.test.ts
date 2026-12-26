@@ -27,6 +27,14 @@ import { type RecordedElement, recordInBrowser } from "./record.ts";
  */
 const BROWSER_TIMEOUT = 30_000;
 
+/** The line of a box or a picture the build adds, and what follows its size and its place. */
+const ADDED = / in it, .+ is not in the design$/;
+const ADDED_WITH_FILL = /(, fill #\w+)?, is not in the design$/;
+const CARD_IN_GROUP =
+  /^1\. \*Group\* \(group\): a box in it, \d+×\d+ at 0, \d+, fill #f4f4f5, is not in the design$/;
+const LINE_NUMBER = /^\d+\. /;
+/** The tag an element opens with, without its attributes. */
+const OPENING = /^<\w+/;
 /** A drawn page's frame size, as its HTML sets it. */
 const FRAME_SIZE = /width:(\d+)px;height:(\d+)px/;
 
@@ -961,6 +969,10 @@ const DRAWING = drawing('data-ed-node="icon"');
 /** An element of the build's that draws nothing around `inside`. */
 const bare = (inside: string, css = "") =>
   `<span style="flex:none;display:flex;${css}">${inside}</span>`;
+/** What a check lists of the boxes and the pictures the design has not. */
+const addedIn = (lines: readonly string[]) =>
+  lines.filter((line) => ADDED.test(line));
+
 /** The lines that say what is missing. */
 const missingIn = (lines: readonly string[]) =>
   lines.filter((line) => line.endsWith("is missing"));
@@ -1350,6 +1362,656 @@ const partsOf = async (drawn: string, built: string) =>
 const LOST_ICON =
   "1. *Picker* (picker): a picture in it, 16×16 at 212, 10, is missing";
 
+describe.skipIf(CHROME === undefined)("what a build adds", () => {
+  const LABEL =
+    '<span data-ed-node="hint" style="width:80px;font:14px/20px sans-serif">Berth log</span>';
+  /** A row 240 px wide around `inside`, 8 px between what it holds. */
+  const row = (...inside: string[]) =>
+    `<div data-ed-node="group" style="position:relative;display:flex;align-items:center;gap:8px;width:240px;height:36px">${inside.join("")}</div>`;
+  const DRAWN = row(DRAWING, LABEL);
+  const RED = "background:#dc2626";
+  /** An element around `inside` drawn as `css` says, `out` px larger on each side, that moves nothing. */
+  const around = (inside: string, out: number, css: string) =>
+    bare(
+      inside,
+      `box-sizing:border-box;padding:${out}px;margin:-${out}px;${css}`
+    );
+  const DOT = icon(
+    "",
+    "width:8px;height:8px;border-radius:99px;background:#dc2626"
+  );
+  /** A box laid over what is around it, as `css` places and draws it. */
+  const over = (css: string, inside = "") =>
+    `<div style="position:absolute;${css}">${inside}</div>`;
+  const RULE = "border-bottom:1px solid #d4d4d8";
+  /** A row of five cells, each 48 px wide and drawn as `cell` says. */
+  const week = (css: string, cell: string) =>
+    `<div data-ed-node="group" style="box-sizing:border-box;display:flex;width:240px;height:36px;${css}">${[
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+    ]
+      .map(
+        (day, k) =>
+          `<div style="box-sizing:border-box;width:48px;height:36px;${cell}"><span data-ed-node="day${k}" style="display:block;font:14px/20px sans-serif">${day}</span></div>`
+      )
+      .join("")}</div>`;
+  /** An instance with a red dot 8 px square, `left` px from its edge. */
+  const dotted = (...left: number[]) =>
+    control(
+      left
+        .map((x) => over(`left:${x}px;top:8px;width:8px;height:8px;${RED}`))
+        .join("")
+    );
+  /** What is recorded of a page drawn as `css` says around `inside`, and of what is `beside` it. */
+  const windowOf = (inside: string, beside: string, css = "") =>
+    recorded(
+      `<body class="ed-host" style="margin:0"><div data-ed-node="root" style="position:relative;width:1440px;height:900px;${css}">${inside}</div>${beside}</body>`,
+      undefined
+    );
+  /** What the check lists of a build that has `built` where the design has the row. */
+  const added = async (built: string, drawn = DRAWN) =>
+    (await against(drawn, unnamed(built), PARTS)).slice(1);
+  const TILE =
+    "1. *Group* (group): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design";
+
+  it(
+    "is listed once, on the layer around it: a box behind an icon or around a text",
+    async () => {
+      assert.deepStrictEqual(
+        await added(row(around(DRAWING, 4, "background:#dc2626"), LABEL)),
+        [TILE]
+      );
+      assert.deepStrictEqual(
+        await added(
+          row(
+            DRAWING,
+            bare(LABEL, "border:1px solid #dc2626;padding:4px;margin:-5px")
+          )
+        ),
+        [
+          "1. *Group* (group): a box in it, 90×30 at 19, 3, border 1 #dc2626, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a box with a fill and a border",
+      icon(
+        "",
+        "box-sizing:border-box;width:20px;height:12px;background:#fef2f2;border:2px solid #dc2626"
+      ),
+      "a box in it, 20×12 at 112, 12, fill #fef2f2, border 2 #dc2626,",
+    ],
+    ["a drawing", drawing(""), "a picture in it, 16×16 at 112, 10,"],
+    [
+      "an image",
+      photo("width:24px;height:24px"),
+      "a picture in it, 24×24 at 112, 6,",
+    ],
+  ])(
+    "is listed as what it is, with its size, its place and its looks: %s",
+    async (_, inside, line) => {
+      assert.deepStrictEqual(await added(row(DRAWING, LABEL, inside)), [
+        `1. *Group* (group): ${line} is not in the design`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed on the outermost of the boxes added one in the other",
+    async () => {
+      const tile = around(DRAWING, 4, "background:#dc2626");
+      const inner = around(
+        tile + LABEL,
+        4,
+        "gap:4px;border:1px solid #2563eb;background:#dbeafe"
+      );
+      const [line, ...others] = await added(
+        row(around(inner, 0, "background:#f4f4f5;padding:4px 12px"))
+      );
+      assert.match(line ?? "", CARD_IN_GROUP);
+      assert.deepStrictEqual(
+        others.filter((other) => other.endsWith("is not in the design")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a dot at the end of the row",
+      row(DRAWING, LABEL, DOT.replace("flex:none", "margin-left:auto")),
+      "*Group* (group): a box in it, 8×8 at 232, 14, fill #dc2626,",
+    ],
+    [
+      "a line under the row",
+      row(
+        DRAWING,
+        LABEL,
+        '<i style="position:absolute;left:0;right:0;bottom:0;height:1px;background:#d4d4d8"></i>'
+      ),
+      "*Group* (group): a box in it, 240×1 at 0, 35, fill #d4d4d8,",
+    ],
+    [
+      "an icon beside the label",
+      row(DRAWING, LABEL, drawing("")),
+      "*Group* (group): a picture in it, 16×16 at 112, 10,",
+    ],
+    [
+      "a card behind the whole row, on the page",
+      `<div style="box-sizing:border-box;padding:12px;margin:-12px;background:#f4f4f5">${row(DRAWING, LABEL)}</div>`,
+      "*Page* (root): a box in it, 264×60 at 12, 64, fill #f4f4f5,",
+    ],
+  ])(
+    "is listed beside what is designed, which keeps its place: %s",
+    async (_, built, line) => {
+      assert.deepStrictEqual(await added(built), [
+        `1. ${line} is not in the design`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["draws nothing", "", ""],
+    ["is filled as what is behind it", "background:#ffffff", ""],
+    [
+      "is filled as the row it is on",
+      "background:#f4f4f5",
+      "background:#f4f4f5",
+    ],
+  ])(
+    "is no wrapper that %s, but is one in another colour",
+    async (_, css, behind) => {
+      const on = (html: string) =>
+        html.replace("position:relative", `position:relative;${behind}`);
+      const built = (looks: string) =>
+        on(row(around(DRAWING, 4, looks), LABEL));
+      assert.deepStrictEqual(await added(built(css), on(DRAWN)), []);
+      assert.deepStrictEqual(
+        await added(built("background:#dc2626"), on(DRAWN)),
+        [TILE]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the page", "#ffffff", ""],
+    ["the row it is on", "#f4f4f5", "background:#f4f4f5"],
+  ])(
+    "is no wrapper of a layer's own size filled as %s, but fills the layer in another colour",
+    async (_, same, behind) => {
+      const on = (html: string) =>
+        html.replace("position:relative", `position:relative;${behind}`);
+      const built = (fill: string) =>
+        on(row(around(DRAWING, 0, `background:${fill}`), LABEL));
+      assert.deepStrictEqual(await added(built(same), on(DRAWN)), []);
+      assert.deepStrictEqual(await added(built("#dc2626"), on(DRAWN)), [
+        "1. *Icon* (icon): fill none → #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["its border", RULE],
+    ["its shadow", "box-shadow:inset 0 -1px #d4d4d8"],
+  ])(
+    "is no line of a row that its cells draw between them: %s",
+    async (_, css) => {
+      const cells = async (row_: string, cell: string) =>
+        addedIn(await added(week(row_, cell), week(css, "")));
+      assert.deepStrictEqual(await cells("", RULE), []);
+      // One in another colour is no line of the design's, nor is one beside the row's own.
+      assert.lengthOf(await cells("", "border-bottom:1px solid #dc2626"), 5);
+      assert.lengthOf(await cells(css, RULE), 5);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a slide beside it", "width:240px;height:36px", "margin-left:240px"],
+    ["what it folds away", "width:240px;height:0", ""],
+  ])(
+    "is nothing its holder clips away: %s",
+    async (_, holder, css) => {
+      const clipping = (overflow: string) =>
+        `${DRAWN}<div style="position:absolute;left:24px;top:200px;${holder};overflow:${overflow}"><div style="width:120px;height:36px;background:#fee2e2;${css}"></div></div>`;
+      assert.deepStrictEqual(await added(clipping("hidden")), []);
+      assert.lengthOf(addedIn(await added(clipping("visible"))), 1);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a box",
+      icon("", "width:16px;height:16px;background:#dc2626"),
+      "a box in it, 16×16 at 24, 10, fill #dc2626,",
+    ],
+    ["an icon", drawing(""), "a picture in it, 16×16 at 24, 10,"],
+  ])(
+    "is listed between an icon as large and the label, the space it moved under it: %s",
+    async (_, inside, line) => {
+      assert.deepStrictEqual(await added(row(DRAWING, inside, LABEL)), [
+        `1. *Group* (group): ${line} is not in the design`,
+        "   - follows from it: *Group* (group): gap 8 → 32",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has no size under it that it did not make larger",
+    async () => {
+      const built = row(DRAWING, LABEL, DOT);
+      const sized = async (width: number) =>
+        (
+          await against(
+            DRAWN,
+            unnamed(built.replace("width:240px", `width:${width}px`)),
+            {
+              group: {
+                crossAlign: "center",
+                name: "Group",
+                type: "row",
+                width: 240,
+              },
+            }
+          )
+        ).slice(1);
+      const dot =
+        "*Group* (group): a box in it, 8×8 at 112, 14, fill #dc2626, is not in the design";
+      assert.deepStrictEqual(await sized(200), [
+        `1. ${dot}`,
+        "2. *Group* (group): size 240×36 → 200×36",
+      ]);
+      assert.deepStrictEqual(await sized(280), [
+        `1. ${dot}`,
+        "   - follows from it: *Group* (group): size 240×36 → 280×36",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "the page's own background, which the design leaves to the application",
+      `<div style="position:absolute;inset:0;background:#fafafa"></div>${DRAWN}`,
+      DRAWN,
+    ],
+    [
+      "a backdrop as large as the page",
+      `${DRAWN}<div style="position:fixed;inset:0;background:#00000080"></div>`,
+      DRAWN,
+    ],
+    [
+      "the empty star under a star, at one place",
+      row(
+        `<span style="position:relative;display:flex">${drawing("", "position:absolute;left:0;top:0;color:#d4d4d8")}${DRAWING}</span>`,
+        LABEL
+      ),
+      DRAWN,
+    ],
+    [
+      "a checkbox kept for a reader alone, a pixel large",
+      row(
+        DRAWING,
+        LABEL,
+        '<input type="checkbox" style="margin:0;width:1px;height:1px;clip-path:inset(50%)">'
+      ),
+      DRAWN,
+    ],
+    [
+      "a bar with nothing to show yet",
+      row(DRAWING, LABEL, icon("", "width:0;height:4px")),
+      DRAWN,
+    ],
+    [
+      "a drawing with nothing in it",
+      row(
+        DRAWING,
+        LABEL,
+        '<svg style="flex:none;width:16px;height:16px"></svg>'
+      ),
+      DRAWN,
+    ],
+    [
+      "a box its photo covers whole",
+      avatar("", photo()),
+      `<img data-ed-node="avatar" src="${SAIL}" style="width:40px;height:40px;border-radius:999px">`,
+    ],
+    [
+      "a second photo over the first",
+      bare(
+        photo("width:80px;height:60px") +
+          photo("width:80px;height:60px;margin-left:-80px;opacity:0.5")
+      ),
+      photo("width:80px;height:60px").replace(
+        "<img",
+        '<img data-ed-node="icon"'
+      ),
+    ],
+    [
+      "a canvas laid over the page",
+      `${DRAWN}<canvas style="position:absolute;inset:0;width:1440px;height:900px"></canvas>`,
+      DRAWN,
+    ],
+    [
+      "the background of the application's main part, beside its sidebar",
+      `${over("inset:0 0 0 260px;background:#fafafa")}${DRAWN}`,
+      DRAWN,
+    ],
+    [
+      "a link kept above the page",
+      DRAWN + over(`left:0;top:-60px;width:120px;height:40px;${RED}`),
+      DRAWN,
+    ],
+    [
+      "a box kept far to the left of the page",
+      DRAWN + over(`left:-9999px;top:60px;width:120px;height:40px;${RED}`),
+      DRAWN,
+    ],
+    [
+      "a panel closed to the right of the page",
+      DRAWN + over(`left:1440px;top:0;width:320px;height:300px;${RED}`),
+      DRAWN,
+    ],
+    [
+      "a divider, as the border of what it is under",
+      `<div style="padding-bottom:16px;width:240px;${RULE}">${DRAWN}</div>`,
+      `${DRAWN}<div data-ed-node="line" style="width:240px;height:1px;background:#d4d4d8"></div>`,
+    ],
+    [
+      "a component's box in another size and colour",
+      control(
+        over("left:2px;top:6px;width:14px;height:12px;background:#2563eb")
+      ),
+      dotted(4),
+    ],
+    ["a component's box in another place", dotted(180), dotted(4)],
+    [
+      "a component's icon drawn much larger",
+      control(drawing("", "width:40px;height:40px")),
+      control(drawing("")),
+    ],
+    [
+      "a stripe on a card whose gradient the build lost",
+      card(
+        'data-ed-node="card"',
+        "none",
+        DRAWN + over(`left:0;top:0;width:4px;height:68px;${RED}`),
+        "position:relative"
+      ),
+      card(
+        'data-ed-node="card"',
+        "linear-gradient(90deg,#fecaca,#bfdbfe)",
+        DRAWN
+      ),
+    ],
+  ])(
+    "is not %s",
+    async (_, built, drawn) => {
+      assert.deepStrictEqual(addedIn(await added(built, drawn)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a border on the application's main part",
+      over("inset:0 0 0 260px;border:1px solid #dc2626") + DRAWN,
+      DRAWN,
+      ["*Page* (root): a box in it, 1180×900 at 260, 0, border 1 #dc2626,"],
+    ],
+    [
+      "a photo as large as the application's main part",
+      photo("position:absolute;left:260px;top:0;width:1180px;height:900px") +
+        DRAWN,
+      DRAWN,
+      ["*Page* (root): a picture in it, 1180×900 at 260, 0,"],
+    ],
+    [
+      "a drawing with nothing in it, on a fill",
+      row(
+        DRAWING,
+        LABEL,
+        `<svg style="flex:none;width:16px;height:16px;${RED}"></svg>`
+      ),
+      DRAWN,
+      ["*Group* (group): a picture in it, 16×16 at 112, 10,"],
+    ],
+    [
+      "a photo, for the frame it covers too",
+      row(
+        DRAWING,
+        LABEL,
+        bare(
+          photo("flex:none;width:24px;height:24px;margin:-3px"),
+          "box-sizing:border-box;width:20px;height:20px;border:1px solid #dc2626"
+        )
+      ),
+      DRAWN,
+      ["*Group* (group): a picture in it, 24×24 at 110, 6,"],
+    ],
+    [
+      "a box with a border, filled as the page",
+      row(
+        bare(
+          DRAWING,
+          "padding:4px;margin:-5px;background:#ffffff;border:1px solid #dc2626"
+        ),
+        LABEL
+      ),
+      DRAWN,
+      ["*Group* (group): a box in it, 26×26 at -5, 5, border 1 #dc2626,"],
+    ],
+    [
+      "one of two, where one is a component's in another place",
+      dotted(100, 180),
+      dotted(4),
+      ["*Control* (control): a box in it, 8×8 at 180, 8, fill #dc2626,"],
+    ],
+    [
+      "a box behind a component's icon, though it lost one like it",
+      control(
+        over(`display:flex;left:0;top:0;padding:4px;${RED}`, drawing(""))
+      ),
+      control(
+        over("display:flex;left:4px;top:4px", drawing("")) +
+          over(`left:170px;top:0;width:24px;height:24px;${RED}`)
+      ),
+      ["*Control* (control): a box in it, 24×24 at 0, 0, fill #dc2626,"],
+    ],
+    [
+      "a box on a component's part, placed in the component",
+      control(
+        over(
+          "left:100px;top:0;width:60px;height:24px;background:#f4f4f5",
+          over(`left:4px;top:8px;width:8px;height:8px;${RED}`)
+        )
+      ),
+      control(
+        over("left:100px;top:0;width:60px;height:24px;background:#f4f4f5")
+      ),
+      ["*Control* (control): a box in it, 8×8 at 104, 8, fill #dc2626,"],
+    ],
+    [
+      "a box with a border in the colour of a line lost elsewhere",
+      week("", "") +
+        over(
+          "left:600px;top:300px;width:40px;height:40px;border:1px solid #d4d4d8"
+        ),
+      week(RULE, ""),
+      ["*Page* (root): a box in it, 42×42 at 600, 300, border 1 #d4d4d8,"],
+    ],
+    [
+      "an icon where a component's wider box was",
+      control(over("left:4px;top:4px", drawing(""))),
+      control(over(`left:4px;top:4px;width:40px;height:16px;${RED}`)),
+      ["*Control* (control): a picture in it, 16×16 at 4, 4,"],
+    ],
+  ])(
+    "is still listed: %s",
+    async (_, built, drawn, lines) => {
+      assert.deepStrictEqual(
+        addedIn(await added(built, drawn)).map((line) =>
+          line.replace(LINE_NUMBER, "")
+        ),
+        lines.map((line) => `${line} is not in the design`)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed beside what is missing, each once",
+    async () => {
+      const label = '1. Text "Berth log" is missing (*Hint* (hint))';
+      const red = "2. *Control* (control): a box in it, 40×16 at 150, 4,";
+      assert.deepStrictEqual(
+        await added(
+          `<div style="box-sizing:border-box;padding:12px;margin:-12px;background:#f4f4f5">${row(DRAWING)}</div>`
+        ),
+        [
+          label,
+          "2. *Page* (root): a box in it, 264×60 at 12, 64, fill #f4f4f5, is not in the design",
+        ]
+      );
+      // What is drawn where the label was may stand for it.
+      assert.deepStrictEqual(
+        await added(row(DRAWING, icon("", "width:40px;height:12px"))),
+        [label]
+      );
+      assert.deepStrictEqual(
+        await added(
+          control(over(`left:150px;top:4px;width:40px;height:16px;${RED}`)),
+          dotted(4)
+        ),
+        [
+          "1. *Control* (control): a box in it, 8×8 at 4, 8, is missing",
+          `${red} fill #dc2626, is not in the design`,
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told by its texts, where the design has none of them",
+    async () => {
+      assert.deepStrictEqual(
+        await added(
+          row(
+            DRAWING,
+            LABEL,
+            bare(
+              '<span style="font:12px/16px sans-serif">New</span>',
+              `padding:2px 8px;${RED}`
+            )
+          )
+        ),
+        ['1. Text "New" is not in the design (in *Group* (group))']
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed beside a gradient lost behind it, as one mistake is not the other",
+    async () => {
+      const gradient = "linear-gradient(90deg,#fecaca,#bfdbfe)";
+      const beside = over(`left:600px;top:300px;width:8px;height:8px;${RED}`);
+      assert.deepStrictEqual(
+        reported(
+          await windowOf(DRAWN, "", `background:${gradient}`),
+          await windowOf(unnamed(DRAWN) + beside, "")
+        ).slice(1),
+        [
+          "1. *Page* (root): fill gradient → none",
+          "2. *Page* (root): a box in it, 8×8 at 600, 300, fill #dc2626, is not in the design",
+        ]
+      );
+      assert.deepStrictEqual(
+        await added(
+          card('data-ed-node="card"', "none", row(DRAWING, LABEL, DOT)),
+          card('data-ed-node="card"', gradient, DRAWN)
+        ),
+        [
+          "1. *Card* (card): fill gradient → none",
+          "2. *Group* (group): a box in it, 8×8 at 112, 14, fill #dc2626, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed in a component beside the fill its own box lost",
+    async () => {
+      const filled = (css: string) =>
+        `<div data-ed-node="picker" style="width:240px;height:36px"><div style="${css}"><span style="font:14px/20px sans-serif">North pier</span></div></div>`;
+      assert.deepStrictEqual(
+        await added(
+          filled(`width:200px;height:30px;${RED}`),
+          filled("width:240px;height:36px;background:#f4f4f5")
+        ),
+        [
+          "1. *Picker* (picker): fill #f4f4f5 → none",
+          "2. *Picker* (picker): a box in it, 200×30 at 0, 0, fill #dc2626, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no panel over the window, beside the page, unless it holds what is designed",
+    async () => {
+      const panel = (inside: string, css = "background:#fee2e2") =>
+        `<div style="position:fixed;left:400px;top:80px;width:120px;height:40px;${css}">${inside}</div>`;
+      const listed = async (built: [string, string], drawn: [string, string]) =>
+        reported(
+          await windowOf(...drawn),
+          await windowOf(unnamed(built[0]), unnamed(built[1]))
+        ).slice(1);
+      assert.deepStrictEqual(await listed([DRAWN, panel("")], [DRAWN, ""]), []);
+      assert.deepStrictEqual(
+        await listed([DRAWN, panel(LABEL)], [DRAWN, panel(LABEL, "")]),
+        [
+          "1. *Page* (root): a box in it, 120×40 at 400, 80, fill #fee2e2, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has the space it moved listed under it",
+    async () => {
+      assert.deepStrictEqual(
+        await added(
+          row(DRAWING, bare(LABEL, "background:#dc2626;padding:8px"))
+        ),
+        [
+          "1. *Group* (group): a box in it, 96×36 at 24, 0, fill #dc2626, is not in the design",
+          "   - follows from it: *Group* (group): gap 8 → 16",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)(
   "a part of a component a build leaves out",
   () => {
@@ -1626,7 +2288,9 @@ describe.skipIf(CHROME === undefined)(
     const beside = (inside: string) =>
       `${inside}<p style="margin:0;width:400px;height:100px"></p>`;
 
-    it.each([
+    const ON_PAGE = "a backdrop on the page itself, outside the instance";
+    /** Each part, as one of the two draws it and as the other may. */
+    const ANOTHER_WAY: [string, string, string][] = [
       [
         "an icon and its dot as one drawing",
         instance("", wide("width:200px;height:24px") + DOT),
@@ -1703,7 +2367,7 @@ describe.skipIf(CHROME === undefined)(
         picker(""),
       ],
       [
-        "a backdrop on the page itself, outside the instance",
+        ON_PAGE,
         `<div style="position:absolute;left:0;top:0;width:120px;height:90px;background:#00000080"></div>${beside(picker(""))}`,
         beside(picker("")),
       ],
@@ -1714,7 +2378,7 @@ describe.skipIf(CHROME === undefined)(
           over("left:0;top:10px;width:200px;height:4px;background:#e4e4e7") +
             over("left:92px;top:4px;width:16px;height:16px;background:#18181b")
         ),
-        '<input type="range" style="appearance:none;display:block;margin:0;width:200px;height:24px;background:#f4f4f5">',
+        '<input data-ed-node="control" type="range" style="appearance:none;display:block;margin:0;width:200px;height:24px;background:#f4f4f5">',
       ],
       [
         "the corner of a text area",
@@ -1722,7 +2386,7 @@ describe.skipIf(CHROME === undefined)(
           "height:80px",
           `<textarea placeholder="Note" style="all:unset;${FULL}"></textarea>${over("right:2px;bottom:2px", wide("width:10px;height:10px"))}`
         ),
-        '<textarea placeholder="Note" style="display:block;box-sizing:border-box;margin:0;border:0;width:200px;height:80px"></textarea>',
+        '<textarea data-ed-node="control" placeholder="Note" style="display:block;box-sizing:border-box;margin:0;border:0;width:200px;height:80px"></textarea>',
       ],
       [
         "the controls of a video",
@@ -1732,7 +2396,8 @@ describe.skipIf(CHROME === undefined)(
         ),
         instance("height:120px", `<video controls style="${FULL}"></video>`),
       ],
-    ])(
+    ];
+    it.each(ANOTHER_WAY)(
       "are not missing: %s",
       async (_, drawn, built) => {
         assert.deepStrictEqual(missingIn(await partsOf(drawn, built)), []);
@@ -1740,7 +2405,10 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it.each([
+    const TALLER =
+      "an icon in a control with a gradient, which is shorter without it";
+    /** Each part that one of the two draws and the other does not, with its size and its place. */
+    const DRAWN_ONCE: [string, string, string, string][] = [
       [
         "a dot over a photo, which draws no dot",
         avatar("", `${photo()}${DOT}`).replace(
@@ -1790,7 +2458,7 @@ describe.skipIf(CHROME === undefined)(
         "*Control* (control): a picture in it, 24×24 at 0, 0,",
       ],
       [
-        "an icon in a control with a gradient, which is shorter without it",
+        TALLER,
         instance(`height:auto;${GRID}`, wide("width:12px;height:12px") + TALL),
         instance(`height:auto;${GRID}`, TALL),
         "*Control* (control): a picture in it, 12×12 at 0, 0,",
@@ -1807,12 +2475,36 @@ describe.skipIf(CHROME === undefined)(
         instance("background:linear-gradient(#eee,#fff)"),
         "*Control* (control): a box in it, 8×8 at 192, 4,",
       ],
-    ])(
+    ];
+    it.each(DRAWN_ONCE)(
       "are missing where nothing may draw them: %s",
       async (_, drawn, built, line) => {
         assert.deepStrictEqual(missingIn(await partsOf(drawn, built)), [
           `1. ${line} is missing`,
         ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    // One a component draws on the page is not missed there; one a build draws there is added.
+    it.each(ANOTHER_WAY.filter(([what]) => what !== ON_PAGE))(
+      "are not added where the design draws them another way: %s",
+      async (_, built, drawn) => {
+        assert.deepStrictEqual(addedIn(await partsOf(drawn, built)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    // Built taller than designed, the control is told by its gradient, which its rows have not.
+    it.each(DRAWN_ONCE.filter(([what]) => what !== TALLER))(
+      "are added where nothing of the design may draw them: %s",
+      async (_, built, drawn, line) => {
+        assert.deepStrictEqual(
+          addedIn(await partsOf(drawn, built)).map((one) =>
+            one.replace(LINE_NUMBER, "").replace(ADDED_WITH_FILL, ",")
+          ),
+          [line]
+        );
       },
       BROWSER_TIMEOUT
     );
@@ -1826,6 +2518,9 @@ describe.skipIf(CHROME === undefined)(
     /** The lines about what is missing: its padding and its corners are the browser's. */
     const missing = async (drawn: string, built: string) =>
       missingIn(await partsOf(drawn, built));
+    /** `html`, a control of the browser's own, as the design's `layer`. */
+    const designed = (html: string, layer: string) =>
+      html.replace(OPENING, (tag) => `${tag} data-ed-node="${layer}"`);
 
     it(
       "draws the arrow of a select, which is not missing",
@@ -1834,6 +2529,25 @@ describe.skipIf(CHROME === undefined)(
         const own = native.replace("width", "appearance:none;width");
         assert.deepStrictEqual(await missing(picker(drawing("")), own), [
           LOST_ICON,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "draws the arrow of a design's select, which a build does not add",
+      async () => {
+        const own = native.replace("width", "appearance:none;width");
+        const added = async (select: string) =>
+          addedIn(
+            await partsOf(
+              designed(select, "picker"),
+              `<div style="position:relative;width:240px">${own}${drawing("", "position:absolute;right:12px;top:10px")}</div>`
+            )
+          );
+        assert.deepStrictEqual(await added(native), []);
+        assert.deepStrictEqual(await added(own), [
+          "1. *Picker* (picker): a picture in it, 16×16 at 212, 10, is not in the design",
         ]);
       },
       BROWSER_TIMEOUT
@@ -1875,7 +2589,8 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it.each([
+    /** Each control, as a component draws it and as the browser does. */
+    const DRAWN_BY_BROWSER: [string, string, string][] = [
       [
         "the mark of a checkbox",
         `<span data-ed-node="control" style="display:flex;box-sizing:border-box;width:16px;height:16px;padding:1px;background:#18181b">${drawing("", "width:14px;height:14px")}</span>`,
@@ -1895,7 +2610,8 @@ describe.skipIf(CHROME === undefined)(
         ),
         '<progress value="40" max="100" style="display:block;width:200px;height:24px"></progress>',
       ],
-    ])(
+    ];
+    it.each(DRAWN_BY_BROWSER)(
       "draws %s, which is not missing",
       async (_, drawn, built) => {
         assert.deepStrictEqual(await missing(drawn, built), []);
@@ -1903,18 +2619,45 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it.each(DRAWN_BY_BROWSER)(
+      "draws %s of a design, which a build does not add",
+      async (_, built, drawn) => {
+        assert.deepStrictEqual(
+          addedIn(await partsOf(designed(drawn, "control"), built)),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** An instance around a list that scrolls, drawn as `css` says, and the `bar` over it. */
+    const list = (css: string, bar = "") =>
+      `<div data-ed-node="control" style="position:relative;width:200px;height:80px"><div style="height:80px;overflow-y:auto;${css}"><p style="margin:0;height:300px;font:14px/20px sans-serif">North pier</p></div>${bar}</div>`;
+    /** The bar of what scrolls, as a component draws it. */
+    const THUMB =
+      '<i style="position:absolute;right:2px;top:2px;width:6px;height:24px;background:#d4d4d8"></i>';
+    const SCROLLED = list("scrollbar-width:none", THUMB);
     it(
       "draws the bar of what scrolls, which is not missing",
       async () => {
-        const list = (css: string, bar = "") =>
-          `<div data-ed-node="control" style="position:relative;width:200px;height:80px"><div style="height:80px;overflow-y:auto;${css}"><p style="margin:0;height:300px;font:14px/20px sans-serif">North pier</p></div>${bar}</div>`;
-        const thumb =
-          '<i style="position:absolute;right:2px;top:2px;width:6px;height:24px;background:#d4d4d8"></i>';
-        const drawn = list("scrollbar-width:none", thumb);
-        assert.deepStrictEqual(await missing(drawn, list("")), []);
+        assert.deepStrictEqual(await missing(SCROLLED, list("")), []);
         assert.deepStrictEqual(
-          await missing(drawn, list("scrollbar-width:none")),
+          await missing(SCROLLED, list("scrollbar-width:none")),
           ["1. *Control* (control): a box in it, 6×24 at 192, 2, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "draws the bar of what scrolls in a design, which a build does not add",
+      async () => {
+        assert.deepStrictEqual(addedIn(await partsOf(list(""), SCROLLED)), []);
+        assert.deepStrictEqual(
+          addedIn(await partsOf(list("scrollbar-width:none"), SCROLLED)),
+          [
+            "1. *Control* (control): a box in it, 6×24 at 192, 2, fill #d4d4d8, is not in the design",
+          ]
         );
       },
       BROWSER_TIMEOUT
@@ -4165,27 +4908,33 @@ describe.skipIf(CHROME === undefined)(
 );
 
 describe.skipIf(CHROME === undefined)("a field in a box on both sides", () => {
-  const FURTHER = "*Page* (root): gap 16 → 32";
+  /** The card a build adds around the box, padded, which moves the box from what is over it. */
+  const CARD = [
+    "*Page* (root): a box in it, 272×68 at 24, 76, fill #f4f4f5, is not in the design",
+    "   - follows from it: *Page* (root): gap 16 → 32",
+  ];
   const PADDED = "flex:1;min-width:0;height:34px;padding:0 11px";
   const inField = (id = "") =>
     boxed(emptyField(PADDED).replace("<input", `<input ${id}`), "padding:0");
 
   for (const [words, shown] of WORDED) {
     for (const [what, css, ...lines] of [
-      ["nothing of it", "", `1. ${FURTHER}`],
+      ["the card alone", "", `1. ${CARD[0]}`, CARD[1]],
       [
         "its own wrong border",
         "border-color:#dc2626",
         "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
-        `2. ${FURTHER}`,
+        `2. ${CARD[0]}`,
+        CARD[1],
       ],
       [
         "its own missing border",
         "border-color:transparent",
         ...LOST_BORDER,
-        `3. ${FURTHER}`,
+        `3. ${CARD[0]}`,
+        CARD[1],
       ],
-    ] satisfies [string, string, ...string[]][]) {
+    ] as [string, string, ...string[]][]) {
       it(
         `lists ${what} when the build has a card around the box, ${words}`,
         async () => {
