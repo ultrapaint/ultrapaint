@@ -128,6 +128,7 @@ export const RecordedElement = Schema.Struct({
   words: Schema.optional(
     Schema.Struct({
       height: Schema.Number,
+      line: Schema.optional(Schema.Number),
       width: Schema.Number,
       x: Schema.Number,
       y: Schema.Number,

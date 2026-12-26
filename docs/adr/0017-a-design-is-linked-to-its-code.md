@@ -130,13 +130,19 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   draws nothing around the design's field alone is that field. Looks and size,
   its height too where the design fixes none, are compared once, on the box; a second border inside
   the box's is seen too, and is the field's. The field is held to its words: the space inside its
-  padding, an input's one line in its middle, or where its alignment sets them. Insets, gaps and
-  order are measured to them, whichever of the box and the field has the padding, so a padding that
-  puts the words elsewhere, or an icon missing or on their other side, is listed. A text laid over
-  the field is found by its words too, whatever holds it there. A field that shows no words, not
-  even a placeholder, is found by where they would go beside the nearest text, on that text's other
-  side too, the nearest first, also further in on the same line, and is held to that place as
-  another is to its words; only the words are not compared.
+  padding, an input's one line in its middle, or where its alignment sets them. How far down the
+  box a text area's words are, and a label's beside it, is the middle of their first line, so
+  another line height with the words in the same place is no difference. Where the text area ends
+  is not seen, so what is under its words or laid over its foot is measured from the foot of the
+  box. Insets, gaps and order are measured to the words, whichever of the box and the field has the
+  padding, so a padding that puts the words elsewhere, or an icon missing or on their other side, is
+  listed. What is on the words' line is held by itself to the foot of a box that aligns what it
+  holds there, and to the top of any other, one that centres it too. A row beside the field that
+  draws nothing and has no element in the build is part of the box, and what it holds is compared. A
+  text laid over the field is found by its words too, whatever holds it there. A field that shows no
+  words, not even a placeholder, is found by where they would go beside the nearest text, on that
+  text's other side too, the nearest first, also further in on the same line, and is held to that
+  place as another is to its words; only the words are not compared.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as

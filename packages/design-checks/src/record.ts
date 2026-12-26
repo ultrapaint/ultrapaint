@@ -72,13 +72,14 @@ export interface RecordedElement {
    * says where they would. As lines of its line height, so a button that holds its label directly
    * has its padding around them. A field's are the space inside its padding, one line of it in the
    * middle for an input, and no wider than the words themselves when they are centred there or set
-   * at its end.
+   * at its end. `line` is how high one line of them is, absent when that is their height.
    */
   readonly words?: {
     readonly x: number;
     readonly y: number;
     readonly width: number;
     readonly height: number;
+    readonly line?: number;
   };
   readonly x: number;
   readonly y: number;
@@ -286,6 +287,28 @@ export const recordInBrowser = (
   const wordsStyleOf = (el: Element, style: CSSStyleDeclaration) =>
     showsPlaceholder(el) ? getComputedStyle(el, "::placeholder") : style;
 
+  const penFor = (words: CSSStyleDeclaration) => {
+    const pen = document.createElement("canvas").getContext("2d");
+    if (pen) {
+      pen.font = words.font;
+    }
+    return pen;
+  };
+
+  // How high the lines of a text area are: as its styles say, else as its face has them.
+  const areaLineOf = (el: HTMLTextAreaElement, style: CSSStyleDeclaration) => {
+    const words = wordsStyleOf(el, style);
+    const line = Number.parseFloat(words.lineHeight);
+    if (Number.isFinite(line)) {
+      return line;
+    }
+    const box = penFor(words)?.measureText("x");
+    return box
+      ? Math.round(box.fontBoundingBoxAscent) +
+          Math.round(box.fontBoundingBoxDescent)
+      : 0;
+  };
+
   // Where a field's words go: inside its border and padding, an input's on a line in the middle.
   // Aligned to the start they are as wide as that space, else as wide as the words.
   const fieldWordsOf = (
@@ -307,16 +330,17 @@ export const recordInBrowser = (
       : indented;
     const across = inside - indent;
     const down = rect.height / scale - top - bottom;
-    const line =
-      Number.parseFloat(style.lineHeight) ||
-      Number.parseFloat(style.fontSize) * 1.2;
-    const height = el instanceof HTMLTextAreaElement ? down : line;
-    const pen = document.createElement("canvas").getContext("2d");
+    const isArea = el instanceof HTMLTextAreaElement;
+    const line = isArea
+      ? areaLineOf(el, style)
+      : Number.parseFloat(style.lineHeight) ||
+        Number.parseFloat(style.fontSize) * 1.2;
+    const height = isArea ? down : line;
+    const words = wordsStyleOf(el, style);
+    const pen = penFor(words);
     const centred = style.textAlign === "center";
     let width = across;
     if (pen && (centred || ["end", "right"].includes(style.textAlign))) {
-      const words = wordsStyleOf(el, style);
-      pen.font = words.font;
       pen.letterSpacing =
         words.letterSpacing === "normal" ? "0px" : words.letterSpacing;
       const shown = shownText(ownText(el), words.textTransform);
@@ -324,6 +348,7 @@ export const recordInBrowser = (
     }
     return {
       height: round(height),
+      line: round(line),
       width: round(width),
       x: round(
         (rect.left - origin.left) / scale +
@@ -362,8 +387,10 @@ export const recordInBrowser = (
     const line = Number.parseFloat(style.lineHeight) * scale;
     // Below zero where the line is shorter than its glyphs, which then stand out of it.
     const leading = Number.isFinite(line) ? (line - glyphs) / 2 : 0;
+    const height = (bottom - top + 2 * leading) / scale;
     return {
-      height: round((bottom - top + 2 * leading) / scale),
+      height: round(height),
+      line: round((glyphs + 2 * leading) / scale),
       width: round((right - left) / scale),
       x: round((left - origin.left) / scale),
       y: round((top - leading - origin.top) / scale),
