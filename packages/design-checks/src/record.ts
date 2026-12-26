@@ -712,12 +712,39 @@ export const recordInBrowser = (
     return isMarked ? [{ ...box, width: 2 * MARKER, x: start - MARKER }] : [];
   };
 
+  // Whether what is placed in an element is placed by it, whatever its own position: even what is
+  // fixed is then not placed on the window.
+  const holdsPlaced = (style: CSSStyleDeclaration) => {
+    const names = (value: string, of: readonly string[]) =>
+      of.some((name) => value.includes(name));
+    return (
+      [
+        style.transform,
+        style.translate,
+        style.rotate,
+        style.scale,
+        style.perspective,
+        style.filter,
+        style.backdropFilter,
+      ].some((value) => value !== "none") ||
+      names(style.willChange, [
+        "transform",
+        "translate",
+        "rotate",
+        "scale",
+        "perspective",
+        "filter",
+      ]) ||
+      names(style.contain, ["layout", "paint", "strict", "content"])
+    );
+  };
+
   // What an element placed by its styles is placed in: the nearest one around it that is placed.
   const placedIn = (el: Element): Element => {
     let at = el;
     while (at.parentElement) {
-      const { position, transform } = getComputedStyle(at);
-      if (position !== "static" || transform !== "none") {
+      const style = getComputedStyle(at);
+      if (style.position !== "static" || holdsPlaced(style)) {
         break;
       }
       at = at.parentElement;
@@ -1067,11 +1094,11 @@ export const recordInBrowser = (
       right: Math.min(around.right, across.right),
       top: Math.max(around.top, down.top),
     };
-    const isMoved = style.transform !== "none";
+    const isHeld = holdsPlaced(style);
     return {
-      fixed: isMoved ? flow : clips.fixed,
+      fixed: isHeld ? flow : clips.fixed,
       flow,
-      placed: isMoved || style.position !== "static" ? flow : clips.placed,
+      placed: isHeld || style.position !== "static" ? flow : clips.placed,
     };
   };
 

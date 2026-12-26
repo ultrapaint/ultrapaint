@@ -1593,6 +1593,98 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 
   it.each([
+    "transform:translateX(0)",
+    "translate:0 1px",
+    "rotate:360deg",
+    "scale:1.01",
+    "perspective:400px",
+    "filter:brightness(1)",
+    "backdrop-filter:blur(1px)",
+    "will-change:transform",
+    "contain:layout",
+  ])(
+    "is nothing clipped away by the holder it is fixed in, by its %s",
+    async (css) => {
+      const clipping = (overflow: string) =>
+        `${DRAWN}<div style="position:absolute;left:24px;top:200px;width:240px;height:36px;overflow:${overflow};${css}"><div style="position:fixed;left:260px;top:0;width:120px;height:36px;background:#fee2e2"></div></div>`;
+      assert.deepStrictEqual(await added(clipping("hidden")), []);
+      assert.lengthOf(addedIn(await added(clipping("visible"))), 1);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no wrapper in the colour a translucent row is seen in, but is one in the colour it is set in",
+    async () => {
+      const on = (html: string) =>
+        html.replace(
+          "position:relative",
+          "position:relative;background:#ff000080"
+        );
+      const built = (fill: string) =>
+        on(row(around(DRAWING, 4, `background:${fill}`), LABEL));
+      assert.deepStrictEqual(await added(built("#ff7f7f"), on(DRAWN)), []);
+      assert.lengthOf(addedIn(await added(built("#ff0000"), on(DRAWN))), 1);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is a white box on a photo, and no wrapper as white as the card on the photo it is in",
+    async () => {
+      const on = (inside: string) =>
+        `<div data-ed-node="group" style="position:relative;width:240px;height:120px;${PHOTO}">${inside}</div>`;
+      const sheet = (inside: string) =>
+        `<div data-ed-node="card" style="position:absolute;left:20px;top:20px;width:160px;height:80px;background:#ffffff">${inside}</div>`;
+      const box =
+        '<div style="position:absolute;left:10px;top:10px;width:24px;height:24px;background:#ffffff"></div>';
+      assert.deepStrictEqual(await added(on(sheet(box)), on(sheet(""))), []);
+      assert.lengthOf(addedIn(await added(on(box), on(""))), 1);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is one line for two drawings at one place",
+    async () => {
+      const star = (css: string) =>
+        drawing("", `position:absolute;left:24px;top:200px;${css}`);
+      assert.lengthOf(
+        addedIn(await added(DRAWN + star("color:#d4d4d8") + star(""))),
+        1
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no second photo over the one a component of the design draws",
+    async () => {
+      const at = photo(
+        "position:absolute;left:8px;top:8px;width:24px;height:24px"
+      );
+      const holder = (inside: string) =>
+        `<div data-ed-node="avatar" style="position:relative;width:240px;height:40px">${inside}</div>`;
+      assert.deepStrictEqual(await added(holder(at + at), holder(at)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is one photo where another as large is under it",
+    async () => {
+      const at = (css: string) =>
+        photo(
+          `position:absolute;left:24px;top:200px;width:24px;height:24px;${css}`
+        );
+      assert.deepStrictEqual(await added(DRAWN + at("") + at("")), [
+        "1. *Page* (root): a picture in it, 24×24 at 24, 200, is not in the design",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
     [
       "a box",
       icon("", "width:16px;height:16px;background:#dc2626"),
@@ -1969,6 +2061,375 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
           "1. *Picker* (picker): fill #f4f4f5 → none",
           "2. *Picker* (picker): a box in it, 200×30 at 0, 0, fill #dc2626, is not in the design",
         ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const VIEW = `background-size:cover;${PHOTO}`;
+  const TINT = "background-color:#f4f4f5";
+  const onRow = (css: string, html = DRAWN) =>
+    html.replace("position:relative", `position:relative;${css}`);
+  const ITS_AVATAR =
+    "1. *Avatar* (avatar): its picture, 40×40, is not in the design";
+  const ITS_PICTURE =
+    "1. *Group* (group): its picture, 240×36, is not in the design";
+
+  it.each([
+    ["behind the whole layer", onRow(VIEW), DRAWN, [ITS_PICTURE]],
+    [
+      "over the fill of the layer",
+      onRow(`${TINT};${VIEW}`),
+      onRow(TINT),
+      [ITS_PICTURE],
+    ],
+    [
+      "in the place of the fill",
+      onRow(VIEW),
+      onRow(TINT),
+      [
+        ITS_PICTURE,
+        "   - follows from it: *Group* (group): fill #f4f4f5 → none",
+      ],
+    ],
+    [
+      "on a wrapper of the layer's size, and on the layer",
+      `<div style="width:240px;${VIEW}">${onRow(`border-radius:8px;${VIEW}`)}</div>`,
+      DRAWN,
+      [ITS_PICTURE],
+    ],
+    [
+      "with another fill behind it",
+      onRow(`${RED};${VIEW}`),
+      onRow(TINT),
+      [
+        "1. *Group* (group): fill #f4f4f5 → #dc2626",
+        "2. *Group* (group): its picture, 240×36, is not in the design",
+      ],
+    ],
+    [
+      "that another layer lost",
+      avatar("") + onRow(VIEW),
+      avatar(VIEW) + DRAWN,
+      [
+        "1. *Avatar* (avatar): its picture, 40×40, is missing",
+        "2. *Group* (group): its picture, 240×36, is not in the design",
+      ],
+    ],
+    [
+      "beside a dot added in the layer",
+      onRow(VIEW, row(DRAWING, LABEL, DOT)),
+      DRAWN,
+      [
+        ITS_PICTURE,
+        "2. *Group* (group): a box in it, 8×8 at 112, 14, fill #dc2626, is not in the design",
+      ],
+    ],
+    [
+      "an image that fills a component's box",
+      avatar("", photo()),
+      avatar(""),
+      [ITS_AVATAR],
+    ],
+  ])(
+    "is a layer's own picture where the design has the layer without one: %s",
+    async (_, built, drawn, lines) => {
+      assert.deepStrictEqual(await added(built, drawn), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the design's, drawn as an image", avatar("", photo()), avatar(VIEW)],
+    [
+      "the design's, on a box in the layer",
+      avatar(VIEW),
+      avatar("", bare("", `width:40px;height:40px;${VIEW}`)),
+    ],
+    [
+      "one the design's styles draw over the layer",
+      onRow(VIEW),
+      `<style>.view::before { content:""; position:absolute; inset:0; ${VIEW.replaceAll("&quot;", '"')} }</style>${DRAWN.replace("<div", '<div class="view"')}`,
+    ],
+    [
+      "covered by what is over it",
+      `<div style="width:240px;${VIEW}">${onRow("background:#ffffff")}</div>`,
+      DRAWN,
+    ],
+  ])(
+    "is no picture of a layer's when it is %s",
+    async (_, built, drawn) => {
+      assert.deepStrictEqual(await added(built, drawn), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const second = (css: string) => avatar(css).replace("avatar", "hint");
+
+  it.each([
+    ["on a layer", avatar("") + second(VIEW), avatar(VIEW) + second("")],
+    [
+      "in a box of its own",
+      avatar("") + bare("", `width:40px;height:40px;${VIEW}`),
+      avatar(VIEW),
+    ],
+  ])(
+    "is no picture added when it may be the one another layer lost, moved %s",
+    async (_, built, drawn) => {
+      assert.deepStrictEqual(await added(built, drawn), [
+        "1. *Avatar* (avatar): its picture, 40×40, is missing",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is added beside a photo another layer lost when it is a drawing of its size",
+    async () => {
+      const chevron = `<div style="position:absolute;left:200px;top:-2px">${drawing("").replaceAll("16px", "40px")}</div>`;
+      assert.deepStrictEqual(
+        await added(
+          avatar("") + row(DRAWING, LABEL, chevron),
+          avatar(VIEW) + DRAWN
+        ),
+        [
+          "1. *Avatar* (avatar): its picture, 40×40, is missing",
+          "2. *Group* (group): a picture in it, 40×40 at 200, -2, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  // What styles draw in an element is in a sheet: no `style` attribute says it.
+  const withAfter = (rule: string, html: string) =>
+    `<style>.own { position:relative } .own::after { ${rule} }</style>${html.replace("<div", '<div class="own"')}`;
+  const DROP = `content:"";position:absolute;`;
+  const THUMB =
+    "position:absolute;left:18px;top:2px;width:16px;height:16px;border-radius:99px;background:#ffffff";
+  const track = (inside = "") =>
+    `<div data-ed-node="control" style="position:relative;width:36px;height:20px;border-radius:99px;background:#2563eb">${inside}</div>`;
+  const bars = [40, 70, 30]
+    .map((height, k) =>
+      bare(
+        "",
+        `position:absolute;bottom:0;left:${20 + k * 70}px;width:40px;height:${height}px;background:#2563eb`
+      )
+    )
+    .join("");
+  const chart = (inside: string) =>
+    `<div data-ed-node="banner" style="position:relative;width:240px;height:100px">${inside}</div>`;
+  const markAt = (at: string) =>
+    `${TINT};${PHOTO};background-repeat:no-repeat;background-position:${at};background-size:12px`;
+  const bordered = (css: string) =>
+    `<div data-ed-node="chip" style="box-sizing:border-box;width:240px;height:80px;${css}"></div>`;
+
+  it.each([
+    [
+      "a part its styles draw after it",
+      withAfter(`content:"";${THUMB}`, track()),
+      track(bare("", THUMB)),
+      [],
+    ],
+    [
+      "an edge its styles draw after it",
+      withAfter(`${DROP}inset:0;border:1px solid #a1a1aa`, bordered(TINT)),
+      bordered(`${TINT};box-shadow:inset 0 0 0 1px #a1a1aa`),
+      [],
+    ],
+    [
+      "a canvas that draws its parts",
+      chart('<canvas style="display:block;width:240px;height:100px"></canvas>'),
+      chart(bars),
+      [],
+    ],
+    ["a picture of its parts", chart(photo()), chart(bars), []],
+    [
+      "a canvas over it, which may be seen through",
+      avatar(
+        TINT,
+        '<canvas style="display:block;width:40px;height:40px"></canvas>'
+      ),
+      avatar(TINT),
+      [],
+    ],
+    [
+      "a shimmer its styles draw over it",
+      withAfter(
+        `${DROP}inset:0;background:linear-gradient(90deg,transparent,#ffffff,transparent)`,
+        avatar(TINT)
+      ),
+      avatar(TINT),
+      [],
+    ],
+    [
+      "a small one the design's styles draw in it",
+      onRow(markAt("right 12px center")),
+      withAfter(
+        `${DROP}right:14px;top:12px;width:7px;height:7px;background:#71717a`,
+        onRow(TINT)
+      ),
+      [],
+    ],
+    [
+      "the sign it lost",
+      onRow(markAt("right 12px center")),
+      onRow(
+        TINT,
+        row(
+          DRAWING,
+          LABEL,
+          '<b style="position:absolute;right:12px;top:8px;font:14px/20px sans-serif">×</b>'
+        )
+      ),
+      ['1. Text "×" is missing (*Group* (group))'],
+    ],
+    [
+      "the border it lost",
+      bordered(VIEW),
+      bordered("border:1px dashed #a1a1aa"),
+      ["1. *chip* (chip): border 1 #a1a1aa → none"],
+    ],
+    [
+      "clipped away with its layer",
+      `<div style="overflow:hidden;width:240px;height:40px"><div style="margin-left:240px">${avatar(VIEW)}</div></div>`,
+      `<div style="overflow:hidden;width:240px;height:40px"><div style="margin-left:240px">${avatar("")}</div></div>`,
+      [],
+    ],
+  ])(
+    "is no picture of a layer's that may be drawn otherwise in the design: %s",
+    async (_, built, drawn, lines) => {
+      assert.deepStrictEqual(await added(built, drawn), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a filter over it",
+      avatar("", photo("width:100%;height:100%;filter:grayscale(1)")),
+      avatar(""),
+      [ITS_AVATAR],
+    ],
+    [
+      "a border of another colour",
+      bordered(`border:1px solid #dc2626;${VIEW}`),
+      bordered("border:1px solid #a1a1aa"),
+      [
+        "1. *chip* (chip): border 1 #a1a1aa → 1 #dc2626",
+        "2. *chip* (chip): its picture, 240×80, is not in the design",
+      ],
+    ],
+    [
+      "the border another layer lost",
+      avatar(VIEW) + bordered(""),
+      avatar("") + bordered("border:1px solid #a1a1aa"),
+      [
+        "1. *chip* (chip): border 1 #a1a1aa → none",
+        "2. *Avatar* (avatar): its picture, 40×40, is not in the design",
+      ],
+    ],
+    [
+      "the photo it lies on, which both have",
+      onRow(VIEW, row(avatar(VIEW), LABEL)),
+      onRow(VIEW, row(avatar(""), LABEL)),
+      [ITS_AVATAR],
+    ],
+    [
+      "another layer whose styles draw after it in the design",
+      avatar(VIEW) + DRAWN,
+      avatar("") +
+        withAfter(
+          `${DROP}left:8px;top:8px;width:16px;height:16px;background:#71717a`,
+          DRAWN
+        ),
+      [ITS_AVATAR],
+    ],
+  ])(
+    "is a layer's own picture beside %s",
+    async (_, built, drawn, lines) => {
+      assert.deepStrictEqual(await added(built, drawn), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed for the second of two where the design lost one",
+    async () => {
+      const at = (top: number, height: number, colour: string) =>
+        `<div style="position:absolute;left:180px;top:${top}px;width:40px;height:${height}px;background:${colour}"></div>`;
+      const lines = await added(
+        row(DRAWING, LABEL, at(4, 12, "#dc2626"), at(16, 12, "#16a34a")),
+        row(DRAWING, LABEL, at(4, 24, "#2563eb"))
+      );
+      assert.deepStrictEqual(
+        lines.filter((line) => line.includes("is not in the design")),
+        [
+          "1. *Group* (group): a box in it, 40×12 at 180, 16, fill #16a34a, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is on the part of a layer that shows it, with its place there",
+    async () => {
+      const framed = (size: number, css: string) =>
+        bare(
+          "",
+          `box-sizing:border-box;width:${size}px;height:${size}px;border:1px solid #71717a;${css}`
+        );
+      const holding = (css: string, view: string) =>
+        `<div data-ed-node="card" style="box-sizing:border-box;width:272px;padding:16px;${css}">${framed(40, view)}${LABEL}${framed(60, view)}</div>`;
+      assert.deepStrictEqual(
+        await added(holding("", VIEW), holding(TINT, "")),
+        [
+          "1. *Card* (card): fill #f4f4f5 → none",
+          "2. *Card* (card): a picture in it, 40×40 at 16, 16, is not in the design",
+          "3. *Card* (card): a picture in it, 60×60 at 16, 76, is not in the design",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no picture added when it is the design's own, drawn at another place",
+    async () => {
+      const moved = `<div style="padding:25px 0 0 60px">${avatar("", photo())}</div>`;
+      const lines = await added(moved, avatar("", photo()));
+      assert.deepStrictEqual(
+        lines.filter((line) => line.includes("its picture")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no picture told of beside a gradient's or a box's own fill, nor on the page itself",
+    async () => {
+      assert.deepStrictEqual(
+        await added(
+          onRow(VIEW),
+          onRow("background-image:linear-gradient(90deg,#dc2626,#2563eb)")
+        ),
+        ["1. *Group* (group): fill gradient → none"]
+      );
+      assert.deepStrictEqual(
+        await added(
+          row(drawing(""), LABEL),
+          row(icon('data-ed-node="icon"'), LABEL)
+        ),
+        ["1. *Icon* (icon): fill #71717a → none"]
+      );
+      assert.deepStrictEqual(
+        reported(
+          await windowOf(DRAWN, "", ""),
+          await windowOf(unnamed(DRAWN), "", VIEW)
+        ).slice(1),
+        []
       );
     },
     BROWSER_TIMEOUT

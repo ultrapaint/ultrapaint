@@ -90,7 +90,7 @@ export interface Difference {
   /**
    * What differs: `radius`, `fill`, `inset left`, `weight`… Of what is missing, `element` for the
    * layer itself, else what of it is: `its picture`, `a box in it`. Of what the build adds, `text`,
-   * `a box in it` or `a picture in it`.
+   * `a box in it`, `a picture in it` or `its picture`.
    */
   readonly what: string;
 }
@@ -262,6 +262,18 @@ const isDrawing = (n: Node) =>
   isControl(n) ||
   n.src?.endsWith(".svg") === true;
 
+/** Whether it is a photo: a picture that is no drawing and no control. */
+const isPhoto = (n: Node) => isPicture(n) && !isDrawing(n);
+
+/**
+ * Whether it surely shows a photo. A `<canvas>` may draw all the parts of a design, and what styles
+ * draw before or after an element (`unread`, `edged`) is recorded as its picture too.
+ */
+const showsPhoto = (n: Node) =>
+  isPhoto(n) &&
+  n.tag !== "canvas" &&
+  (PICTURES.has(n.tag) || (n.unread === undefined && n.edged === undefined));
+
 /** The width up to which a box is a line, which another element's edge may draw, in px. */
 const LINE = 4;
 
@@ -269,7 +281,7 @@ const LINE = 4;
 const OPAQUE = /^#[\da-f]{6}$/i;
 /** Whether `n` covers all of `box`, so nothing behind it is seen: its corners are no rounder. */
 const isCovering = (n: Node, box: Node) =>
-  ((isPicture(n) && !isDrawing(n)) || OPAQUE.test(n.fill ?? "")) &&
+  (isPhoto(n) || OPAQUE.test(n.fill ?? "")) &&
   n.cutOut !== true &&
   n.radius <= box.radius &&
   n.x <= box.x + 0.5 &&
@@ -405,19 +417,25 @@ const seenOver = (fill: string | undefined, under: string) => {
   return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 };
 
-/** The fill seen at the middle of `box`, of what `nodes` draw: what is drawn last is on top. */
-const fillAt = (nodes: readonly Node[], box: CheckBox) =>
-  nodes.findLast(
-    (o) => (o.fill !== undefined || isPicture(o)) && isOver(box, o)
-  );
-
-/** Whether `fill` drawn over `below`, or over nothing, leaves the colour seen without it. */
-const isFilledAs = (fill: string | undefined, below: Node | undefined) => {
-  const under = below?.fill ?? "#ffffff";
-  return (
-    !(below && isPicture(below)) && sameColour(seenOver(fill, under), under)
-  );
+/**
+ * The colour seen at the middle of `box`, of what `nodes` draw one over the other on a white page;
+ * undefined where it is a picture's.
+ */
+const colourAt = (nodes: readonly Node[], box: CheckBox) => {
+  let seen: string | undefined = "#ffffff";
+  for (const o of nodes.filter((n) => isOver(box, n))) {
+    if (isPicture(o)) {
+      seen = undefined;
+    } else if (o.fill !== undefined) {
+      seen = seenOver(o.fill, seen ?? "");
+    }
+  }
+  return seen;
 };
+
+/** Whether `fill` drawn over the colour `under` leaves that colour seen. */
+const isFilledAs = (fill: string | undefined, under: string | undefined) =>
+  under !== undefined && sameColour(seenOver(fill, under), under);
 
 const sameBorder = (a: string | undefined, b: string | undefined) => {
   if (a === undefined || b === undefined) {
@@ -1602,6 +1620,9 @@ export const checkBuild = (
         ({ at, o }) =>
           isOver(place, at) && (overlap(place, at) > 0.25 || isOwn(o))
       );
+    /** Whether something read nowhere is drawn in the box `place`, however small. */
+    const isUnreadIn = (place: CheckBox) =>
+      unread.some(({ at }) => isOver(at, place));
     /** Whether a sign is written at `place` that `from` has no text for. */
     const isSignAt = (place: CheckBox) =>
       to.nodes.some(
@@ -1620,8 +1641,8 @@ export const checkBuild = (
         return false;
       }
       return (
-        isFilledAs(n.fill, fillAt(from.nodes.slice(0, n.i), n)) ||
-        places.some((place) => isFilledAs(n.fill, fillAt(to.nodes, place)))
+        isFilledAs(n.fill, colourAt(from.nodes.slice(0, n.i), n)) ||
+        places.some((place) => isFilledAs(n.fill, colourAt(to.nodes, place)))
       );
     };
     /** Whether `o`, of `to`, shows the box `n` at `place` too, as what it stands for does not. */
@@ -1701,6 +1722,7 @@ export const checkBuild = (
       isSignAt,
       isSpareAt,
       isUnreadAt,
+      isUnreadIn,
       isUnseen,
       placesOf,
     };
@@ -2006,7 +2028,7 @@ export const checkBuild = (
   ) =>
     sameColour(mine, theirs) ||
     (mine === undefined &&
-      (isFilledAs(theirs, fillAt(B.slice(0, outer.i), outer)) ||
+      (isFilledAs(theirs, colourAt(B.slice(0, outer.i), outer)) ||
         layers[D[at]?.id ?? ""]?.type === "page"));
   /**
    * What two stacks show, to be held one to the other. An icon's colour is the one it is seen in,
@@ -2157,20 +2179,20 @@ export const checkBuild = (
     }
   };
   compareLooks();
+  /** Puts a fill that only the other `side` of the layer `at` has under its picture, `cause`. */
+  const linkFill = (at: number, side: "build" | "design", cause: Found) => {
+    for (const f of found) {
+      if (f.at === at && f.what === "fill" && f[side] === "none") {
+        f.cause = cause;
+      }
+    }
+  };
   /** A fill the build has in the place of a picture it lost is the same mistake. */
   const linkFills = () => {
     for (const [at, picture] of lostPictures) {
       const layer = layerOf(D[at] as Node);
-      const isWhole = sameBox(D[at] as Node, D[layer] as Node);
-      for (const f of found) {
-        if (
-          isWhole &&
-          f.at === layer &&
-          f.what === "fill" &&
-          f.design === "none"
-        ) {
-          f.cause = picture;
-        }
+      if (sameBox(D[at] as Node, D[layer] as Node)) {
+        linkFill(layer, "design", picture);
       }
     }
   };
@@ -2219,7 +2241,8 @@ export const checkBuild = (
   };
   /**
    * The boxes and the pictures the build draws and the design has not, on the layer around each:
-   * the outermost alone, for all it holds that stands for nothing either. What lies outside the
+   * the outermost alone, for all it holds that stands for nothing either. And the photo it shows on
+   * what the design has without one, on the layer that is or that is of. What lies outside the
    * page is not of it. As with what is missing, nothing is said where the design may draw the same
    * in another way: what it draws and its pair does not show is what the build draws in a box of
    * its own, each for one of the build's.
@@ -2228,8 +2251,10 @@ export const checkBuild = (
     const pictures = matchPictures();
     const page = D[0] as Node;
     const isBarePage = isPage(0) && page.fill === undefined;
-    const lost = D.filter(
-      (d) => isSeen(d) && d.text === "" && !pair.has(d.i) && !looked.has(d.i)
+    const lost = new Set(
+      D.filter(
+        (d) => isSeen(d) && d.text === "" && !pair.has(d.i) && !looked.has(d.i)
+      )
     );
     // A text the build lacks is told already, whatever the build draws there.
     const untold = D.filter((d) => d.text !== "" && !pair.has(d.i));
@@ -2254,11 +2279,17 @@ export const checkBuild = (
       listed.has(n.i) ||
       ((bTexts[n.i]?.size ?? 0) > 0 &&
         [...within(n.i)].every((k) => !taken.has(k)));
-    /** Whether the design has the picture `b` as another, or as part of one. */
+    /**
+     * Whether the design has the picture `b` as another, or as part of one. A photo over another
+     * that is no layer's is what is seen of the two.
+     */
     const isKnownPicture = (b: Node) =>
       pictures.byBuild.has(b.i) ||
       (b.ink === "none" && !draws(b)) ||
-      B.slice(0, b.i).some((o) => isPicture(o) && sameBox(o, b));
+      B.slice(0, b.i).some(
+        (o) =>
+          isPicture(o) && sameBox(o, b) && (taken.has(o.i) || !isCovering(b, o))
+      );
     /** Whether the design has something else at a place of `b`, which holds nothing of it. */
     const isDrawnInDesign = (b: Node, places: readonly CheckBox[]) =>
       places.some(
@@ -2266,19 +2297,26 @@ export const checkBuild = (
           drawnInDesign.isPictureAt(b, place, pictures.drawn) ||
           untold.some((d) => isOver(wordsOf(d), place))
       );
-    /** Takes what the design has at a place of `b`, or what `b`, holding nothing, is elsewhere. */
+    /**
+     * Takes what the design has lost at a place of `b`, or, where `b` may have moved, one of its
+     * size and looks elsewhere.
+     */
     const takesLost = (
       b: Node,
       places: readonly CheckBox[],
-      holdsNone: boolean
+      mayBeMoved: boolean
     ) => {
-      const d = lost.find(
-        (n) =>
-          !used.has(n.i) &&
-          isPicture(n) === isPicture(b) &&
-          (places.some((place) => overlap(n, place) > 0.25) ||
-            (holdsNone && isTwin(b, n)))
-      );
+      const isFreeAt = (n: Node) =>
+        !used.has(n.i) &&
+        isPicture(n) === isPicture(b) &&
+        places.some((place) => overlap(n, place) > 0.25);
+      const isMoved = (n: Node) =>
+        !used.has(n.i) &&
+        (lost.has(n) ||
+          (lostPictures.has(n.i) && isDrawing(n) === isDrawing(b))) &&
+        isTwin(b, n);
+      const d =
+        [...lost].find(isFreeAt) ?? (mayBeMoved ? D.find(isMoved) : undefined);
       if (d) {
         used.add(d.i);
       }
@@ -2375,16 +2413,98 @@ export const checkBuild = (
         what,
       });
     };
+    /** The build's pictures told of on what the design has without one. */
+    const told: Node[] = [];
+    /**
+     * Whether the design may show in another way the photo `b`, on what it has without one: as its
+     * own picture, as one that is no other's or read nowhere, or as boxes and signs, all in one.
+     */
+    const isKnownPhoto = (b: Node, places: readonly CheckBox[]) => {
+      const isIn = (n: CheckBox) => places.some((place) => isOver(n, place));
+      const isPictureOf = (d: Node) => {
+        const mine = B[pair.get(d.i) ?? -1];
+        return (
+          mine === b ||
+          (!(mine && isPicture(mine)) &&
+            places.some((place) => isOver(place, d)))
+        );
+      };
+      return (
+        D.some((d) => isPicture(d) && isPictureOf(d)) ||
+        places.some(drawnInDesign.isUnreadIn) ||
+        [...lost].some(isIn) ||
+        untold.some((d) => isIn(wordsOf(d)))
+      );
+    };
+    /** Says that the layer `own` is of shows the photo `b`, or that a part of it does. */
+    const reportPhoto = (b: Node, own: number) => {
+      const at = layerAround(own);
+      const box = B[pair.get(at) ?? own] as Node;
+      // The border it lost may be drawn by the picture.
+      if (
+        found.some(
+          (f) => f.at === at && f.what === "border" && f.build === "none"
+        )
+      ) {
+        return;
+      }
+      const isWhole = sameBox(b, box);
+      const { place, what } = describedIn(b, box);
+      const picture: Found = {
+        at,
+        build: isWhole ? sizeOf(b) : place,
+        buildAt: b.i,
+        design: "",
+        kind: "extra",
+        what: isWhole ? "its picture" : what,
+      };
+      told.push(b);
+      found.push(picture);
+      // A fill it is drawn in the place of is the same mistake.
+      if (isWhole) {
+        linkFill(at, "build", picture);
+      }
+    };
+    /**
+     * Whether `b`, which stands for something of the design's or was read together with it, shows a
+     * photo the design has not there.
+     */
+    const isPhotoAdded = (b: Node) => {
+      if (
+        !showsPhoto(b) ||
+        b.clipped === true ||
+        isOffPage(b) ||
+        told.some((o) => sameBox(o, b))
+      ) {
+        return false;
+      }
+      const places = drawnInDesign.placesOf(b);
+      return !(
+        isKnownPhoto(b, places) ||
+        drawnInDesign.isUnseen(b, places) ||
+        takesLost(b, places, true)
+      );
+    };
+    const reportPhotoOf = (b: Node, holder: number | undefined) => {
+      const own = standsFor(b.i) === undefined ? holder : b.i;
+      if (own !== undefined && isPhotoAdded(b)) {
+        reportPhoto(b, own);
+      }
+    };
     for (const b of B) {
       const around = ancestors(B, b);
       const holder = around.find((k) => standsFor(k) !== undefined);
+      const isKept = taken.has(b.i) || readTogether.has(b.i);
+      if (isKept) {
+        reportPhotoOf(b, holder);
+      }
       const isOne =
         isSeen(b) &&
         b.clipped !== true &&
         b.text === "" &&
         Math.min(b.width, b.height) >= 1 &&
         Math.max(b.width, b.height) > 1 &&
-        !(taken.has(b.i) || readTogether.has(b.i) || isOffPage(b));
+        !(isKept || isOffPage(b));
       if (!isOne || holder === undefined || isBesidePage(b, holder)) {
         continue;
       }
