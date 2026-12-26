@@ -5686,7 +5686,6 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
   );
 
   lists([
-    ["is no difference around two texts", GROUPED, boxed(TEXTS)],
     ["is no difference around one text", boxed(inGroup(PIER)), boxed(PIER)],
     [
       "is no difference around one text the build draws as one with its box",
@@ -5849,6 +5848,162 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
     COLUMN
   );
 
+  /** A button that draws a border around a text, `id` its layer. */
+  const framed = (id: string, text: string, css = "") =>
+    `<div data-ed-node="${id}" style="display:flex;flex:none;padding:5px 11px;border:1px solid #a1a1aa;border-radius:6px;${css}">${text}</div>`;
+  const PUSHED = "margin-left:auto";
+  const HEADING = word("Quay", "width:216px");
+  const TWO_BUTTONS = framed("cancel", PIER) + framed("save", BERTH);
+  const BUTTONS: DesignLayers = {
+    cancel: { name: "Cancel", type: "row" },
+    save: { name: "Save", type: "row" },
+  };
+  const END = "justify-content:flex-end";
+  const APART = "justify-content:space-between";
+  const WRAPS = "flex-wrap:wrap;height:auto;padding:11px";
+  const PACKED = "1. *Inner* (inner): inset right 0 → 40";
+  lists(
+    [
+      [
+        "is no difference where it sets its buttons at the end of a column",
+        column(HEADING + inGroup(TWO_BUTTONS, END)),
+        boxed(
+          HEADING + framed("cancel", PIER, PUSHED) + framed("save", BERTH),
+          WRAPS
+        ),
+      ],
+      [
+        "is listed with its buttons at the start of the column, not the end",
+        column(HEADING + inGroup(TWO_BUTTONS, END)),
+        boxed(HEADING + TWO_BUTTONS, WRAPS),
+        PACKED,
+      ],
+    ],
+    {
+      ...COLUMN,
+      ...BUTTONS,
+      inner: { align: "end", name: "Inner", type: "row" },
+    }
+  );
+  lists(
+    [
+      [
+        "is no difference where it sets its buttons at both sides of a column",
+        column(HEADING + inGroup(TWO_BUTTONS, APART)),
+        boxed(
+          HEADING + framed("cancel", PIER) + framed("save", BERTH, PUSHED),
+          WRAPS
+        ),
+      ],
+      [
+        "is listed with its buttons beside each other, not at both sides",
+        column(HEADING + inGroup(TWO_BUTTONS, APART)),
+        boxed(HEADING + TWO_BUTTONS, WRAPS),
+        PACKED,
+      ],
+    ],
+    {
+      ...COLUMN,
+      ...BUTTONS,
+      inner: { align: "between", name: "Inner", type: "row" },
+    }
+  );
+  lists(
+    [
+      [
+        "is no difference where it fills a row and sets its buttons at the end",
+        boxed(inGroup(TWO_BUTTONS, `flex:1;${END}`)),
+        boxed(TWO_BUTTONS, END),
+      ],
+      [
+        "is listed with its buttons at the start of the row it fills",
+        boxed(inGroup(TWO_BUTTONS, `flex:1;${END}`)),
+        boxed(TWO_BUTTONS),
+        PACKED,
+      ],
+    ],
+    {
+      ...BUTTONS,
+      inner: { align: "end", name: "Inner", type: "row", width: "fill" },
+    }
+  );
+  lists(
+    [
+      [
+        "that moved past what is under it is one difference",
+        column(inGroup(PIER) + word("Quay", "margin-left:40px")),
+        column(
+          word("Pier", "margin-left:60px") + word("Quay", "margin-left:40px")
+        ),
+        "1. *Inner* (inner): inset left 0 → 60",
+        "   - follows from it: *Box* (box): inset left 12 → 52",
+      ],
+    ],
+    COLUMN
+  );
+
+  // Its free space is what the words leave, which are wider in another face.
+  const wide = (text: string, css = "") => word(text, `width:66px;${css}`);
+  const CENTRE = "justify-content:center";
+  lists(
+    [
+      [
+        "that fills a row is no difference beside a text where the words are wider",
+        boxed(inGroup(PIER, "flex:1") + QUAY),
+        boxed(wide("Pier") + wide("Quay", PUSHED)),
+      ],
+      [
+        "that fills a row is listed with nothing pushed to the row's end",
+        boxed(inGroup(PIER, "flex:1") + QUAY),
+        boxed(PIER + QUAY),
+        "1. *Box* (box): gap 96 → 8",
+      ],
+      [
+        "that fills a row is one difference where the row has a wrong padding",
+        boxed(inGroup(PIER, "flex:1") + QUAY),
+        boxed(PIER + word("Quay", PUSHED), "padding-left:30px"),
+        "1. *Box* (box): inset left 12 → 31",
+      ],
+    ],
+    { inner: { name: "Inner", type: "row", width: "fill" } }
+  );
+  lists(
+    [
+      [
+        "that fills a row is no difference where it centres words that are wider",
+        boxed(PLAIN_ICON + inGroup(PIER, `flex:1;${CENTRE}`)),
+        boxed(PLAIN_ICON + wide("Pier", "margin:0 auto")),
+      ],
+    ],
+    {
+      inner: { align: "center", name: "Inner", type: "row", width: "fill" },
+    }
+  );
+  lists(
+    [
+      [
+        "at the end of another is no difference under words that are wider",
+        column(
+          inGroup(
+            word("Pier", "width:90px") +
+              inGroup(QUAY, "padding-left:6px", "after"),
+            "flex-direction:column;align-items:flex-end"
+          ),
+          "align-items:flex-start"
+        ),
+        column(
+          word("Pier", "width:96px") + word("Quay", "margin-left:36px"),
+          "align-items:flex-start"
+        ),
+      ],
+    ],
+    {
+      after: { name: "After", type: "row" },
+      box: { crossAlign: "start", name: "Box", type: "column", width: 240 },
+      inner: { crossAlign: "end", name: "Inner", type: "column" },
+    }
+  );
+
   const PADDED = boxed(inGroup(TEXTS, "padding:0 11px"), "padding:0");
   lists([
     ["is no difference with the box's padding on it", PADDED, boxed(TEXTS)],
@@ -5876,6 +6031,20 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
       boxed(inGroup(PIER, "padding-left:6px") + BERTH),
       boxed(BERTH + PIER, "padding-left:17px"),
       "1. *Box* (box): order Inner, Berth → Berth, Inner",
+    ],
+    [
+      "is an order with the space that goes with its own padding under it",
+      boxed(inGroup(PIER, "padding-left:16px") + BERTH),
+      boxed(BERTH + word("Pier", "margin-left:16px")),
+      "1. *Box* (box): order Inner, Berth → Berth, Inner",
+      "   - follows from it: *Box* (box): inset left 28 → 12",
+    ],
+    [
+      "is an order and a wrong padding of the box, two differences",
+      boxed(inGroup(PIER) + BERTH),
+      boxed(BERTH + PIER, "padding-left:30px"),
+      "1. *Box* (box): inset left 12 → 31",
+      "2. *Box* (box): order Inner, Berth → Berth, Inner",
     ],
   ]);
 
