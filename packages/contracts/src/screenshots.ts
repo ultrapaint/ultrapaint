@@ -97,6 +97,13 @@ export const RenderedFinding = Schema.Union([
 ]);
 export type RenderedFinding = typeof RenderedFinding.Type;
 
+const RecordedPlace = Schema.Struct({
+  height: Schema.Number,
+  width: Schema.Number,
+  x: Schema.Number,
+  y: Schema.Number,
+});
+
 /**
  * One element a drawn page or a running build shows, for the build check (ADR 0017), as
  * `@ultrapaint/design-checks/record` reads it: its box in CSS pixels, its looks, its own words,
@@ -108,6 +115,7 @@ export const RecordedElement = Schema.Struct({
   color: Schema.String,
   cutOut: Schema.optional(Schema.Literal(true)),
   depth: Schema.Number,
+  edged: Schema.optional(Schema.Array(Schema.String)),
   fill: Schema.optional(Schema.String),
   flow: Schema.Literals(["row", "column", "grid", "block"]),
   fontFamily: Schema.String,
@@ -124,6 +132,7 @@ export const RecordedElement = Schema.Struct({
   src: Schema.optional(Schema.String),
   tag: Schema.String,
   text: Schema.String,
+  unread: Schema.optional(Schema.Array(RecordedPlace)),
   width: Schema.Number,
   words: Schema.optional(
     Schema.Struct({

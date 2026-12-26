@@ -9,6 +9,14 @@
 /** The direction an element lays out its children, as a browser draws them. */
 export type Flow = "row" | "column" | "grid" | "block";
 
+/** A box in CSS pixels, from the same corner as the elements'. */
+export interface RecordedPlace {
+  readonly height: number;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 /**
  * One element the page shows: its box in CSS pixels from the root's top left corner, what it
  * looks like, its own words, and what it is to a reader (its role and label, an image's file).
@@ -26,6 +34,8 @@ export interface RecordedElement {
    */
   readonly cutOut?: true;
   readonly depth: number;
+  /** The colours of the lines its shadows and its outline draw at its edge, with no blur. */
+  readonly edged?: readonly string[];
   /** Its background colour; absent when none shows. A gradient is `gradient`. */
   readonly fill?: string;
   /** How it lays out what it holds: a flex row or column, a grid, or blocks one under another. */
@@ -67,6 +77,12 @@ export interface RecordedElement {
    * options are read nowhere. Empty when it shows none, as a checkbox or a slider does.
    */
   readonly text: string;
+  /**
+   * Where something is drawn, in it or beside it, that is read nowhere here: what the browser
+   * draws of a control (a select's arrow, a slider's thumb), the bar it scrolls with, a list's
+   * marker, what styles draw before or after it, a gradient over its fill, a tree of its own.
+   */
+  readonly unread?: readonly RecordedPlace[];
   readonly width: number;
   /**
    * Where its own words sit: absent when it shows none, but for a field a person writes in and a
@@ -569,11 +585,19 @@ export const recordInBrowser = (
       );
     });
 
+  // A page's background may be on the element around its body, which is not read.
+  const showsImage = (el: Element, style: CSSStyleDeclaration) =>
+    `${style.backgroundImage} ${style.content}`.includes("url(") ||
+    (el === document.body &&
+      getComputedStyle(document.documentElement).backgroundImage.includes(
+        "url("
+      ));
+
   const isPicture = (el: Element, tag: string, style: CSSStyleDeclaration) => {
     const isControl =
       el instanceof HTMLInputElement && !wordedTypes.includes(el.type);
     if (
-      style.backgroundImage.includes("url(") ||
+      showsImage(el, style) ||
       ["meter", "progress"].includes(tag) ||
       isList(el) ||
       (isControl && style.appearance !== "none")
@@ -587,6 +611,230 @@ export const recordInBrowser = (
         drawnBeside(el, "::before") ||
         drawnBeside(el, "::after"))
     );
+  };
+
+  // The types of input the browser draws a button in, at the end of its words, whatever its
+  // appearance; and those it draws a part of all over, such as a slider's thumb.
+  const buttonTypes = [
+    "date",
+    "datetime-local",
+    "month",
+    "number",
+    "search",
+    "time",
+    "week",
+  ];
+  const partTypes = ["color", "file", "range"];
+  // How wide the bar a browser scrolls with is at most, and the corner that resizes a text area;
+  // how far beside its item a list's marker is.
+  const BAR = 24;
+  const MARKER = 24;
+
+  const endOf = (box: RecordedPlace, style: CSSStyleDeclaration) => ({
+    ...box,
+    width: box.width / 2,
+    x: box.x + (style.direction === "rtl" ? 0 : box.width / 2),
+  });
+
+  // Where the browser draws parts of an input: a button at its end, or all over it.
+  const inputPlaces = (
+    el: HTMLInputElement,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ): RecordedPlace[] => {
+    if (buttonTypes.includes(el.type) || el.list) {
+      return [endOf(box, style)];
+    }
+    return partTypes.includes(el.type) ? [box] : [];
+  };
+
+  // Where the browser draws parts of a control.
+  const controlPlaces = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ): RecordedPlace[] => {
+    if (el instanceof HTMLSelectElement) {
+      return isList(el) || style.appearance === "none"
+        ? []
+        : [endOf(box, style)];
+    }
+    if (el instanceof HTMLTextAreaElement) {
+      const [x, y] = [box.x + box.width - BAR, box.y + box.height - BAR];
+      return style.resize === "none" ? [] : [{ height: BAR, width: BAR, x, y }];
+    }
+    if (el instanceof HTMLInputElement) {
+      return inputPlaces(el, style, box);
+    }
+    return el instanceof HTMLMediaElement && el.controls ? [box] : [];
+  };
+
+  const isLonger = (overflow: string, held: number, shown: number) =>
+    ["auto", "scroll"].includes(overflow) && held > shown;
+
+  // Where the bars are the browser scrolls with, and the page's styles leave to it.
+  const barPlaces = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ): RecordedPlace[] => {
+    const isDown = isLonger(style.overflowY, el.scrollHeight, el.clientHeight);
+    const isAcross = isLonger(style.overflowX, el.scrollWidth, el.clientWidth);
+    if (
+      !(isDown || isAcross) ||
+      style.scrollbarWidth === "none" ||
+      getComputedStyle(el, "::-webkit-scrollbar").display === "none"
+    ) {
+      return [];
+    }
+    const side = style.direction === "rtl" ? 0 : box.width - BAR;
+    return [
+      ...(isDown ? [{ ...box, width: BAR, x: box.x + side }] : []),
+      ...(isAcross
+        ? [{ ...box, height: BAR, y: box.y + box.height - BAR }]
+        : []),
+    ];
+  };
+
+  const markerPlaces = (
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ): RecordedPlace[] => {
+    const isMarked =
+      style.display === "list-item" &&
+      (style.listStyleType !== "none" || style.listStyleImage !== "none");
+    const start = style.direction === "rtl" ? box.x + box.width : box.x;
+    return isMarked ? [{ ...box, width: 2 * MARKER, x: start - MARKER }] : [];
+  };
+
+  // What an element placed by its styles is placed in: the nearest one around it that is placed.
+  const placedIn = (el: Element): Element => {
+    let at = el;
+    while (at.parentElement) {
+      const { position, transform } = getComputedStyle(at);
+      if (position !== "static" || transform !== "none") {
+        break;
+      }
+      at = at.parentElement;
+    }
+    return at;
+  };
+
+  // Where styles draw something before or after an element: where they place it, else somewhere in
+  // the element. One that is an edge alone, all around the element, is a line at its edge.
+  const besideOf = (
+    el: Element,
+    side: "::after" | "::before",
+    box: RecordedPlace
+  ): { readonly line?: string; readonly place?: RecordedPlace } => {
+    if (!drawnBeside(el, side)) {
+      return {};
+    }
+    const style = getComputedStyle(el, side);
+    const [left, top, width, height] = (
+      ["left", "top", "width", "height"] as const
+    ).map((of) => Number.parseFloat(style[of])) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const isPlaced = style.position === "absolute";
+    if (!(isPlaced && Number.isFinite(left + top + width + height))) {
+      return { place: box };
+    }
+    const around = placedIn(el);
+    const rect = around.getBoundingClientRect();
+    const border = borderOf(style);
+    const [thick = "0", line] = border?.split(" ") ?? [];
+    const { e, f } = new DOMMatrixReadOnly(
+      style.transform === "none" ? "" : style.transform
+    );
+    const edges = style.boxSizing === "border-box" ? 0 : 2 * Number(thick);
+    const place = {
+      height: height + edges,
+      width: width + edges,
+      x: (rect.left - origin.left) / scale + around.clientLeft + left + e,
+      y: (rect.top - origin.top) / scale + around.clientTop + top + f,
+    };
+    const isHollow =
+      line !== undefined &&
+      style.content.replace(/["\s\u200B]/g, "") === "" &&
+      style.backgroundImage === "none" &&
+      colourOf(style.backgroundColor) === undefined;
+    const isAround =
+      Math.abs(place.width - box.width) <= 12 &&
+      Math.abs(place.height - box.height) <= 12;
+    return isHollow && isAround ? { line } : { place };
+  };
+
+  // The lines an element's shadows and outline draw at its edge, and whether a shadow fills it.
+  const shadowsOf = (style: CSSStyleDeclaration, box: RecordedPlace) => {
+    const lines: (string | undefined)[] = [];
+    let isFilled = false;
+    // A shadow is computed as `rgb(0, 0, 0) 0px 1px 0px 0px inset`.
+    for (const shadow of style.boxShadow.split(/,(?![^(]*\))/g)) {
+      const sizes = shadow.match(/-?[\d.]+px/g)?.map(Number.parseFloat) ?? [];
+      const [x = 0, y = 0, blur = 0, spread = 0] = sizes;
+      const colour = colourOf(shadow.replace(/(-?[\d.]+px|inset)/g, "").trim());
+      if (sizes.length === 0 || colour === undefined) {
+        continue;
+      }
+      if (
+        shadow.includes("inset") &&
+        2 * (spread + blur) >= Math.min(box.width, box.height)
+      ) {
+        isFilled = true;
+      } else if (blur === 0 && (x !== 0 || y !== 0 || spread !== 0)) {
+        lines.push(colour);
+      }
+    }
+    if (
+      style.outlineStyle !== "none" &&
+      Number.parseFloat(style.outlineWidth) > 0
+    ) {
+      lines.push(colourOf(style.outlineColor));
+    }
+    return { isFilled, lines };
+  };
+
+  // What is drawn of an element that no element here is: where, and the colours of its lines.
+  const unreadOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ): Pick<RecordedElement, "edged" | "unread"> => {
+    const beside = (["::before", "::after"] as const).map((side) =>
+      besideOf(el, side, box)
+    );
+    const { isFilled, lines } = shadowsOf(style, box);
+    const isTinted =
+      style.filter !== "none" && (tag === "img" || showsImage(el, style));
+    const isAllOver =
+      el.shadowRoot !== null ||
+      isFilled ||
+      isTinted ||
+      style.backgroundImage.includes("gradient");
+    const places = [
+      ...(isAllOver ? [box] : []),
+      ...controlPlaces(el, style, box),
+      ...barPlaces(el, style, box),
+      ...markerPlaces(style, box),
+      ...beside.flatMap(({ place }) => place ?? []),
+    ].map(({ height, width, x, y }) => ({
+      height: round(height),
+      width: round(width),
+      x: round(x),
+      y: round(y),
+    }));
+    const edged = [...lines, ...beside.map(({ line }) => line)].filter(
+      (line) => line !== undefined
+    );
+    return {
+      ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
+      ...(places.length > 0 ? { unread: places } : {}),
+    };
   };
 
   // What draws something of its own under a mask, which then cuts more than a fill.
@@ -603,7 +851,7 @@ export const recordInBrowser = (
   // Whether its fill is cut to a shape: the colour of the icon that a mask's file draws.
   const isCutOut = (el: Element, tag: string, style: CSSStyleDeclaration) =>
     style.maskImage.includes("url(") &&
-    !style.backgroundImage.includes("url(") &&
+    !showsImage(el, style) &&
     !CONTENT.includes(tag) &&
     showsNothingInside(el);
 
@@ -735,8 +983,13 @@ export const recordInBrowser = (
     parent: number,
     depth: number
   ): RecordedElement => {
-    const width = round(rect.width / scale);
-    const height = round(rect.height / scale);
+    const box = {
+      height: round(rect.height / scale),
+      width: round(rect.width / scale),
+      x: round((rect.left - origin.left) / scale),
+      y: round((rect.top - origin.top) / scale),
+    };
+    const { height, width } = box;
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
     const text = shownText(ownText(el), wordsStyle.textTransform);
@@ -749,16 +1002,14 @@ export const recordInBrowser = (
       ...(id ? { id } : {}),
       depth,
       flow: flowOf(style),
-      height,
       parent,
       tag,
-      width,
-      x: round((rect.left - origin.left) / scale),
-      y: round((rect.top - origin.top) / scale),
+      ...box,
       ...looks,
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(isPicture(el, tag, style) ? { picture: true } : {}),
+      ...unreadOf(el, tag, style, box),
       text,
       ...(words ? { words } : {}),
       ...meaningOf(el, tag),

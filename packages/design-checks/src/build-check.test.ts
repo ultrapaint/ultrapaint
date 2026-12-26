@@ -580,6 +580,180 @@ describe.skipIf(CHROME === undefined)("a page with no fill", () => {
   );
 });
 
+/** A picture 40 px square, a file of its own. */
+const SAIL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M0 0h40v40H0z' fill='%23dc2626'/%3E%3C/svg%3E";
+
+describe.skipIf(CHROME === undefined)("what is drawn and read nowhere", () => {
+  /** The places recorded as `unread`, and the colours as `edged`, of each element that has any. */
+  const marksOf = async (html: string) =>
+    (
+      await recorded(
+        `<body style="margin:0"><div class="ed-host">${html}</div></body>`,
+        undefined
+      )
+    ).flatMap((e) => {
+      const places = (e.unread ?? []).map(
+        (at) => `${at.width}×${at.height} at ${at.x}, ${at.y}`
+      );
+      const marks = [...places, ...(e.edged ?? [])];
+      return marks.length > 0 ? [`${e.tag}: ${marks.join("; ")}`] : [];
+    });
+  const AT =
+    "box-sizing:border-box;display:block;margin:0;width:100px;height:40px;";
+  const chosen = (css: string) =>
+    `<select style="${AT}${css}"><option>North pier</option></select>`;
+  const typed = (attributes: string) => `<input ${attributes} style="${AT}">`;
+  const list = (css: string) =>
+    `<ul style="margin:0;padding:0 40px;width:100px;${css}"><li style="height:40px">Pier</li></ul>`;
+  const long = (css: string) =>
+    `<div style="${AT}overflow:auto;${css}"><p style="margin:0;width:90px;height:90px">North pier</p></div>`;
+  /** A box of 100 by 40 px with `before` before what it holds. */
+  const styled = (before: string, css = "") =>
+    `<style>b::before { content: ""; ${before} }</style><b style="${AT}position:relative;${css}">Paid</b>`;
+  const box = (css: string) => `<b style="${AT}${css}">Paid</b>`;
+
+  it.each([
+    ["the arrow of a select, at its end", chosen(""), "select: 50×40 at 50, 0"],
+    [
+      "the arrow of a select read from the right, at its left",
+      chosen("direction:rtl"),
+      "select: 50×40 at 0, 0",
+    ],
+    ["the button of a date", typed('type="date"'), "input: 50×40 at 50, 0"],
+    ["the button of a number", typed('type="number"'), "input: 50×40 at 50, 0"],
+    ["the thumb of a slider", typed('type="range"'), "input: 100×40 at 0, 0"],
+    [
+      "the thumb its styles draw of a slider",
+      `<input type="range" style="${AT}appearance:none">`,
+      "input: 100×40 at 0, 0",
+    ],
+    [
+      "the corner of a text area",
+      `<textarea style="${AT}"></textarea>`,
+      "textarea: 24×24 at 76, 16",
+    ],
+    [
+      "the controls of a video",
+      `<video controls style="${AT}"></video>`,
+      "video: 100×40 at 0, 0",
+    ],
+    ["the marker of a list", list(""), "li: 48×40 at 16, 0"],
+    [
+      "the marker of a summary",
+      `<details><summary style="width:100px;height:40px">Fees</summary></details>`,
+      "summary: 48×40 at -24, 0",
+    ],
+    ["the bar of what scrolls down", long(""), "div: 24×40 at 76, 0"],
+    [
+      "the bar of what scrolls across",
+      long("overflow:auto hidden;width:80px"),
+      "div: 80×24 at 0, 16",
+    ],
+    [
+      "a mark its styles draw before its words",
+      styled('content:"\\2713"'),
+      "b: 100×40 at 0, 0",
+    ],
+    [
+      "a mark its styles place in it",
+      styled(
+        "position:absolute;right:10px;bottom:4px;width:8px;height:6px;background:#18181b"
+      ),
+      "b: 8×6 at 82, 30",
+    ],
+    [
+      "a mark its styles place with a move of its own and an edge",
+      styled(
+        "position:absolute;left:50%;top:50%;width:8px;height:6px;border:1px solid #18181b;transform:translate(-50%,-50%)"
+      ),
+      "b: 10×8 at 45, 16",
+    ],
+    [
+      "a frame its styles draw around it",
+      styled("position:absolute;inset:0;border:1px solid #18181b"),
+      "b: #18181b",
+    ],
+    [
+      "a line a shadow draws at its edge",
+      box("box-shadow:inset 0 -1px 0 #18181b"),
+      "b: #18181b",
+    ],
+    ["an outline", box("outline:1px solid #18181b"), "b: #18181b"],
+    [
+      "a shadow that fills it",
+      box("box-shadow:inset 0 0 0 99px #18181b"),
+      "b: 100×40 at 0, 0",
+    ],
+    [
+      "a gradient over its fill",
+      box("background:linear-gradient(#18181b,#18181b) 0/40px no-repeat #eee"),
+      "b: 100×40 at 0, 0",
+    ],
+    [
+      "a filter over a picture",
+      `<img alt="" src="${SAIL}" style="${AT}filter:brightness(.6)">`,
+      "img: 100×40 at 0, 0",
+    ],
+  ])(
+    "is recorded where it is: %s",
+    async (_, html, said) => {
+      assert.deepStrictEqual(await marksOf(html), [said]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["words alone", box("")],
+    ["a select its styles draw whole", chosen("appearance:none")],
+    [
+      "a list of options",
+      `<select multiple style="${AT}"><option>North pier</option></select>`,
+    ],
+    ["an input for words", typed("")],
+    [
+      "a text area no one resizes",
+      `<textarea style="${AT}resize:none"></textarea>`,
+    ],
+    ["a video with no controls", `<video style="${AT}"></video>`],
+    ["a list with no marker", list("list-style:none")],
+    ["a box as long as what it holds", long("height:90px")],
+    ["a box that hides what is longer", long("overflow:hidden")],
+    ["a box whose bar its styles hide", long("scrollbar-width:none")],
+    ["a box its styles draw nothing in", styled("position:absolute;inset:0")],
+    ["a blurred shadow", box("box-shadow:0 1px 3px #00000033")],
+    ["a filter over words", box("filter:brightness(.6)")],
+  ])(
+    "is recorded of nothing else: %s",
+    async (_, html) => {
+      assert.deepStrictEqual(await marksOf(html), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the page's", `<style>html { background:url("${SAIL}") }</style>`, "body"],
+    [
+      "one its styles put in the place of what it holds",
+      `<b style="${AT}content:url(&quot;${SAIL}&quot;)"></b>`,
+      "b",
+    ],
+  ])(
+    "is no picture, which is recorded as one: %s",
+    async (_, html, tag) => {
+      const page = await recorded(
+        `<body class="ed-host">${html}</body>`,
+        undefined
+      );
+      assert.deepStrictEqual(
+        page.filter((e) => e.picture).map((e) => e.tag),
+        [tag]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 /** A page of one empty field showing its placeholder, drawn as `css` says. */
 const searchPage = (css: string) =>
   `<style>input::placeholder { ${css} }</style><body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;width:1440px;height:900px;padding:16px;box-sizing:border-box;align-items:flex-start"><input data-ed-node="search" placeholder="Boat or berth" style="all:unset;color:#111827;font:14px/20px sans-serif;width:240px"></div></body>`;
@@ -1145,6 +1319,749 @@ describe.skipIf(CHROME === undefined)("what a build leaves out", () => {
           : [];
       });
       assert.deepStrictEqual(passedOver, []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+/** A component's instance on the page, 240 by 36 px: a text, and what is `inside` at its end. */
+const picker = (inside: string, css = "") =>
+  `<div data-ed-node="picker" style="position:relative;display:flex;align-items:center;justify-content:space-between;width:240px;padding:0 11px;${BOX_LOOKS};${css}"><span style="font:14px/20px sans-serif">North pier</span>${inside}</div>`;
+/** An instance 200 px wide around a control's parts. */
+const control = (inside: string) =>
+  `<div data-ed-node="control" style="position:relative;display:flex;align-items:center;gap:8px;width:200px;height:24px">${inside}</div>`;
+/** The looks of a photo behind what an element holds. */
+const PHOTO = `background-image:url(&quot;${SAIL}&quot;)`;
+const photo = (css = "width:100%;height:100%") =>
+  `<img alt="" src="${SAIL}" style="display:block;${css}">`;
+const avatar = (css: string, inside = "") =>
+  `<div data-ed-node="avatar" style="width:40px;height:40px;border-radius:999px;overflow:hidden;background-color:#f4f4f5;${css}">${inside}</div>`;
+const banner = (css: string, inside = "") =>
+  `<div data-ed-node="banner" style="position:relative;width:600px;height:200px;background-color:#f4f4f5;${css}">${inside}<h2 data-ed-node="hint" style="position:relative;margin:0;padding:24px;font:700 20px/28px sans-serif">Open day</h2></div>`;
+const PARTS: DesignLayers = {
+  avatar: { height: 40, name: "Avatar", type: "instance", width: 40 },
+  banner: { height: 200, name: "Banner", type: "instance", width: 600 },
+  control: { height: 24, name: "Control", type: "instance", width: 200 },
+  picker: { height: 36, name: "Picker", type: "instance", width: 240 },
+};
+/** What the check says of `built`, which has no layers of its own, against `drawn`. */
+const partsOf = async (drawn: string, built: string) =>
+  (await against(drawn, unnamed(built), PARTS)).slice(1);
+const LOST_ICON =
+  "1. *Picker* (picker): a picture in it, 16×16 at 212, 10, is missing";
+
+describe.skipIf(CHROME === undefined)(
+  "a part of a component a build leaves out",
+  () => {
+    it(
+      "is listed once, on the instance, with its size and its place there",
+      async () => {
+        assert.deepStrictEqual(
+          await against(picker(drawing("")), unnamed(picker("")), PARTS),
+          ["1 difference. 3 of 3 layers found in the build (100%).", LOST_ICON]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a box", icon("", "border-radius:999px")],
+      ["a picture", photo("width:16px")],
+    ])(
+      "is told as %s where it is one",
+      async (kind, inside) => {
+        assert.deepStrictEqual(await partsOf(picker(inside), picker("")), [
+          `1. *Picker* (picker): ${kind} in it, 16×16 at 212, 10, is missing`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const chip = (inside: string) =>
+      `<span style="flex:none;display:flex;padding:4px;background:#f4f4f5">${inside}</span>`;
+    it.each([
+      ["both, on the outermost", "", "a box in it, 24×24 at 204, 6,"],
+      [
+        "what the box held, when the box is built",
+        chip(bare("", "width:16px;height:16px")),
+        "a picture in it, 16×16 at 208, 10,",
+      ],
+      [
+        "the box alone, when what it held is built",
+        drawing("", "margin:4px"),
+        "a box in it, 24×24 at 204, 6,",
+      ],
+    ])(
+      "of two, one in the other, is %s",
+      async (_, inside, what) => {
+        assert.deepStrictEqual(
+          await partsOf(picker(chip(drawing(""))), picker(inside)),
+          [`1. *Picker* (picker): ${what} is missing`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the tick alone, when its box, of about its size, is built in another colour",
+      async () => {
+        const box = (css: string, inside = "") =>
+          `<span style="display:flex;box-sizing:border-box;width:16px;height:16px;padding:1px;border-radius:4px;${css}">${inside}</span>`;
+        const tick = drawing("", "color:#fafafa;width:14px;height:14px");
+        assert.deepStrictEqual(
+          await partsOf(
+            control(box("background:#18181b", tick)),
+            control(box("background:#e4e4e7"))
+          ),
+          ["1. *Control* (control): a picture in it, 14×14 at 1, 5, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is each of two that are beside one another",
+      async () => {
+        const two = drawing("", "margin-left:auto") + drawing("");
+        assert.deepStrictEqual(await partsOf(picker(two), picker("")), [
+          "1. *Picker* (picker): a picture in it, 16×16 at 196, 10, is missing",
+          "2. *Picker* (picker): a picture in it, 16×16 at 212, 10, is missing",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is one of two at the same place, one over the other",
+      async () => {
+        const both = `<span style="position:relative;display:flex">${drawing("")}${drawing("", "position:absolute;left:0;top:0")}</span>`;
+        assert.deepStrictEqual(await partsOf(picker(both), picker("")), [
+          LOST_ICON,
+        ]);
+        assert.deepStrictEqual(
+          missingIn(await partsOf(picker(both), picker(drawing("")))),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is listed over a photo the build draws as an image",
+      async () => {
+        const view = photo("position:absolute;inset:0;width:100%;height:100%");
+        const flag = drawing("", "position:absolute;right:24px;top:24px");
+        assert.deepStrictEqual(
+          await partsOf(banner(PHOTO, flag), banner("", view)),
+          [
+            "1. *Banner* (banner): a picture in it, 16×16 at 560, 24, is missing",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is listed beside what the styles of both draw",
+      async () => {
+        const dashed =
+          '<style>.mark::after { content: \'\'; display:block; border-left:1px dashed #71717a; height:100% }</style><i class="mark" style="position:absolute;right:28px;top:0;bottom:0;width:0"><b style="display:block;width:4px;height:4px"></b></i>';
+        assert.deepStrictEqual(
+          missingIn(
+            await partsOf(
+              picker(dashed + drawing("")),
+              picker(dashed + bare("", "width:16px"))
+            )
+          ),
+          [LOST_ICON]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not listed where a line lists what holds it",
+      async () => {
+        const [first, ...more] = await partsOf(
+          picker(drawing("")),
+          '<p style="margin:0;height:36px"></p>'
+        );
+        assert.strictEqual(
+          first,
+          '1. Text "North pier" is missing (*Picker* (picker))'
+        );
+        assert.deepStrictEqual(missingIn(more), []);
+        assert.deepStrictEqual(
+          await partsOf(
+            picker("") + avatar("", drawing("")),
+            picker("") + bare("", "height:40px")
+          ),
+          ["1. *Avatar* (avatar) is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not a backdrop its component draws on the page, outside its instance",
+      async () => {
+        const backdrop =
+          '<div style="position:absolute;inset:0;background:#00000080"></div>';
+        assert.deepStrictEqual(
+          await partsOf(backdrop + picker(""), picker("")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a mask", icon("", "mask:linear-gradient(#000,#000)")],
+      ["an image", photo("width:16px")],
+      ["a background", bare("", `width:16px;height:16px;${PHOTO}`)],
+      [
+        "what its styles draw after its text",
+        "<style>.mark::after { content: '\\2713'; margin-left:auto }</style><i class=\"mark\"></i>",
+      ],
+      [
+        "a drawing with space of its own",
+        drawing("", "padding:4px;margin:-4px"),
+      ],
+      ["a drawing elsewhere in it", drawing("", "margin-right:120px")],
+      [
+        "a mark its styles shape out of a box",
+        bare("", "width:8px;height:8px;margin:4px;border:1px solid #71717a"),
+      ],
+    ])(
+      "is not an icon the build draws as %s",
+      async (_, built) => {
+        assert.deepStrictEqual(
+          missingIn(await partsOf(picker(drawing("")), picker(built))),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not an icon the build writes as a sign, which is a text of its own",
+      async () => {
+        const sign =
+          '<span style="width:16px;font:16px/16px sans-serif">×</span>';
+        assert.deepStrictEqual(
+          await partsOf(picker(drawing("")), picker(sign)),
+          ['1. Text "×" is not in the design (in *Picker* (picker))']
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not a line the build draws as a border, unless of another colour",
+      async () => {
+        const line = (colour: string) =>
+          `<i style="position:absolute;left:0;bottom:-1px;width:238px;height:1px;background:${colour}"></i>`;
+        const inside = (css: string, rest = "") =>
+          `<div data-ed-node="control" style="position:relative;width:240px;height:36px;${css}"><span style="font:14px/20px sans-serif">North pier</span>${rest}</div>`;
+        const ruled = (colour: string) =>
+          inside(`border-bottom:1px solid ${colour};box-sizing:content-box`);
+        const drawn = inside("", line("#18181b"));
+        assert.deepStrictEqual(
+          missingIn(await partsOf(drawn, ruled("#18181b"))),
+          []
+        );
+        assert.deepStrictEqual(
+          missingIn(await partsOf(drawn, ruled("#e4e4e7"))),
+          ["1. *Control* (control): a box in it, 238×1 at 0, 36, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not a fill that is seen nowhere, in the colour behind it",
+      async () => {
+        const white = icon("", "background:#ffffff");
+        assert.deepStrictEqual(await partsOf(picker(white), picker("")), []);
+        assert.deepStrictEqual(
+          await partsOf(
+            picker(white, "background:#18181b;color:#ffffff"),
+            picker("", "background:#18181b;color:#ffffff")
+          ),
+          ["1. *Picker* (picker): a box in it, 16×16 at 212, 10, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "parts a build draws another way than the design",
+  () => {
+    const FULL = "position:absolute;inset:0;width:100%;height:100%;";
+    const over = (css: string, inside = "") =>
+      `<i style="position:absolute;display:block;${css}">${inside}</i>`;
+    const DOT = over(
+      "right:0;top:4px;width:8px;height:8px;border-radius:999px;background:#dc2626"
+    );
+    const VEIL = over("inset:0;background:#00000066");
+    const LINE = over("left:0;right:0;bottom:0;height:3px;background:#2563eb");
+    const FRAME = over(`${FULL}box-sizing:border-box;border:1px solid #2563eb`);
+    const wide = (css: string) => drawing("", `display:block;${css}`);
+    const instance = (css: string, inside = "") =>
+      `<div data-ed-node="control" style="position:relative;box-sizing:border-box;width:200px;height:24px;${css}">${inside}</div>`;
+    const DIALOG =
+      '<div style="position:fixed;inset:0;background:#00000080"></div>';
+    const row = (...of: string[]) =>
+      `<div style="position:relative;display:flex;gap:8px">${of.join("")}</div>`;
+    const TILE = "position:absolute;left:0;top:0;width:24px;height:24px;";
+    const TALL = '<div style="height:36px"></div>';
+    const GRID = "background:linear-gradient(#ffffff80,transparent)";
+    const ROUND = `${TILE}border-radius:99px`;
+    const UNDER = "position:absolute;left:99px;top:4px;width:24px;height:24px";
+    /** An icon cut out of its fill, in the middle of what is `UNDER` it. */
+    const OVER = `<i data-ed-node="icon" style="position:absolute;left:106px;top:11px;width:10px;height:10px;background:#71717a;mask:url(&quot;${SAIL}&quot;)"></i>`;
+    /** `inside` on a page larger than it is. */
+    const beside = (inside: string) =>
+      `${inside}<p style="margin:0;width:400px;height:100px"></p>`;
+
+    it.each([
+      [
+        "an icon and its dot as one drawing",
+        instance("", wide("width:200px;height:24px") + DOT),
+        instance("", wide("width:200px;height:24px")),
+      ],
+      [
+        "two drawings as one",
+        instance("display:flex", drawing("") + wide("width:180px;height:24px")),
+        instance("", wide("width:200px;height:24px")),
+      ],
+      [
+        "a fallback under a photo, never seen, as the photo alone",
+        instance("", over(`${TILE}background:#e4e4e7`) + photo(TILE)),
+        instance("", photo(TILE)),
+      ],
+      [
+        "an icon as what the styles of an element around two of them draw",
+        row(picker(drawing("")), picker("")),
+        `<style>.row::before { content: ""; position:absolute; left:212px; top:10px; width:16px; height:16px; background:conic-gradient(#71717a,#ffffff) }</style>${row(picker(""), picker("")).replace("<div", '<div class="row"')}`,
+      ],
+      [
+        "a veil over a photo as a filter",
+        banner(PHOTO, VEIL),
+        banner(`${PHOTO};filter:brightness(.6)`),
+      ],
+      [
+        "a veil over a photo as a shadow",
+        banner(PHOTO, VEIL),
+        banner(`${PHOTO};box-shadow:inset 0 0 0 999px #00000066`),
+      ],
+      [
+        "a veil over a photo as a gradient",
+        banner(PHOTO, VEIL),
+        banner(PHOTO.replace(":", ":linear-gradient(#00000066,#00000066),")),
+      ],
+      [
+        "a bar as a gradient over a fill",
+        instance(
+          "background:#e4e4e7",
+          over("left:0;top:0;width:80px;height:24px;background:#18181b")
+        ),
+        instance(
+          "background:linear-gradient(#18181b,#18181b) 0/80px no-repeat #e4e4e7"
+        ),
+      ],
+      [
+        "a line as a shadow",
+        picker(LINE),
+        picker("", "box-shadow:inset 0 -3px 0 #2563eb"),
+      ],
+      [
+        "a frame as a shadow",
+        picker(FRAME, "border:0;padding:0 12px"),
+        picker(
+          "",
+          "border:0;padding:0 12px;box-shadow:inset 0 0 0 1px #2563eb"
+        ),
+      ],
+      [
+        "a frame as an outline",
+        picker(FRAME),
+        picker("", "outline:1px solid #2563eb;outline-offset:-2px"),
+      ],
+      [
+        "an icon as the word an icon's face draws",
+        picker(drawing("")),
+        picker(
+          '<span style="width:16px;font:12px/16px Harbour Icons">go</span>'
+        ),
+      ],
+      [
+        "a backdrop as large as the page, outside it",
+        `<div data-ed-node="group">${DIALOG}${picker("")}</div>`,
+        picker(""),
+      ],
+      [
+        "a backdrop on the page itself, outside the instance",
+        `<div style="position:absolute;left:0;top:0;width:120px;height:90px;background:#00000080"></div>${beside(picker(""))}`,
+        beside(picker("")),
+      ],
+      [
+        "the thumb and the track of a slider, as styles draw them",
+        instance(
+          "background:#f4f4f5",
+          over("left:0;top:10px;width:200px;height:4px;background:#e4e4e7") +
+            over("left:92px;top:4px;width:16px;height:16px;background:#18181b")
+        ),
+        '<input type="range" style="appearance:none;display:block;margin:0;width:200px;height:24px;background:#f4f4f5">',
+      ],
+      [
+        "the corner of a text area",
+        instance(
+          "height:80px",
+          `<textarea placeholder="Note" style="all:unset;${FULL}"></textarea>${over("right:2px;bottom:2px", wide("width:10px;height:10px"))}`
+        ),
+        '<textarea placeholder="Note" style="display:block;box-sizing:border-box;margin:0;border:0;width:200px;height:80px"></textarea>',
+      ],
+      [
+        "the controls of a video",
+        instance(
+          "height:120px",
+          `<video style="${FULL}"></video>${over("left:80px;top:40px;width:40px;height:40px;background:#18181b")}`
+        ),
+        instance("height:120px", `<video controls style="${FULL}"></video>`),
+      ],
+    ])(
+      "are not missing: %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(missingIn(await partsOf(drawn, built)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "a dot over a photo, which draws no dot",
+        avatar("", `${photo()}${DOT}`).replace(
+          "overflow",
+          "position:relative;overflow"
+        ),
+        avatar("", photo()),
+        "*Avatar* (avatar): a box in it, 8×8 at 32, 4,",
+      ],
+      [
+        "an icon away from what the styles draw",
+        picker(drawing("")),
+        `<style>.mark::before { content: ""; position:absolute; left:0; top:0; width:8px; height:8px; background:#dc2626 }</style>${picker("").replace("<div", '<div class="mark"')}`,
+        "*Picker* (picker): a picture in it, 16×16 at 212, 10,",
+      ],
+      [
+        "a line of another colour than the shadow",
+        picker(LINE),
+        picker("", "box-shadow:inset 0 -3px 0 #dc2626"),
+        "*Picker* (picker): a box in it, 238×3 at 1, 32,",
+      ],
+      [
+        "a line where the design's shadow is the one built",
+        picker(LINE, "box-shadow:inset 0 3px 0 #2563eb"),
+        picker("", "box-shadow:inset 0 3px 0 #2563eb"),
+        "*Picker* (picker): a box in it, 238×3 at 1, 32,",
+      ],
+      [
+        "an icon in an instance on a card with a gradient",
+        row(picker(drawing("")), picker("")),
+        row(picker(""), picker("")).replace(
+          "gap",
+          "background:linear-gradient(#eee,#fff);gap"
+        ),
+        LOST_ICON.slice(3, -" is missing".length),
+      ],
+      [
+        "a square tile behind a round photo",
+        instance("", over(`${TILE}background:#e4e4e7`) + photo(ROUND)),
+        instance("", photo(ROUND)),
+        "*Control* (control): a box in it, 24×24 at 0, 0,",
+      ],
+      [
+        "a photo under a grid both draw as a gradient",
+        instance("", photo(TILE) + over(`${TILE}${GRID}`)),
+        instance("", over(`${TILE}${GRID}`)),
+        "*Control* (control): a picture in it, 24×24 at 0, 0,",
+      ],
+      [
+        "an icon in a control with a gradient, which is shorter without it",
+        instance(`height:auto;${GRID}`, wide("width:12px;height:12px") + TALL),
+        instance(`height:auto;${GRID}`, TALL),
+        "*Control* (control): a picture in it, 12×12 at 0, 0,",
+      ],
+      [
+        "a photo under a smaller icon that is a layer",
+        picker(photo(UNDER) + OVER),
+        picker(OVER),
+        "*Picker* (picker): a picture in it, 24×24 at 100, 5,",
+      ],
+      [
+        "a mark over a gradient both have",
+        instance("background:linear-gradient(#eee,#fff)", DOT),
+        instance("background:linear-gradient(#eee,#fff)"),
+        "*Control* (control): a box in it, 8×8 at 192, 4,",
+      ],
+    ])(
+      "are missing where nothing may draw them: %s",
+      async (_, drawn, built, line) => {
+        assert.deepStrictEqual(missingIn(await partsOf(drawn, built)), [
+          `1. ${line} is missing`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "a control a build leaves to the browser",
+  () => {
+    const native = `<select style="width:240px;padding:0 8px;font:14px/20px sans-serif;background:#ffffff;${BOX_LOOKS}"><option>North pier</option></select>`;
+    /** The lines about what is missing: its padding and its corners are the browser's. */
+    const missing = async (drawn: string, built: string) =>
+      missingIn(await partsOf(drawn, built));
+
+    it(
+      "draws the arrow of a select, which is not missing",
+      async () => {
+        assert.deepStrictEqual(await missing(picker(drawing("")), native), []);
+        const own = native.replace("width", "appearance:none;width");
+        assert.deepStrictEqual(await missing(picker(drawing("")), own), [
+          LOST_ICON,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has one arrow: the icon before the words of a select is missing",
+      async () => {
+        const drawn = picker(drawing("")).replace(
+          "<span",
+          `${drawing("", "margin-right:8px")}<span`
+        );
+        assert.deepStrictEqual(await missing(drawn, native), [
+          "1. *Picker* (picker): a picture in it, 16×16 at 12, 10, is missing",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "draws the arrow of no other component beside it",
+      async () => {
+        const row = (...of: string[]) =>
+          `<div style="display:flex;gap:8px">${of.join("")}</div>`;
+        const end = (inside: string) =>
+          control(
+            `<span style="flex:1;font:14px/20px sans-serif">South quay</span>${inside}`
+          );
+        assert.deepStrictEqual(
+          await missing(
+            row(end(drawing("")), picker(drawing(""))),
+            row(end(bare("", "width:16px")), native)
+          ),
+          [
+            "1. *Control* (control): a picture in it, 16×16 at 184, 4, is missing",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "the mark of a checkbox",
+        `<span data-ed-node="control" style="display:flex;box-sizing:border-box;width:16px;height:16px;padding:1px;background:#18181b">${drawing("", "width:14px;height:14px")}</span>`,
+        '<input type="checkbox" checked style="width:16px;height:16px;margin:0">',
+      ],
+      [
+        "the thumb and the track of a slider",
+        control(
+          '<i style="position:absolute;left:0;top:10px;width:200px;height:4px;background:#e4e4e7"></i><i style="position:absolute;left:0;top:10px;width:80px;height:4px;background:#18181b"></i><i style="position:absolute;left:72px;top:4px;box-sizing:border-box;width:16px;height:16px;border:1px solid #18181b;background:#ffffff"></i>'
+        ),
+        '<input type="range" style="display:block;width:200px;height:24px;margin:0">',
+      ],
+      [
+        "the bar of a meter",
+        control(
+          '<i style="position:absolute;left:0;top:8px;width:200px;height:8px;background:#e4e4e7"></i><i style="position:absolute;left:0;top:8px;width:80px;height:8px;background:#18181b"></i>'
+        ),
+        '<progress value="40" max="100" style="display:block;width:200px;height:24px"></progress>',
+      ],
+    ])(
+      "draws %s, which is not missing",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await missing(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "draws the bar of what scrolls, which is not missing",
+      async () => {
+        const list = (css: string, bar = "") =>
+          `<div data-ed-node="control" style="position:relative;width:200px;height:80px"><div style="height:80px;overflow-y:auto;${css}"><p style="margin:0;height:300px;font:14px/20px sans-serif">North pier</p></div>${bar}</div>`;
+        const thumb =
+          '<i style="position:absolute;right:2px;top:2px;width:6px;height:24px;background:#d4d4d8"></i>';
+        const drawn = list("scrollbar-width:none", thumb);
+        assert.deepStrictEqual(await missing(drawn, list("")), []);
+        assert.deepStrictEqual(
+          await missing(drawn, list("scrollbar-width:none")),
+          ["1. *Control* (control): a box in it, 6×24 at 192, 2, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)("a picture a build loses", () => {
+  const LOST_PHOTO = "1. *Avatar* (avatar): its picture, 40×40, is missing";
+  const LOST_VIEW = "1. *Banner* (banner): its picture, 600×200, is missing";
+
+  const VIEW = photo("position:absolute;inset:0;width:100%;height:100%");
+  it.each([
+    ["behind nothing", avatar(PHOTO), avatar(""), LOST_PHOTO],
+    ["behind a text", banner(PHOTO), banner(""), LOST_VIEW],
+    [
+      "an image in the box",
+      avatar("", photo()),
+      avatar(""),
+      "1. *Avatar* (avatar): a picture in it, 40×40 at 0, 0, is missing",
+    ],
+    [
+      "an image under a text",
+      banner("", VIEW),
+      banner(""),
+      "1. *Banner* (banner): a picture in it, 600×200 at 0, 0, is missing",
+    ],
+    [
+      "a part's, around the texts it holds",
+      `<div data-ed-node="control"><div style="width:600px;${PHOTO}">${banner("background:none")}</div></div>`,
+      `<div><div style="width:600px">${banner("background:none")}</div></div>`,
+      "1. *Control* (control): a picture in it, 600×200 at 0, 0, is missing",
+    ],
+  ])(
+    "is listed once, on the layer whose box is kept: %s",
+    async (_, drawn, built, line) => {
+      assert.deepStrictEqual(await partsOf(drawn, built), [line]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed where another beside it is kept",
+    async () => {
+      assert.deepStrictEqual(
+        await partsOf(
+          avatar(PHOTO) + banner(PHOTO),
+          avatar("") + banner(PHOTO)
+        ),
+        [LOST_PHOTO]
+      );
+      assert.deepStrictEqual(
+        await partsOf(
+          banner(
+            PHOTO,
+            `<div data-ed-node="icon">${avatar("", photo())}</div>`
+          ),
+          banner("", avatar("", photo()))
+        ),
+        [LOST_VIEW]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has under it the fill the build put in its place",
+    async () => {
+      assert.deepStrictEqual(
+        await partsOf(
+          avatar(`${PHOTO};background-color:transparent`),
+          avatar("background-color:#d4d4d8")
+        ),
+        [
+          LOST_PHOTO,
+          "   - follows from it: *Avatar* (avatar): fill none → #d4d4d8",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a background, for an image", avatar("", photo()), avatar(PHOTO)],
+    ["an image, for a background", avatar(PHOTO), avatar("", photo())],
+    [
+      "an image, for a background under a text",
+      banner(PHOTO),
+      banner("", VIEW),
+    ],
+    [
+      "a background, for an image under a text",
+      banner("", VIEW),
+      banner(PHOTO),
+    ],
+    [
+      "an image laid under its box",
+      banner(`${PHOTO};background-color:transparent`),
+      `<div style="position:relative">${photo("position:absolute;inset:0;width:600px;height:200px")}${banner("background-color:transparent")}</div>`,
+    ],
+    [
+      "a background of what is around its box",
+      banner(`${PHOTO};background-color:transparent`),
+      `<div style="${PHOTO}">${banner("background-color:transparent")}</div>`,
+    ],
+    [
+      "what its styles draw before what it holds",
+      banner(PHOTO),
+      `<style>.view::before { content: ""; position:absolute; inset:0; background-image:url("${SAIL}") }</style>${banner("").replace("<div", '<div class="view"')}`,
+    ],
+    [
+      "what the styles of an element around it draw",
+      banner(`${PHOTO};background-color:transparent`),
+      `<style>.view::before { content: ""; position:absolute; left:0; top:0; width:600px; height:200px; background-image:url("${SAIL}") }</style><div class="view" style="position:relative;height:300px">${banner("background-color:transparent")}</div>`,
+    ],
+    [
+      "a gradient over a fill",
+      avatar(PHOTO),
+      avatar("background:linear-gradient(#dc2626,#dc2626) #f4f4f5"),
+    ],
+    [
+      "the fill of its own box, where it is a dot",
+      `<svg data-ed-node="icon" viewBox="0 0 8 8" style="display:block;width:8px;height:8px"><circle cx="4" cy="4" r="4" fill="#dc2626"/></svg>`,
+      bare("", "width:8px;height:8px;border-radius:99px;background:#dc2626"),
+    ],
+    [
+      "a sign beside its words",
+      picker("", `${PHOTO};background-size:16px`),
+      picker('<span style="font:16px/16px sans-serif">★</span>'),
+    ],
+    [
+      "a box its styles shape",
+      avatar(PHOTO),
+      avatar(
+        "",
+        bare("", "width:24px;height:24px;margin:8px;background:#dc2626")
+      ),
+    ],
+    [
+      "an image alone, with no box around it",
+      avatar("background-color:transparent", photo()),
+      photo("width:40px;height:40px;border-radius:999px"),
+    ],
+  ])(
+    "is not one the build draws as %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(missingIn(await partsOf(drawn, built)), []);
     },
     BROWSER_TIMEOUT
   );
