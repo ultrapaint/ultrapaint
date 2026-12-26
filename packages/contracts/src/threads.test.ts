@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   type ConfigOption,
   defaultChoice,
+  editorToolOf,
+  isEditorMcpCall,
   isPersonaOption,
   namedChoices,
   PromptAttachment,
@@ -50,6 +52,28 @@ const fast: ConfigOption = {
     { name: "Off", value: "off" },
   ],
 };
+
+describe("a call of the editor's tools", () => {
+  it.each([
+    "ultrapaint: list_pages",
+    "mcp__ultrapaint__list_pages",
+    "mcp.ultrapaint.list_pages",
+  ])("is known by its title, %s", (title) => {
+    expect(isEditorMcpCall(title)).toBe(true);
+    expect(editorToolOf(title)).toBe("list_pages");
+  });
+
+  it.each([
+    "other: list_pages",
+    "Read ultrapaint: list_pages",
+    "my-ultrapaint: list_pages",
+    "ultrapaint",
+    undefined,
+  ])("is no other call, %s", (title) => {
+    expect(isEditorMcpCall(title)).toBe(false);
+    expect(editorToolOf(title)).toBeUndefined();
+  });
+});
 
 describe("isPersonaOption", () => {
   const persona: ConfigOption = {
