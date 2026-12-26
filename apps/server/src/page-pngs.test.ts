@@ -250,6 +250,31 @@ describe("page PNGs", () => {
     )
   );
 
+  /** Home with one title, the page's fill and the title's colour where they are given. */
+  const titled = ({
+    color,
+    fill,
+  }: {
+    readonly color?: string;
+    readonly fill?: string;
+  }) => ({
+    root: {
+      children: [
+        {
+          ...(color !== undefined && { color }),
+          id: "title",
+          role: "heading",
+          text: "Moorings",
+          type: "text",
+        },
+      ],
+      ...(fill !== undefined && { fill }),
+      id: "home",
+      type: "page",
+    },
+    version: 1,
+  });
+
   /**
    * Home in a design system of these themes, and a PNG of it beside it that carries `key`, the
    * one version 1.0.0 gave it, when a page naming no theme was drawn in light: what the next pass
@@ -258,10 +283,17 @@ describe("page PNGs", () => {
   const drawnOver = Effect.fnUntraced(function* (
     key: string,
     themes: readonly string[],
-    named: { readonly canvas?: string; readonly page?: string } = {}
+    named: { readonly canvas?: string; readonly page?: string } = {},
+    page?: { readonly color?: string; readonly fill?: string }
   ) {
     const { repo } = yield* ProjectFixture;
     const fs = yield* FileSystem.FileSystem;
+    if (page) {
+      yield* fs.writeFileString(
+        `${repo}/designs/home.page.json`,
+        JSON.stringify(titled(page))
+      );
+    }
     yield* project(
       Effect.flatMap(DesignSystemService, (d) =>
         d.write({ ...emptyDesignSystem(), themes: [...themes] })
@@ -288,7 +320,7 @@ describe("page PNGs", () => {
     return (yield* refreshed).drawn;
   });
 
-  for (const { drawn, key, named, themes, what } of [
+  for (const { drawn, key, named, page, themes, what } of [
     {
       drawn: true,
       key: "16a5cba21c38b8c1",
@@ -326,24 +358,56 @@ describe("page PNGs", () => {
       what: "no more when no theme is light, so it was drawn in the default",
     },
     {
-      drawn: false,
+      drawn: true,
       key: "dc8daf224efbd534",
       named: { page: "dark" },
       themes: ["dark", "light"],
-      what: "no more when the page is set to a theme",
+      what: "again when it is set to a dark theme and has no fill: it lies on dark paper",
     },
     {
-      drawn: false,
+      drawn: true,
       key: "d2b4c9c3980b8273",
       named: { canvas: "dark" },
       themes: ["dark", "light"],
-      what: "no more when its canvas is set to a theme",
+      what: "again when its canvas is set to a dark theme and it has no fill",
+    },
+    {
+      drawn: true,
+      key: "cd38ba414100b864",
+      named: { page: "dark" },
+      page: { color: "#fafafa" },
+      themes: ["light", "dark"],
+      what: "again for its paper alone, its text naming its colour",
+    },
+    {
+      drawn: true,
+      key: "401fd39e7de30c72",
+      named: { page: "dark" },
+      page: { fill: "#101820" },
+      themes: ["light", "dark"],
+      what: "again when a text on its dark fill names no colour, which was drawn in light's",
+    },
+    {
+      drawn: false,
+      key: "8cbc92b19c9051a4",
+      named: { page: "dark" },
+      page: { color: "#fafafa", fill: "#101820" },
+      themes: ["light", "dark"],
+      what: "no more when it has a fill and its text a colour, in a dark theme",
+    },
+    {
+      drawn: false,
+      key: "46b086a37973a990",
+      named: { page: "light" },
+      page: {},
+      themes: ["light", "dark"],
+      what: "no more when it is set to `light`, with no fill and no colour of its text's",
     },
   ]) {
     it.effect(`draw a page of the version before ${what} (ADR 0011)`, () =>
       Effect.gen(function* () {
         assert.deepStrictEqual(
-          yield* drawnOver(key, themes, named),
+          yield* drawnOver(key, themes, named, page),
           drawn ? ["designs/home.page.png"] : []
         );
         // Once: the next pass finds it as it is.

@@ -34,7 +34,10 @@ export const writeClasses = (
   }
 };
 
-/** `element`'s style is `style` from now on: a style attribute's text, or properties. */
+/**
+ * `element`'s style is `style` from now on: a style attribute's text, or properties, custom ones
+ * (`--color-background`) among them.
+ */
 export const writeStyle = (
   element: HTMLElement,
   style: string | Readonly<Record<string, string>>
@@ -44,6 +47,11 @@ export const writeStyle = (
     declared.cssText = style;
   } else {
     Object.assign(declared, style);
+    for (const [name, value] of Object.entries(style)) {
+      if (name.startsWith("--")) {
+        declared.setProperty(name, value);
+      }
+    }
   }
   const text = declared.cssText;
   if (styles.get(element) !== text) {

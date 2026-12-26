@@ -4,12 +4,13 @@ import { componentFileOf } from "@ultrapaint/contracts/components";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { ForbiddenPath } from "@ultrapaint/contracts/errors";
 import type { CanvasLayout, Page } from "@ultrapaint/contracts/pages";
-import { themesOf } from "@ultrapaint/contracts/themes";
+import { defaultTheme, themesOf } from "@ultrapaint/contracts/themes";
 import {
   componentsDrawn,
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
+import { onDarkPaper } from "@ultrapaint/design-document/paper";
 import { tokensUsed } from "@ultrapaint/design-document/tokens";
 import { drawsWords } from "@ultrapaint/system-components/catalogue";
 import {
@@ -187,6 +188,11 @@ export class PageBriefs extends Context.Service<
             // The PNG is the page's own frame, whose theme is the first it is drawn in.
             picture: settings.pagePngs
               ? {
+                  onDarkPaper: onDarkPaper(
+                    read.root,
+                    layout.defaults,
+                    drawnIn[0] ?? defaultTheme(system)
+                  ),
                   theme: themes.length > 1 ? drawnIn[0] : undefined,
                   width: pictureFrameOf(frame).frame.width,
                 }

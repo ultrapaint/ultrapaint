@@ -39,7 +39,7 @@ const scaled = (dataUrl: string) =>
         resolve(dataUrl);
         return;
       }
-      // A page is drawn in the design's look over its own ground: white, as on the canvas.
+      // The white a page lies on in a light theme: in a dark one its frame drew its own paper.
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);

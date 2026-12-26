@@ -378,6 +378,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   into its page's variations (`apps/server/src/services/page-variants.ts`). _Avoid_ "variant" or
   "state" alone where a component's could be meant: a component has **variants** and **interaction
   states** of its own.
+- **Paper**: what a page with no fill lies on where the editor draws it, in place of the
+  application's own background, and what the picture of an element or a component lies on (ADR
+  0011): white in a light theme, the design system's `color-background` in a dark one, or the
+  default look's where it has none (design-document's `paper.ts`, drawn by the preview). Never in
+  the document, nor told to an agent as the page's fill. _Avoid_ "background" and "fill" for it.
 - **Route**: the URL a page serves in its canvas's **presentation** (`canvas.json`'s `routes`, ADR
   0011), its states serving none. A route serves one page, drawn as its variations in use
   draw it (ADR 0021). The presentation shows the routes

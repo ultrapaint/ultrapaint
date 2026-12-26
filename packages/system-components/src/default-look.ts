@@ -11,8 +11,9 @@ import {
   starterTextStyles,
   type Token,
 } from "@ultrapaint/contracts/design-system";
+import { NEUTRAL_COLORS } from "@ultrapaint/design-document/neutral-colors";
 import { SYSTEM_DEFAULTS } from "./defaults.ts";
-import { NEUTRAL_COLORS, NEUTRAL_SHADOWS } from "./look.ts";
+import { NEUTRAL_SHADOWS } from "./look.ts";
 import { TYPE_SCALE } from "./type-scale.ts";
 
 const token = (name: string, value: string, description?: string): Token => ({

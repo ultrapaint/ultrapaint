@@ -2,6 +2,7 @@ import "../testing/fake-browser.ts";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DocumentState } from "@ultrapaint/contracts/document";
 import type { Thread } from "@ultrapaint/contracts/threads";
+import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../testing/fake-api.ts";
 import { useDesignSystem } from "./design-system.ts";
@@ -21,17 +22,23 @@ vi.mock(
 
 /**
  * What the preview answers each drawing with, in order: a picture, none (it timed out), or a throw;
- * and the theme each was asked for in, undefined where the page names none.
+ * and the theme and the text colour each was asked for in, undefined where none was named.
  */
 const shots = vi.hoisted(() => ({
   asked: 0,
+  colors: [] as (string | undefined)[],
   next: [] as (string | null | Error)[],
   themes: [] as (string | undefined)[],
 }));
 
 vi.mock("../canvas/specimens.ts", () => ({
-  drawSpecimen: (_root: unknown, _ds: unknown, options: { theme?: string }) => {
+  drawSpecimen: (
+    _root: unknown,
+    _ds: unknown,
+    options: { color?: string; theme?: string }
+  ) => {
     shots.asked += 1;
+    shots.colors.push(options.color);
     shots.themes.push(options.theme);
     const shot = shots.next.shift() ?? null;
     return shot instanceof Error ? Promise.reject(shot) : Promise.resolve(shot);
@@ -64,6 +71,7 @@ beforeEach(() => {
   fakeApi.respond("thumbnails.get", () => ({}));
   fakeApi.respond("thumbnails.put", () => undefined);
   shots.asked = 0;
+  shots.colors = [];
   shots.next = [];
   shots.themes = [];
   // A picture that does not load is kept as it was drawn: no canvas to scale it on here.
@@ -82,7 +90,11 @@ beforeEach(() => {
   useDocuments.setState({ canvas: "main", docs: { [HOME]: home } });
   useThreadPreviews.setState({ pictures: {} });
   useDesignSystem.setState({ designSystem: null });
-  useEditor.setState({ frames: {}, layout: { frames: {}, version: 1 } });
+  useEditor.setState({
+    canvas: null,
+    frames: {},
+    layout: { frames: {}, version: 1 },
+  });
 });
 
 afterEach(() => {
@@ -166,6 +178,167 @@ describe("refreshPreviews", () => {
       await refreshPreviews([thread]);
       expect(shots.asked).toBe(2);
     });
+  });
+
+  describe("what a thread's picture lies on (ADR 0011)", () => {
+    /** The colours the square of each picture was laid in, in order. */
+    let papers: string[];
+    beforeEach(() => {
+      papers = [];
+      vi.stubGlobal(
+        "Image",
+        class {
+          height = 900;
+          onload: (() => void) | null = null;
+          width = 1440;
+          set src(_url: string) {
+            this.onload?.();
+          }
+        }
+      );
+      vi.stubGlobal("document", {
+        createElement: () => ({
+          getContext: () => {
+            const context = {
+              drawImage: () => undefined,
+              fillRect: () => papers.push(context.fillStyle),
+              fillStyle: "#000000",
+            };
+            return context;
+          },
+          toDataURL: () => PICTURE,
+        }),
+      });
+    });
+
+    /** Draws the picture of a thread on the home page, or on its title, and says what it lies on. */
+    const paperOf = async (
+      id: string,
+      themes: readonly string[],
+      {
+        fill,
+        nodeId,
+      }: { readonly fill?: string; readonly nodeId?: string } = {}
+    ) => {
+      shots.next = [PICTURE];
+      useDesignSystem.setState({
+        designSystem: {
+          ...emptyDesignSystem(),
+          colors: [
+            {
+              name: "Colours",
+              tokens: [{ name: "color-background", value: "#101820" }],
+            },
+          ],
+          themes: [...themes],
+        },
+      });
+      const root = {
+        ...home.root,
+        ...(fill !== undefined && { fill }),
+      } as DocumentState["root"];
+      useDocuments.setState({
+        canvas: "main",
+        docs: { [HOME]: { ...home, root } },
+      });
+      const thread = threadOn(id);
+      await refreshPreviews([
+        nodeId === undefined
+          ? thread
+          : { ...thread, scope: { file: FILE, name: "Title", nodeId } },
+      ]);
+      return papers;
+    };
+
+    it("is the design's background in a dark theme, for a page with no fill", async () => {
+      expect(await paperOf("dark-page", ["dark"])).toEqual(["#101820"]);
+    });
+
+    it("is so for an element in a dark theme, on a page with a fill too", async () => {
+      expect(
+        await paperOf("dark-title", ["dark"], { fill: "#222", nodeId: "title" })
+      ).toEqual(["#101820"]);
+    });
+
+    /** Draws the picture of a thread on a title beside the pages, in a dark theme. */
+    const drawBeside = async (id: string) => {
+      shots.next = [PICTURE];
+      useDesignSystem.setState({
+        designSystem: { ...emptyDesignSystem(), themes: ["dark"] },
+      });
+      const doc = canvasDocOf("main");
+      const title = { id: "title", text: "Title", type: "text" };
+      useEditor.setState({ canvas: "main" });
+      useDocuments.setState({
+        canvas: "main",
+        docs: {
+          [doc]: {
+            doc,
+            hash: "canvas@0",
+            root: {
+              children: [title],
+              id: "canvas",
+              type: "page",
+            } as DocumentState["root"],
+          },
+        },
+      });
+      await refreshPreviews([
+        {
+          ...threadOn(id),
+          scope: { file: doc, name: "Title", nodeId: "title" },
+        },
+      ]);
+    };
+
+    it("is so for an element beside the pages", async () => {
+      await drawBeside("beside");
+      expect(papers).toEqual(["#09090b"]);
+    });
+
+    it("has a text that names no colour in the theme's, in an element beside the pages", async () => {
+      await drawBeside("beside-ink");
+      expect(shots.colors).toEqual(["$color-foreground"]);
+    });
+
+    it("is white in a light theme, for a page and for an element", async () => {
+      await paperOf("light-page", ["light"]);
+      await paperOf("light-title", ["light"], { nodeId: "title" });
+      expect(papers).toEqual(["#ffffff", "#ffffff"]);
+    });
+
+    it("is white under a page with a fill, in a dark theme too", async () => {
+      expect(
+        await paperOf("filled-page", ["dark"], { fill: "#222222" })
+      ).toEqual(["#ffffff"]);
+    });
+  });
+
+  it("keeps a picture under the name earlier versions gave it only in `light` where that is the default, so their others are drawn again", async () => {
+    const names: string[] = [];
+    fakeApi.respond("thumbnails.put", ({ name }) => {
+      names.push(name);
+    });
+    const namedIn = async (id: string, ...themes: string[]) => {
+      shots.next = [PICTURE];
+      useDesignSystem.setState({
+        designSystem: { ...emptyDesignSystem(), themes },
+      });
+      await refreshPreviews([threadOn(id)]);
+      return names.at(-1);
+    };
+    expect(await namedIn("in-light", "light", "dark")).toBe(
+      `in-light__${HOME}@0-page`
+    );
+    expect(await namedIn("in-dark", "dark", "light")).toBe(
+      `in-dark__${HOME}@0-page-dark-2`
+    );
+    useEditor.setState({
+      layout: { defaults: { theme: "light" }, frames: {}, version: 1 },
+    });
+    expect(await namedIn("light-of-dark", "dark", "light")).toBe(
+      `light-of-dark__${HOME}@0-page-light-2`
+    );
   });
 
   it("draws a picture that could not be drawn at the next refresh, not before", async () => {

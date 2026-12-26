@@ -16,6 +16,7 @@ import type { DesignNode } from "@ultrapaint/contracts/document";
 import { defaultTheme } from "@ultrapaint/contracts/themes";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
+import { darkNeutrals } from "@ultrapaint/design-document/paper";
 import {
   ChevronRight,
   ImageOff,
@@ -465,8 +466,10 @@ const useThumbnails = (
   const rules = ruleIdsOf(faceRules);
   // Those kept from version 1.0.0 are in light, whatever the default was.
   const theme = defaultTheme(designSystem);
+  // Those drawn before a dark theme of any name took the default look's dark colours lack these.
+  const neutrals = Object.keys(darkNeutrals(designSystem, theme));
   const key = hashOf(
-    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}${rules.length > 0 ? `:${rules.join()}` : ""}${theme === "light" ? "" : `:${theme}`}`
+    `${JSON.stringify(designSystem?.colors ?? [])}:${css}:${JSON.stringify(files)}${notHad.length > 0 ? `:${JSON.stringify(notHad)}` : ""}${rules.length > 0 ? `:${rules.join()}` : ""}${theme === "light" ? "" : `:${theme}`}${neutrals.length > 0 ? `:${neutrals.join()}` : ""}`
   );
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   // Made afresh by each read, so that the grid opened again draws again what failed.

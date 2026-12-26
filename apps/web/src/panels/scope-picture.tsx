@@ -44,7 +44,7 @@ export const ScopePicture = ({
     <span
       className={cn(
         "relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md",
-        // A design is drawn on white, as on the canvas; the hairline holds its edge on any theme.
+        // A design is drawn on its own paper, white behind it until it is shown; the hairline holds its edge on any theme.
         picture
           ? "bg-white outline outline-black/10 -outline-offset-1 dark:outline-white/10"
           : "bg-muted text-muted-foreground",

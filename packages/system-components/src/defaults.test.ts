@@ -15,17 +15,16 @@ import {
   colorTemplate,
   colorTokensOf,
 } from "@ultrapaint/design-document/color-system";
+import {
+  NEUTRAL_COLORS,
+  STATUS_COLORS,
+} from "@ultrapaint/design-document/neutral-colors";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { SYSTEM_COMPONENTS, systemComponentOf } from "./catalogue.ts";
 import { DEFAULT_LOOK, SYSTEM_ROLES } from "./default-look.ts";
 import { defaultLookOf, SYSTEM_DEFAULTS } from "./defaults.ts";
-import {
-  designCss,
-  NEUTRAL_COLORS,
-  STATUS_COLORS,
-  SYSTEM_COMPONENTS_CSS,
-} from "./look.ts";
+import { designCss, SYSTEM_COMPONENTS_CSS } from "./look.ts";
 
 const STATUS_ROLE = /^color-(destructive|warning|success|info)(-|$)/;
 const DIALOG_FILL = /^[^}]*--dialog-fill: var\(--color-background\)/;

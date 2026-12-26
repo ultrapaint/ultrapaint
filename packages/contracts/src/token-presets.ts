@@ -73,6 +73,23 @@ export const detailedTokenOf = (
 };
 
 /**
+ * The token that gives a role its value in a design system with these tokens: the role's own, else,
+ * in a detailed system, the detailed one it is; undefined where the system has neither.
+ */
+export const roleTokenOf = (
+  { tokenPreset }: { readonly tokenPreset?: TokenPreset | undefined },
+  role: string,
+  names: ReadonlySet<string>
+): string | undefined => {
+  if (names.has(role)) {
+    return role;
+  }
+  const token =
+    tokenPreset === "detailed" ? detailedTokenOf(role, names) : undefined;
+  return token !== undefined && names.has(token) ? token : undefined;
+};
+
+/**
  * The roles a design system may not have that the system components read for a state, each drawn
  * meanwhile as a mix of roles it has (ADR 0013): a colour system makes them, a hand-made system
  * may not. Read where the role is, so each theme mixes its own.
