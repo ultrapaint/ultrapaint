@@ -19,6 +19,12 @@ export interface RecordedElement {
   /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
   readonly border?: string;
   readonly color: string;
+  /**
+   * Whether its fill is seen only in the shape a mask's file cuts, as an icon's colour is, and is
+   * no box's. A mask over what an element shows itself or holds, or one that only fades it, is
+   * not that.
+   */
+  readonly cutOut?: true;
   readonly depth: number;
   /** Its background colour; absent when none shows. A gradient is `gradient`. */
   readonly fill?: string;
@@ -31,6 +37,12 @@ export interface RecordedElement {
   readonly height: number;
   /** The design's layer it draws, read from the id attribute asked for; absent in a build. */
   readonly id?: string;
+  /**
+   * The one colour the shapes of an inline `<svg>` are painted in, by their fill or their stroke;
+   * `none` when none is painted. Absent when they are in more than one, or in what is not read
+   * here: a gradient, an image, a shape drawn from elsewhere (`<use>`).
+   */
+  readonly ink?: string;
   /** What a reader is told it is: its `aria-label`. */
   readonly label?: string;
   /** The nearest recorded element holding it, by its place in the list; -1 for none. */
@@ -470,6 +482,144 @@ export const recordInBrowser = (
     );
   };
 
+  // What draws something of its own under a mask, which then cuts more than a fill.
+  const CONTENT = [
+    "audio",
+    "canvas",
+    "embed",
+    "iframe",
+    "img",
+    "object",
+    "video",
+  ];
+
+  // Whether its fill is cut to a shape: the colour of the icon that a mask's file draws.
+  const isCutOut = (el: Element, tag: string, style: CSSStyleDeclaration) =>
+    style.maskImage.includes("url(") &&
+    !style.backgroundImage.includes("url(") &&
+    !CONTENT.includes(tag) &&
+    showsNothingInside(el);
+
+  const GROUPS = ["a", "g", "svg", "switch"];
+  const SHAPES = [
+    "circle",
+    "ellipse",
+    "line",
+    "path",
+    "polygon",
+    "polyline",
+    "rect",
+  ];
+  // What draws in a drawing without being one of its shapes, and is not read. No other tag draws.
+  const UNREAD = ["foreignobject", "image", "text", "use"];
+
+  // One part of a path that is a single line: a start, and at most one step from it.
+  const isOneLine = (part: string) =>
+    ["m", "mh", "ml", "mv"].includes(
+      part.replace(/[^a-y]/gi, "").toLowerCase()
+    ) && (part.match(/\d*\.\d+|\d+/g) ?? []).length <= 4;
+
+  // Whether a shape has an inside to fill. A line has none, whichever way it is drawn.
+  const hasInside = (shape: SVGGraphicsElement, tag: string) => {
+    const { height, width } = shape.getBBox();
+    if (tag === "line" || width === 0 || height === 0) {
+      return false;
+    }
+    const drawn = tag === "path" ? shape.getAttribute("d") : null;
+    return !drawn?.trim().split(/(?=m)/gi).every(isOneLine);
+  };
+
+  const alphaOf = (colour: string) =>
+    colour.length > 7 ? Number.parseInt(colour.slice(7), 16) : 255;
+
+  // The colours of a shape's fill and stroke that are seen, once what is around `faded` them;
+  // undefined when one is no colour. One fainter than 1 in 20 is there to be pressed, not seen. A
+  // stroke whose width is worked out with no unit is computed as `calc(1.5)`.
+  const paintsOf = (
+    shape: SVGGraphicsElement,
+    tag: string,
+    style: CSSStyleDeclaration,
+    faded: number
+  ): string[] | undefined => {
+    const paints: string[] = [];
+    for (const [css, opacity, painted] of [
+      [style.fill, style.fillOpacity, hasInside(shape, tag)],
+      [
+        style.stroke,
+        style.strokeOpacity,
+        Number.parseFloat(style.strokeWidth.replace("calc(", "")) > 0,
+      ],
+    ] as const) {
+      if (!painted || css === "none") {
+        continue;
+      }
+      if (css.includes("url(") || css.startsWith("context")) {
+        return;
+      }
+      const colour = colourOf(css);
+      const shown = colourOf(css, faded * Number(opacity));
+      if (colour && shown && alphaOf(shown) >= 255 / 20) {
+        paints.push(colour);
+      }
+    }
+    return paints;
+  };
+
+  // The colours something in a drawing is painted in, itself or the shapes it groups; undefined
+  // when one of them is not read.
+  const paintsAt = (el: Element, faded: number): string[] | undefined => {
+    const tag = el.tagName.toLowerCase();
+    const style = getComputedStyle(el);
+    // An HTML element a script put in a drawing has a shape's name, and draws nothing.
+    if (!(el instanceof SVGElement) || style.display === "none") {
+      return [];
+    }
+    const opacity = faded * Number(style.opacity);
+    if (GROUPS.includes(tag)) {
+      return paintsIn(el, opacity);
+    }
+    if (style.visibility !== "visible") {
+      return [];
+    }
+    if (SHAPES.includes(tag)) {
+      return paintsOf(el as SVGGraphicsElement, tag, style, opacity);
+    }
+    return UNREAD.includes(tag) ? undefined : [];
+  };
+  const paintsIn = (el: Element, faded: number): string[] | undefined => {
+    const all: string[] = [];
+    for (const child of el.children) {
+      const paints = paintsAt(child, faded);
+      if (paints === undefined) {
+        return;
+      }
+      all.push(...paints);
+    }
+    return all;
+  };
+
+  // The one colour a drawing is in, `none` when nothing in it is painted. The same colour with
+  // less alpha is a shade of it. An opacity is not read, in the drawing as on any element.
+  const inkOf = (svg: Element, style: CSSStyleDeclaration) => {
+    const paints = paintsIn(svg, 1);
+    if (paints === undefined || style.backgroundImage !== "none") {
+      return;
+    }
+    const [first, ...others] = paints.sort((a, b) => alphaOf(b) - alphaOf(a));
+    if (first === undefined) {
+      return "none";
+    }
+    const channelsOf = (colour: string) =>
+      [1, 3, 5].map((at) => Number.parseInt(colour.slice(at, at + 2), 16));
+    const mine = channelsOf(first);
+    // Within what is lost in reading a faint colour back.
+    return others.every((colour) =>
+      channelsOf(colour).every((v, k) => Math.abs(v - (mine[k] ?? 0)) <= 8)
+    )
+      ? first
+      : undefined;
+  };
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -484,6 +634,9 @@ export const recordInBrowser = (
     const wordsStyle = wordsStyleOf(el, style);
     const text = shownText(ownText(el), wordsStyle.textTransform);
     const words = text === "" ? undefined : wordsOf(el, style);
+    const looks = looksOf(el, style, wordsStyle, width, height);
+    const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
+    const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;
     return {
       ...(id ? { id } : {}),
       depth,
@@ -494,7 +647,9 @@ export const recordInBrowser = (
       width,
       x: round((rect.left - origin.left) / scale),
       y: round((rect.top - origin.top) / scale),
-      ...looksOf(el, style, wordsStyle, width, height),
+      ...looks,
+      ...(ink === undefined ? {} : { ink }),
+      ...(cutOut ? { cutOut: true } : {}),
       ...(isPicture(el, tag, style) ? { picture: true } : {}),
       text,
       ...(words ? { words } : {}),
