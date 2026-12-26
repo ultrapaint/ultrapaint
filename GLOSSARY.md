@@ -701,9 +701,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   **stretch** of children that moved, and a side-by-side picture, the differences numbered on
   both. An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a fill
   (`cutOut`) or an inline drawing is painted in it. A field's **edge** is the element of the build
-  that draws the box seen around its words (`edgeOf`). Given a PNG of the build it compares pictures
-  only. Not one of the
-  **design checks**, which measure a drawn page against rules.
+  that draws the box seen around its words (`edgeOf`). Here a **part** is what a component draws that
+  is no layer, told of on the layer that shows it. **Unread** is where something is drawn that the
+  record reads nowhere, as a native select's arrow (`unread`), and **edged** the colours of the
+  lines a shadow or an outline draws (`edged`). Given a PNG of the build it compares pictures only.
+  Not one of the **design checks**, which measure a drawn page against rules.
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
   contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
   and rounded or filled rows touching, measured by the editor on the page it draws for the review,

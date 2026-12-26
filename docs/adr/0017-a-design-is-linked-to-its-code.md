@@ -156,8 +156,9 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   field like an input: its words are held to their place, and it may be one element with its box.
   Its other options are recorded nowhere. The arrow the browser draws is not read, only the space
   the browser keeps for it beside the words, so an icon drawn as the arrow is missing from a build
-  that leaves it to the browser. A select that shows its options in rows has no words of its own:
-  each row is read by itself. One whose own button is shown is read by the elements in that button.
+  that leaves it to the browser when it is a layer; one a component draws is not (*Parts a build
+  draws another way*). A select that shows its options in rows has no words of its own: each row is
+  read by itself. One whose own button is shown is read by the elements in that button.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
@@ -180,11 +181,38 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else, and a control the browser draws; two alike are told apart by their place alone. A part of a
-  component's instance that is no layer is not listed, nor is a picture lost from a box that is
-  still there. A page with none of its texts in the build is the build's outermost element, or the
-  one inside it that alone holds the rest, where that is about as wide and nearer the page's box; a
-  box or a picture that fills the page in the design too is not the page.
+  else, and a control the browser draws; two alike are told apart by their place alone. A page with
+  none of its texts in the build is the build's outermost element, or the one inside it that alone
+  holds the rest, where that is about as wide and nearer the page's box; a box or a picture that
+  fills the page in the design too is not the page.
+- **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
+  a **part**. One the build lacks is listed on the nearest layer around it, most often its
+  instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a
+  picture in it, 16×16 at 212, 10, is missing`. It is one line, on the outermost of the parts lost
+  one in the other, and none where a line lists what holds it. A layer whose box is in the build
+  without the picture it shows has lost that alone: `*Avatar* (avatar): its picture, 40×40, is
+  missing`, and a fill put in its place follows from it. The layer itself was found, so the share
+  of layers found stays. A box whose nearest layer is the page, or that is as large as the page, is
+  not listed, nor a picture whose nearest layer is the page: a dialog draws its backdrop outside
+  its instance. A box of a component's that holds texts is not listed either, only its picture.
+- **Parts a build draws another way.** A component's parts are its own affair, so where the build
+  may draw one in a way that cannot be told from a part that is lost, nothing is said; a wrong line
+  costs more than a silence. That is so where:
+  - the build has at its place a picture that is no other of the design's, a drawing or a control
+    of the browser's at least as large, which may be several parts in one, a sign written as a
+    text (an icon font's word too), or a shape its styles make of a box;
+  - it is a line or a frame, and a border, an outline or an unblurred shadow in its colour runs
+    there (`edged`);
+  - what holds it has one of its size and looks further away;
+  - it is not seen: in the colour behind it, covered whole by a photo or an opaque fill, or one of
+    two pictures at one place;
+  - something is drawn at its place that is read nowhere, and the design's own element does not
+    draw the like. The record says where (`unread`): a closed select's arrow at its end, the
+    button of a date or a number, a slider's thumb, a text area's corner, a video's controls, the
+    bar of what scrolls, a list's marker, what styles draw before or after an element (at the place
+    they give it, else anywhere in it), a gradient, a filter over a picture, a shadow that fills
+    the box. So a select left to the browser is not told it lacks an arrow, and one that lacks the
+    icon before its words is.
 - **Reporting.** Each difference names the design's layer, its id and the two values (`*New order*
   (new): radius 6 → 999`); a difference that follows from another (a gap grown around a missing
   element) is listed under it. A border that follows the place and not the row (all but the last
