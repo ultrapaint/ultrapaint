@@ -126,6 +126,15 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   missing or on their other side, is listed. A text laid over the field is found by its words too,
   whatever holds it there. A field that shows no words, not even a placeholder, says nothing of
   where they go: it is compared as an element of its own.
+- **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
+  when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
+  Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as
+  a drawn box, so its value (`on`, `40`) is no text of the page. What the browser draws of it by
+  itself (a tick, a date, the border of a box to tick with no style) is not read. A password is
+  eight dots whatever it is: its value never leaves the page, its words do not tell its length, and
+  two of any length are the same words, at the same place in a field whose width its layout sets.
+  The picture shows the dots the screen does. A password that a button has turned into text is on
+  screen, so it is read as any other words.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
