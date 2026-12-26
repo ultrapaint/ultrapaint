@@ -600,13 +600,18 @@ const labelled = (wide = 240) =>
 const withIcon = (wide = 240) =>
   `<div data-ed-node="search" style="position:relative;${FIELD_BOX}${wide}px"><i data-ed-node="icon" style="position:absolute;left:8px;top:9px;width:16px;height:16px;background:#71717a"></i>${emptyField("height:34px;width:100%;box-sizing:border-box;padding-left:32px")}</div>`;
 
+/** What a page holding `field` under a heading is recorded as. */
+const recordedWith = (field: string) =>
+  recorded(
+    `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;height:900px;padding:24px;box-sizing:border-box"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${field}</div></body>`,
+    undefined
+  );
+
 /** What the check says of a build drawing `built` where the design draws `drawn`. */
 const against = async (drawn: string, built: string) => {
-  const page = (field: string) =>
-    `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;height:900px;padding:24px;box-sizing:border-box"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${field}</div></body>`;
   const check = checkBuild(
-    await recorded(page(drawn), undefined),
-    await recorded(page(built), undefined),
+    await recordedWith(drawn),
+    await recordedWith(built),
     {
       box: {
         crossAlign: "center",
@@ -1740,6 +1745,224 @@ describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
     },
     BROWSER_TIMEOUT
   );
+});
+
+/** The looks of a box to tick, 16 px square, as `css` changes them. */
+const tick = (css: string) =>
+  `box-sizing:border-box;width:16px;height:16px;border:1px solid #a1a1aa;${css}`;
+/** A box to tick and its words beside it. */
+const ticked = (box: string) =>
+  `<label data-ed-node="inner" style="display:flex;align-items:center;gap:8px;font:14px/20px sans-serif">${box}<span data-ed-node="hint">Keep me signed in</span></label>`;
+
+describe.skipIf(CHROME === undefined)(
+  "a box to tick built as the browser's own input",
+  () => {
+    describe.each([
+      { corners: "border-radius:4px", radius: 4, type: "checkbox" },
+      { corners: "border-radius:50%", radius: 999, type: "radio" },
+    ])("a $type", ({ corners, radius, type }) => {
+      const drawn = ticked(
+        `<div data-ed-node="search" style="${tick(corners)}"></div>`
+      );
+      const built = (css = "", attributes = "") =>
+        unnamed(
+          ticked(
+            `<input type="${type}" ${attributes} style="appearance:none;margin:0;${tick(`${corners};${css}`)}">`
+          )
+        );
+
+      it.each(["", "checked", 'checked value="weekly"'])(
+        "is the design's with the same looks, as <input %s>",
+        async (attributes) => {
+          assert.deepStrictEqual(await against(drawn, built("", attributes)), [
+            "No differences. 5 of 5 layers found in the build (100%).",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["border-color:#dc2626", "border 1 #a1a1aa → 1 #dc2626"],
+        ["background:#fef3c7", "fill none → #fef3c7"],
+        ["border-radius:2px", `radius ${radius} → 2`],
+        ["width:20px;height:20px", "size 16×16 → 20×20"],
+      ])(
+        "has its looks held to the design's: %s",
+        async (css, difference) => {
+          assert.deepStrictEqual((await against(drawn, built(css))).slice(1), [
+            `1. *Search* (search): ${difference}`,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+  }
+);
+
+describe.skipIf(CHROME === undefined)("a password", () => {
+  const DRAWN = "Kittiwake";
+  const BUILT = "tern-and-plover-41";
+  /** The design's box around a password field, filled with `value`. */
+  const inBox = (value: string, css = "") =>
+    boxed(
+      `<input ${FIELD} type="password" placeholder="Password" value="${value}" style="all:unset;flex:1;min-width:0;color:#111827;font:14px/20px sans-serif;${css}">`
+    );
+  /** The build's padded password field, filled with `value`. */
+  const asOne = (value: string, css = "") =>
+    padded(css, `type="password" value="${value}"`).replace(
+      "Boat or berth",
+      "Password"
+    );
+  const SAME = ["No differences. 4 of 4 layers found in the build (100%)."];
+
+  it.each([
+    ["a field in its box", unnamed(inBox(BUILT))],
+    ["a padded field", asOne(BUILT)],
+    [
+      "a field masked by its style",
+      asOne(BUILT, "-webkit-text-security:disc").replace("password", "text"),
+    ],
+  ])(
+    "is recorded with neither its value nor its length, in %s",
+    async (_, built) => {
+      const record = await recordedWith(built);
+      assert.notInclude(JSON.stringify(record), BUILT);
+      assert.deepStrictEqual(
+        record,
+        await recordedWith(built.replace(BUILT, DRAWN))
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a field in its box", unnamed(inBox(BUILT))],
+    ["a padded field", asOne(BUILT)],
+    ["a padded field, all spaces", asOne("     ")],
+  ])(
+    "is the design's whatever its value, in %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await against(inBox(DRAWN), built), SAME);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(["center", "right"])(
+    "has its dots at the same place whatever its length, aligned %s",
+    async (side) => {
+      const aligned = `text-align:${side}`;
+      assert.deepStrictEqual(
+        await against(inBox(DRAWN, aligned), asOne(BUILT, aligned)),
+        SAME
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["font-size:20px", 'Text "••••••••" (field): size 14 → 20'],
+    ["color:#dc2626", 'Text "••••••••" (field): colour #111827 → #dc2626'],
+    ["padding-left:20px", "*Box* (box): inset left 12 → 21"],
+  ])(
+    "has its dots held to the design's: %s",
+    async (css, difference) => {
+      const lines = await against(inBox(DRAWN), asOne(BUILT, css));
+      assert.deepStrictEqual(lines.slice(1), [`1. ${difference}`]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed where one side is filled and the other empty, its value unsaid",
+    async () => {
+      assert.include(
+        await against(inBox(DRAWN), asOne("")),
+        '1. Text "••••••••" → "Password" (field)'
+      );
+      assert.include(
+        await against(inBox(""), asOne(BUILT)),
+        '1. Text "Password" → "••••••••" (field)'
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "shows its placeholder when it is empty, the same on both sides",
+    async () => {
+      assert.deepStrictEqual(await against(inBox(""), asOne("")), SAME);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is read as the words on screen once it is shown",
+    async () => {
+      const shown = asOne(BUILT).replace("password", "text");
+      assert.include(
+        await against(inBox(DRAWN), shown),
+        `1. Text "••••••••" → "${BUILT}" (field)`
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("the words of an input", () => {
+  it.each([
+    ["checkbox", "", ""],
+    ["color", "#336699", ""],
+    ["date", "2026-03-04", ""],
+    ["email", "ada@example.com", "ada@example.com"],
+    ["file", "", ""],
+    ["image", "Moor", ""],
+    ["number", "12", "12"],
+    ["radio", "", ""],
+    ["range", "40", ""],
+    ["reset", "Clear", "Clear"],
+    ["submit", "Moor", "Moor"],
+    ["text", "Quay 4", "Quay 4"],
+    ["time", "10:20", ""],
+  ])(
+    "of type %s with the value '%s' are '%s'",
+    async (type, value, words) => {
+      const record = await recordedWith(
+        `<input type="${type}" placeholder="Berth" ${value && `value="${value}"`}>`
+      );
+      assert.strictEqual(record.find((e) => e.tag === "input")?.text, words);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe("built as a drawn button", () => {
+    const looks =
+      "box-sizing:border-box;height:36px;padding:0 16px;background:#111827;border-radius:6px";
+    const words = "color:#ffffff;font:500 14px/20px sans-serif";
+    const drawn = `<div data-ed-node="search" style="display:flex;align-items:center;${looks}"><span data-ed-node="hint" style="${words}">Save berth</span></div>`;
+    const built = (css = "") =>
+      `<input type="submit" value="Save berth" style="border:0;${looks};${words};${css}">`;
+
+    it(
+      "are the button's label",
+      async () => {
+        assert.deepStrictEqual(await against(drawn, built()), [
+          "No differences. 4 of 4 layers found in the build (100%).",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "leave its looks held to the design's",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(drawn, built("border-radius:0"))).slice(1),
+          ["1. *Search* (search): radius 6 → 0"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
 });
 
 /** An element as the browser records it, with the looks every element here shares. */

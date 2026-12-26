@@ -45,7 +45,8 @@ export interface RecordedElement {
   /**
    * The words it shows itself, outside its children, as shown (in capitals when it shows them
    * so): a field's value too, or its placeholder when it is empty, whose own colour and face are
-   * then the element's. Empty when it shows none.
+   * then the element's. A password is eight dots, whatever it is, so they tell neither its value
+   * nor its length. Empty when it shows none, as a checkbox or a slider does.
    */
   readonly text: string;
   readonly width: number;
@@ -204,9 +205,41 @@ export const recordInBrowser = (
   const isField = (el: Element) =>
     el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 
-  const ownText = (el: Element) => {
-    if (isField(el)) {
-      return el.value || el.placeholder;
+  // The types of input a person writes in, which show a placeholder when empty, and all those that
+  // show their value as it is. Any other shows none, or words it its own way: `on`, `2026-03-04`.
+  const writtenTypes = [
+    "email",
+    "number",
+    "password",
+    "search",
+    "tel",
+    "text",
+    "url",
+  ];
+  const wordedTypes = [...writtenTypes, "button", "reset", "submit"];
+
+  const showsPlaceholder = (
+    el: Element
+  ): el is HTMLInputElement | HTMLTextAreaElement =>
+    isField(el) &&
+    el.value === "" &&
+    el.placeholder !== "" &&
+    (el instanceof HTMLTextAreaElement || writtenTypes.includes(el.type));
+
+  // A password, however many characters it has.
+  const DOTS = "••••••••";
+  const isMasked = (el: Element) =>
+    (el instanceof HTMLInputElement && el.type === "password") ||
+    !["", "none"].includes(
+      getComputedStyle(el).getPropertyValue("-webkit-text-security")
+    );
+
+  const heldText = (el: Element) => {
+    if (el instanceof HTMLInputElement) {
+      return wordedTypes.includes(el.type) ? el.value : "";
+    }
+    if (el instanceof HTMLTextAreaElement) {
+      return el.value;
     }
     let text = "";
     for (const node of el.childNodes) {
@@ -217,11 +250,20 @@ export const recordInBrowser = (
     return text;
   };
 
+  // The words an element shows itself. What it masks is never read further than here.
+  const ownText = (el: Element) => {
+    if (showsPlaceholder(el)) {
+      return el.placeholder;
+    }
+    const text = heldText(el);
+    // A field shows a dot for a space too; the spaces around a text are its markup's.
+    const shows = (isField(el) ? text : text.trim()) !== "";
+    return shows && isMasked(el) ? DOTS : text;
+  };
+
   // What draws an element's words: an empty field's are its placeholder's, styled on its own.
   const wordsStyleOf = (el: Element, style: CSSStyleDeclaration) =>
-    isField(el) && el.value === "" && el.placeholder !== ""
-      ? getComputedStyle(el, "::placeholder")
-      : style;
+    showsPlaceholder(el) ? getComputedStyle(el, "::placeholder") : style;
 
   // Where a field's words go: inside its border and padding, an input's on a line in the middle.
   // Aligned to the start they are as wide as that space, else as wide as the words.
