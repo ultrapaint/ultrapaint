@@ -21,6 +21,12 @@ import {
   componentsPlaced,
 } from "@ultrapaint/design-document/app-components";
 import {
+  breakpointAt,
+  breakpointsOf,
+  resolveAtBreakpoint,
+} from "@ultrapaint/design-document/breakpoints";
+import { onDarkPaper } from "@ultrapaint/design-document/paper";
+import {
   Context,
   Effect,
   FileSystem,
@@ -30,12 +36,15 @@ import {
   Stream,
 } from "effect";
 import { makeWriteAtomic } from "../atomic-write.ts";
+import type { PagePicture } from "../drawn-layers.ts";
 import { makeStamp } from "../file-stamp.ts";
 import { componentLookHash, hashContent } from "../hash.ts";
 import { LAYERS_CHUNK, layerMapOf, layerMapText } from "../layer-map.ts";
 import { readPngText, withPngText } from "../png-text.ts";
+import { textColourMoved } from "../text-colour.ts";
 import { ComponentService } from "./components.ts";
 import { DesignSystemService } from "./design-system.ts";
+import { drawnThemeOf } from "./drawn-views.ts";
 import {
   type CompanionsRemoved,
   companionOf,
@@ -92,10 +101,11 @@ interface PngRefresh {
   readonly stale: readonly string[];
 }
 
-/** What a page's file says of its picture: its hash, and the components it places, by name. */
+/** What a page's file says of its picture: its hash, its tree and the components it places, by name. */
 interface PageRead {
   readonly hash: string;
   readonly placed: ReadonlySet<string>;
+  readonly root: DesignNode;
 }
 
 const pageRead = ({
@@ -104,7 +114,7 @@ const pageRead = ({
 }: {
   readonly hash: string;
   readonly root: DesignNode;
-}): PageRead => ({ hash, placed: componentsPlaced(root) });
+}): PageRead => ({ hash, placed: componentsPlaced(root), root });
 
 /**
  * The default theme as a PNG's key says it, for a page that is in it because neither the page nor
@@ -126,6 +136,25 @@ const keyedDefault = (
   return first !== "light" && (themeWord(first) === "dark" || hasLight)
     ? first
     : undefined;
+};
+
+/**
+ * What a PNG's key says of how the page is drawn in `theme` that version 1.0.0 drew otherwise
+ * (ADR 0011): on dark paper, and in the text colour of its theme. Empty for every other page, whose
+ * PNG stays.
+ */
+const redrawnFor = (page: PagePicture, theme: string): string => {
+  const { defaults, designSystem, root, width } = page;
+  const breakpoints = breakpointsOf(designSystem);
+  const drawn = resolveAtBreakpoint(
+    root,
+    breakpoints,
+    breakpointAt(breakpoints, width)?.name ?? null
+  );
+  return [
+    onDarkPaper(drawn, defaults, theme) ? ":paper" : "",
+    textColourMoved(page, theme) ? ":text" : "",
+  ].join("");
 };
 
 const NOTHING: PngRefresh = { drawn: [], removed: [], stale: [] };
@@ -273,10 +302,29 @@ export class PagePngs extends Context.Service<
           const inDefault =
             theme === undefined && layout?.defaults?.theme === undefined;
           const keyed = inDefault ? keyedDefault(system.designSystem) : theme;
-          const keyFor = ({ hash, placed }: PageRead, drawnIn = context) =>
-            hashContent(
-              `${drawnIn}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${keyed === undefined ? "" : `:${keyed}`}`
+          const drawnTheme = drawnThemeOf(
+            system.designSystem,
+            layout ?? undefined,
+            theme
+          );
+          const keyFor = (
+            { hash, placed, root }: PageRead,
+            drawnIn = context
+          ) => {
+            const redrawn = redrawnFor(
+              {
+                components,
+                defaults: layout?.defaults,
+                designSystem: system.designSystem,
+                root,
+                width: frame.width,
+              },
+              drawnTheme
             );
+            return hashContent(
+              `${drawnIn}:${hash}:${componentsOf(placed)}:${frame.width}x${frame.height}:${JSON.stringify(layout?.defaults ?? null)}${keyed === undefined ? "" : `:${keyed}`}${redrawn}`
+            );
+          };
           return { defaults: layout?.defaults, frame, keyFor, theme };
         });
 

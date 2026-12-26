@@ -265,14 +265,18 @@ export const recordInBrowser = (
       ? getComputedStyle(el, "::placeholder")
       : style;
 
-  // How it looks: its fill, border, corners and the face of its words.
+  // How it looks: its fill, border, corners and the face of its words. The paper a frame lays a
+  // page with no fill on is the editor's: such a page has none, its background the application's.
   const looksOf = (
+    el: Element,
     style: CSSStyleDeclaration,
     wordsStyle: CSSStyleDeclaration,
     width: number,
     height: number
   ) => {
-    const background = colourOf(style.backgroundColor);
+    const background = el.hasAttribute("data-ed-paper")
+      ? undefined
+      : colourOf(style.backgroundColor);
     const fill =
       style.backgroundImage.includes("gradient") && background === undefined
         ? "gradient"
@@ -340,7 +344,7 @@ export const recordInBrowser = (
       width,
       x: round((rect.left - origin.left) / scale),
       y: round((rect.top - origin.top) / scale),
-      ...looksOf(style, wordsStyle, width, height),
+      ...looksOf(el, style, wordsStyle, width, height),
       text,
       ...(words ? { words } : {}),
       ...meaningOf(el, tag),

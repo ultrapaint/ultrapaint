@@ -12,7 +12,7 @@ import { useDrag } from "./drag.ts";
 import { DragChip, drawDragPicture } from "./library-drag.tsx";
 
 const { drawSpecimen } = vi.hoisted(() => ({
-  drawSpecimen: vi.fn<() => Promise<string | null>>(),
+  drawSpecimen: vi.fn<(..._: unknown[]) => Promise<string | null>>(),
 }));
 
 vi.mock("./specimens.ts", () => ({ drawSpecimen }));
@@ -67,6 +67,16 @@ describe("a drag from the Library (ADR 0016)", () => {
     canvasIn("light");
     await drag();
     expect(drawSpecimen).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws a text that names no colour in the theme's, as its paper is", async () => {
+    canvasIn("dark");
+    await drawDragPicture(() => node, "Spinner");
+    expect(drawSpecimen).toHaveBeenCalledWith(
+      node,
+      expect.anything(),
+      expect.objectContaining({ color: "$color-foreground" })
+    );
   });
 
   it.each([

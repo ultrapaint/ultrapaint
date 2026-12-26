@@ -14,6 +14,14 @@ const FRAME_CONTAINER = "ed-frame";
 /** The attribute of the element that stands for a page's `<body>`. */
 export const BODY_ATTRIBUTE = "data-ed-body";
 
+/**
+ * On the body while the page lies on dark paper (ADR 0011). It is the editor's, not the page's: a
+ * build check leaves it out of what the design shows (`recordInBrowser`). Its shadow is the paper
+ * past the body's own box, where what is wider or taller than the frame is scrolled to: the frame
+ * cuts it off, and it takes no room to scroll.
+ */
+export const PAPER_ATTRIBUTE = "data-ed-paper";
+
 const sheets: {
   base: CSSStyleSheet | null;
   /** The components' own look: the system components' (ADR 0015). */
@@ -87,6 +95,10 @@ const BASE_CSS = `
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(100cqh, 1fr);
   min-height: 100%;
+}
+[${PAPER_ATTRIBUTE}] {
+  background: var(--color-background);
+  box-shadow: 0 0 0 100vmax var(--color-background);
 }
 :host([data-ed-fit]) [${BODY_ATTRIBUTE}] { display: block; min-height: 0; }
 :host([data-ed-still]) *:not([data-ed-skeleton]), :host([data-ed-still]) *::before,

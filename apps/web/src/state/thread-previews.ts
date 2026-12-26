@@ -5,14 +5,21 @@
  * has them at once.
  */
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
   defaultTheme,
   themesOf,
   themeWord,
 } from "@ultrapaint/contracts/themes";
 import type { Thread } from "@ultrapaint/contracts/threads";
+import {
+  LIGHT_PAPER,
+  onDarkPaper,
+  paperIn,
+} from "@ultrapaint/design-document/paper";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
+import { INK } from "../canvas/specimen-paper.ts";
 import { drawSpecimen } from "../canvas/specimens.ts";
 import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
@@ -25,6 +32,8 @@ import { useProject } from "./project.ts";
 const KEY = "threads";
 /** Twice the size a turn's card shows them at. */
 const SIZE = 112;
+/** Raised when how a picture is drawn changes, but for one in `light` where that is the default. */
+const DRAWING = 2;
 
 interface PreviewsStore {
   pictures: Record<string, string>;
@@ -68,8 +77,8 @@ const loadStored = () => {
   return loaded;
 };
 
-/** Scales a picture into a square: an element whole on white, a page from its top. */
-const shrink = (dataUrl: string, whole: boolean) =>
+/** Scales a picture into a square of `paper`: an element whole, a page from its top. */
+const shrink = (dataUrl: string, whole: boolean, paper: string) =>
   new Promise<string>((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -81,7 +90,7 @@ const shrink = (dataUrl: string, whole: boolean) =>
         resolve(dataUrl);
         return;
       }
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = paper;
       ctx.fillRect(0, 0, SIZE, SIZE);
       const scale = whole
         ? Math.min(SIZE / img.width, SIZE / img.height)
@@ -119,16 +128,30 @@ export const usePictureTheme = ({ scope }: Thread) => {
 };
 
 /**
- * That theme, as what the picture was drawn from says it. `light` is not said: the pictures kept
- * from version 1.0.0 are in it.
+ * What a thread's picture lies on: in a dark theme, the paper of a page with no fill (ADR 0011),
+ * which an element drawn by itself lies on too; white under any other.
+ */
+const paperOf = (root: DesignNode, frameId: string, element: boolean) => {
+  const editor = useEditor.getState();
+  const { designSystem } = useDesignSystem.getState();
+  const theme = pictureTheme(editor, designSystem, frameId);
+  return element || onDarkPaper(root, editor.layout.defaults, theme)
+    ? paperIn(designSystem, theme)
+    : LIGHT_PAPER;
+};
+
+/**
+ * That theme, as what the picture was drawn from says it. `light` in a design system whose default
+ * it is is not said: the pictures kept from version 1.0.0 are in it. The rest are marked with how
+ * they are drawn, on dark paper and with a text that names no colour in the theme's: those kept
+ * from before are drawn again.
  */
 const inTheme = (frameId: string) => {
-  const theme = pictureTheme(
-    useEditor.getState(),
-    useDesignSystem.getState().designSystem,
-    frameId
-  );
-  return theme === "light" ? "" : `-${themeWord(theme)}`;
+  const { designSystem } = useDesignSystem.getState();
+  const theme = pictureTheme(useEditor.getState(), designSystem, frameId);
+  return theme === "light" && defaultTheme(designSystem) === "light"
+    ? ""
+    : `-${themeWord(theme)}-${DRAWING}`;
 };
 
 /** The document, the root to draw and how, for a thread's scope; null when it is not open here. */
@@ -154,6 +177,7 @@ const sourceOf = (thread: Thread) => {
             width: frame?.width ?? 1440,
             ...(scope.nodeId === undefined ? {} : { nodeId: scope.nodeId }),
           },
+          paper: paperOf(doc.root, page.id, scope.nodeId !== undefined),
           root: doc.root,
         }
       : null;
@@ -168,7 +192,14 @@ const sourceOf = (thread: Thread) => {
   return frame && root
     ? {
         from: `${hash}-${scope.nodeId}${inTheme(frame)}`,
-        options: { canvas, mode: "fit" as const, nodeId: scope.nodeId },
+        options: {
+          canvas,
+          // On that theme's paper, so in its text colour.
+          color: INK,
+          mode: "fit" as const,
+          nodeId: scope.nodeId,
+        },
+        paper: paperOf(root, frame, true),
         root,
       }
     : null;
@@ -197,7 +228,11 @@ const draw = async (thread: Thread) => {
   if (!shot) {
     return;
   }
-  const picture = await shrink(shot, thread.scope?.nodeId !== undefined);
+  const picture = await shrink(
+    shot,
+    thread.scope?.nodeId !== undefined,
+    source.paper
+  );
   useThreadPreviews.setState((s) => ({
     pictures: { ...s.pictures, [thread.id]: picture },
   }));

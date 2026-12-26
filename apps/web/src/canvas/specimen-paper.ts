@@ -4,6 +4,7 @@
  * text is light, lies on dark paper.
  */
 import { isDarkTheme } from "@ultrapaint/contracts/themes";
+import { TEXT_COLOR } from "@ultrapaint/design-document/paper";
 
 /** The class of the paper for a picture drawn in `theme`. */
 export const paperFor = (theme: string): string =>
@@ -13,4 +14,4 @@ export const paperFor = (theme: string): string =>
  * The colour of a component's text that has none, over that paper: the design's own, which has a
  * value in each theme, as on a component's board (ADR 0016).
  */
-export const INK = "$color-foreground";
+export const INK = TEXT_COLOR;

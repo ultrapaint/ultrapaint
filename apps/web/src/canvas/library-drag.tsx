@@ -15,7 +15,7 @@ import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useEditor } from "../state/editor.ts";
 import { type DragPicture, showDragPicture, useDrag } from "./drag.ts";
-import { paperFor } from "./specimen-paper.ts";
+import { INK, paperFor } from "./specimen-paper.ts";
 import { drawSpecimen } from "./specimens.ts";
 
 /** A transparent pixel: the drag picture the browser is given in place of its own. */
@@ -71,6 +71,7 @@ const pictureOf = (make: () => DesignNode, name: string) => {
   }
   const picture = drawSpecimen(make(), designSystem, {
     ...(canvas !== null && { canvas }),
+    color: INK,
     scale: 2,
   })
     .catch(() => null)

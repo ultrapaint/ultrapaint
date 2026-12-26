@@ -4,7 +4,9 @@ import {
   type DesignSystem,
   emptyDesignSystem,
 } from "@ultrapaint/contracts/design-system";
+import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import { themeSelector } from "@ultrapaint/contracts/themes";
+import { designTokenCss } from "@ultrapaint/design-document/tokens";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FrameRuntime, FrameShown } from "./preview.ts";
 import { NODE_ATTRIBUTE } from "./preview.ts";
@@ -1083,5 +1085,225 @@ describe("a frame's picture", () => {
     finishFirst();
     await first;
     expect(host.style.contentVisibility).toBe("hidden");
+  });
+});
+
+describe("a text that names no colour (ADR 0011)", () => {
+  /** The colour the frame gives it: none where it is left as the frame's root has it. */
+  const givenIn = (
+    mode: "fit" | "page",
+    defaults: PageDefaults,
+    designSystem: DesignSystem | null = null,
+    fill?: string
+  ) => {
+    const { body, runtime } = open("text", "light");
+    runtime.render({
+      defaults,
+      designSystem,
+      mode,
+      renderId: 1,
+      root: {
+        children: [],
+        id: "home",
+        type: "page",
+        ...(fill !== undefined && { fill }),
+      },
+    });
+    return {
+      color: body.style.color,
+      foreground: body.style.getPropertyValue("--color-foreground"),
+      muted: body.style.getPropertyValue("--color-muted"),
+    };
+  };
+  const midnight = { ...emptyDesignSystem(), themes: ["midnight-dark"] };
+
+  it("is in the text colour of its page's theme", () => {
+    expect(givenIn("page", { theme: "dark" }).color).toBe(
+      "var(--color-foreground)"
+    );
+  });
+
+  it("is in the canvas's own colour, where it names one", () => {
+    expect(givenIn("page", { color: "#334455", theme: "dark" }).color).toBe(
+      "#334455"
+    );
+  });
+
+  it("is light on the dark paper of a theme of any name that the design gives no colours, as the look's others are dark", () => {
+    const { foreground, muted } = givenIn("page", {}, midnight);
+    expect(foreground).toBe("#fafafa");
+    expect(muted).toBe("#27272a");
+  });
+
+  it("is the design's own there, where it gives one", () => {
+    const own: DesignSystem = {
+      ...midnight,
+      colors: [
+        {
+          name: "Colours",
+          tokens: [{ name: "color-foreground", value: "#e8e2d0" }],
+        },
+      ],
+    };
+    const { color, foreground, muted } = givenIn("page", {}, own);
+    expect(color).toBe("var(--color-foreground, #e8e2d0)");
+    expect(foreground).toBe("");
+    expect(muted).toBe("#27272a");
+  });
+
+  it("keeps the look's colours under a page with a fill in a dark theme of another name", () => {
+    expect(givenIn("page", {}, midnight, "#223344")).toEqual({
+      color: "var(--color-foreground)",
+      foreground: "",
+      muted: "",
+    });
+  });
+
+  it("is left as it is in an element by itself, on no paper of the theme's", () => {
+    expect(givenIn("fit", { theme: "dark" })).toEqual({
+      color: "",
+      foreground: "",
+      muted: "",
+    });
+    expect(givenIn("fit", {}, midnight).foreground).toBe("");
+  });
+
+  it("is the theme's in an element drawn over its paper, which gives the colour", () => {
+    const { color, foreground } = givenIn(
+      "fit",
+      { color: "$color-foreground" },
+      midnight
+    );
+    expect(color).toBe("var(--color-foreground)");
+    expect(foreground).toBe("#fafafa");
+  });
+});
+
+describe("the paper under a page (ADR 0011)", () => {
+  /** What a frame in `theme` shows behind its page: nothing where it draws no paper. */
+  const shownIn = (
+    theme: string | undefined,
+    {
+      designSystem = null,
+      fill,
+      look = "",
+      mode = "page",
+      pageFill,
+    }: {
+      readonly designSystem?: DesignSystem | null;
+      /** The canvas's own fill of every page. */
+      readonly fill?: string;
+      /** What the default look declares. */
+      readonly look?: string;
+      readonly mode?: "fit" | "page";
+      readonly pageFill?: string;
+    } = {}
+  ) => {
+    const { body, runtime } = open("paper", theme ?? "light");
+    preview.setLook({
+      components: [],
+      css: `${look}${designTokenCss(designSystem)}`,
+    });
+    runtime.render({
+      defaults: {
+        ...(fill !== undefined && { fill }),
+        ...(theme !== undefined && { theme }),
+      },
+      designSystem,
+      mode,
+      renderId: 1,
+      root: {
+        children: [],
+        id: "home",
+        type: "page",
+        ...(pageFill !== undefined && { fill: pageFill }),
+      },
+    });
+    return getComputedStyle(body).backgroundColor;
+  };
+  const system = (
+    themes: readonly string[],
+    colors: Readonly<Record<string, Readonly<Record<string, string>>>>,
+    more: Partial<DesignSystem> = {}
+  ): DesignSystem => ({
+    ...emptyDesignSystem(),
+    colors: [
+      {
+        name: "Colours",
+        tokens: Object.entries(colors).map(([name, inTheme]) => {
+          const [first = "", ...others] = themes;
+          return {
+            name,
+            value: inTheme[first] ?? "",
+            values: Object.fromEntries(
+              others.flatMap((t) =>
+                inTheme[t] === undefined ? [] : [[t, inTheme[t]]]
+              )
+            ),
+          };
+        }),
+      },
+    ],
+    themes: [...themes],
+    ...more,
+  });
+
+  afterEach(() => preview.setLook({ components: [], css: "" }));
+
+  const BACKGROUNDS = { dark: "#101820", light: "#fdf6e3" };
+  const own = system(["light", "dark"], { "color-background": BACKGROUNDS });
+
+  it("is the design's background in the dark theme it is drawn in, where the page has no fill", () => {
+    expect(shownIn("dark", { designSystem: own })).toBe("#101820");
+  });
+
+  it("is so in the design system's default, for a page that names no theme", () => {
+    const darkFirst = system(["dark", "light"], {
+      "color-background": BACKGROUNDS,
+    });
+    expect(shownIn(undefined, { designSystem: darkFirst })).toBe("#101820");
+  });
+
+  it("is a detailed system's own background, which the role stands for", () => {
+    const detailed = system(
+      ["light", "dark"],
+      { "background-color-default": BACKGROUNDS },
+      { tokenPreset: "detailed" }
+    );
+    expect(shownIn("dark", { designSystem: detailed })).toBe("#101820");
+  });
+
+  it.each([
+    ["no design system", null, "dark"],
+    [
+      "a design system without a background",
+      system(["light", "dark"], {}),
+      "dark",
+    ],
+    [
+      "one whose dark theme has another name",
+      system(["light", "midnight-dark"], {}),
+      "midnight-dark",
+    ],
+  ])("is the default look's dark one with %s", (_, designSystem, theme) => {
+    // The look declares its dark colours for `dark` alone, the frame for any other name.
+    const look = `${themeSelector("dark")} { --color-background: #09090b; }`;
+    expect(shownIn(theme, { designSystem, look })).toBe("#09090b");
+  });
+
+  it("is not drawn in a light theme, whatever its background is", () => {
+    expect(shownIn("light", { designSystem: own })).toBe("");
+  });
+
+  it("is not drawn under a page with a fill, its own or its canvas's", () => {
+    const pageFill = "linear-gradient(#111, #222)";
+    expect(shownIn("dark", { designSystem: own, pageFill })).toBe("");
+    expect(shownIn("dark", { designSystem: own, fill: "#223344" })).toBe(
+      "#223344"
+    );
+  });
+
+  it("is not drawn under a node on the canvas by itself", () => {
+    expect(shownIn("dark", { designSystem: own, mode: "fit" })).toBe("");
   });
 });

@@ -12,12 +12,12 @@ import {
 } from "@ultrapaint/contracts/components";
 import type { DesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { detailedTokenOf } from "@ultrapaint/contracts/token-presets";
+import { roleTokenOf } from "@ultrapaint/contracts/token-presets";
 import { allTokens } from "@ultrapaint/contracts/token-table";
 import type { ComponentLook } from "@ultrapaint/design-document/component-look";
+import { STATUS_COLORS } from "@ultrapaint/design-document/neutral-colors";
 import { walk } from "@ultrapaint/design-document/tree";
 import { defaultLookOf, lookOf } from "@ultrapaint/system-components/defaults";
-import { STATUS_COLORS } from "@ultrapaint/system-components/look";
 import { documentsOf, type ReadDocument } from "./removed-members.ts";
 
 /** One member placed somewhere that draws with roles the design system lacks. */
@@ -39,15 +39,9 @@ const STATUS_ROLES = STATUS_COLORS.map((c) => c.name);
 const TOKEN_READ = /\$([a-z][a-z0-9-]*)/g;
 
 /** A test of whether the design system gives a role a value: its own token, or its detailed one. */
-const roleTest = (ds: DesignSystem, names: ReadonlySet<string>) => {
-  const detailed = ds.tokenPreset === "detailed";
-  return (role: string) => {
-    const token = detailedTokenOf(role, names);
-    return (
-      names.has(role) || (detailed && token !== undefined && names.has(token))
-    );
-  };
-};
+const roleTest =
+  (ds: DesignSystem, names: ReadonlySet<string>) => (role: string) =>
+    roleTokenOf(ds, role, names) !== undefined;
 
 /** A member as one instance is in it: what it is, and the status roles it lacks. */
 type Lacked = Omit<MemberLackingRoles, "instances" | "places">;

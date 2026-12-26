@@ -62,7 +62,8 @@ the components it draws as they look, the design system, the faces and weights i
 the frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
 unchanged page never shows as a change in git. For a page in the design system's default theme
 because neither it nor its canvas names one (ADR 0011), the key says that theme only where the
-picture differs from the one in `light`, as version 1.0.0 drew it. A PNG drawn without a face, or
+picture differs from the one in `light`, as version 1.0.0 drew it; and it says the dark paper of a
+page with no fill, and the text colour of a theme, only where they change the picture. A PNG drawn without a face, or
 one of its weights, is drawn again once it is had (ADR 0013); one drawn in all of them is kept when
 one is lost, or a clone with nothing installed yet would write every PNG over in the fallback.
 

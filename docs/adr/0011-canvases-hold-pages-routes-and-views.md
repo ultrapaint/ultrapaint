@@ -124,6 +124,21 @@ width does not make the page drawn in views for where edits land. A view's id na
 (`w390-dark`, `dark`, `viewIdFor`). The code is the same in every theme: the theme switches the
 tokens' values, not the tree.
 
+A page with no fill leaves its background to the application (ADR 0017), and the editor's **paper**
+stands in for it: white in a light theme, whatever its `color-background`, and in a dark one that
+theme's `color-background`, or the default look's where the design system has none. The preview,
+which knows the theme it draws, paints it under a whole page (`onDarkPaper`, design-document's
+`paper.ts`), so the canvas, the presentation, an animation and every picture have the same; the
+document never holds it, a build's record of the page says no fill for it, and a node beside the
+pages lies on what it lay on. A page's text that names no colour is in its canvas's own
+(`defaults.color`), else in the `color-foreground` of the theme drawn, set on the element that has
+the theme: a colour computed on the frame's root would be the default's. So is an element's in a picture that lies on the theme's paper (the Library's, a
+drag's, a chat's); an element on the canvas by itself lies on the editor's ground and keeps the
+root's. The default look has dark colours for a theme named `dark` alone; on the paper of another
+dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a page
+with a fill there keeps the look's light ones. A page's PNG says either in its key only where it changes the picture, so no other is
+drawn again.
+
 `set_frame` takes views as strings (`"390 dark"`) because an object would cost the MCP tool budget
 (ADR 0003), and views given as widths alone leave the themed views as they are (`sizeFrame`). The
 server sends a picture's own theme (`ScreenshotRequest.theme`, `ownThemeOf`), the editor resolving

@@ -17,6 +17,11 @@ import {
   type StyleContext,
 } from "@ultrapaint/design-document/css";
 import {
+  darkNeutrals,
+  onDarkPaper,
+  TEXT_COLOR,
+} from "@ultrapaint/design-document/paper";
+import {
   hasRuns,
   runsOf,
   setOverRuns,
@@ -61,6 +66,7 @@ import {
   BODY_ATTRIBUTE,
   frameSheet,
   frameSheets,
+  PAPER_ATTRIBUTE,
   setComponentsCss,
   setDesignCss,
 } from "./styles.ts";
@@ -241,7 +247,12 @@ const stylesIn = (designSystem: DesignSystem | null): StyleContext => {
 
 /**
  * What the canvas draws every page in, on the frame's body, as an application sets it on its
- * root: popups the page opens are inside it too (`frame-host.ts` writes only what changed).
+ * root: popups the page opens are inside it too (`frame-host.ts` writes only what changed). The
+ * paper of a dark page with no fill is the body's (`PAPER_ATTRIBUTE`), so wherever the page is
+ * drawn or pictured, it is on it (ADR 0011). A text of a page that names no colour is in its
+ * theme's, set here because the theme is: computed on the host, it would be the default's. An
+ * element by itself lies on what the editor has there, so its text is left as the host has it,
+ * unless the editor lays it on the theme's paper, which it says by giving it that text colour.
  */
 const applyDefaults = (
   body: HTMLElement,
@@ -258,10 +269,20 @@ const applyDefaults = (
   body.setAttribute(THEME_ATTRIBUTE, themeWord(named ?? theme));
   const own = themeWord(named ?? "");
   writeClasses(body, own === "" ? [] : [own]);
-  writeStyle(
-    body,
-    defaults ? pageDefaultsStyle(defaults, stylesIn(designSystem)) : {}
-  );
+  const drawnIn = named ?? theme;
+  const paper =
+    request.mode === "page" && onDarkPaper(request.root, defaults, drawnIn);
+  body.toggleAttribute(PAPER_ATTRIBUTE, paper);
+  const color =
+    defaults?.color ?? (request.mode === "page" ? TEXT_COLOR : undefined);
+  writeStyle(body, {
+    ...((paper || (request.mode === "fit" && color === TEXT_COLOR)) &&
+      darkNeutrals(designSystem, drawnIn)),
+    ...pageDefaultsStyle(
+      { ...defaults, ...(color !== undefined && { color }) },
+      stylesIn(designSystem)
+    ),
+  });
 };
 
 /** How a frame is shown until the editor says otherwise: a picture, in view. */

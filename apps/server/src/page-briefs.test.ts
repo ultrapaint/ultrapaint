@@ -787,6 +787,26 @@ describe("page briefs", () => {
       }).pipe(withSystem(SYSTEM, { pagePngs: true }))
   );
 
+  it.effect(
+    "say the dark ground in the picture of a page with no fill is the editor's (ADR 0011)",
+    () =>
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const PAPER = "the dark ground behind it is the editor's";
+        yield* refreshed;
+        assert.notInclude(yield* textOf("seeds.page.md"), PAPER);
+        const { fill: _, ...unfilled } = TINTED.root;
+        yield* fs.writeFileString(
+          `${repo}/designs/seeds.page.json`,
+          JSON.stringify({ ...TINTED, root: unfilled })
+        );
+        yield* refreshed;
+        assert.include(yield* textOf("seeds.page.md"), PAPER);
+        assert.notInclude(yield* textOf("home.page.md"), PAPER);
+      }).pipe(withSystem(SYSTEM, { pagePngs: true }))
+  );
+
   it.effect("say a page's states, and of a state whose it is", () =>
     Effect.gen(function* () {
       yield* project(

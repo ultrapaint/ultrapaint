@@ -45,11 +45,15 @@ export interface BriefFacts {
   readonly outline: string;
   readonly page: Page;
   /**
-   * What its PNG shows, when one is kept beside it: the width it is drawn at, and the theme where
-   * the design system has more than one.
+   * What its PNG shows, when one is kept beside it: the width it is drawn at, the theme where the
+   * design system has more than one, and whether it lies on the editor's dark paper (ADR 0011).
    */
   readonly picture:
-    | { readonly theme: string | undefined; readonly width: number }
+    | {
+        readonly onDarkPaper: boolean;
+        readonly theme: string | undefined;
+        readonly width: number;
+      }
     | undefined;
   /** Its states, drawn as pages of their own; none for a state. */
   readonly states: readonly Page[];
@@ -102,7 +106,7 @@ const drawnAt = ({ picture: shown, themes, widths }: BriefFacts) => {
     each.length > 1 || themes.length > 1
       ? "; `ultrapaint check`, below, writes pictures of the others beside the build's"
       : "";
-  return `${drawn} The picture above shows it ${shown.width} px wide${shown.theme === undefined ? "" : ` in the ${shown.theme} theme`}${others}.`;
+  return `${drawn} The picture above shows it ${shown.width} px wide${shown.theme === undefined ? "" : ` in the ${shown.theme} theme`}${others}.${shown.onDarkPaper ? " The page has no fill: the dark ground behind it is the editor's, in place of the application's own background, so give the page none." : ""}`;
 };
 
 /** What the application has for a component the page places, and the file that says how it looks. */
