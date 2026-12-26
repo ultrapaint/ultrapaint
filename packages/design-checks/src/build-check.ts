@@ -3561,9 +3561,12 @@ export const checkBuild = (
       next[side].x - first[side].x - first[side].width;
     return { build: spaceIn("theirs"), design: spaceIn("mine") };
   };
+  /** Whether the layers say the row `d` is as wide as what it holds, or say nothing of its width. */
+  const isRowHugging = (d: Node) =>
+    (layers[d.id ?? ""]?.width ?? "hug") === "hug";
   /**
-   * Whether the row `d` is as much wider than the design's as the gaps in it, and what it holds as
-   * wide: a box as wide as what it holds, with a wrong gap in it that moves what is after it.
+   * Whether the row `d` is as much wider than the design's as the gaps in it and the face of what it
+   * holds: a box as wide as what it holds, with a wrong gap in it that moves what is after it.
    */
   const isAsWideAsItsGaps = (d: Node) => {
     const kids = inOrder(pairedKids(d), "x");
@@ -3572,10 +3575,12 @@ export const checkBuild = (
       const { build, design } = spaceBetween(kids[i] as number, k, placesOf);
       return sum + build - design;
     }, 0);
+    const grown = kids.reduce((sum, k) => sum + grownBy(k), 0);
     return (
       Math.abs(change) > NEAR &&
-      Math.abs(grownBy(d.i) - change) <= NEAR &&
-      kids.every((k) => Math.abs(grownBy(k)) <= NEAR)
+      (isRowHugging(d) || Math.abs(grownBy(d.i)) > NEAR) &&
+      Math.abs(grownBy(d.i) - grown - change) <= NEAR &&
+      kids.every((k) => Math.abs(grownBy(k)) <= NEAR + faceIn([k]))
     );
   };
   /**
@@ -3619,7 +3624,7 @@ export const checkBuild = (
     const kids = pairedKids(d);
     const grownBy = (n: number) => placeOf(n).width - designPlaceOf(n).width;
     const isAsWide = [p, k].every((n) => Math.abs(grownBy(n)) <= NEAR);
-    if (isAsWide && isAsWideAsItsGaps(d)) {
+    if (isAsWideAsItsGaps(d)) {
       return true;
     }
     if ([p, k].some((n) => isCentredInOwn(n) && !isStillCentred(d, n))) {
@@ -3644,16 +3649,11 @@ export const checkBuild = (
   const isFilling = (k: number) => layers[D[k]?.id ?? ""]?.width === "fill";
   const hasFilling = (d: Node) => pairedKids(d).some(isFilling);
   /**
-   * Whether what the row `d` holds takes up all of it, as beside a text that fills it: the layers
-   * say so, or it is as near the side the row leaves free as the other. What a row centres is as
-   * near both sides whether it fills it or not.
+   * Whether what the row `d` holds is as near the side the row leaves free as the other. What a row
+   * centres is as near both sides whether it fills it or not.
    */
-  const isFullRow = (d: Node) => {
-    const kids = pairedKids(d);
-    if (hasFilling(d)) {
-      return true;
-    }
-    const spaces = insetsOf(d, span(kids.map(designPlaceOf)));
+  const reachesAcross = (d: Node) => {
+    const spaces = insetsOf(d, span(pairedKids(d).map(designPlaceOf)));
     const [atStart, atEnd] = [spaces[3] as number, spaces[1] as number];
     const [point] = heldAt(d, HORIZONTAL);
     return (
@@ -3662,15 +3662,16 @@ export const checkBuild = (
     );
   };
   /**
-   * Whether the last thing in the row `d` stands at its end whatever the face: beside one that fills
-   * what is left, or in a row as wide as what it holds. What only happens to take up a row with a
+   * Whether what the row `d` holds takes up all of it, whatever the face: beside one that fills what
+   * is left, or in a row as wide as what it holds. What only happens to reach across a row with a
    * width of its own does not, but a part a component draws has no layer to say which it is.
    */
-  const isFilled = (d: Node) =>
-    hasFilling(d) ||
-    (isFullRow(d) &&
-      (typeof layers[d.id ?? ""]?.width !== "number" ||
-        pairedKids(d).some((k) => layers[D[k]?.id ?? ""] === undefined)));
+  const isFullRow = (d: Node) => {
+    const isUnknown = pairedKids(d).some((k) => !layers[D[k]?.id ?? ""]);
+    return (
+      hasFilling(d) || ((isRowHugging(d) || isUnknown) && reachesAcross(d))
+    );
+  };
   /**
    * Whether a text in the row `d` leaves space over in it: a row set at the end or in the middle
    * that is not full moves what it holds instead. One whose layout is not known is as one set at the
@@ -3694,6 +3695,27 @@ export const checkBuild = (
    */
   const isMovedInOwn = (k: number, [pOff, kOff]: readonly [number, number]) =>
     (pOff !== 0 && kOff === 0) || (isFilling(k) && isCentredInOwn(k));
+  /**
+   * What the build's face explains of the space between the words of `p` and `k` after it in the row
+   * `d`: wider words leave less beside them where both are in their place, or move what is before
+   * them in a row set at its end. It explains none between two that are as wide as their words, in a
+   * row that leaves no space over.
+   */
+  const faceBeside = (
+    d: Node,
+    [p, k]: readonly [number, number],
+    of: {
+      /** Whether either element is wider than its words, in the design or the build. */
+      readonly hasRoom: boolean;
+      readonly isAtPlace: boolean;
+      readonly isOwnAlike: boolean;
+    }
+  ): number => {
+    const isFaces = of.isOwnAlike
+      ? of.isAtPlace || !leavesOver(d)
+      : of.isAtPlace && leavesOver(d) && (of.hasRoom || reachesAcross(d));
+    return isFaces ? faceIn([p, k]) : 0;
+  };
   /** Whether a text is at the space between `p` and `k` after it, which no group left out frees. */
   const isBesideText = (p: number, k: number) =>
     (hasWordsAt(p, END) || hasWordsAt(k, START)) &&
@@ -3727,11 +3749,11 @@ export const checkBuild = (
       pOff,
       kOff,
     ]);
-    // Wider words leave less beside them, with both in their place, or move what is before them in a
-    // row set at its end.
-    const isAtPlace = pOff === 0 && kOff === 0;
-    const isFaces = isAtPlace || (isOwnAlike && !leavesOver(d));
-    const face = isFaces ? faceIn([p, k]) : 0;
+    const face = faceBeside(d, [p, k], {
+      hasRoom: room > NEAR || Math.abs(ownChange - change) > NEAR,
+      isAtPlace: pOff === 0 && kOff === 0,
+      isOwnAlike,
+    });
     // In a group the build leaves out, what is as far from the text's element as in the design is
     // where that leaves it.
     const isAlike = leftOut.has(d.i) && isOwnAlike;
@@ -4119,13 +4141,19 @@ export const checkBuild = (
    * words elsewhere says how wide they are.
    */
   const isOpenField = (n: Node) => isField(n) && n.words?.side === undefined;
+  /** Whether the build's `b` is such a field for the text `d`, not one about as wide as its words. */
+  const hasRoomFor = (b: Node, d: Node) => {
+    const { width } = wordsOf(d);
+    const isAsWide = Math.abs(wordsOf(b).width - width) <= width / 10;
+    return isOpenField(b) && !isAsWide;
+  };
   /** Whether `n` is a field with that room before its words. */
   const isRightField = (n: Node) => isField(n) && isAtRight(n);
   /** Where the words of the text `d` are in the build's field `b`, which has them at `place`. */
   const fieldPlacesOf = (d: Node, b: Node, place: CheckBox): Places => {
     const mine = wordsOf(d);
     const built = b.words && !isOpenField(b) ? b.words : place;
-    const { width } = isOpenField(b) || isOpenField(d) ? mine : built;
+    const { width } = hasRoomFor(b, d) || isOpenField(d) ? mine : built;
     return { mine, theirs: { ...boxOf(place), width, x: built.x } };
   };
   /**
@@ -4143,7 +4171,7 @@ export const checkBuild = (
     }
     if (isWordsOnly(d) && !draws(b)) {
       const [mine, theirs] = [wordsOf(d), seenWordsOf(d, b)];
-      const width = isOpenField(b) ? mine.width : theirs.width;
+      const width = hasRoomFor(b, d) ? mine.width : theirs.width;
       return { mine, theirs: { ...theirs, width } };
     }
     const kids = d.text === "" ? pairedKids(d) : [];
@@ -4166,7 +4194,7 @@ export const checkBuild = (
         if (d.text === "") {
           return faceIn(pairedKids(d));
         }
-        return isOpenField(d) || isOpenField(b)
+        return isOpenField(d) || hasRoomFor(b, d)
           ? 0
           : Math.abs(wordsOf(b).width - wordsOf(d).width);
       })
@@ -4436,7 +4464,7 @@ export const checkBuild = (
       // What stands at the end, past the space a text leaves over, is held there by its end, but for
       // words: wider ones beside it reach back into that space, and hide no move of it.
       const isHeldByEnd =
-        isFilled(d) && isAtEnd(i) && !hasWordsAt(run.at(-1) as number, END);
+        isFull && isAtEnd(i) && !hasWordsAt(run.at(-1) as number, END);
       return run.map(isHeldByEnd ? endOffOf : offOf);
     });
     return runs.flatMap((run, i) => {

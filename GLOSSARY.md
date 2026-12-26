@@ -707,8 +707,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   box or a picture the design has not, told of on the layer around it, or, a layer's own picture,
   on that layer. What the build has nothing for is **missing**; a group of the design's that draws
   nothing is **left out** where the build has no element for it but draws what it holds
-  (`leftOut`), which is no difference. A row is **full** where what it holds reaches from
-  side to side (`isFullRow`). What a text **leaves over** in its row (`isLeftOver`) is the space its
+  (`leftOut`), which is no difference. A row is **full** where something in it fills
+  what is left of it, or where it is as wide as what it holds (`isFullRow`); one of a width of its
+  own that is only just reached across is not. What a text **leaves over** in its row (`isLeftOver`) is the space its
   element or its field has beside its words, which is no gap, but in a row that is not full and
   sets what it holds at its end or in its middle. **Unread** is where something is drawn that the
   record reads nowhere, as a native select's arrow (`unread`), and **edged** the colours of the
