@@ -152,10 +152,11 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   the box's, whichever of the two has it, and contents that start elsewhere are an inset of the box.
   The space between what the group holds, and their order, stay the group's, unless the build draws
   something else of the box's between them: the order is then the box's, told once. What has moved
-  in the box by itself, across the way the box lays it out, is an inset of the group. A group
-  counts as found when the texts it holds are; one that holds no text counts as not found, as a
-  button around an icon does, and nothing is listed for it. One that draws a fill or a border is a
-  box, and is compared as one.
+  in the box by itself, across the way the box lays it out, is an inset of the group, and so is what
+  has left a side the group itself holds it to, as the end of a row that the group fills. A group
+  counts as found when a text it holds is; one that holds no text counts as not found, as a button
+  around an icon does, and nothing is listed for it. One that draws a fill or a border is a box, and
+  is compared as one.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as

@@ -554,22 +554,26 @@ const placeAround = (d: Node, b: Node, mine: Span, theirs: Span): Node => ({
 /** The side names, in the order insets are kept. */
 const SIDES = ["top", "right", "bottom", "left"] as const;
 
+/** The way a layer lays out what it holds, if it does. */
+const directionOf = (layer: DesignLayer | undefined) => {
+  if (layer?.type === "page") {
+    return layer.direction === "row" ? "row" : "column";
+  }
+  return layer?.type === "row" || layer?.type === "column"
+    ? layer.type
+    : undefined;
+};
+
 /**
  * The sides of a stack whose space is free, handed out by its alignment rather than set: a row
  * aligned to its start has its free space at its right.
  */
 const freeSides = (layer: DesignLayer | undefined): Set<number> => {
-  if (!layer) {
+  const direction = directionOf(layer);
+  if (!(layer && direction)) {
     return new Set();
   }
-  const row =
-    layer.type === "row" ||
-    (layer.type === "page" && layer.direction === "row");
-  const stacked =
-    layer.type === "row" || layer.type === "column" || layer.type === "page";
-  if (!stacked) {
-    return new Set();
-  }
+  const row = direction === "row";
   // Each axis' start and end side: a row's main axis is left to right.
   const main = row ? { end: 1, start: 3 } : { end: 2, start: 0 };
   const cross = row ? { end: 2, start: 0 } : { end: 1, start: 3 };
@@ -2934,12 +2938,13 @@ export const checkBuild = (
     }
     const outer = D[d.parent];
     const around = layers[outer?.id ?? ""];
-    if (!outer || (around?.type !== "row" && around?.type !== "column")) {
+    const direction = directionOf(around);
+    if (!(outer && direction)) {
       return false;
     }
-    const isAcross = (around.type === "row") === (len === "height");
+    const isAcross = (direction === "row") === (len === "height");
     const isStretched =
-      isAcross && (around.crossAlign ?? "stretch") === "stretch";
+      isAcross && (around?.crossAlign ?? "stretch") === "stretch";
     // One stretched alone in a layer is as large as that has room for.
     return !isStretched || (outer.kids.length === 1 && isHugging(outer, len));
   };
@@ -3203,6 +3208,17 @@ export const checkBuild = (
   ) => {
     const isSlackAt = (k: number, side: number) =>
       leftOut.has(k) && freeIn(k).has(side);
+    const grownBy = (k: number) => placeOf(k)[len] - designPlaceOf(k)[len];
+    const insetBy = found
+      .filter(
+        (f) =>
+          f.at === d.i &&
+          f.side !== undefined &&
+          (f.side % 2 === 1) === (pos === "x")
+      )
+      .reduce((sum, f) => sum + Number(f.build) - Number(f.design), 0);
+    // All that takes from the space left in the box: what it holds, and an inset listed already.
+    const filledBy = ordered.reduce((sum, k) => sum + grownBy(k), insetBy);
     const lost = layerKids(d)
       .filter((k) => !pair.has(k))
       .map((k) => D[k] as Node);
@@ -3219,11 +3235,12 @@ export const checkBuild = (
       return {
         build,
         design: dk[pos] - (dp[pos] + dp[len]),
-        // What a group with space to hand out holds may be wider, and what is beside it stay.
-        slack: [
-          isSlackAt(p, pos === "x" ? 1 : 2) ? bp[len] - dp[len] : 0,
-          isSlackAt(k, pos === "x" ? 3 : 0) ? bk[len] - dk[len] : 0,
-        ],
+        // The space a group left out hands out is what the rest leaves: it may be less by what the
+        // two beside it have grown, or by all in the box, or by a part of that where it centres.
+        slack:
+          isSlackAt(p, pos === "x" ? 1 : 2) || isSlackAt(k, pos === "x" ? 3 : 0)
+            ? [0, grownBy(p), grownBy(k), grownBy(p) + grownBy(k), filledBy]
+            : [0],
         space: { ...boxOf(b), [pos]: bp[pos] + bp[len], [len]: build },
         spaced,
       };
@@ -3232,9 +3249,8 @@ export const checkBuild = (
       (g) =>
         !g.spaced &&
         g.design >= 0 &&
-        [0, ...g.slack].every(
-          (more) => Math.abs(g.design - g.build - more) > NEAR
-        )
+        (g.design - g.build < Math.min(...g.slack) - NEAR ||
+          g.design - g.build > Math.max(...g.slack) + NEAR)
     );
     if (offGaps.length > 0) {
       found.push({
@@ -3282,9 +3298,9 @@ export const checkBuild = (
     const mine = designPlaceOf(field).y - one.box.y;
     return Math.abs(placeOf(field).y - one.edge.y - mine) <= NEAR;
   };
-  /** Lists the insets of `d` along `pos` under its difference of a `kind`, which they follow from. */
-  const linkInsets = (d: Node, kind: "gap" | "order", pos: "x" | "y") => {
-    const cause = found.find((f) => f.at === d.i && f.kind === kind);
+  /** Lists the insets of `d` along `pos` under its gap, which they follow from. */
+  const linkInsets = (d: Node, pos: "x" | "y") => {
+    const cause = found.find((f) => f.at === d.i && f.kind === "gap");
     const sides = pos === "x" ? [1, 3] : [0, 2];
     for (const f of found) {
       if (
@@ -3304,7 +3320,51 @@ export const checkBuild = (
    */
   const linkToGap = (d: Node, kids: readonly number[], pos: "x" | "y") => {
     if (partsOfEdge.has(d.i) || isFieldInPlace(kids)) {
-      linkInsets(d, "gap", pos);
+      linkInsets(d, pos);
+    }
+  };
+  /** The space a group left out, that holds the child `k` of `d` or is it, has on `side`. */
+  const spaceOfGroup = (d: Node, k: number, side: number): number => {
+    const group = [k, ...ancestors(D, D[k] as Node)]
+      .filter((g) => leftOut.has(g) && under(g, d.i))
+      .at(-1);
+    return group === undefined
+      ? 0
+      : (insetsOf(D[group] as Node, span([designPlaceOf(group)]))[
+          side
+        ] as number);
+  };
+  /**
+   * Lists an inset of `d` along `pos` under the order of `ordered`, its children, where it is what
+   * the order makes of it: the space of a group left out went with what the group holds.
+   */
+  const linkToOrder = (d: Node, ordered: readonly number[], pos: "x" | "y") => {
+    const cause = found.find((f) => f.at === d.i && f.kind === "order");
+    const built = [...ordered].sort(
+      (p, q) => placeOf(p)[pos] - placeOf(q)[pos]
+    );
+    for (const [side, end] of pos === "x"
+      ? ([
+          [3, 0],
+          [1, -1],
+        ] as const)
+      : ([
+          [0, 0],
+          [2, -1],
+        ] as const)) {
+      const inset = found.find((f) => f.at === d.i && f.side === side);
+      const [was, is] = [ordered, built].map((of) =>
+        spaceOfGroup(d, of.at(end) as number, side)
+      ) as [number, number];
+      const change = Number(inset?.build) - Number(inset?.design);
+      if (
+        cause &&
+        inset &&
+        was !== is &&
+        Math.abs(change - (is - was)) <= NEAR
+      ) {
+        inset.cause = cause;
+      }
     }
   };
   /** The axis `d` lays `kids` out along, and the size along it. */
@@ -3367,9 +3427,28 @@ export const checkBuild = (
     );
   };
   /**
+   * Whether the group `d`, which the build leaves out, itself holds what is in it to a side of the
+   * box around it, whose children are `kids`: it is larger than what it holds and hands out no
+   * space there. How the box places its children then says nothing of that side.
+   */
+  const isHeldByGroup = (d: Node, side: number, kids: readonly number[]) => {
+    const above = D[holdersOf(d)[0] ?? -1] as Node;
+    const [pos] = axisOf(above, kids);
+    const [way, len] =
+      side % 2 === 1 ? (["x", "width"] as const) : (["y", "height"] as const);
+    const isOutermost =
+      inOrder(kids, pos).at(side === 0 || side === 3 ? 0 : -1) === d.i;
+    return (
+      directionOf(layers[D[d.parent]?.id ?? ""]) !== undefined &&
+      !(isHugging(d, len) || freeIn(d.i).has(side)) &&
+      // Only a group that takes the room left reaches the end of what the box lays out.
+      (way !== pos || (isOutermost && layers[d.id ?? ""]?.[len] === "fill"))
+    );
+  };
+  /**
    * Lists what a group the build leaves out holds where it has moved by itself in the box around
-   * it, across the way the box lays it out. What has moved with everything else in the box is
-   * listed on the box.
+   * it. What has moved with everything else in the box is listed on the box, unless the box leaves
+   * that side free.
    */
   const compareOffset = (d: Node) => {
     const above = D[holdersOf(d)[0] ?? -1];
@@ -3377,29 +3456,45 @@ export const checkBuild = (
       return;
     }
     const kids = pairedKids(above);
-    const all = span(kids.map(designPlaceOf));
-    const free = new Set([
-      ...freeOf(above, kids, all, insetsOf(above, all)),
+    const boxFree = freeIn(above.i);
+    // A box as large as what it holds still places by its alignment what is less wide than another.
+    const loose = new Set([
+      ...boxFree,
+      ...freeSides(layers[above.id ?? ""]),
       ...freeIn(d.i),
     ]);
-    const [mine, theirs] = [designPlaceOf, placeOf].map((of) => {
-      const box = of(above.i);
-      return [span([of(d.i)]), span(kids.map(of))].map((u) => insetsOf(box, u));
-    }) as [number[][], number[][]];
+    const [boxMine, boxTheirs] = [designPlaceOf(above.i), placeOf(above.i)];
     const own = insetsOf(d, span([designPlaceOf(d.i)]));
-    // At its end only what is set there: the box may have grown with what is beside the group.
-    const side = (axisOf(above, kids)[0] === "x" ? [0, 2] : [3, 1]).find(
-      (s) => !free.has(s)
-    );
-    if (side === undefined) {
-      return;
-    }
-    const [off = 0, together = 0] = [0, 1].map(
-      (n) => (theirs[n]?.[side] as number) - (mine[n]?.[side] as number)
-    );
-    if (Math.abs(off) > NEAR && Math.abs(off - together) > NEAR) {
-      const space = own[side] as number;
-      listInset(d.i, pair.get(d.i) as number, side, [space, space + off]);
+    const movedBy = (side: number, of: readonly number[]) =>
+      (insetsOf(boxTheirs, span(of.map(placeOf)))[side] as number) -
+      (insetsOf(boxMine, span(of.map(designPlaceOf)))[side] as number);
+    const across = axisOf(above, kids)[0] === "x" ? "y" : "x";
+    for (const [start, end, pos, len] of [
+      [3, 1, "x", "width"],
+      [0, 2, "y", "height"],
+    ] as const) {
+      const isAsLarge = Math.abs(boxMine[len] - boxTheirs[len]) <= NEAR;
+      const isMoved = (side: number) => {
+        // At its end only what is set there: the box may have grown with what is beside the group.
+        const isSetThere =
+          pos === across &&
+          !loose.has(side) &&
+          (side === start || loose.has(start));
+        const off = movedBy(side, [d.i]);
+        return (
+          (isSetThere || (isAsLarge && isHeldByGroup(d, side, kids))) &&
+          Math.abs(off) > NEAR &&
+          (boxFree.has(side) || Math.abs(off - movedBy(side, kids)) > NEAR)
+        );
+      };
+      const moved = [start, end].find(isMoved);
+      if (moved !== undefined) {
+        const space = own[moved] as number;
+        listInset(d.i, pair.get(d.i) as number, moved, [
+          space,
+          space + movedBy(moved, [d.i]),
+        ]);
+      }
     }
   };
   /** Space around and between a box's children, and their order. */
@@ -3428,8 +3523,8 @@ export const checkBuild = (
     const ordered = inOrder(kids, axis[0]);
     // Order: the build's children along the same axis, in the design's order.
     const swapped = compareOrder(d, b, ordered, axis[0]);
-    if (swapped && kids.some((k) => leftOut.has(k))) {
-      linkInsets(d, "order", axis[0]);
+    if (swapped) {
+      linkToOrder(d, ordered, axis[0]);
     }
     const spread = layer?.align === "between" || layer?.align === "around";
     if (!(swapped || spread)) {
@@ -3450,6 +3545,28 @@ export const checkBuild = (
     }
   };
   compareAllSpacing();
+  /**
+   * Lists the space inside a box under that of a group left out, where what the group holds is what
+   * was nearest to that side and has moved by itself: the box's space tells of the same move.
+   */
+  const linkToGroups = () => {
+    for (const f of found) {
+      const { at, side } = f;
+      if (f.kind !== "inset" || side === undefined || !leftOut.has(at)) {
+        continue;
+      }
+      const above = holdersOf(D[at] as Node)[0] ?? -1;
+      const inset = found.find((g) => g.at === above && g.side === side);
+      const rest = pairedKids(D[above] as Node).filter((k) => k !== at);
+      const [mine, theirs] = [designPlaceOf, placeOf].map(
+        (of) => insetsOf(of(above), span(rest.map(of)))[side] as number
+      ) as [number, number];
+      if (inset && rest.length > 0 && Math.abs(mine - theirs) <= NEAR) {
+        inset.cause = f;
+      }
+    }
+  };
+  linkToGroups();
 
   // Knock-ons: a size, inset or gap that follows from a change inside a child that changed size,
   // was taken out or was added; a box's insets and gaps that follow from its own size.
@@ -3609,7 +3726,7 @@ export const checkBuild = (
   };
   collect();
   const counted = D.filter((d) => d.id !== undefined);
-  // A group left out is found by the texts it holds. One with none, as a button around an icon
+  // A group left out is found by a text it holds. One with none, as a button around an icon
   // alone, is not.
   const isFound = (d: Node) =>
     pair.has(d.i) && !(leftOut.has(d.i) && textless.includes(d));
