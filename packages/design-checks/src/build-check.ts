@@ -165,8 +165,18 @@ const textsOf = (nodes: readonly Node[]) => {
 const sameSet = (a: ReadonlySet<number>, b: ReadonlySet<number>) =>
   a.size === b.size && [...a].every((x) => b.has(x));
 
-/** Whether it is a field, whose words are its value or its placeholder. */
-const isField = (n: Node) => n.tag === "input" || n.tag === "textarea";
+/**
+ * Whether it is a field, whose words are its value or its placeholder, or a closed select's, which
+ * are its chosen option. One that says nowhere where its words go shows none: a list of options, or
+ * a closed select an earlier version recorded.
+ */
+const isField = (n: Node) =>
+  n.tag === "input" ||
+  n.tag === "textarea" ||
+  (n.tag === "select" && n.words !== undefined);
+
+/** Whether the words of the field `n` are on one line, placed by its middle, not by its top. */
+const isOneLineField = (n: Node) => isField(n) && n.tag !== "textarea";
 
 /** Whether it draws a box: one with corners alone shows none. */
 const draws = (n: Pick<Node, "border" | "fill">) =>
@@ -1669,15 +1679,15 @@ export const checkBuild = (
     };
   };
   /**
-   * Where the words of `d` are in the build's field `b`: an input's line sits in its middle
-   * however tall, and a field does not say how wide its words are. A text area's lines start where
-   * the first is seen, and end as far from the foot of its box as the design's: the field's own end
-   * shows nowhere, and may run under what is laid over it.
+   * Where the words of `d` are in the build's field `b`: an input's or a select's line is held by
+   * its middle however tall, and a field does not say how wide its words are. A text area's lines
+   * start where the first is seen, and end as far from the foot of its box as the design's: the
+   * field's own end shows nowhere, and may run under what is laid over it.
    */
   const builtLineOf = (d: Node, b: Node): Node => {
     const mine = lineOf(d);
     const width = isField(mine) ? wordsOf(b).width : mine.width;
-    if (b.tag === "input") {
+    if (isOneLineField(b)) {
       const { height, x, y } = wordsOf(b);
       const middle = y + height / 2;
       return {
@@ -1950,7 +1960,7 @@ export const checkBuild = (
    */
   const compareLine = (d: Node, b: Node, mine: Node, theirs: Node) => {
     const lineIn = (n: Node, box: Node) =>
-      theirs.tag === "input"
+      isOneLineField(theirs)
         ? n.y + n.height / 2 - (box.y + box.height / 2)
         : n.y - box.y;
     if (Math.abs(lineIn(mine, d) - lineIn(theirs, b)) > NEAR) {

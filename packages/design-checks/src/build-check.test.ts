@@ -3582,6 +3582,9 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+/** What the check says when a page of four layers is all there. */
+const SAME = ["No differences. 4 of 4 layers found in the build (100%)."];
+
 describe.skipIf(CHROME === undefined)("a password", () => {
   const DRAWN = "Kittiwake";
   const BUILT = "tern-and-plover-41";
@@ -3596,7 +3599,6 @@ describe.skipIf(CHROME === undefined)("a password", () => {
       "Boat or berth",
       "Password"
     );
-  const SAME = ["No differences. 4 of 4 layers found in the build (100%)."];
 
   it.each([
     ["a field in its box", unnamed(inBox(BUILT))],
@@ -3746,6 +3748,342 @@ describe.skipIf(CHROME === undefined)("the words of an input", () => {
       BROWSER_TIMEOUT
     );
   });
+});
+
+/** Words in the middle of the design's box that start 12 px from its edge in the build. */
+const MOVED_TO_START = /^1\. \*Box\* \(box\): inset left \d+ → 12$/;
+
+describe.skipIf(CHROME === undefined)("a closed select", () => {
+  const FACE = "color:#111827;font:14px/20px sans-serif";
+  const OPTIONS =
+    "<option>Daily</option><option selected>Weekly</option><option>Monthly</option>";
+  const CHOSEN = `<span data-ed-node="hint" style="${FACE}">Weekly</span>`;
+  const DRAWN = boxed(CHOSEN);
+  /** A select with the box's looks, its arrow taken off but for what `css` says. */
+  const select = (css = "", options = OPTIONS, attributes = "") =>
+    `<select ${attributes} style="appearance:none;margin:0;width:240px;padding:0 11px;background:none;${BOX_LOOKS};${FACE};${css}">${options}</select>`;
+  const chosen = (option: string) =>
+    select("", `<option>Daily</option>${option}`);
+  const recordOf = async (built: string) =>
+    (await recordedWith(built)).find((e) => e.tag === "select");
+
+  it(
+    "is the box and the option chosen in it, with no difference",
+    async () => {
+      assert.deepStrictEqual(await against(DRAWN, select()), SAME);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has another option listed with both values",
+    async () => {
+      const daily = select("", OPTIONS.replace(" selected", ""));
+      assert.deepStrictEqual((await against(DRAWN, daily)).slice(1), [
+        '1. Text "Weekly" → "Daily" (hint)',
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["border-color:#dc2626", "*Box* (box): border 1 #e4e4e7 → 1 #dc2626"],
+    ["background:#fef3c7", "*Box* (box): fill none → #fef3c7"],
+    ["border-radius:0", "*Box* (box): radius 6 → 0"],
+    ["width:300px", "*Box* (box): size 240×36 → 300×36"],
+    ["padding-left:20px", "*Box* (box): inset left 12 → 21"],
+    ["color:#dc2626", 'Text "Weekly" (hint): colour #111827 → #dc2626'],
+    ["font-size:16px", 'Text "Weekly" (hint): size 14 → 16'],
+  ])(
+    "has each look held to the design's, once: %s",
+    async (css, difference) => {
+      assert.deepStrictEqual((await against(DRAWN, select(css))).slice(1), [
+        `1. ${difference}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is found under an arrow laid over it, held to its place",
+    async () => {
+      const drawn = boxed(
+        `<span data-ed-node="hint" style="flex:1;${FACE}">Weekly</span>${DRAWING}`
+      );
+      const built = (right: number) =>
+        `<div style="position:relative;width:240px">${select("padding-right:35px")}${drawing("", `position:absolute;top:10px;right:${right}px`)}</div>`;
+      assert.deepStrictEqual(await against(drawn, built(12)), [
+        "No differences. 5 of 5 layers found in the build (100%).",
+      ]);
+      assert.deepStrictEqual((await against(drawn, built(24))).slice(1), [
+        "1. *Box* (box): gap 8 → -4",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["its label", '<option label="Weekly" selected>w</option>', "Weekly"],
+    [
+      "its text, its label empty",
+      '<option label="" selected>Weekly</option>',
+      "Weekly",
+    ],
+    [
+      "in a group",
+      '<optgroup label="Often"><option selected>Weekly</option></optgroup>',
+      "Weekly",
+    ],
+    [
+      "a prompt with no value",
+      '<option value="" disabled selected>Choose one</option>',
+      "Choose one",
+    ],
+    [
+      "on two lines of the page",
+      "<option selected>Every\n  week</option>",
+      "Every week",
+    ],
+  ])(
+    "shows the option chosen, %s",
+    async (_, option, words) => {
+      assert.strictEqual((await recordOf(chosen(option)))?.text, words);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "shows its words in capitals where its styles do, whatever the option's say",
+    async () => {
+      const loud = select("text-transform:uppercase");
+      const quiet = chosen(
+        '<option style="text-transform:uppercase" selected>Weekly</option>'
+      );
+      assert.strictEqual((await recordOf(loud))?.text, "WEEKLY");
+      assert.strictEqual((await recordOf(quiet))?.text, "Weekly");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has a label it cuts at its edge read whole",
+    async () => {
+      const label = "Every second week, on the morning tide";
+      const drawn = boxed(
+        `<span data-ed-node="hint" style="flex:1;min-width:0;overflow:hidden;white-space:nowrap;${FACE}">${label}</span>`
+      );
+      const built = (words: string) =>
+        chosen(`<option selected>${words}</option>`);
+      assert.deepStrictEqual(await against(drawn, built(label)), SAME);
+      const other = built(label.replace("morning", "evening"));
+      assert.deepStrictEqual((await against(drawn, other)).slice(1), [
+        `1. Text "${label}" → "${label.replace("morning", "evening")}" (hint)`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is recorded with none of its other options",
+    async () => {
+      const record = JSON.stringify(await recordedWith(select()));
+      assert.include(record, "Weekly");
+      assert.notInclude(record, "Daily");
+      assert.notInclude(record, "Monthly");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["it has none", select("", "")],
+    [
+      "a script takes the choice away",
+      `${select()}<script>document.querySelector("select").selectedIndex = -1;</script>`,
+    ],
+  ])(
+    "has a missing text listed where no option is chosen, as %s",
+    async (_, built) => {
+      assert.deepStrictEqual((await against(DRAWN, built)).slice(1), [
+        '1. Text "Weekly" is missing (*Hint* (hint))',
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the design's select with none chosen, held to its looks",
+    async () => {
+      const drawn = select("", "", 'data-ed-node="search"');
+      assert.deepStrictEqual(await against(drawn, select("", "")), [
+        "No differences. 3 of 3 layers found in the build (100%).",
+      ]);
+      assert.deepStrictEqual(
+        (await against(drawn, select("border-color:#dc2626", ""))).slice(1),
+        ["1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(["center", "right"])(
+    "has its words where they are seen, set at the %s by it or by its option",
+    async (side) => {
+      const drawn = boxed(CHOSEN, `justify-content:${side}`);
+      const align = `text-align:${side}`;
+      assert.deepStrictEqual(await against(drawn, select(align)), SAME);
+      assert.deepStrictEqual(
+        await against(
+          drawn,
+          chosen(`<option style="${align}" selected>Weekly</option>`)
+        ),
+        SAME
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has its words at its left where they end there, from right to left",
+    async () => {
+      assert.deepStrictEqual(
+        await against(DRAWN, select("direction:rtl;text-align:end")),
+        SAME
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["at its start", "", "padding:0 15px"],
+    ["at its end", "justify-content:right", "padding:0 3px;text-align:right"],
+    [
+      "from right to left",
+      "justify-content:right",
+      "padding:0 15px;text-align:right;direction:rtl",
+    ],
+  ])(
+    "has the space the browser keeps around its words where it draws the arrow, %s",
+    async (_, box, css) => {
+      const drawn = boxed(CHOSEN, `padding:0 19px;${box}`);
+      const built = select(`appearance:auto;${css}`);
+      assert.deepStrictEqual(await against(drawn, built), SAME);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has that space listed where the design has another",
+    async () => {
+      assert.deepStrictEqual(
+        (await against(DRAWN, select("appearance:auto"))).slice(1),
+        ["1. *Box* (box): inset left 12 → 16"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves a centred input where it is, whatever its appearance",
+    async () => {
+      const drawn = boxed(CHOSEN, "justify-content:center");
+      const built = padded(
+        `appearance:base-select;text-align:center;${FACE}`,
+        'value="Weekly"'
+      );
+      assert.deepStrictEqual(await against(drawn, built), SAME);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe("the page styles whole", () => {
+    const whole = (css = "") => select(`appearance:base-select;${css}`);
+
+    it(
+      "is the box and its option",
+      async () => {
+        assert.deepStrictEqual(
+          await against(DRAWN, whole("align-items:center")),
+          SAME
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words at its top unless it says otherwise",
+      async () => {
+        assert.deepStrictEqual((await against(DRAWN, whole())).slice(1), [
+          "1. *Box* (box): inset top 8 → 1",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words at its start whatever its text-align",
+      async () => {
+        const [, moved] = await against(
+          boxed(CHOSEN, "justify-content:center"),
+          whole("align-items:center;text-align:center")
+        );
+        assert.match(moved ?? "", MOVED_TO_START);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is read by what its own button shows",
+      async () => {
+        const drawn = boxed(ICON + CHOSEN);
+        const built = (gap: number) =>
+          select(
+            `appearance:base-select;align-items:center;gap:${gap}px`,
+            `<button>${icon("")}<selectedcontent></selectedcontent></button>${OPTIONS}`
+          );
+        assert.deepStrictEqual(await against(drawn, built(8)), [
+          "No differences. 5 of 5 layers found in the build (100%).",
+        ]);
+        assert.deepStrictEqual((await against(drawn, built(20))).slice(1), [
+          "1. *Box* (box): gap 8 → 20",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it.each(['size="3"', "multiple"])(
+    "is not one that shows its rows, each read by itself: %s",
+    async (attributes) => {
+      const record = await recordedWith(
+        select("height:80px", OPTIONS, attributes)
+      );
+      const list = record.find((e) => e.tag === "select");
+      assert.strictEqual(list?.text, "");
+      assert.isUndefined(list?.words);
+      assert.deepStrictEqual(
+        record.filter((e) => e.tag === "option").map((e) => e.text),
+        ["Daily", "Weekly", "Monthly"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has its text missing in a record an earlier version made, which has no words of it",
+    async () => {
+      const built = (await recordedWith(select())).map((e) => {
+        const { words: _, ...kept } = e;
+        return e.tag === "select"
+          ? { ...kept, picture: true as const, text: "" }
+          : e;
+      });
+      assert.deepStrictEqual(
+        reported(await recordedWith(DRAWN), built).slice(1),
+        ['1. Text "Weekly" is missing (*Hint* (hint))']
+      );
+    },
+    BROWSER_TIMEOUT
+  );
 });
 
 /** An element as the browser records it, with the looks every element here shares. */
