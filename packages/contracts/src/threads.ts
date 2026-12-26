@@ -970,23 +970,13 @@ export type PromptInput = typeof PromptInput.Type;
 export const EDITOR_MCP_SERVER = "ultrapaint";
 
 /**
- * How each agent names a tool of a server: Claude Code `mcp__ultrapaint__list_pages`, Codex
- * `mcp.ultrapaint.list_pages`. Other agents may use either, so both are recognised.
+ * An editor call's title, and in it the tool's name after the server's (`list_pages`). Each agent
+ * names a tool of a server its own way: Claude Code's adapter `ultrapaint: list_pages`, and
+ * `mcp__ultrapaint__list_pages` before 0.109.1, as chats kept from then still say; Codex
+ * `mcp.ultrapaint.list_pages`. Other agents may use any of them, so all are recognised.
  */
-const EDITOR_MCP_CALL_RE = new RegExp(
-  `(^|_)mcp__${EDITOR_MCP_SERVER}__|^mcp\\.${EDITOR_MCP_SERVER}\\.`
-);
-
-/**
- * Whether a tool call's title is the agent asking the editor. The call's kind cannot say: Claude
- * Code reports these as `other` and Codex as `execute`.
- */
-export const isEditorMcpCall = (title: string | undefined): boolean =>
-  title !== undefined && EDITOR_MCP_CALL_RE.test(title);
-
-/** An editor call's title, the tool's name after the server's (`list_pages`). */
 const EDITOR_TOOL_RE = new RegExp(
-  `(?:(?:^|_)mcp__${EDITOR_MCP_SERVER}__|^mcp\\.${EDITOR_MCP_SERVER}\\.)([\\w-]+)`
+  `(?:(?:^|_)mcp__${EDITOR_MCP_SERVER}__|^mcp\\.${EDITOR_MCP_SERVER}\\.|^${EDITOR_MCP_SERVER}: (?=[\\w-]+$))([\\w-]+)`
 );
 
 /** The editor tool a call's title names (`list_pages`); undefined for a call of any other tool. */
@@ -994,6 +984,13 @@ export const editorToolOf = (title: string | undefined): string | undefined => {
   const found = title === undefined ? null : EDITOR_TOOL_RE.exec(title);
   return found === null ? undefined : found[1];
 };
+
+/**
+ * Whether a tool call's title is the agent asking the editor. The call's kind cannot say: Claude
+ * Code reports these as `other` and Codex as `execute`.
+ */
+export const isEditorMcpCall = (title: string | undefined): boolean =>
+  editorToolOf(title) !== undefined;
 
 /** What an agent outside the editor needs to reach its MCP server. */
 export const McpConnection = Schema.Struct({
