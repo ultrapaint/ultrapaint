@@ -95,8 +95,8 @@ export interface RecordedElement {
    * its label directly has its padding around them. A field's are the space inside its padding, one
    * line of it in the middle for an input or a select, or where a select the page styles whole has
    * it, and no wider than the words themselves when they are centred there or set at its right.
-   * `line` is how high one line of them is, absent when that is their height; `right`, whether a
-   * line of them is set at its right, as from right to left.
+   * `line` is how high one line of them is, absent when that is their height; `side`, where a line
+   * of them is set, absent at its left: the right is where words from right to left start.
    */
   readonly words?: {
     readonly x: number;
@@ -104,7 +104,7 @@ export interface RecordedElement {
     readonly width: number;
     readonly height: number;
     readonly line?: number;
-    readonly right?: true;
+    readonly side?: "center" | "right";
   };
   readonly x: number;
   readonly y: number;
@@ -387,13 +387,22 @@ export const recordInBrowser = (
   const sideOf = ({
     direction,
     textAlign,
-  }: Pick<CSSStyleDeclaration, "direction" | "textAlign">) => {
-    const [start, end] =
-      direction === "rtl" ? ["right", "left"] : ["left", "right"];
+  }: Pick<CSSStyleDeclaration, "direction" | "textAlign">):
+    | "center"
+    | "left"
+    | "right" => {
+    const isFromRight = direction === "rtl";
     if (textAlign === "end") {
-      return end;
+      return isFromRight ? "left" : "right";
     }
-    return ["center", "left", "right"].includes(textAlign) ? textAlign : start;
+    if (
+      textAlign === "center" ||
+      textAlign === "left" ||
+      textAlign === "right"
+    ) {
+      return textAlign;
+    }
+    return isFromRight ? "right" : "left";
   };
 
   // The side a field's words are set at. A select's are set as its chosen option says, which has
@@ -455,7 +464,7 @@ export const recordInBrowser = (
     return {
       height: round(height),
       line: round(line),
-      ...(align === "right" && { right: true as const }),
+      ...(align !== "left" && { side: align }),
       width: round(width),
       x: round(
         (rect.left - origin.left) / scale +
@@ -499,10 +508,11 @@ export const recordInBrowser = (
     // Below zero where the line is shorter than its glyphs, which then stand out of it.
     const leading = Number.isFinite(line) ? (line - glyphs) / 2 : 0;
     const height = (bottom - top + 2 * leading) / scale;
+    const side = sideOf(style);
     return {
       height: round(height),
       line: round((glyphs + 2 * leading) / scale),
-      ...(sideOf(style) === "right" && { right: true as const }),
+      ...(side !== "left" && { side }),
       width: round((right - left) / scale),
       x: round((left - origin.left) / scale),
       y: round((top - leading - origin.top) / scale),
