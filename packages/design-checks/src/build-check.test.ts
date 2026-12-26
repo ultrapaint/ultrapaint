@@ -2142,6 +2142,759 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+const SEARCH = 'data-ed-node="search"';
+/** A field that shows no words: no value and no placeholder. */
+const blank = (html: string) => html.replace('placeholder="Boat or berth"', "");
+/** A field with words and one with none, each with what an order calls the one its layer names. */
+const WORDED = [
+  ["with words", (html: string) => html, () => "Boat or berth"],
+  ["with no words", blank, (layer: string) => layer],
+] as const;
+/** The build's box with the looks and the padding, a bare field in it `before` and `after` others. */
+const wrapped = ({ after = "", before = "", css = "", field = "" } = {}) =>
+  unnamed(
+    boxed(`${before}${emptyField(`flex:1;min-width:0;${field}`)}${after}`, css)
+  );
+
+describe.skipIf(CHROME === undefined)(
+  "a field a build draws bare in a box where the design has one element",
+  () => {
+    const FOUND = "No differences. 3 of 3 layers found in the build (100%).";
+    const LOST = LOST_BORDER.map((line) =>
+      line.replace("Box* (box", "Search* (search")
+    );
+
+    describe.each([
+      ["the field", padded("", SEARCH)],
+      [
+        "a label that draws nothing",
+        `<label ${SEARCH} style="display:flex">${padded()}</label>`,
+      ],
+    ])("its layer %s", (_, drawn) => {
+      for (const [words, shown] of WORDED) {
+        it(
+          `is that box ${words}, with no difference`,
+          async () => {
+            assert.deepStrictEqual(
+              await against(shown(drawn), shown(wrapped())),
+              [FOUND]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+
+        for (const [what, built, ...lines] of [
+          [
+            "border",
+            { css: "border-color:#dc2626" },
+            "1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626",
+          ],
+          ["missing border", { css: "border-color:transparent" }, ...LOST],
+          [
+            "corners",
+            { css: "border-radius:0" },
+            "1. *Search* (search): radius 6 → 0",
+          ],
+          [
+            "fill",
+            { css: "background:#fef3c7" },
+            "1. *Search* (search): fill none → #fef3c7",
+          ],
+          [
+            "fill on the field in it",
+            { field: "background:#fef3c7" },
+            "1. *Search* (search): fill none → #fef3c7",
+          ],
+          [
+            "size",
+            { css: "width:300px" },
+            "1. *Search* (search): size 240×36 → 300×36",
+          ],
+          [
+            "height",
+            { css: "height:60px" },
+            "1. *Search* (search): size 240×36 → 240×60",
+          ],
+          [
+            "space before its words",
+            { css: "padding-left:3px" },
+            "1. *Search* (search): inset left 12 → 4",
+          ],
+          [
+            "space before its words, on the field in it",
+            { field: "padding-left:8px" },
+            "1. *Search* (search): inset left 12 → 20",
+          ],
+          [
+            "space over its words",
+            { field: "padding-top:8px" },
+            "1. *Search* (search): inset top 8 → 12",
+          ],
+        ] satisfies [string, object, ...string[]][]) {
+          it(
+            `has that box's wrong ${what} listed once, ${words}`,
+            async () => {
+              assert.deepStrictEqual(
+                (await against(shown(drawn), shown(wrapped(built)))).slice(1),
+                lines
+              );
+            },
+            BROWSER_TIMEOUT
+          );
+        }
+      }
+
+      it(
+        "is told from a card the build has around that box",
+        async () => {
+          const said = await Promise.all(
+            [
+              wrapped(),
+              wrapped({ css: "border-color:#dc2626" }),
+              wrapped({ css: "border-color:transparent" }),
+              padded("border-color:transparent"),
+            ].map((built) => against(drawn, card("", "#f4f4f5", built)))
+          );
+          assert.deepStrictEqual(
+            said.map((lines) => lines.filter((l) => l.includes("*Search*"))),
+            [
+              [],
+              ["1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626"],
+              LOST,
+              LOST,
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is told from a card both have around it, however close",
+        async () => {
+          const CARD = 'data-ed-node="card"';
+          const close = "width:246px;padding:2px;border:1px solid #e4e4e7";
+          const said = await Promise.all(
+            ["", close].flatMap((css) =>
+              [
+                wrapped(),
+                wrapped({ css: "border-color:#dc2626" }),
+                wrapped({ css: "border-color:transparent" }),
+              ].map((built) =>
+                against(
+                  card(CARD, "#f4f4f5", drawn, css),
+                  card("", "#f4f4f5", built, css)
+                )
+              )
+            )
+          );
+          const each = [
+            [],
+            ["1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626"],
+            LOST,
+          ];
+          assert.deepStrictEqual(
+            said.map((lines) => lines.slice(1)),
+            [...each, ...each]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("with an icon the design lays over it", () => {
+      const over = (id: string, css: string) =>
+        icon(id, `position:absolute;top:10px;${css}`);
+      const drawn = `<div data-ed-node="card" style="position:relative;width:240px">${over('data-ed-node="icon"', "left:12px")}${padded("padding-left:35px", FIELD)}</div>`;
+
+      for (const [words, shown, name] of WORDED) {
+        for (const [what, built, ...lines] of [
+          ["nothing when it is beside the field", { before: icon("") }],
+          [
+            "a missing icon",
+            { css: "padding-left:35px" },
+            "1. *Icon* (icon) is missing",
+          ],
+          [
+            "a wrong space from the icon",
+            { before: icon(""), css: "gap:20px" },
+            "1. *Card* (card): gap 8 → 20",
+          ],
+        ] satisfies [string, object, ...string[]][]) {
+          it(
+            `lists ${what}, ${words}`,
+            async () => {
+              assert.deepStrictEqual(
+                (await against(shown(drawn), shown(wrapped(built)))).slice(1),
+                lines
+              );
+            },
+            BROWSER_TIMEOUT
+          );
+        }
+
+        it(
+          `lists an icon on the other side, ${words}`,
+          async () => {
+            assert.deepStrictEqual(
+              (
+                await against(shown(drawn), shown(wrapped({ after: icon("") })))
+              ).slice(1),
+              [
+                `1. *Card* (card): order Icon, ${name("Field")} → ${name("Field")}, Icon`,
+              ]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    });
+
+    describe("with a text the design lays over it", () => {
+      const text = (id: string, css = "") =>
+        `<span ${id} style="display:block;flex:none;width:24px;font:14px/20px sans-serif;${css}">CHF</span>`;
+      const drawn = `<div data-ed-node="card" style="position:relative;width:240px">${text('data-ed-node="hint"', "position:absolute;top:8px;left:12px")}${padded("padding-left:43px", SEARCH)}</div>`;
+
+      for (const [words, shown, name] of WORDED) {
+        for (const [what, built, ...lines] of [
+          ["nothing when it is beside the field", { before: text("") }],
+          [
+            "a wrong border",
+            { before: text(""), css: "border-color:#dc2626" },
+            "1. *Card* (card): border 1 #e4e4e7 → 1 #dc2626",
+          ],
+          [
+            "the text on the other side",
+            { after: text("") },
+            `1. *Card* (card): order CHF, ${name("Search")} → ${name("Search")}, CHF`,
+          ],
+        ] satisfies [string, object, ...string[]][]) {
+          it(
+            `lists ${what}, ${words}`,
+            async () => {
+              assert.deepStrictEqual(
+                (await against(shown(drawn), shown(wrapped(built)))).slice(1),
+                lines
+              );
+            },
+            BROWSER_TIMEOUT
+          );
+        }
+      }
+    });
+  }
+);
+
+describe.skipIf(CHROME === undefined)("a field that is its own box", () => {
+  const FILLED = "border:0;background:#f4f4f5;padding:0 12px";
+
+  for (const [words, shown] of WORDED) {
+    for (const [what, css, ...lines] of [
+      ["nothing for the same field", ""],
+      [
+        "a wrong size",
+        "width:300px",
+        "1. *Search* (search): size 240×36 → 300×36",
+      ],
+      [
+        "a wrong space before its words",
+        "padding-left:19px",
+        "1. *Search* (search): inset left 12 → 20",
+      ],
+    ] satisfies [string, string, ...string[]][]) {
+      it(
+        `lists ${what}, ${words}`,
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(shown(padded("", SEARCH)), shown(padded(css)))
+            ).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    for (const [what, css, ...lines] of [
+      ["nothing for a filled box with no border", ""],
+      [
+        "a wrong fill of a box with no border",
+        ";background:#fef3c7",
+        "1. *Search* (search): fill #f4f4f5 → #fef3c7",
+      ],
+      [
+        "a missing fill of a box with no border",
+        ";background:none",
+        "1. *Search* (search): fill #f4f4f5 → none",
+        "2. *Search* (search): radius 6 → 0",
+      ],
+    ] satisfies [string, string, ...string[]][]) {
+      it(
+        `lists ${what}, ${words}`,
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(
+                shown(padded(FILLED, SEARCH)),
+                shown(wrapped({ css: FILLED + css }))
+              )
+            ).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      `has the space to its label measured from the box around it, ${words}`,
+      async () => {
+        const under = (id: string, title: string, field: string, gap = 8) =>
+          `<div ${id} style="display:flex;flex-direction:column;align-items:flex-start;gap:${gap}px"><span ${title} style="font:12px/16px sans-serif">Berth</span>${field}</div>`;
+        const drawn = under(
+          'data-ed-node="card"',
+          'data-ed-node="hint"',
+          shown(padded("", SEARCH))
+        );
+        const said = await Promise.all(
+          [8, 20].map((gap) =>
+            against(drawn, under("", "", shown(wrapped()), gap))
+          )
+        );
+        assert.deepStrictEqual(
+          said.map((lines) => lines.slice(1)),
+          [[], ["1. *Card* (card): gap 8 → 20"]]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+
+  it(
+    "is found in a box around a bare text area, wherever its first line is",
+    async () => {
+      const looks =
+        "box-sizing:border-box;width:240px;height:96px;padding:7px 11px;border:1px solid #e4e4e7;border-radius:6px";
+      const area = (id: string, css: string) =>
+        `<textarea ${id} placeholder="Notes" style="all:unset;display:block;white-space:pre-wrap;font:14px/20px sans-serif;${css}"></textarea>`;
+      const said = await Promise.all(
+        ["", "padding-top:19px", "height:140px"].map((css) =>
+          against(
+            area(SEARCH, looks),
+            `<div style="display:flex;${looks};${css}">${area("", "flex:1;height:100%")}</div>`
+          )
+        )
+      );
+      assert.deepStrictEqual(
+        said.map((lines) => lines.slice(1)),
+        [
+          [],
+          ["1. *Search* (search): inset top 8 → 20"],
+          ["1. *Search* (search): size 240×96 → 240×140"],
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)(
+  "a field with no words a build draws as one with its box",
+  () => {
+    const drawn = blank(BOXED_WITH_ICON);
+
+    for (const [what, built, ...lines] of [
+      ["nothing for the same look", {}],
+      [
+        "a wrong border",
+        { field: "border-color:#dc2626" },
+        "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+      ],
+      [
+        "a missing border",
+        { field: "border-color:transparent" },
+        ...LOST_BORDER,
+      ],
+      [
+        "wrong corners",
+        { field: "border-radius:0" },
+        "1. *Box* (box): radius 6 → 0",
+      ],
+      [
+        "a wrong fill",
+        { field: "background:#fef3c7" },
+        "1. *Box* (box): fill none → #fef3c7",
+      ],
+      [
+        "a wrong size",
+        { field: "width:300px" },
+        "1. *Box* (box): size 240×36 → 300×36",
+      ],
+      [
+        "a wrong space from the icon",
+        { field: "padding-left:47px" },
+        "1. *Box* (box): gap 8 → 20",
+      ],
+      [
+        "an icon on the other side",
+        { field: "padding:0 35px 0 11px", over: "right:12px" },
+        "1. *Box* (box): order Icon, Field → Field, Icon",
+      ],
+    ] satisfies [string, object, ...string[]][]) {
+      it(
+        `lists ${what}`,
+        async () => {
+          const said = await against(drawn, blank(overlaid(built)));
+          assert.deepStrictEqual(said.slice(1), lines);
+          assert.include(said[0], "5 of 5 layers found in the build (100%).");
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      "lists a missing icon",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(drawn, blank(padded("padding-left:35px")))).slice(1),
+          ["1. *Icon* (icon) is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    // Its words would be narrower and further in: none of their start, middle and end is near.
+    const WIDE = "box-sizing:border-box;width:420px";
+    const FAR = `${WIDE};padding:0 65px 0 250px`;
+    const far = "inset left 12 → 251";
+    for (const [what, design, built, line] of [
+      [
+        "a box and its field as one",
+        boxed(BARE, WIDE),
+        padded(FAR),
+        `1. *Box* (box): ${far}`,
+      ],
+      [
+        "a box and its field as two",
+        boxed(BARE, WIDE),
+        unnamed(boxed(BARE, FAR)),
+        `1. *Box* (box): ${far}`,
+      ],
+      [
+        "a field as one",
+        padded(WIDE, FIELD),
+        padded(FAR),
+        `1. *Field* (field): ${far}`,
+      ],
+      [
+        "a field as two",
+        padded(WIDE, FIELD),
+        unnamed(boxed(BARE, FAR)),
+        `1. *Field* (field): ${far}`,
+      ],
+    ] satisfies [string, string, string, string][]) {
+      it(
+        `lists a space far too wide where the build has ${what}`,
+        async () => {
+          const said = await against(blank(design), blank(built));
+          assert.deepStrictEqual(said.slice(1), [line]);
+          assert.include(said[0], "(100%).");
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    for (const [what, count, ...lines] of [
+      ["is found by its place among others alike", 3],
+      [
+        "is missing when it is the one left out of others alike",
+        2,
+        "1. *Inner* (inner) is missing",
+      ],
+    ] satisfies [string, number, ...string[]][]) {
+      it(
+        what,
+        async () => {
+          const field = (id = "") => blank(padded("", id));
+          assert.deepStrictEqual(
+            (
+              await against(
+                [SEARCH, FIELD, INNER].map(field).join(""),
+                field().repeat(count)
+              )
+            ).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  }
+);
+
+describe.skipIf(CHROME === undefined)("a field in a box on both sides", () => {
+  const FURTHER = "*Page* (root): gap 16 → 32";
+  const PADDED = "flex:1;min-width:0;height:34px;padding:0 11px";
+  const inField = (id = "") =>
+    boxed(emptyField(PADDED).replace("<input", `<input ${id}`), "padding:0");
+
+  for (const [words, shown] of WORDED) {
+    for (const [what, css, ...lines] of [
+      ["nothing of it", "", `1. ${FURTHER}`],
+      [
+        "its own wrong border",
+        "border-color:#dc2626",
+        "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+        `2. ${FURTHER}`,
+      ],
+      [
+        "its own missing border",
+        "border-color:transparent",
+        ...LOST_BORDER,
+        `3. ${FURTHER}`,
+      ],
+    ] satisfies [string, string, ...string[]][]) {
+      it(
+        `lists ${what} when the build has a card around the box, ${words}`,
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(
+                shown(BOXED),
+                shown(card("", "#f4f4f5", wrapped({ css })))
+              )
+            ).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    for (const [what, css, ...lines] of [
+      ["nothing", ""],
+      [
+        "a wrong border once",
+        "border-color:#dc2626",
+        "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+      ],
+    ] satisfies [string, string, ...string[]][]) {
+      it(
+        `lists ${what} for padding the design has on the field and the build on the box, ${words}`,
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(shown(inField(FIELD)), shown(wrapped({ css })))
+            ).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  }
+});
+
+describe.skipIf(CHROME === undefined)(
+  "a padded field in a box of the build's own",
+  () => {
+    const HINT = 'data-ed-node="hint"';
+    const BUTTON = 'data-ed-node="button"';
+    const text = (id: string, css = "") =>
+      `<span ${id} style="flex:none;font:12px/16px sans-serif;${css}">CHF</span>`;
+    const square = (id: string) =>
+      `<span ${id} style="flex:none;width:24px;height:24px;background:#71717a"></span>`;
+    /** The build's box, a field with the padding filling it and `CHF` laid over the field. */
+    const filled = (padding = "0 11px 0 43px", over = "left:11px", css = "") =>
+      `<div style="position:relative;width:240px;${BOX_LOOKS};${css}">${text("", `position:absolute;top:9px;${over}`)}${emptyField(`box-sizing:border-box;width:100%;height:100%;padding:${padding}`)}</div>`;
+    /** The build's box with a padded field in it and what is `beside` the field. */
+    const row = (beside: string, padding = "0 8px 0 11px") =>
+      unnamed(
+        boxed(
+          emptyField(`flex:1;min-width:0;height:34px;padding:${padding}`) +
+            beside,
+          "gap:0;padding:0 11px 0 0"
+        )
+      );
+    // How wide the text is is the machine's own font's to say: 32 px wide, it is the same on all.
+    const wide = "display:block;width:24px";
+    const withText = boxed(text(HINT, wide) + BARE);
+    const withButton = boxed(BARE + square(BUTTON));
+
+    for (const [words, shown] of WORDED) {
+      for (const [what, drawn, built, ...lines] of [
+        ["nothing alone", BOXED, row("", "0 0 0 11px")],
+        ["nothing with a text laid over it", withText, filled()],
+        ["nothing beside a button", withButton, row(square(""))],
+        [
+          "nothing beside a button that is a text",
+          boxed(BARE + text(HINT, wide)),
+          row(text("", wide)),
+        ],
+        [
+          "a wrong space alone",
+          BOXED,
+          row("", "0 0 0 3px"),
+          "1. *Box* (box): inset left 12 → 4",
+        ],
+        [
+          "a wrong space from a text laid over it",
+          withText,
+          filled("0 11px 0 55px"),
+          "1. *Box* (box): gap 8 → 20",
+        ],
+        [
+          "a wrong space from a button",
+          withButton,
+          row(square(""), "0 20px 0 11px"),
+          "1. *Box* (box): gap 8 → 20",
+        ],
+        [
+          "words off their line",
+          BOXED,
+          row("", "8px 0 0 11px"),
+          "1. *Box* (box): inset top 8 → 12",
+        ],
+      ] satisfies [string, string, string, ...string[]][]) {
+        it(
+          `lists ${what}, ${words}`,
+          async () => {
+            assert.deepStrictEqual(
+              (await against(shown(drawn), shown(built))).slice(1),
+              lines
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    }
+
+    for (const [words, shown, name] of WORDED) {
+      it(
+        `lists a text laid over the other end of it, ${words}`,
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(
+                shown(withText),
+                shown(filled("0 43px 0 11px", "right:11px"))
+              )
+            ).slice(1),
+            [
+              `1. *Box* (box): order CHF, ${name("Field")} → ${name("Field")}, CHF`,
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    // A label that draws nothing around the design's field, as a component has one.
+    const inLabel = `<label ${FIELD} style="display:flex;flex-direction:column;flex:1;min-width:0">${emptyField("width:100%")}</label>`;
+    const labelWithText = boxed(text(HINT, wide) + inLabel);
+    const looking = (css: string) => filled(undefined, undefined, css);
+    for (const [words, shown] of WORDED) {
+      for (const [what, drawn, built, ...lines] of [
+        ["nothing alone", boxed(inLabel), row("", "0 0 0 11px")],
+        ["nothing in a padded box", boxed(inLabel), wrapped()],
+        ["nothing with a text laid over it", labelWithText, filled()],
+        [
+          "nothing beside a button",
+          boxed(inLabel + square(BUTTON)),
+          row(square("")),
+        ],
+        [
+          "a wrong border once",
+          labelWithText,
+          looking("border-color:#dc2626"),
+          "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+        ],
+        [
+          "wrong corners once",
+          labelWithText,
+          looking("border-radius:12px"),
+          "1. *Box* (box): radius 6 → 12",
+        ],
+        [
+          "a wrong fill once",
+          labelWithText,
+          looking("background:#fef3c7"),
+          "1. *Box* (box): fill none → #fef3c7",
+        ],
+        [
+          "a wrong height once",
+          labelWithText,
+          looking("height:44px"),
+          "1. *Box* (box): size 240×36 → 240×44",
+        ],
+        [
+          "a wrong space once",
+          labelWithText,
+          filled("0 11px 0 55px"),
+          "1. *Box* (box): gap 8 → 20",
+        ],
+        [
+          "a text on its other side once",
+          labelWithText,
+          filled("0 43px 0 11px", "right:11px"),
+          "1. *Box* (box): order CHF, Field → Field, CHF",
+        ],
+        [
+          "a border the build's field draws in the box",
+          boxed(inLabel),
+          wrapped({ field: "border:1px solid #2563eb" }),
+          "1. *Field* (field): border none → 1 #2563eb",
+        ],
+        [
+          "a fill the build's field draws in the box",
+          boxed(inLabel),
+          wrapped({ field: "background:#fef3c7" }),
+          "1. *Field* (field): fill none → #fef3c7",
+        ],
+      ] satisfies [string, string, string, ...string[]][]) {
+        it(
+          `lists ${what} where the design has it in a label, ${words}`,
+          async () => {
+            assert.deepStrictEqual(
+              (await against(shown(drawn), shown(built))).slice(1),
+              lines
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    }
+
+    it(
+      "is the same with a row that draws nothing between it and the box",
+      async () => {
+        const inner = (id: string, inside: string, css = "") =>
+          `<div ${id} style="display:flex;flex:1;min-width:0;align-items:center;gap:8px;${css}">${inside}</div>`;
+        const drawn = boxed(inner(INNER, icon('data-ed-node="icon"') + BARE));
+        const built = (padding: string) =>
+          unnamed(
+            boxed(
+              inner(
+                "",
+                icon("") +
+                  emptyField(`flex:1;min-width:0;padding-left:${padding}`),
+                "gap:0"
+              )
+            )
+          );
+        assert.deepStrictEqual(
+          (await against(drawn, built("8px"))).slice(1),
+          []
+        );
+        assert.deepStrictEqual((await against(drawn, built("20px"))).slice(1), [
+          "1. *Inner* (inner): gap 8 → 20",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
 describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
   it(
     "is held to the opacity it is drawn with, not its colour alone",
