@@ -1669,11 +1669,19 @@ export const checkBuild = (
     }
     return out;
   };
-  /** Leaves out the groups with no text and no element in the build, which draws what they hold. */
+  /**
+   * Leaves out the groups with no text and no element in the build, which draws what they hold. One
+   * with something at its own place that the build does not draw is missing that.
+   */
   const leaveOutTextless = () => {
+    const isLost = (n: Node) => isSeen(n) && !pair.has(n.i);
     for (const d of [...textless].sort((a, b) => b.depth - a.depth)) {
       const box = pair.has(d.i) ? undefined : boxAround(d);
-      if (box && !isOfField(box.i) && !isSeen(d) && pairedKids(d).length > 0) {
+      if (
+        box &&
+        !(isOfField(box.i) || stackOf(D, dTexts, d).some(isLost)) &&
+        pairedKids(d).length > 0
+      ) {
         leaveOut(d, box);
       }
     }
