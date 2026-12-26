@@ -63,16 +63,18 @@ export interface RecordedElement {
    * The words it shows itself, outside its children, as shown (in capitals when it shows them
    * so): a field's value too, or its placeholder when it is empty, whose own colour and face are
    * then the element's. A password is eight dots, whatever it is, so they tell neither its value
-   * nor its length. Empty when it shows none, as a checkbox or a slider does.
+   * nor its length. A closed select shows the label of the option chosen in it, and its other
+   * options are read nowhere. Empty when it shows none, as a checkbox or a slider does.
    */
   readonly text: string;
   readonly width: number;
   /**
-   * Where its own words sit: absent when it shows none, but for a field a person writes in, which
-   * says where they would. As lines of its line height, so a button that holds its label directly
-   * has its padding around them. A field's are the space inside its padding, one line of it in the
-   * middle for an input, and no wider than the words themselves when they are centred there or set
-   * at its end. `line` is how high one line of them is, absent when that is their height.
+   * Where its own words sit: absent when it shows none, but for a field a person writes in and a
+   * closed select, which say where they would. As lines of its line height, so a button that holds
+   * its label directly has its padding around them. A field's are the space inside its padding, one
+   * line of it in the middle for an input or a select, or where a select the page styles whole has
+   * it, and no wider than the words themselves when they are centred there or set at its end.
+   * `line` is how high one line of them is, absent when that is their height.
    */
   readonly words?: {
     readonly x: number;
@@ -221,8 +223,32 @@ export const recordInBrowser = (
     return words;
   };
 
-  const isField = (el: Element) =>
-    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+  // A select the page styles whole draws no arrow over its words, and lays them out as a row does.
+  const isStyledWhole = (style: CSSStyleDeclaration) =>
+    style.appearance === "base-select";
+
+  // One that shows its options in rows is no field: each option has a box, and is read by itself.
+  const isList = (el: Element) =>
+    el instanceof HTMLSelectElement && (el.multiple || el.size > 1);
+
+  // Whether it is a select showing the option chosen in it, and not what its own button holds.
+  const showsOption = (el: Element): el is HTMLSelectElement =>
+    el instanceof HTMLSelectElement &&
+    !isList(el) &&
+    !(
+      el.firstElementChild instanceof HTMLButtonElement &&
+      isStyledWhole(getComputedStyle(el))
+    );
+
+  const chosenOption = (el: HTMLSelectElement): HTMLOptionElement | undefined =>
+    el.options[el.selectedIndex];
+
+  const isField = (
+    el: Element
+  ): el is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    showsOption(el);
 
   // The types of input a person writes in, which show a placeholder when empty, and all those that
   // show their value as it is. Any other shows none, or words it its own way: `on`, `2026-03-04`.
@@ -262,6 +288,10 @@ export const recordInBrowser = (
     }
     if (el instanceof HTMLTextAreaElement) {
       return el.value;
+    }
+    if (showsOption(el)) {
+      const option = chosenOption(el);
+      return option ? option.label || option.text : "";
     }
     let text = "";
     for (const node of el.childNodes) {
@@ -309,17 +339,57 @@ export const recordInBrowser = (
       : 0;
   };
 
-  // Where a field's words go: inside its border and padding, an input's on a line in the middle.
+  // The space a select leaves at the left and the right of its words inside its padding, beside
+  // the arrow the browser draws at their end. Chrome keeps the same at any size of the words.
+  const besideArrow = (el: Element, style: CSSStyleDeclaration) => {
+    if (
+      !showsOption(el) ||
+      style.appearance === "none" ||
+      isStyledWhole(style)
+    ) {
+      return [0, 0] as const;
+    }
+    return style.direction === "rtl" ? ([16, 4] as const) : ([4, 16] as const);
+  };
+
+  // How much of the space left over a field's words is above them: a select's say where they are.
+  const shareAbove = (el: Element, style: CSSStyleDeclaration) => {
+    if (!showsOption(el) || style.alignItems.includes("center")) {
+      return 0.5;
+    }
+    return style.alignItems.includes("end") ? 1 : 0;
+  };
+
+  // The side a field's words are set at. A select's are set as its chosen option says, which has
+  // the select's own alignment and direction but where it is given others.
+  const alignOf = (el: Element, style: CSSStyleDeclaration) => {
+    if (showsOption(el) && isStyledWhole(style)) {
+      return "start";
+    }
+    const option = showsOption(el) ? chosenOption(el) : undefined;
+    const { direction, textAlign } = option ? getComputedStyle(option) : style;
+    return textAlign === "end" && direction === "rtl" ? "left" : textAlign;
+  };
+
+  // Where a field's words go: inside its border and padding and beside a select's arrow, on a
+  // line in the middle but for a text area's and those of a select the page styles whole.
   // Aligned to the start they are as wide as that space, else as wide as the words.
   const fieldWordsOf = (
-    el: HTMLInputElement | HTMLTextAreaElement,
+    el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
     style: CSSStyleDeclaration
   ) => {
     const rect = el.getBoundingClientRect();
+    const [keptLeft, keptRight] = besideArrow(el, style);
     const [top, right, bottom, left] = (
-      ["Top", "Right", "Bottom", "Left"] as const
+      [
+        ["Top", 0],
+        ["Right", keptRight],
+        ["Bottom", 0],
+        ["Left", keptLeft],
+      ] as const
     ).map(
-      (side) =>
+      ([side, kept]) =>
+        kept +
         (Number.parseFloat(style[`border${side}Width`]) || 0) +
         (Number.parseFloat(style[`padding${side}`]) || 0)
     ) as [number, number, number, number];
@@ -338,9 +408,10 @@ export const recordInBrowser = (
     const height = isArea ? down : line;
     const words = wordsStyleOf(el, style);
     const pen = penFor(words);
-    const centred = style.textAlign === "center";
+    const align = alignOf(el, style);
+    const centred = align === "center";
     let width = across;
-    if (pen && (centred || ["end", "right"].includes(style.textAlign))) {
+    if (pen && (centred || ["end", "right"].includes(align))) {
       pen.letterSpacing =
         words.letterSpacing === "normal" ? "0px" : words.letterSpacing;
       const shown = shownText(ownText(el), words.textTransform);
@@ -356,7 +427,11 @@ export const recordInBrowser = (
           indent +
           (across - width) / (centred ? 2 : 1)
       ),
-      y: round((rect.top - origin.top) / scale + top + (down - height) / 2),
+      y: round(
+        (rect.top - origin.top) / scale +
+          top +
+          (down - height) * shareAbove(el, style)
+      ),
     };
   };
 
@@ -499,7 +574,8 @@ export const recordInBrowser = (
       el instanceof HTMLInputElement && !wordedTypes.includes(el.type);
     if (
       style.backgroundImage.includes("url(") ||
-      ["meter", "progress", "select"].includes(tag) ||
+      ["meter", "progress"].includes(tag) ||
+      isList(el) ||
       (isControl && style.appearance !== "none")
     ) {
       return true;
@@ -664,7 +740,8 @@ export const recordInBrowser = (
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
     const text = shownText(ownText(el), wordsStyle.textTransform);
-    const words = text !== "" || isWritten(el) ? wordsOf(el, style) : undefined;
+    const hasPlace = text !== "" || isWritten(el) || showsOption(el);
+    const words = hasPlace ? wordsOf(el, style) : undefined;
     const looks = looksOf(el, style, wordsStyle, width, height);
     const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;

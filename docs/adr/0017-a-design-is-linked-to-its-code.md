@@ -152,6 +152,12 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   do not tell its length, and two of any length are the same words, at the same place in a field
   whose width its layout sets. The picture shows the dots the screen does. A password that a button
   has turned into text is on screen, so it is read as any other words.
+  A closed select shows the label of the option chosen in it, or no words when none is, and is a
+  field like an input: its words are held to their place, and it may be one element with its box.
+  Its other options are recorded nowhere. The arrow the browser draws is not read, only the space
+  the browser keeps for it beside the words, so an icon drawn as the arrow is missing from a build
+  that leaves it to the browser. A select that shows its options in rows has no words of its own:
+  each row is read by itself. One whose own button is shown is read by the elements in that button.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
