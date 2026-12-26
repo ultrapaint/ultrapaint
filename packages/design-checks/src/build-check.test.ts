@@ -5637,6 +5637,359 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
+  const word = (text: string, css = "") =>
+    `<span style="flex:none;display:block;width:60px;font:14px/20px sans-serif;${css}">${text}</span>`;
+  /** A group that draws nothing around `inside`, 8 px between what it holds. */
+  const inGroup = (inside: string, css = "", id = "inner") =>
+    `<div data-ed-node="${id}" style="display:flex;align-items:center;gap:8px;${css}">${inside}</div>`;
+  const PIER = word("Pier");
+  const BERTH = word("Berth");
+  const QUAY = word("Quay");
+  const TEXTS = PIER + BERTH;
+  const GROUPED = boxed(inGroup(TEXTS));
+  const NESTED = boxed(inGroup(inGroup(TEXTS), "", "group"));
+  const PLAIN_ICON = icon("");
+  /** The design's column of what is `inside`, 12 px from its edges. */
+  const column = (inside: string, css = "") =>
+    boxed(
+      inside,
+      `flex-direction:column;align-items:stretch;height:auto;padding:11px;${css}`
+    );
+  const COLUMN: DesignLayers = {
+    box: { crossAlign: "stretch", name: "Box", type: "column", width: 240 },
+  };
+  type Row = [string, string, string, ...string[]];
+  const lists = (rows: readonly Row[], layers?: DesignLayers) => {
+    for (const [what, drawn, built, ...lines] of rows) {
+      it(
+        what,
+        async () => {
+          assert.deepStrictEqual(
+            (await against(drawn, unnamed(built), layers)).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  };
+
+  it(
+    "is found with the texts it holds",
+    async () => {
+      assert.deepStrictEqual(await against(GROUPED, boxed(TEXTS)), [
+        "No differences. 4 of 4 layers found in the build (100%).",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  lists([
+    ["is no difference around two texts", GROUPED, boxed(TEXTS)],
+    ["is no difference around one text", boxed(inGroup(PIER)), boxed(PIER)],
+    [
+      "is no difference around one text the build draws as one with its box",
+      boxed(inGroup(PIER)),
+      `<button style="all:unset;font:14px/20px sans-serif;width:240px;padding:0 11px;${BOX_LOOKS}">Pier</button>`,
+    ],
+    [
+      "is no difference around one icon",
+      boxed(inGroup(PLAIN_ICON) + PIER),
+      boxed(PLAIN_ICON + PIER),
+    ],
+    [
+      "is no difference around an icon and a text",
+      boxed(inGroup(PLAIN_ICON + PIER)),
+      boxed(PLAIN_ICON + PIER),
+    ],
+    [
+      "is no difference beside another text",
+      boxed(inGroup(TEXTS) + QUAY),
+      boxed(TEXTS + QUAY),
+    ],
+    ["is no difference as one of two", NESTED, boxed(inGroup(TEXTS))],
+    ["is no difference with the group in it", NESTED, boxed(TEXTS)],
+    [
+      "is no difference around the box alone",
+      inGroup(boxed(TEXTS), "padding:20px"),
+      boxed(TEXTS, "margin:20px"),
+    ],
+  ]);
+
+  lists([
+    [
+      "leaves a wrong border on the box",
+      GROUPED,
+      boxed(TEXTS, "border-color:#dc2626"),
+      "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+    ],
+    [
+      "leaves a lost border on the box",
+      GROUPED,
+      boxed(TEXTS, "border-color:transparent"),
+      ...LOST_BORDER,
+    ],
+    [
+      "leaves wrong corners on the box",
+      GROUPED,
+      boxed(TEXTS, "border-radius:12px"),
+      "1. *Box* (box): radius 6 → 12",
+    ],
+    [
+      "leaves a wrong fill on the box",
+      GROUPED,
+      boxed(TEXTS, "background:#f4f4f5"),
+      "1. *Box* (box): fill none → #f4f4f5",
+    ],
+    [
+      "leaves a wrong size on the box",
+      GROUPED,
+      boxed(TEXTS, "width:200px"),
+      "1. *Box* (box): size 240×36 → 200×36",
+    ],
+    [
+      "leaves a wrong border on the box, with the group in it",
+      NESTED,
+      boxed(TEXTS, "border-color:#dc2626"),
+      "1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626",
+    ],
+  ]);
+
+  lists([
+    [
+      "leaves texts that start elsewhere on the box",
+      GROUPED,
+      boxed(TEXTS, "padding-left:20px"),
+      "1. *Box* (box): inset left 12 → 21",
+    ],
+    [
+      "leaves one text that starts elsewhere on the box",
+      boxed(inGroup(PIER)),
+      boxed(PIER, "padding-left:20px"),
+      "1. *Box* (box): inset left 12 → 21",
+    ],
+    [
+      "leaves one icon that starts elsewhere on the box",
+      boxed(inGroup(PLAIN_ICON)),
+      boxed(PLAIN_ICON, "padding-left:20px"),
+      "1. *Box* (box): inset left 12 → 21",
+    ],
+    [
+      "leaves texts that start elsewhere on the box, with the group in it",
+      NESTED,
+      boxed(TEXTS, "padding-left:20px"),
+      "1. *Box* (box): inset left 12 → 21",
+    ],
+    [
+      "is listed with the wrong space between its texts",
+      GROUPED,
+      boxed(TEXTS, "gap:16px"),
+      "1. *Inner* (inner): gap 8 → 16",
+    ],
+    [
+      "leaves a wrong space after the one icon in it on the box",
+      boxed(inGroup(PLAIN_ICON) + PIER),
+      boxed(PLAIN_ICON + PIER, "gap:16px"),
+      "1. *Box* (box): gap 8 → 16",
+    ],
+    [
+      "is listed with the wrong order of its texts",
+      GROUPED,
+      boxed(BERTH + PIER),
+      "1. *Inner* (inner): order Pier, Berth → Berth, Pier",
+    ],
+    [
+      "leaves a wrong space after it on the box",
+      boxed(inGroup(TEXTS) + QUAY),
+      boxed(TEXTS + word("Quay", "margin-left:12px")),
+      "1. *Box* (box): gap 8 → 20",
+    ],
+    [
+      "leaves a text between its own on the box, as one order",
+      boxed(inGroup(TEXTS) + QUAY),
+      boxed(PIER + QUAY + BERTH),
+      "1. *Box* (box): order Berth, Quay → Quay, Berth",
+    ],
+    [
+      "leaves a text the build adds between its own on the box",
+      GROUPED,
+      boxed(PIER + QUAY + BERTH),
+      '1. Text "Quay" is not in the design (in *Box* (box))',
+      "   - follows from it: *Inner* (inner): gap 8 → 76",
+    ],
+    [
+      "leaves a wrong space around the box on the group",
+      inGroup(boxed(TEXTS), "padding:20px"),
+      boxed(TEXTS, "margin:20px 20px 20px 40px"),
+      "1. *Inner* (inner): inset left 20 → 40",
+    ],
+  ]);
+
+  lists(
+    [
+      [
+        "is no difference in a column that has its indent on the text",
+        column(inGroup(PIER, "padding-left:40px") + QUAY),
+        column(word("Pier", "margin-left:40px") + QUAY),
+      ],
+      [
+        "is listed with an indent that is lost in a column",
+        column(inGroup(PIER, "padding-left:40px") + QUAY),
+        column(PIER + QUAY),
+        "1. *Inner* (inner): inset left 40 → 0",
+      ],
+      [
+        "leaves all that moved in a column on the box",
+        column(inGroup(PIER, "padding-left:40px") + QUAY),
+        column(word("Pier", "margin-left:40px") + QUAY, "padding-left:20px"),
+        "1. *Box* (box): inset left 12 → 21",
+      ],
+    ],
+    COLUMN
+  );
+
+  const PADDED = boxed(inGroup(TEXTS, "padding:0 11px"), "padding:0");
+  lists([
+    ["is no difference with the box's padding on it", PADDED, boxed(TEXTS)],
+    [
+      "is no difference with a part of the box's padding on it",
+      boxed(inGroup(TEXTS, "padding:0 5px"), "padding:0 6px"),
+      boxed(TEXTS),
+    ],
+    [
+      "is no difference with a part of it on each of two",
+      boxed(
+        inGroup(inGroup(TEXTS, "padding:0 4px"), "padding:0 3px", "group"),
+        "padding:0 4px"
+      ),
+      boxed(TEXTS),
+    ],
+    [
+      "leaves a wrong padding on the box, where it has the box's own",
+      PADDED,
+      boxed(TEXTS, "padding-left:20px"),
+      "1. *Box* (box): inset left 12 → 21",
+    ],
+    [
+      "is one order where it has a padding of its own",
+      boxed(inGroup(PIER, "padding-left:6px") + BERTH),
+      boxed(BERTH + PIER, "padding-left:17px"),
+      "1. *Box* (box): order Inner, Berth → Berth, Inner",
+    ],
+  ]);
+
+  // One as large as what it holds has no space to hand out, though it centres it.
+  const CENTRED = inGroup(TEXTS, "justify-content:center;padding:6px 12px");
+  const CENTRES = {
+    align: "center",
+    crossAlign: "center",
+    name: "Inner",
+    type: "row",
+  };
+  const START = "flex-direction:column;align-items:flex-start;height:auto";
+  lists(
+    [
+      [
+        "is no difference where it centres its texts in its padding",
+        boxed(CENTRED),
+        boxed(TEXTS, "padding-left:23px"),
+      ],
+      [
+        "leaves a wrong start on the box where it centres its texts",
+        boxed(CENTRED),
+        boxed(TEXTS, "padding-left:43px"),
+        "1. *Box* (box): inset left 24 → 44",
+      ],
+    ],
+    { inner: CENTRES }
+  );
+  lists(
+    [
+      [
+        "leaves a wrong top on the box where it centres its text",
+        boxed(
+          inGroup(PIER, "justify-content:center;padding:6px 12px"),
+          `${START};padding:11px`
+        ),
+        boxed(PIER, `${START};padding:37px 11px 17px 23px`),
+        "1. *Box* (box): inset top 18 → 38",
+      ],
+    ],
+    {
+      box: { crossAlign: "start", name: "Box", type: "column", width: 240 },
+      inner: CENTRES,
+    }
+  );
+
+  lists([
+    [
+      "around an icon does not move with a text that is missing beside it",
+      boxed(word("Pier", "width:40px") + inGroup(PLAIN_ICON)),
+      boxed(PLAIN_ICON),
+      '1. Text "Pier" is missing (*Box* (box))',
+    ],
+    [
+      "does not move the group beside it with the space in it",
+      boxed(inGroup(TEXTS) + inGroup(QUAY, "", "after")),
+      boxed(PIER + word("Berth", "margin-left:8px") + QUAY),
+      "1. *Inner* (inner): gap 8 → 16",
+    ],
+  ]);
+
+  it.each([
+    ["fill", "background:#f4f4f5", "fill #f4f4f5 → none"],
+    ["border", "border:1px solid #a1a1aa", "border 1 #a1a1aa → 1 #e4e4e7"],
+  ])(
+    "is listed where the design draws its %s",
+    async (_, css, difference) => {
+      assert.include(
+        await against(boxed(inGroup(TEXTS, css)), boxed(TEXTS)),
+        `1. *Inner* (inner): ${difference}`
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** `records` with no layer ids and without the elements at `out`, what they hold in their place. */
+  const unwrapped = (
+    records: readonly RecordedElement[],
+    out: ReadonlySet<number>
+  ): RecordedElement[] => {
+    const holderOf = (at: number): number =>
+      out.has(at) ? holderOf((records[at] as RecordedElement).parent) : at;
+    return renumbered(
+      records.map((e) => ({ ...e, parent: holderOf(e.parent) })),
+      new Set([...records.keys()].filter((at) => !out.has(at)))
+    );
+  };
+
+  it.each(Object.keys(PAGES))(
+    "is no difference on %s, whichever group it is, and with none of them",
+    async (name) => {
+      const { html, layers } = fixture(name);
+      const design = await recorded(html, undefined);
+      const holders = new Set(design.map((e) => e.parent));
+      const groups = [...design.keys()].filter((at) => {
+        const e = design[at] as RecordedElement;
+        return (
+          holders.has(at) && e.parent >= 0 && e.id !== undefined && !isSeen(e)
+        );
+      });
+      assert.isAbove(groups.length, 10);
+      for (const out of [...groups.map((at) => [at]), groups]) {
+        const build = unwrapped(design, new Set(out));
+        assert.deepStrictEqual(
+          checkBuild(design, build, layers).differences,
+          [],
+          out.map((at) => design[at]?.id).join(", ")
+        );
+      }
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
   it(
     "is held to the opacity it is drawn with, not its colour alone",

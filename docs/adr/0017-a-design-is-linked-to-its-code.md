@@ -143,6 +143,19 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   words, not even a placeholder, is found by where they would go beside the nearest text, on that
   text's other side too, the nearest first, also further in on the same line, and is held to that
   place as another is to its words; only the words are not compared.
+- **A group that draws nothing may be left out.** A build may draw what such a group holds straight
+  in the box around it, or draw the box a group is around alone. The group's element in the build
+  is then another layer's: that of a box around it at another place, or that of a box it is around
+  itself, or of a group in it whose size is nearer. That is told from what each side draws, never
+  from a layer's name or type. The element is the other layer's, whose looks and size are compared
+  with it once, and the group is where what it holds is, on both sides. So its padding counts as
+  the box's, whichever of the two has it, and contents that start elsewhere are an inset of the box.
+  The space between what the group holds, and their order, stay the group's, unless the build draws
+  something else of the box's between them: the order is then the box's, told once. What has moved
+  in the box by itself, across the way the box lays it out, is an inset of the group. A group
+  counts as found when the texts it holds are; one that holds no text counts as not found, as a
+  button around an icon does, and nothing is listed for it. One that draws a fill or a border is a
+  box, and is compared as one.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as
@@ -176,7 +189,7 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   the design fixes them, and order among paired siblings.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
-  is listed when it holds something drawn and none of that is found: an icon button left out is one
+  is listed when it holds something drawn and none of that is found: an icon button not built is one
   line, on the button. Where part of what it holds is found, each lost part is listed and it is not;
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
