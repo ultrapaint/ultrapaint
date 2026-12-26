@@ -138,6 +138,7 @@ const PAGES: Record<string, string> = {
     "#6b7280"
   ),
   "/login": `<!doctype html><html>${BODY}<h1>Sign in</h1></body></html>`,
+  "/notes": `<!doctype html><html>${BODY}<textarea style="height:96px;font:14px/20px sans-serif">Berth 4</textarea></body></html>`,
 };
 
 /** The builds and the design, served on a port of their own. */
@@ -330,6 +331,19 @@ describe("handoff's check of a build against its design", () => {
       assert.match(clean.text, NO_DIFFERENCES, clean.text);
       assert.notInclude(clean.text, "numbered");
       assert.lengthOf(clean.pictures ?? [], 1);
+    })
+  );
+
+  withChrome("keeps the line height the page reads of a text area", (origin) =>
+    Effect.gen(function* () {
+      const browser = yield* (yield* BuildBrowser).open;
+      const { elements } = yield* browser.read(`${origin}/notes`, {
+        dark: false,
+        height: 900,
+        width: 1440,
+      });
+      const notes = elements.find((e) => e.tag === "textarea");
+      assert.strictEqual(notes?.words?.line, 20);
     })
   );
 

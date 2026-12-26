@@ -607,33 +607,38 @@ const recordedWith = (field: string) =>
     undefined
   );
 
-/** What the check says of a build drawing `built` where the design draws `drawn`. */
-const against = async (drawn: string, built: string) => {
-  const check = checkBuild(
-    await recordedWith(drawn),
-    await recordedWith(built),
-    {
-      box: {
-        crossAlign: "center",
-        height: 36,
-        name: "Box",
-        type: "row",
-        width: 240,
-      },
-      button: { crossAlign: "center", name: "Button", type: "row", width: 24 },
-      card: { name: "Card", type: "column", width: 272 },
-      field: { name: "Field", type: "instance", width: "fill" },
-      group: { crossAlign: "center", name: "Group", type: "row" },
-      hint: { name: "Hint", type: "text" },
-      icon: { name: "Icon", type: "image" },
-      inner: { crossAlign: "center", name: "Inner", type: "row" },
-      root: { crossAlign: "start", name: "Page", type: "page" },
-      search: { name: "Search", type: "instance", width: 240 },
-      title: { name: "Title", type: "text" },
-    }
-  );
+/** What the check says of the `built` records where the design's are `drawn`, `layers` its own. */
+const reported = (
+  drawn: readonly RecordedElement[],
+  built: readonly RecordedElement[],
+  layers: DesignLayers = {}
+) => {
+  const check = checkBuild(drawn, built, {
+    box: {
+      crossAlign: "center",
+      height: 36,
+      name: "Box",
+      type: "row",
+      width: 240,
+    },
+    button: { crossAlign: "center", name: "Button", type: "row", width: 24 },
+    card: { name: "Card", type: "column", width: 272 },
+    field: { name: "Field", type: "instance", width: "fill" },
+    group: { crossAlign: "center", name: "Group", type: "row" },
+    hint: { name: "Hint", type: "text" },
+    icon: { name: "Icon", type: "image" },
+    inner: { crossAlign: "center", name: "Inner", type: "row" },
+    root: { crossAlign: "start", name: "Page", type: "page" },
+    search: { name: "Search", type: "instance", width: 240 },
+    title: { name: "Title", type: "text" },
+    ...layers,
+  });
   return checkText(check).split("\n");
 };
+
+/** What the check says of a build drawing `built` where the design draws `drawn`, `layers` its own. */
+const against = async (drawn: string, built: string, layers?: DesignLayers) =>
+  reported(await recordedWith(drawn), await recordedWith(built), layers);
 
 describe.skipIf(CHROME === undefined)("a field the design labels", () => {
   it(
@@ -1987,6 +1992,616 @@ describe.skipIf(CHROME === undefined)(
       },
       BROWSER_TIMEOUT
     );
+  }
+);
+
+/** An empty text area with `attributes`, drawn as `css` says. */
+const textArea = (css: string, attributes = "") =>
+  `<textarea ${attributes} placeholder="Boat or berth" style="all:unset;display:block;box-sizing:border-box;color:#111827;font:14px/20px sans-serif;${css}"></textarea>`;
+const AREA_LOOKS =
+  "box-sizing:border-box;width:240px;border:1px solid #e4e4e7;border-radius:6px";
+/** The build's text area with the box's looks and padding, `inside` laid over it. */
+const areaUnder = (inside: string, css = "") =>
+  `<div style="position:relative;width:240px">${textArea(`${AREA_LOOKS};height:100px;padding:11px;${css}`)}${inside}</div>`;
+
+/** The records of a page read before they said how high a line is. */
+const withoutLines = (records: readonly RecordedElement[]) =>
+  records.map(({ words, ...e }): RecordedElement => {
+    if (!words) {
+      return e;
+    }
+    const { line: _, ...held } = words;
+    return { ...e, words: held };
+  });
+
+describe.skipIf(CHROME === undefined)(
+  "a text area a build draws as one with its box",
+  () => {
+    /** What is listed for each of `builds`, under the line that says how much was found. */
+    const listed = async (
+      drawn: string,
+      layers: DesignLayers,
+      builds: readonly string[]
+    ) => {
+      const said = await Promise.all(
+        builds.map((built) => against(drawn, built, layers))
+      );
+      return said.map((lines) => lines.slice(1));
+    };
+
+    describe("on one line", () => {
+      const drawn = boxed(textArea("flex:1;min-width:0;height:20px", FIELD));
+      const built = (css: string) =>
+        textArea(`${AREA_LOOKS};height:36px;${css}`);
+
+      it(
+        "has words too low or too high listed, whatever its line height",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, {}, [
+              built("padding:9px 11px 1px;line-height:24px"),
+              built("padding:1px 11px;line-height:24px"),
+              built("padding:13px 11px 0;line-height:normal"),
+            ]),
+            [
+              ["1. *Box* (box): inset top 8 → 12"],
+              ["1. *Box* (box): inset top 8 → 4"],
+              ["1. *Box* (box): inset top 8 → 12"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference with another line height and its words in place",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, {}, [
+              built("padding:5px 11px;line-height:24px"),
+              built("padding:9px 11px;line-height:normal"),
+            ]),
+            [[], []]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("at the top of its box, an icon beside it", () => {
+      const layers: DesignLayers = {
+        box: {
+          crossAlign: "start",
+          height: 100,
+          name: "Box",
+          type: "row",
+          width: 240,
+        },
+      };
+      const drawn = boxed(
+        textArea("flex:1;min-width:0;height:20px", FIELD) + ICON,
+        "height:100px;align-items:flex-start;padding:11px"
+      );
+      const built = ({ top = 11, over = 12 } = {}) =>
+        areaUnder(
+          icon("", `position:absolute;right:12px;top:${over}px`),
+          `padding:${top}px 35px 11px 11px`
+        );
+
+      it(
+        "has words too low or too high listed",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [
+              built({ top: 17 }),
+              built({ top: 5 }),
+            ]),
+            [
+              ["1. *Box* (box): inset top 12 → 18"],
+              ["1. *Box* (box): inset top 12 → 6"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has an icon too low or too high listed",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [
+              built({ over: 18 }),
+              built({ over: 6 }),
+            ]),
+            [
+              ["1. *Box* (box): inset top 12 → 18"],
+              ["1. *Box* (box): inset top 12 → 6"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference in place when either record does not say how high a line is",
+        async () => {
+          const [build, short, tall] = await Promise.all([
+            recordedWith(built()),
+            recordedWith(drawn),
+            recordedWith(drawn.replace("height:20px", "height:76px")),
+          ]);
+          assert.deepStrictEqual(
+            [short, tall].map((design) => [
+              reported(withoutLines(design), build, layers).slice(1),
+              reported(design, withoutLines(build), layers).slice(1),
+            ]),
+            [
+              [[], []],
+              [[], []],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "says how high its lines are, none at all too",
+        async () => {
+          const lineOf = async (css: string) =>
+            (await recordedWith(textArea(`height:20px;${css}`))).find(
+              (e) => e.tag === "textarea"
+            )?.words?.line;
+          assert.deepStrictEqual(
+            [await lineOf("line-height:20px"), await lineOf("line-height:0")],
+            [20, 0]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has words and icon moved together listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [built({ over: 18, top: 17 })]),
+            [["1. *Box* (box): inset top 12 → 18"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference in place",
+        async () => {
+          assert.deepStrictEqual(await listed(drawn, layers, [built()]), [[]]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has an icon at the foot of the box held to that foot",
+        async () => {
+          const atFoot: DesignLayers = {
+            box: { ...layers.box, crossAlign: "end", name: "Box", type: "row" },
+          };
+          const foot = boxed(
+            textArea("flex:1;min-width:0;height:76px", FIELD) + ICON,
+            "height:100px;align-items:flex-end;padding:11px"
+          );
+          const over = (bottom: number) =>
+            areaUnder(
+              icon("", `position:absolute;right:12px;bottom:${bottom}px`),
+              "padding-right:35px"
+            );
+          assert.deepStrictEqual(
+            await listed(foot, atFoot, [over(12), over(18), over(6)]),
+            [
+              [],
+              ["1. *Box* (box): inset bottom 12 → 18"],
+              ["1. *Box* (box): inset bottom 12 → 6"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("filling its box, a button in a row under it", () => {
+      const layers: DesignLayers = {
+        button: { height: 24, name: "Button", type: "instance", width: 24 },
+        card: { height: 100, name: "Card", type: "column", width: 240 },
+        inner: { align: "end", name: "Inner", type: "row" },
+      };
+      const BUTTON = 'data-ed-node="button"';
+      const LAID = "position:absolute;right:12px;";
+      const send = (attributes: string, css = "") =>
+        `<button ${attributes} style="all:unset;width:24px;height:24px;border-radius:4px;background:#111827;${css}"></button>`;
+      const labelledSend = (attributes: string, css = "") =>
+        `<button ${attributes} style="all:unset;box-sizing:border-box;height:24px;padding:4px 8px;border-radius:4px;background:#111827;color:#ffffff;font:12px/16px sans-serif;${css}">Send</button>`;
+      const drawnWith = (inside: string) =>
+        `<div data-ed-node="card" style="display:flex;flex-direction:column;gap:8px;height:100px;padding:11px;${AREA_LOOKS}">${textArea("flex:1;min-height:0;width:100%", FIELD)}<div ${INNER} style="display:flex;justify-content:flex-end">${inside}</div></div>`;
+      const over = (bottom: number, css = "") =>
+        areaUnder(send("", `${LAID}bottom:${bottom}px;${css}`));
+      const labelledOver = (bottom: number, css = "") =>
+        areaUnder(labelledSend("", `${LAID}bottom:${bottom}px`), css);
+
+      it(
+        "has a button higher or lower than the design's listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(send(BUTTON)), layers, [over(18), over(6)]),
+            [["1. *Card* (card): gap 8 → 2"], ["1. *Card* (card): gap 8 → 14"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has a missing button listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(send(BUTTON)), layers, [areaUnder("")]),
+            [["1. *Inner* (inner) is missing"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has a button further from the side listed",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(send(BUTTON)), layers, [
+              over(12, "right:18px"),
+            ]),
+            [["1. *Inner* (inner): inset right 0 → 6"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference with the button in place, whatever padding is under its words",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(send(BUTTON)), layers, [
+              over(12),
+              areaUnder(send("", `${LAID}bottom:12px`), "padding-bottom:43px"),
+            ]),
+            [[], []]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      const LABELLED: DesignLayers = {
+        ...layers,
+        button: { name: "Button", type: "row" },
+      };
+
+      it(
+        "has a labelled button too high, too low or missing listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(labelledSend(BUTTON)), LABELLED, [
+              labelledOver(18),
+              labelledOver(6),
+              areaUnder(""),
+            ]),
+            [
+              ["1. *Card* (card): gap 8 → 2"],
+              ["1. *Card* (card): gap 8 → 14"],
+              ['1. Text "Send" is missing (*Button* (button))'],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has words too low over a labelled button listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(labelledSend(BUTTON)), LABELLED, [
+              labelledOver(12, "padding-top:17px"),
+            ]),
+            [["1. *Card* (card): inset top 12 → 18"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference with a labelled button in place",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawnWith(labelledSend(BUTTON)), LABELLED, [
+              labelledOver(12),
+            ]),
+            [[]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      const straight = `<div data-ed-node="card" style="display:flex;flex-direction:column;gap:8px;height:100px;padding:11px;${AREA_LOOKS}">${textArea("flex:1;min-height:0;width:100%", FIELD)}${send(BUTTON, "align-self:flex-end")}</div>`;
+
+      it(
+        "has a button straight in the box listed once when it moved or is missing",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(straight, layers, [over(18), areaUnder("")]),
+            [
+              ["1. *Card* (card): gap 8 → 2"],
+              ["1. *Button* (button) is missing"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference with a button straight in the box in place",
+        async () => {
+          assert.deepStrictEqual(await listed(straight, layers, [over(12)]), [
+            [],
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("in a row of the box that centres what is beside it", () => {
+      const layers: DesignLayers = {
+        box: {
+          crossAlign: "start",
+          height: 60,
+          name: "Box",
+          type: "row",
+          width: 240,
+        },
+        button: { height: 24, name: "Button", type: "instance", width: 24 },
+        card: { height: 80, name: "Card", type: "column", width: 240 },
+      };
+      const BUTTON = 'data-ed-node="button"';
+      const send = (attributes: string, css = "") =>
+        `<button ${attributes} style="all:unset;flex:none;width:24px;height:24px;background:#111827;${css}"></button>`;
+      const field = {
+        input: (css: string, attributes = "") => emptyField(css, attributes),
+        textarea: textArea,
+      };
+      const row = (tag: keyof typeof field) =>
+        `<div ${INNER} style="display:flex;align-items:center;gap:8px;flex:1">${field[tag]("flex:1;min-width:0;height:20px", FIELD)}${send(BUTTON)}</div>`;
+      const drawn = (tag: keyof typeof field) =>
+        boxed(row(tag), "height:60px;align-items:flex-start;padding:11px");
+      const built = (tag: keyof typeof field, top: number) =>
+        `<div style="position:relative;width:240px">${field[tag](
+          `${AREA_LOOKS};height:60px;padding:${tag === "input" ? "0 43px 11px 11px" : "13px 43px 0 11px"}`
+        )}${send("", `position:absolute;right:12px;top:${top}px`)}</div>`;
+
+      for (const tag of ["input", "textarea"] as const) {
+        it(
+          `has a button too high or too low beside ${tag === "input" ? "an input" : "a text area"} listed once`,
+          async () => {
+            assert.deepStrictEqual(
+              await listed(drawn(tag), layers, [built(tag, 6), built(tag, 18)]),
+              [
+                ["1. *Box* (box): inset top 12 → 6"],
+                ["1. *Box* (box): inset top 12 → 18"],
+              ]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+
+        it(
+          `has no difference with a button in place beside ${tag === "input" ? "an input" : "a text area"}`,
+          async () => {
+            assert.deepStrictEqual(
+              await listed(drawn(tag), layers, [built(tag, 12)]),
+              [[]]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+
+      it(
+        "has a label over the row listed once when it moved",
+        async () => {
+          const hint = (attributes: string, css = "") =>
+            `<span ${attributes} style="display:block;font:12px/16px sans-serif;${css}">Pier</span>`;
+          const design = `<div data-ed-node="card" style="display:flex;flex-direction:column;gap:4px;height:80px;padding:11px;${AREA_LOOKS}">${hint('data-ed-node="hint"')}${row("textarea").replace("flex:1", "flex:none")}</div>`;
+          const build = (label: number) =>
+            areaUnder(
+              hint("", `position:absolute;left:12px;top:${label}px`) +
+                send("", "position:absolute;right:12px;top:32px"),
+              "height:80px;padding:33px 43px 0 11px"
+            );
+          assert.deepStrictEqual(
+            await listed(design, layers, [build(12), build(17)]),
+            [
+              [],
+              [
+                "1. *Card* (card): gap 4 → -1",
+                "   - follows from it: *Card* (card): inset top 12 → 17",
+              ],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("beside two icons", () => {
+      const layers: DesignLayers = {
+        box: {
+          crossAlign: "start",
+          height: 60,
+          name: "Box",
+          type: "row",
+          width: 240,
+        },
+        group: { crossAlign: "center", name: "Group", type: "row" },
+      };
+      const css = "height:60px;align-items:flex-start;padding:11px";
+      const field = textArea("flex:1;min-width:0;height:20px", FIELD);
+      const pair = icon('data-ed-node="icon"') + mark('data-ed-node="button"');
+      const built = (left: string, right: string, end = 55) =>
+        areaUnder(
+          icon("", `position:absolute;${left}`) +
+            icon(
+              "",
+              `width:12px;height:12px;background:#dc2626;position:absolute;${right}`
+            ),
+          `height:60px;padding:11px ${end}px 0 11px`
+        );
+
+      it(
+        "has each that is off its place listed",
+        async () => {
+          const drawn = boxed(field + pair, css);
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [
+              built("right:32px;top:12px", "right:12px;top:12px"),
+              built("right:32px;top:18px", "right:12px;top:18px"),
+              built("right:32px;top:18px", "right:12px;top:6px"),
+            ]),
+            [
+              [],
+              ["1. *Box* (box): inset top 12 → 18"],
+              [
+                "1. *Box* (box): inset top 12 → 18",
+                "2. *Box* (box): inset top 12 → 6",
+              ],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has one of a group moved towards the words listed once",
+        async () => {
+          const drawn = boxed(field + group(pair), css);
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [
+              built("right:28px;top:12px", "right:12px;top:14px", 51),
+              built("right:34px;top:12px", "right:12px;top:14px", 51),
+            ]),
+            [
+              [],
+              [
+                "1. *Group* (group): gap 4 → 10",
+                "   - follows from it: *Group* (group): inset left 0 → -6",
+              ],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("under a label", () => {
+      const layers: DesignLayers = {
+        box: {
+          crossAlign: "center",
+          height: 60,
+          name: "Box",
+          type: "row",
+          width: 240,
+        },
+        card: { name: "Card", type: "column", width: "fill" },
+      };
+      const label = (attributes: string, css = "") =>
+        `<span ${attributes} style="display:block;font:12px/16px sans-serif;${css}">Pier</span>`;
+      const drawn = boxed(
+        `<div data-ed-node="card" style="flex:1;min-width:0">${label('data-ed-node="hint"')}${textArea("width:100%;height:20px", FIELD)}</div>`,
+        "height:60px;padding:11px"
+      );
+      const built = ({ top = 10, words = 27 } = {}) =>
+        areaUnder(
+          label(
+            "",
+            `position:absolute;left:12px;top:${top}px;line-height:20px`
+          ),
+          `height:60px;padding:${words}px 11px 0`
+        );
+
+      it(
+        "has a label moved up or down listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [
+              built({ top: 15 }),
+              built({ top: 5 }),
+            ]),
+            [
+              [
+                "1. *Card* (card): gap 0 → -5",
+                "   - follows from it: *Box* (box): inset top 12 → 17",
+              ],
+              [
+                "1. *Card* (card): gap 0 → 5",
+                "   - follows from it: *Box* (box): inset top 12 → 7",
+              ],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has words moved away from the label listed once",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(drawn, layers, [built({ words: 32 })]),
+            [["1. *Card* (card): gap 0 → 5"]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference when the label has another line height, its words in place",
+        async () => {
+          assert.deepStrictEqual(await listed(drawn, layers, [built()]), [[]]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      const straightCard: DesignLayers = {
+        card: { height: 60, name: "Card", type: "column", width: 240 },
+      };
+      const straight = `<div data-ed-node="card" style="height:60px;padding:11px;${AREA_LOOKS}">${label('data-ed-node="hint"')}${textArea("width:100%;height:20px", FIELD)}</div>`;
+
+      it(
+        "has a label straight in the box listed once when it moved",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(straight, straightCard, [built({ top: 15 })]),
+            [
+              [
+                "1. *Card* (card): gap 0 → -5",
+                "   - follows from it: *Card* (card): inset top 12 → 17",
+              ],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has no difference with a label straight in the box in place",
+        async () => {
+          assert.deepStrictEqual(
+            await listed(straight, straightCard, [built()]),
+            [[]]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
   }
 );
 

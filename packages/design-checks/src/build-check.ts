@@ -424,6 +424,8 @@ interface Found {
   cause?: Found;
   readonly design: string;
   readonly kind: DifferenceKind;
+  /** Of an inset, its side: 0 the top, then clockwise. */
+  readonly side?: number;
   readonly stretch?: Stretch;
   readonly text?: string;
   readonly what: string;
@@ -1064,10 +1066,24 @@ export const checkBuild = (
     }
     return best;
   };
+  /** The field drawn as one with the box around `d`, when `d` does not hold it. */
+  const fieldBeside = (d: Node): Node | undefined => {
+    const box = ancestors(D, d).find((k) => fieldBoxes.has(k));
+    const field = D[fieldBoxes.get(box ?? -1) ?? -1];
+    return field && !dTexts[d.i]?.has(field.i) ? field : undefined;
+  };
+  /** The same field, when `d` draws nothing itself. */
+  const fieldBesideGroup = (d: Node) =>
+    isSeen(d) ? undefined : fieldBeside(d);
+  /** Whether `b`, the closest the build has to a group `d` beside a field, holds that field too. */
+  const isPartOfEdge = (d: Node, b: Node) => {
+    const field = fieldBesideGroup(d);
+    return field !== undefined && bTexts[b.i]?.has(pair.get(field.i) as number);
+  };
   const pairHolding = () => {
     for (const d of holding) {
       const best = pair.has(d.i) ? undefined : holderOf(d);
-      if (best) {
+      if (best && !isPartOfEdge(d, best)) {
         pair.set(d.i, best.i);
         if (!taken.has(best.i)) {
           taken.set(best.i, d.i);
@@ -1304,6 +1320,27 @@ export const checkBuild = (
     }
   };
   pairTextless();
+  /**
+   * The design's layers beside a field in its box that draw nothing and that the build has no
+   * element for, though it draws what they hold: a row under a text area, whose button the build
+   * lays over the field. They are part of the build's edge, as what holds the field is.
+   */
+  const partsOfEdge = new Set<number>();
+  const pairPartsOfEdge = () => {
+    for (const d of D) {
+      const field = layered(d) ? fieldBesideGroup(d) : undefined;
+      const one = field && joined.get(field.i);
+      const isDrawn =
+        [...(dTexts[d.i] as Set<number>)].some((t) => pair.has(t)) ||
+        seenOf(d).some((n) => pair.has(n.i));
+      if (one && isDrawn && !pair.has(d.i)) {
+        pair.set(d.i, one.edge.i);
+        inJoined.set(d.i, one.box);
+        partsOfEdge.add(d.i);
+      }
+    }
+  };
+  pairPartsOfEdge();
   /**
    * The textless layers the build leaves out, where something of them is seen: one that draws
    * itself, and one that only holds what is drawn when none of that is found either, for a build
@@ -1612,20 +1649,50 @@ export const checkBuild = (
   const designPlaceOf = (di: number): Node =>
     worded.has(di) ? lineOf(D[di] as Node) : (D[di] as Node);
   /**
+   * Where the words of `b` are seen, as `d` draws them: each line around its own middle, as high as
+   * the design's, so that another line height with the words in the same place is the same place.
+   * As they are recorded where either record does not say how high a line is: an editor left open
+   * through an update still sends such ones.
+   */
+  const seenWordsOf = (d: Node, b: Node): CheckBox => {
+    const { height, width, x, y } = wordsOf(b);
+    const mine = d.words?.line;
+    const theirs = b.words?.line;
+    if (mine === undefined || theirs === undefined) {
+      return { height, width, x, y };
+    }
+    return {
+      height: height + mine - theirs,
+      width,
+      x,
+      y: y + (theirs - mine) / 2,
+    };
+  };
+  /**
    * Where the words of `d` are in the build's field `b`: an input's line sits in its middle
-   * however tall, and a field does not say how wide its words are.
+   * however tall, and a field does not say how wide its words are. A text area's lines start where
+   * the first is seen, and end as far from the foot of its box as the design's: the field's own end
+   * shows nowhere, and may run under what is laid over it.
    */
   const builtLineOf = (d: Node, b: Node): Node => {
-    const words = wordsOf(b);
     const mine = lineOf(d);
-    const line = b.tag === "input" ? mine.height : words.height;
-    return {
-      ...b,
-      ...words,
-      height: line,
-      width: isField(mine) ? words.width : mine.width,
-      y: words.y + (words.height - line) / 2,
-    };
+    const width = isField(mine) ? wordsOf(b).width : mine.width;
+    if (b.tag === "input") {
+      const { height, x, y } = wordsOf(b);
+      const middle = y + height / 2;
+      return {
+        ...b,
+        height: mine.height,
+        width,
+        x,
+        y: middle - mine.height / 2,
+      };
+    }
+    const words = seenWordsOf(d, b);
+    const { box, edge } = joined.get(d.i) ?? { box: mine, edge: words };
+    const under = box.y + box.height - (mine.y + mine.height);
+    const foot = edge.y + edge.height - under;
+    return { ...b, ...words, height: Math.max(0, foot - words.y), width };
   };
   /** Where `b` would be, drawn around `theirs` as the design draws `d` around `mine`. */
   const placeAround = (d: Node, b: Node, mine: Span, theirs: Span): Node => ({
@@ -1635,15 +1702,44 @@ export const checkBuild = (
     x: d.x + theirs.left - mine.left,
     y: d.y + theirs.top - mine.top,
   });
-  /** Where what holds the field in such a box would be: around what it holds, as in the design. */
+  /** Whether what the design draws at `kids` is all on one line. */
+  const onLine = (kids: readonly number[]) =>
+    kids.every((k) =>
+      kids.every((o) => onOneLine(designPlaceOf(k), designPlaceOf(o)))
+    );
+  /** The field in `kids`, or what holds it, where they are all on one line with it. */
+  const fieldAmong = (kids: readonly number[]): number | undefined =>
+    onLine(kids)
+      ? (kids.find((k) => worded.has(k)) ?? kids.find((k) => between.has(k)))
+      : undefined;
+  /**
+   * Where what holds the field in such a box would be: around what it holds, as in the design, and
+   * as high as the field where all it holds is on the field's line. What the build has no element
+   * for is as far from the sides of the box as in the design.
+   */
   const heldPlaceOf = (d: Node, b: Node): Node => {
     const kids = pairedKids(d);
-    return placeAround(
-      d,
-      b,
-      span(kids.map(designPlaceOf)),
-      span(kids.map(placeOf))
-    );
+    const field = fieldAmong(kids);
+    const mine = span(kids.map(designPlaceOf));
+    const theirs = span(kids.map(placeOf));
+    const around = placeAround(d, b, mine, theirs);
+    if (field !== undefined) {
+      const { height, y } = placeAround(
+        d,
+        b,
+        span([designPlaceOf(field)]),
+        span([placeOf(field)])
+      );
+      return { ...around, height, y };
+    }
+    const box = partsOfEdge.has(d.i) ? inJoined.get(d.i) : undefined;
+    return box
+      ? {
+          ...around,
+          width: d.width + b.width - box.width,
+          x: d.x + b.x - box.x,
+        }
+      : around;
   };
   /**
    * The box the words of a text `d` sit in. A build may hold a line's words in an inline element of
@@ -1670,6 +1766,26 @@ export const checkBuild = (
     }
   };
   /**
+   * Where the text `d` would be, drawn around the words the build shows in `b`: `b` itself where
+   * both draw what is around them.
+   */
+  const seenAround = (d: Node, b: Node): Node =>
+    draws(d) && draws(b)
+      ? b
+      : placeAround(d, b, span([wordsOf(d)]), span([seenWordsOf(d, b)]));
+  /**
+   * Where the build draws the text `d` it holds in `b`: a label beside a field drawn as one with its
+   * box is as high as its words are seen, as the field is.
+   */
+  const ownPlaceOf = (d: Node, b: Node): Node => {
+    const lines = lineBoxOf(d, b);
+    if (draws(d) || draws(lines) || !fieldBeside(d)) {
+      return lines;
+    }
+    const { height, y } = seenAround(d, b);
+    return { ...lines, height, y };
+  };
+  /**
    * Where the build draws a design element: its pair, or for a text, the box its words sit in, or
    * the edge of a field that is its own box.
    */
@@ -1680,18 +1796,20 @@ export const checkBuild = (
       return builtLineOf(d, b);
     }
     if (d.text === "" || d.text === BLANK) {
-      return between.has(di) ? heldPlaceOf(d, b) : (joined.get(di)?.edge ?? b);
+      return between.has(di) || partsOfEdge.has(di)
+        ? heldPlaceOf(d, b)
+        : (joined.get(di)?.edge ?? b);
     }
     if (joined.has(di)) {
       return joined.get(di)?.edge as Node;
     }
     if (laidOver.has(di)) {
-      return placeAround(d, b, span([wordsOf(d)]), span([wordsOf(b)]));
+      return seenAround(d, b);
     }
     if (drawnWithBox.has(di) && b.words) {
       return { ...b, ...b.words };
     }
-    return lineBoxOf(d, b);
+    return ownPlaceOf(d, b);
   };
 
   // Sizes the design fixes.
@@ -1797,22 +1915,34 @@ export const checkBuild = (
     }
     return free;
   };
-  /** Whether what the design draws at `kids` is all on one line. */
-  const onLine = (kids: readonly number[]) =>
-    kids.every((k) =>
-      kids.every((o) => onOneLine(designPlaceOf(k), designPlaceOf(o)))
-    );
   /**
    * What says how high `kids`, drawn in such a box, sit in it: the field in them where they are all
    * on one line, else the first from the top, as the gaps hold the rest to it.
    */
   const lineAmong = (kids: readonly number[]): number | undefined => {
     const at = onLine(kids)
-      ? (kids.find((k) => worded.has(k)) ?? kids.find((k) => between.has(k)))
+      ? fieldAmong(kids)
       : [...kids].sort((p, q) => designPlaceOf(p).y - designPlaceOf(q).y)[0];
     return at !== undefined && between.has(at)
       ? lineAmong(pairedKids(D[at] as Node))
       : at;
+  };
+  /** Lists the space inside `at`, on `side`, that the build's `buildAt` has another value of. */
+  const listInset = (
+    at: number,
+    buildAt: number,
+    side: number,
+    [design, build]: readonly [number, number]
+  ) => {
+    found.push({
+      at,
+      build: round(build),
+      buildAt,
+      design: round(design),
+      kind: "inset",
+      side,
+      what: `inset ${SIDES[side]}`,
+    });
   };
   /**
    * How high a field's words, or what sits on their line, are in a box: `mine` in the design's `d`
@@ -1824,14 +1954,7 @@ export const checkBuild = (
         ? n.y + n.height / 2 - (box.y + box.height / 2)
         : n.y - box.y;
     if (Math.abs(lineIn(mine, d) - lineIn(theirs, b)) > NEAR) {
-      found.push({
-        at: d.i,
-        build: round(theirs.y - b.y),
-        buildAt: b.i,
-        design: round(mine.y - d.y),
-        kind: "inset",
-        what: "inset top",
-      });
+      listInset(d.i, b.i, 0, [mine.y - d.y, theirs.y - b.y]);
     }
   };
   /**
@@ -1843,16 +1966,37 @@ export const checkBuild = (
     const theirs = builtLineOf(d, b);
     const [left, builtLeft] = [mine.x - d.x, theirs.x - edge.x];
     if (Math.abs(left - builtLeft) > NEAR) {
-      found.push({
-        at: d.i,
-        build: round(builtLeft),
-        buildAt: edge.i,
-        design: round(left),
-        kind: "inset",
-        what: "inset left",
-      });
+      listInset(d.i, edge.i, 3, [left, builtLeft]);
     }
     compareLine(d, edge, mine, theirs);
+  };
+  /**
+   * How high what sits beside the field `at` in `d` is in their box: from its foot where `d` aligns
+   * it there, else from its top. What moved with the field's line is listed on that line, and what
+   * moved together once.
+   */
+  const compareBeside = (d: Node, kids: readonly number[], at: number) => {
+    const field = lineAmong([at]) as number;
+    const one = joined.get(field);
+    if (!one) {
+      return;
+    }
+    const free = freeSides(layers[d.id ?? ""]);
+    const side = free.has(0) && !free.has(2) ? 2 : 0;
+    const spaceIn = (box: Node, n: Node) =>
+      insetsOf(box, span([n]))[side] as number;
+    const line =
+      placeOf(field).y - one.edge.y - (designPlaceOf(field).y - one.box.y);
+    const listed = [0, side === 0 ? line : -line];
+    for (const k of kids.filter((kid) => kid !== at)) {
+      const mine = spaceIn(one.box, designPlaceOf(k));
+      const theirs = spaceIn(one.edge, placeOf(k));
+      if (listed.every((off) => Math.abs(theirs - mine - off) > NEAR)) {
+        listed.push(theirs - mine);
+        const box = fieldBoxes.has(d.i) ? d.i : layerOf(one.box);
+        listInset(box, pair.get(k) as number, side, [mine, theirs]);
+      }
+    }
   };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
@@ -1863,26 +2007,25 @@ export const checkBuild = (
     // A box that centres what it holds leaves the space over and under it free, but a field places
     // its words itself: an input in the middle of its padding, a textarea under it. Padding that
     // differs moves them off the design's line, which is one mistake over and under them.
-    const alone = kids.length === 1 && worded.has(kids[0] as number);
+    const beside = fieldAmong(kids);
     const line =
-      fieldBoxes.has(d.i) && (alone || (free.has(0) && free.has(2)))
+      fieldBoxes.has(d.i) &&
+      (beside !== undefined || (free.has(0) && free.has(2)))
         ? lineAmong(kids)
         : undefined;
     if (line !== undefined) {
       compareLine(d, b, designPlaceOf(line), placeOf(line));
     }
-    for (const s of line === undefined ? [0, 1, 2, 3] : [1, 3]) {
+    if (beside !== undefined) {
+      compareBeside(d, kids, beside);
+    }
+    for (const s of line === undefined && beside === undefined
+      ? [0, 1, 2, 3]
+      : [1, 3]) {
       const mine = dIn[s] as number;
       const theirs = bIn[s] as number;
       if (!free.has(s) && Math.abs(mine - theirs) > NEAR) {
-        found.push({
-          at: d.i,
-          build: round(theirs),
-          buildAt: b.i,
-          design: round(mine),
-          kind: "inset",
-          what: `inset ${SIDES[s]}`,
-        });
+        listInset(d.i, b.i, s, [mine, theirs]);
       }
     }
   };
@@ -2016,6 +2159,33 @@ export const checkBuild = (
         fieldBoxes.get(k) === fieldBoxes.get(d.i) &&
         besideField(spacedKids(D[k] as Node))
     );
+  /** Whether the field in `kids`, one over the other, stands in its box where the design has it. */
+  const isFieldInPlace = (kids: readonly number[]) => {
+    const at = kids.find((k) => worded.has(k) || between.has(k));
+    const field = at === undefined ? undefined : lineAmong([at]);
+    const one = joined.get(field ?? -1);
+    if (field === undefined || !one || onLine(kids)) {
+      return false;
+    }
+    const mine = designPlaceOf(field).y - one.box.y;
+    return Math.abs(placeOf(field).y - one.edge.y - mine) <= NEAR;
+  };
+  /**
+   * What moved over or under a field that stands in its place, or in a group the build has no
+   * element for, leaves another space on both its sides, which is one mistake: the gap's.
+   */
+  const linkToGap = (d: Node, kids: readonly number[], pos: "x" | "y") => {
+    const gap = found.find((f) => f.at === d.i && f.kind === "gap");
+    if (!(gap && (partsOfEdge.has(d.i) || isFieldInPlace(kids)))) {
+      return;
+    }
+    const sides = pos === "x" ? [1, 3] : [0, 2];
+    for (const f of found) {
+      if (f.at === d.i && f.side !== undefined && sides.includes(f.side)) {
+        f.cause = gap;
+      }
+    }
+  };
   /** Space around and between a box's children, and their order. */
   const compareSpacing = (d: Node, b: Node) => {
     const kids = spacedKids(d);
@@ -2047,6 +2217,7 @@ export const checkBuild = (
     const spread = layer?.align === "between" || layer?.align === "around";
     if (!(swapped || spread)) {
       compareGaps(d, b, ordered, axis);
+      linkToGap(d, kids, axis[0]);
     }
   };
   const compareAllSpacing = () => {
