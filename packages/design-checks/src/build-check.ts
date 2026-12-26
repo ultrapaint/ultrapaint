@@ -3926,14 +3926,30 @@ export const checkBuild = (
   const isAway = (d: Node, k: number, kids: readonly number[], way: Way) =>
     Math.abs(awayBy(d, [k], way, ANYWHERE)) > faceIn(kids) + NEAR;
   /**
+   * Whether one mistake explains how the build has the gaps between `ordered` along `way`, which
+   * their box sets apart: a wrong space or size anywhere changes every other gap by the same.
+   */
+  const isOneSpace = (ordered: readonly number[], way: Way) => {
+    const changes = ordered.slice(1).map((k, i) => {
+      const ahead = seenPlacesOf(ordered[i] as number);
+      const next = seenPlacesOf(k);
+      const gapOf = (a: CheckBox, b: CheckBox) =>
+        b[way.pos] - (a[way.pos] + a[way.len]);
+      return gapOf(ahead.theirs, next.theirs) - gapOf(ahead.mine, next.mine);
+    });
+    const [least, most] = [Math.min(...changes), Math.max(...changes)];
+    return changes.every((c) => c - least <= NEAR || most - c <= NEAR);
+  };
+  /**
    * What of `ordered`, which the box `d` sets apart along `main`, has left its place: the last from
-   * its end, else the first that has, for what is between two that moved has moved with them.
+   * its end, for the rest is set apart up to it, else the first that has where one mistake moved
+   * them all, else each, those that moved together as one.
    */
   const movedApart = (
     d: Node,
     ordered: readonly number[],
     main: Way
-  ): Moved | undefined => {
+  ): readonly Moved[] => {
     const last = ordered.at(-1) as number;
     const off = awayBy(d, [last], main, [END]);
     // What it sets apart up to its ends has the last at its end, whatever the face.
@@ -3942,12 +3958,17 @@ export const checkBuild = (
         ? off !== 0
         : isAway(d, last, ordered, main);
     if (isLastAway) {
-      return { isAtEnd: true, k: last, off };
+      return [{ isAtEnd: true, k: last, off }];
     }
-    const k = ordered.find((kid) => isAway(d, kid, ordered, main));
-    return k === undefined
-      ? undefined
-      : { isAtEnd: false, k, off: awayBy(d, [k], main, ANYWHERE) };
+    const offs = ordered.map((k) =>
+      isAway(d, k, ordered, main) ? awayBy(d, [k], main, ANYWHERE) : 0
+    );
+    const moved = ordered.flatMap((k, i) => {
+      const own = offs[i] as number;
+      const isWithLast = Math.abs(own - (offs[i - 1] ?? 0)) <= NEAR;
+      return own === 0 || isWithLast ? [] : [{ isAtEnd: false, k, off: own }];
+    });
+    return isOneSpace(ordered, main) ? moved.slice(0, 1) : moved;
   };
   /**
    * What of `ordered`, the things in the box `d` along the way `main` it is laid out, has left the
@@ -3958,14 +3979,14 @@ export const checkBuild = (
     d: Node,
     ordered: readonly number[],
     main: Way
-  ): Moved | undefined => {
+  ): readonly Moved[] => {
     const align = layers[d.id ?? ""]?.align;
     if ((align === "between" || align === "around") && ordered.length > 1) {
       return movedApart(d, ordered, main);
     }
     const [point] = heldAt(d, main);
     if (point === START) {
-      return;
+      return [];
     }
     const [first, last] = [ordered[0], ordered.at(-1)] as [number, number];
     const isFirstAway = isAway(d, first, ordered, main);
@@ -3978,12 +3999,12 @@ export const checkBuild = (
     const isLoose =
       point === END && !isLastAway && isWordsOnly(D[last] as Node);
     if (isTold || isLoose) {
-      return;
+      return [];
     }
     if (point === END) {
-      return { isAtEnd: true, k: last, off: awayBy(d, [last], main, [END]) };
+      return [{ isAtEnd: true, k: last, off: awayBy(d, [last], main, [END]) }];
     }
-    return { isAtEnd: false, k: first, off: awayBy(d, ordered, main) };
+    return [{ isAtEnd: false, k: first, off: awayBy(d, ordered, main) }];
   };
   /** Holds what is in the box `d` to its place along the way `main` it is laid out. */
   const compareAlong = (
@@ -3999,9 +4020,8 @@ export const checkBuild = (
     if (isElsewhere || !directionOf(layers[d.id ?? ""])) {
       return;
     }
-    const moved = movedAlong(d, inOrder(kids, main.pos), main);
-    if (moved) {
-      listMoved({ at: d.i, mine: d, theirs: b }, main, moved);
+    for (const one of movedAlong(d, inOrder(kids, main.pos), main)) {
+      listMoved({ at: d.i, mine: d, theirs: b }, main, one);
     }
   };
   /** Whether `k` draws its own edge and holds no layer, so that nothing but a box holds it. */

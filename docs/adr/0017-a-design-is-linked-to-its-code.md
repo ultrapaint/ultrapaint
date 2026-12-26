@@ -201,7 +201,9 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   not listed again, the space the first or the last leaves at its end of the box by moving alone
   follows from the gap on its other side, a box that aligns all it holds otherwise is listed once,
   on the first of them, and a wrong place in a field drawn as one with its box waits until what is
-  wrong in the field is right. Nothing is held along the way beside a layer the build lacks, nor
+  wrong in the field is right. Of things set apart, a wrong space beside one moves the others, so
+  one is listed where a single space explains all the gaps, and each that moved where none does, but
+  only the last where that has left its end. Nothing is held along the way beside a layer the build lacks, nor
   across it where the build breaks the lines of a row elsewhere, nor is a part a component draws,
   which has no place of its own among the layers.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer

@@ -6456,6 +6456,76 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
     }
   };
 
+  describe("among four that a row sets apart", () => {
+    const NUMBERS = ["1", "2", "3", "4"];
+    /** Four buttons 32 px square in the panel's row, each drawn as its own `css` says too. */
+    const four = (align: string, ...css: string[]) => {
+      const buttons = NUMBERS.map(
+        (label, i) =>
+          `<button data-ed-node="at-${label}" style="box-sizing:border-box;flex:none;margin:0;width:32px;height:32px;padding:0;border:1px solid #a1a1aa;border-radius:6px;background:none;${FACE};${css[i] ?? ""}">${label}</button>`
+      );
+      return panel(TEXT + row(buttons.join(""), align));
+    };
+    const by = (px: number) => `position:relative;left:${px}px`;
+    lists(
+      [
+        [
+          "is listed for each of two that moved on their own",
+          "between",
+          four(BETWEEN),
+          four(BETWEEN, "", by(9), by(-6)),
+          "1. *Row* (row): inset left 72 → 81",
+          "2. *Row* (row): inset left 144 → 138",
+        ],
+        [
+          "is listed for each of two that moved on their own with space around them",
+          "around",
+          four(AROUND),
+          four(AROUND, "", by(9), by(-6)),
+          "1. *Row* (row): inset left 76 → 85",
+          "2. *Row* (row): inset left 140 → 134",
+        ],
+        [
+          "is listed once for two that moved together",
+          "between",
+          four(BETWEEN),
+          four(BETWEEN, "", by(9), by(9)),
+          "1. *Row* (row): inset left 72 → 81",
+        ],
+        [
+          "is listed once where a space before one moved the next too",
+          "between",
+          four(BETWEEN),
+          four(BETWEEN, "", "margin-left:18px"),
+          "1. *Row* (row): inset left 72 → 84",
+        ],
+        [
+          "is listed once where a space between two moved both",
+          "between",
+          four(BETWEEN),
+          four(BETWEEN, "", "", "margin-left:18px"),
+          "1. *Row* (row): inset left 72 → 66",
+        ],
+        [
+          "is listed once where a space before one moved all with space around them",
+          "around",
+          four(AROUND),
+          four(AROUND, "", "margin-left:24px"),
+          "1. *Row* (row): inset right 12 → 9",
+        ],
+        [
+          "is no difference where the words of all four are wider",
+          "between",
+          four(BETWEEN),
+          wider(four(BETWEEN), 1),
+        ],
+      ],
+      Object.fromEntries(
+        NUMBERS.map((label) => [`at-${label}`, { name: label, type: "text" }])
+      )
+    );
+  });
+
   describe("across the row it is in", () => {
     lists([
       [
