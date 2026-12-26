@@ -141,13 +141,13 @@ const rendered = (renderId: number, timeoutMs: number) =>
 
 interface SpecimenOptions {
   readonly canvas?: string;
-  /** The colour of a text that has none, where the canvas's defaults name none either. */
-  readonly color?: string;
   readonly height?: number;
   /** `fit` draws the node at its own size; `page` as a window of `width` shows it. */
   readonly mode?: RenderMode;
   /** Crop to this node inside the one drawn; all of it when absent. */
   readonly nodeId?: string;
+  /** An element whose picture is laid on its theme's paper (`RenderRequest.onPaper`). */
+  readonly onPaper?: boolean;
   /** Image pixels to a CSS pixel; the frame's own when absent (ADR 0008). */
   readonly scale?: number;
   /**
@@ -289,12 +289,7 @@ const draw = (
       defaultsWithin(options.canvas ?? ""),
       facesDeclared(),
     ]);
-    const { color } = options;
-    const defaults = inTheme(
-      color === undefined ? read : { color, ...read },
-      designSystem,
-      options.theme
-    );
+    const defaults = inTheme(read, designSystem, options.theme);
     // As the page is at the window's width: its breakpoints' values (ADR 0011).
     const breakpoints = breakpointsOf(designSystem);
     const at = breakpointAt(breakpoints, options.width ?? WIDTH)?.name;
@@ -303,6 +298,7 @@ const draw = (
       defaults,
       designSystem,
       mode: options.mode ?? "fit",
+      ...(options.onPaper && { onPaper: true }),
       root: resolveAtBreakpoint(node, breakpoints, at ?? null),
     });
     // A frame that has not drawn in time is not used again: the next picture opens one anew.

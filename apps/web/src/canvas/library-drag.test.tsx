@@ -75,7 +75,7 @@ describe("a drag from the Library (ADR 0016)", () => {
     expect(drawSpecimen).toHaveBeenCalledWith(
       node,
       expect.anything(),
-      expect.objectContaining({ color: "$color-foreground" })
+      expect.objectContaining({ onPaper: true })
     );
   });
 

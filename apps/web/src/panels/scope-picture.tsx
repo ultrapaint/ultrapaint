@@ -9,16 +9,16 @@ import { cn } from "@/lib/cn";
 import { useDocuments } from "../state/documents.ts";
 import {
   refreshPreviews,
-  usePictureTheme,
+  usePictureGround,
   useThreadPreviews,
 } from "../state/thread-previews.ts";
 
-/** Keeps a thread's picture in step with its document and its theme, a moment after they settle. */
+/** Keeps a thread's picture in step with its document, its theme and its paper, a moment after they settle. */
 const usePicture = (thread: Thread) => {
   const docs = useDocuments((s) => s.docs);
-  const theme = usePictureTheme(thread);
-  // A document or a theme that changed is drawn again: they are what the picture is kept by.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: docs and theme are what the picture is drawn from.
+  const ground = usePictureGround(thread);
+  // A document, a theme or its paper that changed is drawn again: they are what the picture is kept by.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: docs and ground are what the picture is drawn from.
   useEffect(() => {
     if (!thread.scope) {
       return;
@@ -27,7 +27,7 @@ const usePicture = (thread: Thread) => {
       refreshPreviews([thread]).catch(() => undefined);
     }, 600);
     return () => clearTimeout(timer);
-  }, [thread, docs, theme]);
+  }, [thread, docs, ground]);
   return useThreadPreviews((s) => s.pictures[thread.id]);
 };
 

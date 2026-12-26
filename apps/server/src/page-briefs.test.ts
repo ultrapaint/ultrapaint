@@ -804,6 +804,16 @@ describe("page briefs", () => {
         yield* refreshed;
         assert.include(yield* textOf("seeds.page.md"), PAPER);
         assert.notInclude(yield* textOf("home.page.md"), PAPER);
+        // Filled at the width of its picture alone.
+        yield* fs.writeFileString(
+          `${repo}/designs/seeds.page.json`,
+          JSON.stringify({
+            ...TINTED,
+            root: { ...unfilled, at: { lg: { fill: "#222222" } } },
+          })
+        );
+        yield* refreshed;
+        assert.notInclude(yield* textOf("seeds.page.md"), PAPER);
       }).pipe(withSystem(SYSTEM, { pagePngs: true }))
   );
 

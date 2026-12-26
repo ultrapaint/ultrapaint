@@ -61,6 +61,8 @@ const fakePreview = (
   const drawn: unknown[] = [];
   /** The defaults each render drew in: the canvas's, in the theme asked for. */
   const defaults: unknown[] = [];
+  /** Whether each was told to be on its theme's paper. */
+  const onPaper: (boolean | undefined)[] = [];
   /** The scale each capture was asked at; undefined for the frame's own. */
   const scales: (number | undefined)[] = [];
   const mounted: string[] = [];
@@ -74,11 +76,13 @@ const fakePreview = (
       return {
         render: (request: {
           defaults?: unknown;
+          onPaper?: boolean;
           renderId: number;
           root: unknown;
         }) => {
           drawn.push(request.root);
           defaults.push(request.defaults);
+          onPaper.push(request.onPaper);
           if (unheard > 0) {
             unheard -= 1;
             return;
@@ -109,7 +113,7 @@ const fakePreview = (
       } as unknown as FrameRuntime;
     },
   } as unknown as Preview;
-  return { defaults, drawn, mounted, scales, unmounted, value };
+  return { defaults, drawn, mounted, onPaper, scales, unmounted, value };
 };
 
 /** A step of a picture that never settles. */
@@ -265,18 +269,16 @@ describe("drawPicture", () => {
     expect(fake.defaults).toEqual([{ fill: "$bg", theme: "dark" }]);
   });
 
-  it("draws a text with no colour in the one asked for, the canvas's own before it", async () => {
+  it("tells the frame of an element laid on its theme's paper, and of no other (ADR 0011)", async () => {
     const fake = fakePreview("data:image/png;base64,AA");
     preview = fake.value;
-    const inColour = async (color?: string) => {
-      provideCanvasDefaults(() => Promise.resolve(color ? { color } : {}));
-      const drawn = drawPicture(node, null, { canvas: "f", color: "$ink" });
+    for (const onPaper of [true, false]) {
+      const drawn = drawPicture(node, null, { canvas: "paper", onPaper });
+      // biome-ignore lint/performance/noAwaitInLoops: the frame draws one picture at a time.
       await vi.advanceTimersByTimeAsync(200);
       await drawn;
-    };
-    await inColour();
-    await inColour("$brand");
-    expect(fake.defaults).toEqual([{ color: "$ink" }, { color: "$brand" }]);
+    }
+    expect(fake.onPaper).toEqual([true, undefined]);
   });
 
   it("draws a theme the design system does not have in its default", async () => {

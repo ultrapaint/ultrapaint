@@ -19,8 +19,7 @@ import {
 } from "@ultrapaint/design-document/paper";
 import { canvasDocOf } from "@ultrapaint/design-document/tree";
 import { create } from "zustand";
-import { INK } from "../canvas/specimen-paper.ts";
-import { drawSpecimen } from "../canvas/specimens.ts";
+import { drawSpecimen, hashOf } from "../canvas/specimens.ts";
 import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { frameOfCanvasNode, rootOfFrame, useDocuments } from "./documents.ts";
@@ -119,12 +118,15 @@ const pictureTheme = (
     designSystem ? themesOf(designSystem) : undefined
   ) ?? defaultTheme(designSystem);
 
-/** The theme a thread's picture is drawn in, as it changes. */
-export const usePictureTheme = ({ scope }: Thread) => {
+/** The theme a thread's picture is drawn in, and that theme's paper, as they change. */
+export const usePictureGround = ({ scope }: Thread) => {
   const designSystem = useDesignSystem((s) => s.designSystem);
   const page = useProject((s) => s.pages.find((p) => p.file === scope?.file));
   const frameId = page?.id ?? nodeFrameOf(scope?.nodeId ?? "");
-  return useEditor((s) => pictureTheme(s, designSystem, frameId));
+  return useEditor((s) => {
+    const theme = pictureTheme(s, designSystem, frameId);
+    return `${theme} ${paperIn(designSystem, theme)}`;
+  });
 };
 
 /**
@@ -141,17 +143,17 @@ const paperOf = (root: DesignNode, frameId: string, element: boolean) => {
 };
 
 /**
- * That theme, as what the picture was drawn from says it. `light` in a design system whose default
- * it is is not said: the pictures kept from version 1.0.0 are in it. The rest are marked with how
- * they are drawn, on dark paper and with a text that names no colour in the theme's: those kept
- * from before are drawn again.
+ * That theme, as what the picture was drawn from says it, and the paper under it where it is not
+ * white. `light` in a design system whose default it is is not said: the pictures kept from
+ * version 1.0.0 are in it. The rest are marked with how they are drawn, on dark paper and with a
+ * text that names no colour in the theme's: those kept from before are drawn again.
  */
-const inTheme = (frameId: string) => {
+const inTheme = (frameId: string, paper: string) => {
   const { designSystem } = useDesignSystem.getState();
   const theme = pictureTheme(useEditor.getState(), designSystem, frameId);
   return theme === "light" && defaultTheme(designSystem) === "light"
     ? ""
-    : `-${themeWord(theme)}-${DRAWING}`;
+    : `-${themeWord(theme)}-${DRAWING}${paper === LIGHT_PAPER ? "" : `-${hashOf(paper)}`}`;
 };
 
 /** The document, the root to draw and how, for a thread's scope; null when it is not open here. */
@@ -166,21 +168,23 @@ const sourceOf = (thread: Thread) => {
   if (page) {
     const doc = docs[page.id];
     const frame = frames[page.id];
-    return doc?.root
-      ? {
-          from: `${doc.hash}-${scope.nodeId ?? "page"}${inTheme(page.id)}`,
-          options: {
-            canvas: page.canvas,
-            height: frame?.height ?? 900,
-            mode: "page" as const,
-            theme: frame?.theme,
-            width: frame?.width ?? 1440,
-            ...(scope.nodeId === undefined ? {} : { nodeId: scope.nodeId }),
-          },
-          paper: paperOf(doc.root, page.id, scope.nodeId !== undefined),
-          root: doc.root,
-        }
-      : null;
+    if (!doc?.root) {
+      return null;
+    }
+    const paper = paperOf(doc.root, page.id, scope.nodeId !== undefined);
+    return {
+      from: `${doc.hash}-${scope.nodeId ?? "page"}${inTheme(page.id, paper)}`,
+      options: {
+        canvas: page.canvas,
+        height: frame?.height ?? 900,
+        mode: "page" as const,
+        theme: frame?.theme,
+        width: frame?.width ?? 1440,
+        ...(scope.nodeId === undefined ? {} : { nodeId: scope.nodeId }),
+      },
+      paper,
+      root: doc.root,
+    };
   }
   // A node beside the pages: drawn on its own, at its own size.
   if (scope.nodeId === undefined || canvas === null) {
@@ -189,20 +193,21 @@ const sourceOf = (thread: Thread) => {
   const frame = frameOfCanvasNode(docs, canvas, scope.nodeId);
   const root = frame ? rootOfFrame(docs, canvas, frame) : null;
   const hash = docs[canvasDocOf(canvas)]?.hash;
-  return frame && root
-    ? {
-        from: `${hash}-${scope.nodeId}${inTheme(frame)}`,
-        options: {
-          canvas,
-          // On that theme's paper, so in its text colour.
-          color: INK,
-          mode: "fit" as const,
-          nodeId: scope.nodeId,
-        },
-        paper: paperOf(root, frame, true),
-        root,
-      }
-    : null;
+  if (!(frame && root)) {
+    return null;
+  }
+  const paper = paperOf(root, frame, true);
+  return {
+    from: `${hash}-${scope.nodeId}${inTheme(frame, paper)}`,
+    options: {
+      canvas,
+      mode: "fit" as const,
+      nodeId: scope.nodeId,
+      onPaper: true,
+    },
+    paper,
+    root,
+  };
 };
 
 const draw = async (thread: Thread) => {

@@ -16,6 +16,7 @@ import {
 } from "@ultrapaint/contracts/themes";
 import { roleTokenOf } from "@ultrapaint/contracts/token-presets";
 import { allTokens, variableOf } from "@ultrapaint/contracts/token-table";
+import { resolveVars } from "@ultrapaint/contracts/token-value";
 import { NEUTRAL_COLORS } from "./neutral-colors.ts";
 
 /** The colour of a text that names none: its theme's, which every theme has a value for. */
@@ -59,29 +60,49 @@ const declares = (ds: DesignSystem, theme: string) =>
   (ds.themes ?? []).includes(theme) ||
   allTokens(ds).some((t) => t.values?.[theme] !== undefined);
 
+/**
+ * A role's colour in `theme`: the design's, else the default look's, its dark one where `dark`. A
+ * design's that names a colour only the look has is the look's; one that names none there is, the
+ * role's own.
+ */
+const colourIn = (
+  ds: DesignSystem | null,
+  role: GroundRole,
+  theme: string,
+  dark: boolean
+): string => {
+  const token = tokenOf(ds, role);
+  const value =
+    ds && token !== undefined && declares(ds, theme)
+      ? valueInTheme(ds, token, theme, { follow: true })
+      : undefined;
+  const found =
+    value === undefined
+      ? undefined
+      : resolveVars(
+          value,
+          (variable) =>
+            NEUTRAL_COLORS.find((c) => variableOf(c.name) === variable)?.[
+              dark ? "dark" : "light"
+            ]
+        );
+  return found === undefined || found.includes("var(")
+    ? defaultLookIn(role, dark)
+    : found;
+};
+
 /** A role's colour as a frame in `theme` has it: the design's, else the default look's. */
 export const roleIn = (
   ds: DesignSystem | null,
   role: GroundRole,
   theme: string
-): string => {
-  const token = tokenOf(ds, role);
-  return (
-    (ds && token !== undefined && declares(ds, theme)
-      ? valueInTheme(ds, token, theme, { follow: true })
-      : undefined) ?? defaultLookIn(role, isNamedDark(theme))
-  );
-};
+): string => colourIn(ds, role, theme, isNamedDark(theme));
 
 /** The colour of the paper in `theme`: the design's background in a dark one, else white. */
-export const paperIn = (ds: DesignSystem | null, theme: string): string => {
-  if (!isDarkTheme(theme)) {
-    return LIGHT_PAPER;
-  }
-  return givesRole(ds, "color-background")
-    ? roleIn(ds, "color-background", theme)
-    : defaultLookIn("color-background", true);
-};
+export const paperIn = (ds: DesignSystem | null, theme: string): string =>
+  isDarkTheme(theme)
+    ? colourIn(ds, "color-background", theme, true)
+    : LIGHT_PAPER;
 
 /**
  * What is declared for a design drawn on the dark paper of a theme that is not `dark` by name

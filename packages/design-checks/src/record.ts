@@ -84,7 +84,9 @@ export const recordInBrowser = (
 ): RecordedElement[] => {
   const idAttribute = options.idAttribute ?? "data-ed-node";
   const limit = options.limit ?? 6000;
-  const host = root instanceof ShadowRoot ? root.host : root;
+  // A frame of the editor's: a build is read from its body.
+  const inFrame = root instanceof ShadowRoot;
+  const host = inFrame ? root.host : root;
   const origin = host.getBoundingClientRect();
   // A frame drawn smaller or larger than its CSS size reads in its own pixels.
   const scale =
@@ -274,9 +276,10 @@ export const recordInBrowser = (
     width: number,
     height: number
   ) => {
-    const background = el.hasAttribute("data-ed-paper")
-      ? undefined
-      : colourOf(style.backgroundColor);
+    const background =
+      inFrame && el.hasAttribute("data-ed-paper")
+        ? undefined
+        : colourOf(style.backgroundColor);
     const fill =
       style.backgroundImage.includes("gradient") && background === undefined
         ? "gradient"

@@ -84,6 +84,20 @@ describe("the paper's colour (ADR 0011)", () => {
   ])("is the default look's dark one with %s", (_, ds, theme) => {
     expect(paperIn(ds, theme)).toBe(LOOK_DARK);
   });
+
+  it.each(["dark", "midnight-dark"])(
+    "is the default look's for a colour only the look has, or for none there is, in %s",
+    (theme) => {
+      const named = (value: string) =>
+        system([theme], [{ name: "color-background", value }]);
+      expect(paperIn(named("var(--color-popover)"), theme)).toBe("#18181b");
+      expect(paperIn(named("$color-popover"), theme)).toBe("#18181b");
+      expect(paperIn(named("var(--color-dusk)"), theme)).toBe(LOOK_DARK);
+      expect(paperIn(named("var(--color-dusk, #101820)"), theme)).toBe(
+        "#101820"
+      );
+    }
+  );
 });
 
 describe("the text colour of a theme", () => {

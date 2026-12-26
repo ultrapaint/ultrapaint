@@ -95,7 +95,6 @@ import {
 } from "./frame.tsx";
 import { Highlights, useHoverIn } from "./frame-highlights.tsx";
 import { PreviewSurface } from "./preview-surface.tsx";
-import { INK } from "./specimen-paper.ts";
 import { useFramePointer } from "./use-frame-pointer.ts";
 import { CHOOSING_LIFT, VariationPreviewChrome } from "./variation-preview.tsx";
 import { VariationsBeside } from "./variations-beside.tsx";
@@ -329,15 +328,13 @@ export const BoardCanvas = ({ open }: { open: BoardPlace }) => {
 
 /**
  * What a board is drawn in: its theme (Color's own, a board a theme, a pattern's example its
- * page's, else the switch's), and the design's text colour, taken in that theme as a page's is;
- * a page a board draws, in what its canvas draws its pages in.
+ * page's, else the switch's); a page a board draws, in what its canvas draws its pages in.
  */
 const useBoardDefaults = (board: Board) => {
   const theme = useBoard((s) => board.theme ?? s.theme);
   const page = board.defaults;
   return useMemo(
     () => ({
-      color: INK,
       ...page,
       ...(theme && { theme }),
     }),
@@ -378,6 +375,7 @@ const BoardFrame = memo(
           ...(board.frames && { frames: board.frames }),
           ...(isolated && { isolate: isolated }),
           mode: "fit" as const,
+          onPaper: true,
           root: board.root,
         }),
         [board.css, board.frames, defaults, designSystem, isolated, board.root]
