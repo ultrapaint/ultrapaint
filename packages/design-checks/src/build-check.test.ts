@@ -7300,6 +7300,500 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
   });
 });
 
+describe.skipIf(CHROME === undefined)("the space beside a text", () => {
+  const FACE = "color:#111827;font:14px/20px sans-serif";
+  const FILLS = "flex:1;min-width:0";
+  const APART = "justify-content:space-between";
+  const TO_END = "margin-left:auto";
+  const text = (css = "", id = "hint", words = "Weekly") =>
+    `<span data-ed-node="${id}" style="${FACE};${css}">${words}</span>`;
+  const glyph = (css = "") => icon('data-ed-node="icon"', css);
+  const input = (css = "") =>
+    `<input value="Weekly" style="all:unset;display:block;${FACE};${css}">`;
+  const select = (css = "") =>
+    `<select style="appearance:none;margin:0;border:0;padding:0;background:none;${FACE};${css}"><option selected>Weekly</option></select>`;
+  /** The field drawn as the box itself, with the icon laid over it at `right`. */
+  const asBox = (field: (css?: string) => string, css = "", right = 12) =>
+    `<div style="position:relative;width:240px">${field(`width:240px;padding:0 35px 0 11px;${BOX_LOOKS};${css}`)}${glyph(`position:absolute;top:10px;right:${right}px`)}</div>`;
+  /** The same words a little wider, as another machine's face draws them. */
+  const WIDER = "letter-spacing:0.3px";
+  const LONG = "Every week on a Monday";
+  const NOTE: DesignLayers = { note: { name: "Note", type: "text" } };
+  type Case = [what: string, drawn: string, built: string, ...lines: string[]];
+  const lists = (cases: readonly Case[], layers?: DesignLayers) => {
+    for (const [what, drawn, built, ...lines] of cases) {
+      it(
+        what,
+        async () => {
+          assert.deepStrictEqual(
+            (await against(drawn, unnamed(built), layers)).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  };
+
+  // The words 12 px from the box's edge and the icon 12 px from the other, however wide the text.
+  const FILLING = boxed(text(FILLS) + glyph());
+  const SET_APART = boxed(text() + glyph(), APART);
+  const BOX: DesignLayers[string] = {
+    crossAlign: "center",
+    height: 36,
+    name: "Box",
+    type: "row",
+    width: 240,
+  };
+  const APART_LAYERS: DesignLayers = { box: { ...BOX, align: "between" } };
+  const rightBuilds = (drawn: string): Case[] => [
+    ["a text that fills the row", drawn, FILLING],
+    ["a text as wide as its words", drawn, boxed(text() + glyph(TO_END))],
+    ["a row that sets the two apart", drawn, SET_APART],
+    ["a text a little wider", drawn, boxed(text(WIDER) + glyph(TO_END))],
+    ["an input", drawn, boxed(input(FILLS) + glyph())],
+    ["a select", drawn, boxed(select(FILLS) + glyph())],
+    ["an input that is the box", drawn, asBox(input)],
+    ["a select that is the box", drawn, asBox(select)],
+  ];
+  const TOO_FAR_IN = "1. *Box* (box): inset left 12 → 21";
+  const wordsTooFarIn = (drawn: string): Case[] => [
+    [
+      "a text that fills the row",
+      drawn,
+      boxed(text(`${FILLS};padding-left:9px`) + glyph()),
+      TOO_FAR_IN,
+    ],
+    [
+      "a text as wide as its words",
+      drawn,
+      boxed(text("margin-left:9px") + glyph(TO_END)),
+      TOO_FAR_IN,
+    ],
+    [
+      "an input",
+      drawn,
+      boxed(input(`${FILLS};padding-left:9px`) + glyph()),
+      TOO_FAR_IN,
+    ],
+    [
+      "a select",
+      drawn,
+      boxed(select(`${FILLS};padding-left:9px`) + glyph()),
+      TOO_FAR_IN,
+    ],
+    [
+      "an input that is the box",
+      drawn,
+      asBox(input, "padding-left:20px"),
+      TOO_FAR_IN,
+    ],
+    [
+      "a select that is the box",
+      drawn,
+      asBox(select, "padding-left:20px"),
+      TOO_FAR_IN,
+    ],
+  ];
+
+  describe("is no difference beside an icon at the row's end, where the design's text fills the row and the build has", () => {
+    lists(rightBuilds(FILLING));
+  });
+  describe("is no difference beside an icon at the row's end, where the design's row sets the two apart and the build has", () => {
+    lists(rightBuilds(SET_APART), APART_LAYERS);
+  });
+  describe("is no difference beside an icon at the row's end, where the design's text is as wide as its words and the build has", () => {
+    lists(rightBuilds(boxed(text() + glyph(TO_END))));
+  });
+  describe("is listed once with words too far in, where the design's text fills the row and the build has", () => {
+    lists(wordsTooFarIn(FILLING));
+  });
+  describe("is listed once with words too far in, where the design's row sets the two apart and the build has", () => {
+    lists(wordsTooFarIn(SET_APART), APART_LAYERS);
+  });
+
+  describe("is listed once with the icon at the row's end", () => {
+    lists([
+      [
+        "too far from the edge",
+        FILLING,
+        boxed(text() + glyph("margin:0 6px 0 auto")),
+        "1. *Box* (box): inset right 12 → 18",
+      ],
+      [
+        "too near the edge",
+        FILLING,
+        boxed(text(FILLS) + glyph("margin-right:-6px")),
+        "1. *Box* (box): inset right 12 → 6",
+      ],
+      [
+        "too far from the edge, beside an input",
+        FILLING,
+        boxed(input(FILLS) + glyph("margin-right:6px")),
+        "1. *Box* (box): gap 8 → 2",
+      ],
+      [
+        "too near the edge, over a select that is the box",
+        FILLING,
+        asBox(select, "", 6),
+        "1. *Box* (box): gap 8 → 14",
+      ],
+      [
+        "too far from the edge, after words a little wider",
+        boxed(text(FILLS, "hint", LONG) + glyph()),
+        boxed(text(WIDER, "hint", LONG) + glyph("margin:0 6px 0 auto")),
+        "1. *Box* (box): inset right 12 → 18",
+      ],
+    ]);
+  });
+
+  describe("is listed on each side", () => {
+    lists([
+      [
+        "in a box with another padding",
+        FILLING,
+        boxed(text() + glyph(TO_END), "padding:0 20px"),
+        "1. *Box* (box): inset left 12 → 21",
+        "2. *Box* (box): inset right 12 → 21",
+      ],
+    ]);
+  });
+
+  describe("after a text on two lines", () => {
+    const TALL = "height:60px";
+    const LINES = "Weekly<br>Daily";
+    lists([
+      [
+        "is no difference beside an icon at the row's end",
+        boxed(text(FILLS, "hint", LINES) + glyph(), TALL),
+        boxed(text("", "hint", LINES) + glyph(TO_END), TALL),
+      ],
+    ]);
+  });
+
+  describe("in a box as wide as what it holds", () => {
+    const hugging = (css: string, inside = text()) =>
+      boxed(inside, `width:max-content;${css}`);
+    const stacked = (css = "") =>
+      hugging(
+        `flex-direction:column;align-items:stretch;gap:2px;height:60px;${css}`,
+        text() + text("", "note", "A longer note")
+      );
+    const RTL = "direction:rtl";
+    const WIDE_LEFT = "padding-left:20px";
+    const HUG = { crossAlign: "center", name: "Box", type: "row" } as const;
+    const LEFT = "1. *Box* (box): inset left 12 → 21";
+    lists(
+      [
+        [
+          "is listed once at the left of words set there",
+          hugging(""),
+          hugging(WIDE_LEFT),
+          LEFT,
+        ],
+        [
+          "is listed once at the left of words set at the right",
+          hugging(RTL),
+          hugging(`${RTL};${WIDE_LEFT}`),
+          LEFT,
+        ],
+      ],
+      { box: HUG }
+    );
+    describe("one over the other", () => {
+      lists(
+        [
+          [
+            "is listed once at the left of texts set there",
+            stacked(),
+            stacked(WIDE_LEFT),
+            LEFT,
+          ],
+          [
+            "is listed once at the left of texts set at the right",
+            stacked(RTL),
+            stacked(`${RTL};${WIDE_LEFT}`),
+            LEFT,
+          ],
+        ],
+        { ...NOTE, box: { name: "Box", type: "column" } }
+      );
+    });
+  });
+
+  describe("in a component's row", () => {
+    lists(
+      [
+        [
+          "is no difference beside a text as wide as its words",
+          FILLING,
+          boxed(text() + glyph(TO_END)),
+        ],
+        [
+          "is listed once with the icon too far from the edge",
+          FILLING,
+          boxed(text() + glyph("margin:0 6px 0 auto")),
+          "1. *Box* (box): inset right 12 → 18",
+        ],
+      ],
+      { box: { name: "Box", type: "instance" } }
+    );
+  });
+
+  describe("from right to left", () => {
+    const rtl = (inside: string, css = "") =>
+      boxed(inside, `direction:rtl;${css}`);
+    const HUGGED = rtl(text());
+    const FILLED = rtl(text(FILLS));
+    const fieldBox = (field: (css?: string) => string, css = "") =>
+      field(`width:240px;padding:0 11px;${BOX_LOOKS};direction:rtl;${css}`);
+    const OFF_RIGHT = "1. *Box* (box): inset right 12 → 21";
+    const WITH_ICON = rtl(text(FILLS) + glyph());
+    lists([
+      ["is no difference in a text that fills the box", HUGGED, FILLED],
+      ["is no difference in a text as wide as its words", FILLED, HUGGED],
+      [
+        "is no difference in a text a little wider",
+        HUGGED,
+        rtl(text(`${FILLS};${WIDER}`)),
+      ],
+      ["is no difference in an input", HUGGED, rtl(input(FILLS))],
+      ["is no difference in a select", HUGGED, rtl(select(FILLS))],
+      ["is no difference in an input that is the box", HUGGED, fieldBox(input)],
+      [
+        "is no difference in a select that is the box",
+        HUGGED,
+        fieldBox(select),
+      ],
+      [
+        "is listed once with a text too far from the right",
+        HUGGED,
+        rtl(text(`${FILLS};padding-right:9px`)),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with an input too far from the right",
+        HUGGED,
+        rtl(input(`${FILLS};padding-right:9px`)),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with a select too far from the right",
+        HUGGED,
+        rtl(select(`${FILLS};padding-right:9px`)),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with an input that is the box too far from the right",
+        HUGGED,
+        fieldBox(input, "padding-right:20px"),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with a select that is the box too far from the right",
+        HUGGED,
+        fieldBox(select, "padding-right:20px"),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with words set at the left",
+        FILLED,
+        boxed(text()),
+        "1. *Box* (box): inset right 12 → 182",
+      ],
+      [
+        "is no difference between an input and an icon at the row's end",
+        WITH_ICON,
+        rtl(input(FILLS) + glyph()),
+      ],
+      [
+        "is listed once with an input too far from the right beside an icon",
+        WITH_ICON,
+        rtl(input(`${FILLS};padding-right:9px`) + glyph()),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with the icon too far from the left",
+        WITH_ICON,
+        rtl(text() + glyph("margin:0 auto 0 6px")),
+        "1. *Box* (box): inset left 12 → 18",
+      ],
+    ]);
+  });
+
+  describe("side by side with an icon", () => {
+    const BESIDE = boxed(text() + glyph());
+    lists([
+      [
+        "is no difference where it is a margin",
+        BESIDE,
+        boxed(text() + glyph("margin-left:8px"), "gap:0"),
+      ],
+      [
+        "is listed where it is too wide",
+        BESIDE,
+        boxed(text() + glyph(), "gap:14px"),
+        "1. *Box* (box): gap 8 → 14",
+      ],
+      [
+        "is listed where it is too narrow",
+        BESIDE,
+        boxed(text() + glyph(), "gap:2px"),
+        "1. *Box* (box): gap 8 → 2",
+      ],
+      [
+        "is listed where the text pads it",
+        BESIDE,
+        boxed(text("padding-right:6px") + glyph()),
+        "1. *Box* (box): gap 8 → 14",
+      ],
+      [
+        "is listed after the icon, before an input",
+        boxed(glyph() + text(FILLS)),
+        boxed(glyph() + input(FILLS), "gap:14px"),
+        "1. *Box* (box): gap 8 → 14",
+      ],
+    ]);
+  });
+
+  describe("among other things in the row", () => {
+    const ICON_LAST = text(FILLS) + text("", "note", "New") + glyph();
+    const TWO = boxed(text(FILLS) + text("", "note", "New"));
+    const noteIn = (css: string) => text(css, "note", "New");
+    lists(
+      [
+        [
+          "is no difference before two things at the row's end",
+          boxed(ICON_LAST),
+          boxed(text() + noteIn(TO_END) + glyph()),
+        ],
+        [
+          "is listed once between two things at the row's end",
+          boxed(ICON_LAST),
+          boxed(text() + noteIn("margin:0 6px 0 auto") + glyph()),
+          "1. *Box* (box): gap 8 → 14",
+        ],
+        [
+          "is listed once after both of two things at the row's end",
+          boxed(ICON_LAST),
+          boxed(text() + noteIn(TO_END) + glyph("margin-right:6px")),
+          "1. *Box* (box): inset right 12 → 18",
+        ],
+        [
+          "is no difference between two texts set apart",
+          TWO,
+          boxed(text() + noteIn(TO_END)),
+        ],
+        [
+          "is listed once with the second of two texts too far from the edge",
+          TWO,
+          boxed(text() + noteIn("margin:0 6px 0 auto")),
+          "1. *Box* (box): inset right 12 → 18",
+        ],
+      ],
+      NOTE
+    );
+  });
+
+  describe("between two columns", () => {
+    const columns = (first: string, second = "") =>
+      text(`width:${first}`) + text(second, "note", "New");
+    lists(
+      [
+        [
+          "is no difference where the first one's width has the gap in it",
+          boxed(columns("100px")),
+          boxed(columns("108px"), "gap:0"),
+        ],
+        [
+          "is listed once with the second too far from the first",
+          boxed(columns("100px")),
+          boxed(columns("100px", "margin-left:10px")),
+          "1. *Box* (box): gap 8 → 18",
+        ],
+      ],
+      NOTE
+    );
+  });
+
+  describe("between two icons", () => {
+    const first = (css = "") => icon('data-ed-node="first"', css);
+    const DRAWN = boxed(first() + text(FILLS) + glyph());
+    const WIDE = "margin-right:6px";
+    const ONE_GAP = "1. *Box* (box): gap 8 → 14";
+    lists(
+      [
+        [
+          "is no difference in a text as wide as its words",
+          DRAWN,
+          boxed(first() + text() + glyph(TO_END)),
+        ],
+        [
+          "is listed once before a text as wide as its words",
+          DRAWN,
+          boxed(first(WIDE) + text() + glyph(TO_END)),
+          ONE_GAP,
+        ],
+        [
+          "is listed once before an input",
+          DRAWN,
+          boxed(first(WIDE) + input(FILLS) + glyph()),
+          ONE_GAP,
+        ],
+        [
+          "is listed once at the left of the first",
+          DRAWN,
+          boxed(first("margin-left:9px") + text() + glyph(TO_END)),
+          TOO_FAR_IN,
+        ],
+        [
+          "is listed on both sides of a text with a width of its own",
+          boxed(first() + text("width:100px") + glyph()),
+          boxed(first() + text("width:100px") + glyph(), "gap:14px"),
+          "1. *Box* (box): gap 8, 8 → 14, 14",
+        ],
+      ],
+      { first: { name: "First", type: "image" } }
+    );
+  });
+
+  describe("in a group that draws nothing", () => {
+    const around = (inside: string, css = "") =>
+      `<div data-ed-node="group" style="display:flex;align-items:center;gap:8px;${css}">${inside}</div>`;
+    const DRAWN = boxed(around(text(FILLS) + glyph(), FILLS));
+    const TABS = around(text(), "padding:0 12px");
+    lists([
+      [
+        "is no difference where the build has the group",
+        DRAWN,
+        boxed(around(text() + glyph(TO_END), FILLS)),
+      ],
+      [
+        "is no difference where the build leaves the group out",
+        DRAWN,
+        boxed(text() + glyph(TO_END)),
+      ],
+      [
+        "is no difference where the build has an input and no group",
+        DRAWN,
+        boxed(input(FILLS) + glyph()),
+      ],
+      [
+        "is listed once with the icon too far from the edge beside an input and no group",
+        DRAWN,
+        boxed(input(FILLS) + glyph("margin-right:6px")),
+        "1. *Group* (group): gap 8 → 2",
+      ],
+      [
+        "is listed beside a group with a padding of its own",
+        boxed(TABS + glyph(), "gap:2px"),
+        boxed(TABS + glyph()),
+        "1. *Box* (box): gap 2 → 8",
+      ],
+    ]);
+  });
+});
+
 describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
   it(
     "is held to the opacity it is drawn with, not its colour alone",
@@ -7505,6 +7999,59 @@ describe.skipIf(CHROME === undefined)("the words of an input", () => {
         `<input type="${type}" placeholder="Berth" ${value && `value="${value}"`}>`
       );
       assert.strictEqual(record.find((e) => e.tag === "input")?.text, words);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["at the left", "", false],
+    ["at the right from right to left", "direction:rtl", true],
+    ["at the right where it is aligned there", "text-align:right", true],
+    [
+      "at the left at their end from right to left",
+      "direction:rtl;text-align:end",
+      false,
+    ],
+  ])(
+    "are recorded %s",
+    async (_, css, isAtRight) => {
+      const record = await recordedWith(
+        `<input value="Quay 4" style="box-sizing:border-box;width:240px;border:0;padding:0 11px;${css}">`
+      );
+      const field = record.find((e) => e.tag === "input") as RecordedElement;
+      const words = field.words as NonNullable<RecordedElement["words"]>;
+      assert.strictEqual(words.right, isAtRight ? true : undefined);
+      assert.strictEqual(words.x === field.x + 11, !isAtRight);
+      assert.closeTo(words.x + words.width, field.x + 229, 0.2);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "an indented input",
+      `<input value="Quay 4" style="text-indent:10px;CSS">`,
+      219,
+    ],
+    [
+      "a select drawn by the page",
+      `<select style="appearance:base-select;CSS"><option>Quay 4</option></select>`,
+      229,
+    ],
+  ])(
+    "are recorded at the right of %s from right to left",
+    async (_, field, end) => {
+      const record = await recordedWith(
+        field.replace(
+          "CSS",
+          "box-sizing:border-box;width:240px;border:0;padding:0 11px;direction:rtl"
+        )
+      );
+      const { words, x } = record.find((e) =>
+        ["input", "select"].includes(e.tag)
+      ) as RecordedElement;
+      assert.strictEqual(words?.right, true);
+      assert.closeTo((words?.x ?? 0) + (words?.width ?? 0), x + end, 0.2);
     },
     BROWSER_TIMEOUT
   );

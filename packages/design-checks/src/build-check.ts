@@ -588,6 +588,17 @@ const movedIn = (
     .reduce((least, off) => (Math.abs(off) < Math.abs(least) ? off : least));
 };
 
+/** The space between two things in a row where a text is one of them (`besideWords`). */
+interface Beside {
+  /** The design's space with what the build adds to the one that says what is wrong. */
+  readonly build: number;
+  readonly design: number;
+  readonly isInPlace: boolean;
+  readonly isLeftOver: boolean;
+  /** Whether the elements themselves are as far apart as in the design. */
+  readonly isOwnAlike: boolean;
+}
+
 /** A thing `k` that is `off` further along a way than its place, held there by its end or not. */
 interface Moved {
   readonly isAtEnd: boolean;
@@ -853,6 +864,8 @@ export const checkBuild = (
     d[0] >= p[0] + p[1] ? d[0] - p[0] - p[1] + b[0] + b[1] : d[0] - p[0] + b[0];
   /** Where a text's words sit: a button holding its label, or a field, has its padding around them. */
   const wordsOf = (n: Node): CheckBox => (n.words ? n.words : n);
+  /** Whether the words of `n` are set at the right, where they are held. */
+  const isAtRight = (n: Node) => n.words?.right === true;
   /** The paired text nearest `d`, on each side. */
   const nearestTo = (d: Node, from = inDesign, to = inBuild) => {
     let near: [Node, Node] | undefined;
@@ -1350,7 +1363,7 @@ export const checkBuild = (
   /** Whether nothing is drawn at the place of the layer `d`. */
   const isBare = (d: Node) => !stackOf(D, dTexts, d).some(isSeen);
   const isOfField = (k: number) =>
-    [inJoined, fieldBoxes, between, labels].some((of) => of.has(k));
+    [inJoined, fieldBoxes, labels].some((of) => of.has(k));
   /**
    * The nearest layer around `d` that the build has an element for, unless one that is seen and
    * that it has none for is nearer.
@@ -2736,15 +2749,18 @@ export const checkBuild = (
   markLaidOver();
   /**
    * Where the words of the design's field `d` are. A text it draws for a field reaches from where
-   * its words start to its own end.
+   * its words start to its own end, which is at the left of words set at the right.
    */
   const lineOf = (d: Node): Node => {
     if (!d.words) {
       return d;
     }
-    const { x } = d.words;
-    return isField(d)
-      ? { ...d, ...d.words }
+    const { right, width, x } = d.words;
+    if (isField(d)) {
+      return { ...d, ...d.words };
+    }
+    return right
+      ? { ...d, width: x + width - d.x }
       : { ...d, width: d.x + d.width - x, x };
   };
   /**
@@ -2780,21 +2796,24 @@ export const checkBuild = (
   };
   /**
    * Where the words of `d` are in the build's field `b`: an input's or a select's line is held by
-   * its middle however tall, and a field does not say how wide its words are. A text area's lines
+   * its middle however tall, and only words set at the right say how wide they are. A text area's lines
    * start where the first is seen, and end as far from the foot of its box as the design's: the
    * field's own end shows nowhere, and may run under what is laid over it.
    */
   const builtLineOf = (d: Node, b: Node): Node => {
     const mine = lineOf(d);
-    const width = isField(mine) ? wordsOf(b).width : mine.width;
+    const isWide = isField(mine) || (isAtRight(b) && !isAtRight(d));
+    const width = isWide ? wordsOf(b).width : mine.width;
+    const fromLeft = (line: CheckBox) =>
+      isAtRight(b) ? line.x + line.width - width : line.x;
     if (isOneLineField(b)) {
-      const { height, x, y } = wordsOf(b);
+      const { height, y } = wordsOf(b);
       const middle = y + height / 2;
       return {
         ...b,
         height: mine.height,
         width,
-        x,
+        x: fromLeft(wordsOf(b)),
         y: middle - mine.height / 2,
       };
     }
@@ -2802,7 +2821,8 @@ export const checkBuild = (
     const { box, edge } = joined.get(d.i) ?? { box: mine, edge: words };
     const below = box.y + box.height - (mine.y + mine.height);
     const foot = edge.y + edge.height - below;
-    return { ...b, ...words, height: Math.max(0, foot - words.y), width };
+    const height = Math.max(0, foot - words.y);
+    return { ...b, ...words, height, width, x: fromLeft(words) };
   };
   /** Whether what the design draws at `kids` is all on one line. */
   const onLine = (kids: readonly number[]) =>
@@ -3131,9 +3151,18 @@ export const checkBuild = (
     const built = insetsOf(theirs, span([made]));
     const movedOn = (edge: number) =>
       (built[edge] as number) - (spaces[edge] as number);
+    // Words set at the right are held there, but in a row that has the room left after them.
+    const isHeldAtRight =
+      way === HORIZONTAL &&
+      isWordsOnly(D[k] as Node) &&
+      isAtRight(D[k] as Node) &&
+      (spaces[end] as number) < (spaces[way.start] as number) &&
+      Math.abs(movedOn(end)) > NEAR;
     // One of another size may be off its middle with only its far side at another place.
     const side =
-      isAtEnd || Math.abs(movedOn(way.start)) <= NEAR ? end : way.start;
+      isAtEnd || isHeldAtRight || Math.abs(movedOn(way.start)) <= NEAR
+        ? end
+        : way.start;
     const isLaidOut = directionOf(layers[D[at]?.id ?? ""]) !== undefined;
     const isTold = found.some((f) => {
       if (f.at !== at) {
@@ -3173,15 +3202,20 @@ export const checkBuild = (
     }
   };
   /**
-   * The space before and over the words of a field that is its own box in the design, `d`, in the
-   * build's `edge` of its field `b`: an element around it, or the field itself.
+   * The space over the words of a field that is its own box in the design, `d`, and on the side they
+   * are set at, in the build's `edge` of its field `b`: an element around it, or the field itself.
    */
   const compareWords = (d: Node, b: Node, edge: Node) => {
     const mine = lineOf(d);
     const theirs = builtLineOf(d, b);
-    const [left, builtLeft] = [mine.x - d.x, theirs.x - edge.x];
-    if (Math.abs(left - builtLeft) > NEAR) {
-      listInset(d.i, edge.i, 3, [left, builtLeft]);
+    const [spaces, built] = [
+      insetsOf(d, span([mine])),
+      insetsOf(edge, span([theirs])),
+    ];
+    const side = isAtRight(d) ? 1 : 3;
+    const [space, made] = [spaces[side] as number, built[side] as number];
+    if (Math.abs(space - made) > NEAR) {
+      listInset(d.i, edge.i, side, [space, made]);
     }
     compareLine(d, edge, mine, theirs);
   };
@@ -3252,6 +3286,50 @@ export const checkBuild = (
       return Math.abs(mine - theirs) <= NEAR;
     });
   };
+  /**
+   * Whether the words of the text `k` are in their place in the box `d`: on the side they are set
+   * at, or anywhere in a box as wide as the design's, for words may be centred. In one of another
+   * width a wrong space on that side leaves their other end in place.
+   */
+  const hasWordsInPlace = (d: Node, k: number) => {
+    const set = isAtRight(D[k] as Node) ? END : START;
+    return seenAroundOf(d).some((around) => {
+      const box = placesOf(around);
+      const isAsWide = Math.abs(box.theirs.width - box.mine.width) <= NEAR;
+      const points = isAsWide ? ANYWHERE : [set];
+      const off = movedIn(box, seenPlacesOf(k), HORIZONTAL, points);
+      return Math.abs(off) <= NEAR;
+    });
+  };
+  /**
+   * Whether the space on `side` of the box `d` is beside a text of `kids` that says nothing of it:
+   * its words are in their place, however wide the element around them is, or are set at the other
+   * side of a box they do not fill.
+   */
+  const isHeldByWords = (d: Node, kids: readonly number[], side: number) => {
+    if (side % 2 === 0) {
+      return false;
+    }
+    const startsAt = (k: number) => {
+      const { width, x } = designPlaceOf(k);
+      return side === 1 ? -x - width : x;
+    };
+    const first = Math.min(...kids.map(startsAt));
+    const hasRoomBefore = (n: Node) => {
+      const spaces = insetsOf(d, span([wordsOf(n)]));
+      return (spaces[3] as number) > (spaces[1] as number) + NEAR;
+    };
+    return kids
+      .filter((k) => startsAt(k) - first <= 1)
+      .every((k) => {
+        const n = D[k] as Node;
+        const isAtOther = side === 3 && isAtRight(n);
+        return (
+          isWordsOnly(n) &&
+          (isAtOther ? hasRoomBefore(n) : hasWordsInPlace(d, k))
+        );
+      });
+  };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
     const du = span(kids.map(designPlaceOf));
@@ -3281,7 +3359,8 @@ export const checkBuild = (
       if (
         !free.has(s) &&
         Math.abs(mine - theirs) > NEAR &&
-        !isSpacedAlike(d, kids, s)
+        !isSpacedAlike(d, kids, s) &&
+        !isHeldByWords(d, kids, s)
       ) {
         listInset(d.i, b.i, s, [mine, theirs]);
       }
@@ -3352,6 +3431,15 @@ export const checkBuild = (
     return true;
   };
   /**
+   * Whether what is in `d` is held to its place along the way it is laid out. What is beside a layer
+   * the build lacks may be where that leaves it, and what a group the build leaves out holds is held
+   * to the box around it.
+   */
+  const holdsAlong = (d: Node) =>
+    !leftOut.has(d.i) &&
+    (directionOf(layers[d.id ?? ""]) !== undefined || d.flow === "row") &&
+    layerKids(d).every((k) => pair.has(k));
+  /**
    * Whether what is drawn of `p` and of `k` after it is as far apart as in the design: the padding
    * of a group that draws nothing may stand for a part of the gap beside it.
    */
@@ -3366,6 +3454,134 @@ export const checkBuild = (
       next[of][pos] - first[of][pos] - first[of][len];
     return Math.abs(gapIn("theirs") - gapIn("mine")) <= NEAR;
   };
+  /** Whether the build leaves out the group `k`, which has free space on `side`. */
+  const hasFreeSide = (k: number, side: number) =>
+    leftOut.has(k) && freeIn(k).has(side);
+  /** Whether what `k` shows is one line of words, or lines each in an element of its own. */
+  const isOnOneLine = (k: number): boolean => {
+    const n = D[k] as Node;
+    const b = B[pair.get(k) as number] as Node;
+    return n.text === ""
+      ? pairedKids(n).every(isOnOneLine)
+      : isField(b) ||
+          [n, b].every((of) => wordsOf(of).height <= of.fontSize * 1.8 + NEAR);
+  };
+  /** The space the design has on both sides of what is seen of `k`: a padding, not room left over. */
+  const paddingOf = (k: number) => {
+    const box = designPlaceOf(k);
+    const { width, x } = seenPlacesOf(k).mine;
+    return Math.max(0, Math.min(x - box.x, box.x + box.width - x - width));
+  };
+  /**
+   * Whether `k`, or a group that draws nothing and has no padding, which its insets tell of, has the
+   * words of a text at that end of it.
+   */
+  const hasWordsAt = (k: number, end: typeof START | typeof END): boolean => {
+    const n = D[k] as Node;
+    if (n.text !== "") {
+      return isWordsOnly(n);
+    }
+    const kids = inOrder(pairedKids(n), "x");
+    const at = kids.at(end === START ? 0 : -1);
+    return (
+      isBare(n) &&
+      paddingOf(k) <= NEAR &&
+      at !== undefined &&
+      hasWordsAt(at, end)
+    );
+  };
+  /** Whether `k` shows words alone: a text, or a group that draws nothing around some. */
+  const showsWords = (k: number): boolean => {
+    const n = D[k] as Node;
+    const kids = pairedKids(n);
+    return n.text === ""
+      ? isBare(n) && kids.length > 0 && kids.every(showsWords)
+      : isWordsOnly(n);
+  };
+  /** The space in both between `p` and `k` after it in a row, from where `of` has them. */
+  const spaceBetween = (p: number, k: number, of: (n: number) => Places) => {
+    const [first, next] = [of(p), of(k)];
+    const spaceIn = (side: keyof Places) =>
+      next[side].x - first[side].x - first[side].width;
+    return { build: spaceIn("theirs"), design: spaceIn("mine") };
+  };
+  /**
+   * Whether the space between the elements of `p` and `k`, in the row `d`, says what is wrong, not
+   * the one between their words: `own` and `words` are what the build adds to each, `pOff` and
+   * `kOff` how far the two have moved.
+   */
+  const isElementsOwn = (
+    d: Node,
+    [p, k]: readonly [number, number],
+    { own, words }: { readonly own: number; readonly words: number },
+    [pOff, kOff]: readonly [number, number]
+  ) => {
+    if (Math.abs(own) <= NEAR) {
+      return false;
+    }
+    if (isOpenField(D[p] as Node)) {
+      // A field has the room for its words on both sides, and says how far from it the next thing
+      // is, but for one that moved as a whole.
+      return worded.has(p) && (pOff === 0 || Math.abs(own + pOff) > NEAR);
+    }
+    // An element as much wider than its words as the design's has the wrong gap beside it, where one
+    // of the two is in its place, or a wrong gap before `p` has moved both.
+    const isAfterOther = pairedKids(d).some(
+      (o) => designPlaceOf(o).x < designPlaceOf(p).x
+    );
+    const isGap =
+      (pOff === 0) !== (kOff === 0) ||
+      (pOff !== 0 && kOff !== 0 && isAfterOther);
+    return (
+      !isRightField(D[k] as Node) &&
+      Math.abs(own - words) <= NEAR &&
+      isGap &&
+      showsWords(kOff === 0 ? k : p)
+    );
+  };
+  /**
+   * The space between `p` and `k` after it in the row `d`, from words to words where a text is beside
+   * it: how wide the element of a text is shows nowhere. `isLeftOver` where it is what a text leaves
+   * of the row, which is no gap of the design's: its element is wider than its words, or it is a
+   * field, which has room for more. Undefined where no text is beside it, beside the free space of a
+   * group the build leaves out, and where words that break into lines, which end where the words
+   * happen to, have another space beside them.
+   */
+  const besideWords = (d: Node, p: number, k: number): Beside | undefined => {
+    const hasText = hasWordsAt(p, END) || hasWordsAt(k, START);
+    const isBesideFree = hasFreeSide(p, 1) || hasFreeSide(k, 3);
+    if (!hasText || isBesideFree) {
+      return;
+    }
+    const fromWords = spaceBetween(p, k, seenPlacesOf);
+    const own = spaceBetween(p, k, placesOf);
+    const room = fromWords.design - own.design - paddingOf(p) - paddingOf(k);
+    const change = fromWords.build - fromWords.design;
+    if (Math.abs(change) > NEAR && !(isOnOneLine(p) && isOnOneLine(k))) {
+      return;
+    }
+    const ownChange = own.build - own.design;
+    const isOwnAlike = Math.abs(ownChange) <= NEAR;
+    const [pOff, kOff] = [p, k].map((n) =>
+      awayBy(d, [n], HORIZONTAL, ANYWHERE)
+    ) as [number, number];
+    const isOwn = isElementsOwn(d, [p, k], { own: ownChange, words: change }, [
+      pOff,
+      kOff,
+    ]);
+    const isOpen = isOpenField(D[p] as Node) || isRightField(D[k] as Node);
+    // Wider words leave less beside them, with both in their place. In a group the build leaves out,
+    // what is as far from the text's element as in the design is where that leaves it.
+    const face = pOff === 0 && kOff === 0 ? faceIn([p, k]) : 0;
+    const isAlike = leftOut.has(d.i) && isOwnAlike;
+    return {
+      build: isOwn ? own.build : own.design + change,
+      design: own.design,
+      isInPlace: !isOwn && (isAlike || Math.abs(change) <= NEAR + face),
+      isLeftOver: !isOwn && (isOpen || room > NEAR),
+      isOwnAlike,
+    };
+  };
   /**
    * The gaps between `ordered` along the axis. Children that overlap along it are not spaced by
    * a gap; a layer the build lacks between two, a spacer that fills, hands out the space
@@ -3377,8 +3593,7 @@ export const checkBuild = (
     ordered: number[],
     [pos, len]: readonly ["x", "width"] | readonly ["y", "height"]
   ) => {
-    const isSlackAt = (k: number, side: number) =>
-      leftOut.has(k) && freeIn(k).has(side);
+    const isHeld = holdsAlong(d);
     const grownBy = (k: number) => placeOf(k)[len] - designPlaceOf(k)[len];
     const insetBy = found
       .filter(
@@ -3420,14 +3635,21 @@ export const checkBuild = (
         (l) => l[pos] >= dp[pos] + dp[len] - 1 && l[pos] + l[len] <= dk[pos] + 1
       );
       const build = bk[pos] - (bp[pos] + bp[len]);
+      const words = pos === "x" ? besideWords(d, p, k) : undefined;
       return {
         build,
         design: dk[pos] - (dp[pos] + dp[len]),
-        isDrawnAlike: () => isGapDrawnAlike(p, k, pos, len),
+        ...words,
+        isDrawnAlike: () =>
+          words === undefined && isGapDrawnAlike(p, k, pos, len),
+        isNoGap:
+          words?.isInPlace ||
+          (words?.isLeftOver && (isHeld || words.isOwnAlike)),
         // The space a group left out hands out is what the rest leaves: it may be less by what the
         // two beside it have grown, or by all in the box, or by a part of that where it centres.
         slack:
-          isSlackAt(p, pos === "x" ? 1 : 2) || isSlackAt(k, pos === "x" ? 3 : 0)
+          hasFreeSide(p, pos === "x" ? 1 : 2) ||
+          hasFreeSide(k, pos === "x" ? 3 : 0)
             ? [0, grownBy(p), grownBy(k), grownBy(p) + grownBy(k), filledBy]
             : [0],
         space: { ...boxOf(b), [pos]: bp[pos] + bp[len], [len]: build },
@@ -3436,7 +3658,7 @@ export const checkBuild = (
     });
     const offGaps = gaps.filter(
       (g) =>
-        !g.spaced &&
+        !(g.spaced || g.isNoGap) &&
         g.design >= 0 &&
         (g.design - g.build < Math.min(...g.slack) - NEAR ||
           g.design - g.build > Math.max(...g.slack) + NEAR) &&
@@ -3527,6 +3749,10 @@ export const checkBuild = (
       of(k)[pos] - of(p)[pos] - of(p)[len];
     const grownGap = (n: number) => {
       const [p, k] = [ordered.at(n - 1) as number, ordered.at(n) as number];
+      const words = pos === "x" ? besideWords(d, p, k) : undefined;
+      if (words && !words.isLeftOver) {
+        return words.build - words.design;
+      }
       return gapOf(p, k, placeOf) - gapOf(p, k, designPlaceOf);
     };
     const { start } = pos === "x" ? HORIZONTAL : VERTICAL;
@@ -3722,6 +3948,18 @@ export const checkBuild = (
   /** Whether `n` is a text whose own edge shows nowhere: only its words say where it is. */
   const isWordsOnly = (n: Node) =>
     n.text !== "" && n.text !== BLANK && !draws(n);
+  /** Whether `n` is a field with the room after its words that they are typed into. */
+  const isOpenField = (n: Node) => isField(n) && !isAtRight(n);
+  /** Whether `n` is a field with that room before its words. */
+  const isRightField = (n: Node) => isField(n) && isAtRight(n);
+  /** Where the words of the text `d` are in the build's field `b`, which has them at `place`. */
+  const fieldPlacesOf = (d: Node, b: Node, place: CheckBox): Places => {
+    const mine = wordsOf(d);
+    const built = b.words && isAtRight(b) ? b.words : place;
+    // Only words set at the right say how wide they are: a field's others may be as wide as its room.
+    const { width } = isAtRight(b) && !isOpenField(d) ? built : mine;
+    return { mine, theirs: { ...boxOf(place), width, x: built.x } };
+  };
   /**
    * Where `k` is seen: the words of a text and what a group that draws nothing holds, for how
    * large the element around them is shows nowhere.
@@ -3729,11 +3967,16 @@ export const checkBuild = (
   const seenPlacesOf = (k: number): Places => {
     const d = D[k] as Node;
     const b = B[pair.get(k) as number] as Node;
+    if (worded.has(k) && isWordsOnly(d) && d.words) {
+      return fieldPlacesOf(d, b, placeOf(k));
+    }
     if (worded.has(k) || joined.has(k)) {
       return placesOf(k);
     }
     if (isWordsOnly(d) && !draws(b)) {
-      return { mine: wordsOf(d), theirs: seenWordsOf(d, b) };
+      const [mine, theirs] = [wordsOf(d), seenWordsOf(d, b)];
+      const width = isOpenField(b) ? mine.width : theirs.width;
+      return { mine, theirs: { ...theirs, width } };
     }
     const kids = d.text === "" ? pairedKids(d) : [];
     return kids.length > 0 && isBare(d) ? spanOf(kids) : placesOf(k);
@@ -3752,8 +3995,11 @@ export const checkBuild = (
       .map((k) => {
         const d = D[k] as Node;
         const b = B[pair.get(k) as number] as Node;
-        return d.text === ""
-          ? faceIn(pairedKids(d))
+        if (d.text === "") {
+          return faceIn(pairedKids(d));
+        }
+        return isOpenField(d) || isOpenField(b)
+          ? 0
           : Math.abs(wordsOf(b).width - wordsOf(d).width);
       })
       .reduce((sum, off) => sum + off, 0);
@@ -3971,9 +4217,52 @@ export const checkBuild = (
     return isOneSpace(ordered, main) ? moved.slice(0, 1) : moved;
   };
   /**
+   * What of `ordered`, in `d` from its start along `main`, has left its place beside the words of a
+   * text: the words themselves, and what stands after the space a text leaves over in a row. What has
+   * a gap between is held together, and has moved where all of it has and what is before it has not
+   * moved as far.
+   */
+  const movedByWords = (
+    d: Node,
+    ordered: readonly number[],
+    main: Way
+  ): readonly Moved[] => {
+    if (main !== HORIZONTAL) {
+      return [];
+    }
+    const runs: number[][] = [];
+    for (const [i, k] of ordered.entries()) {
+      const isApart =
+        i === 0 || besideWords(d, ordered[i - 1] as number, k)?.isLeftOver;
+      if (isApart) {
+        runs.push([k]);
+      } else {
+        runs.at(-1)?.push(k);
+      }
+    }
+    const offOf = (k: number, kids: readonly number[]) =>
+      isAway(d, k, kids, HORIZONTAL) ? awayBy(d, [k], HORIZONTAL, ANYWHERE) : 0;
+    return runs.flatMap((run, i) => {
+      const [first, last] = [run[0], run.at(-1)] as [number, number];
+      const ahead = runs[i - 1]?.at(-1);
+      const isAtEnd = ahead !== undefined && i === runs.length - 1;
+      // Wider words do not move what stands at the end, past the space a text leaves over.
+      const isFast = isAtEnd && !isWordsOnly(D[last] as Node);
+      const offs = run.map((k) => offOf(k, isFast ? run : ordered));
+      const [off] = offs as [number];
+      const offAhead = ahead === undefined ? 0 : offOf(ahead, ordered);
+      const isStill =
+        offs.includes(0) ||
+        Math.abs(off - offAhead) <= NEAR ||
+        (runs.length === 1 && !isWordsOnly(D[first] as Node));
+      return isStill ? [] : [{ isAtEnd, k: isAtEnd ? last : first, off }];
+    });
+  };
+  /**
    * What of `ordered`, the things in the box `d` along the way `main` it is laid out, has left the
    * place the layout holds it to: the last of what it sets at the end, all of what it centres, any
-   * of what it sets apart. What starts at the start has only its gaps, and the box's own space.
+   * of what it sets apart. What starts at the start has only its gaps, the box's own space, and what
+   * its texts leave over.
    */
   const movedAlong = (
     d: Node,
@@ -3986,7 +4275,7 @@ export const checkBuild = (
     }
     const [point] = heldAt(d, main);
     if (point === START) {
-      return [];
+      return movedByWords(d, ordered, main);
     }
     const [first, last] = [ordered[0], ordered.at(-1)] as [number, number];
     const isFirstAway = isAway(d, first, ordered, main);
@@ -4013,11 +4302,7 @@ export const checkBuild = (
     kids: readonly number[],
     main: Way
   ) => {
-    // What is beside a layer the build lacks may be where that leaves it, and what a group the
-    // build leaves out holds is held to the box around it.
-    const isElsewhere =
-      leftOut.has(d.i) || layerKids(d).some((k) => !pair.has(k));
-    if (isElsewhere || !directionOf(layers[d.id ?? ""])) {
+    if (!holdsAlong(d)) {
       return;
     }
     for (const one of movedAlong(d, inOrder(kids, main.pos), main)) {
