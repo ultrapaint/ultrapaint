@@ -162,13 +162,14 @@ The design is what the UI looks like and which states it has; the code is what i
   `handoff`'s `check`, giving the page and the address the build runs at; from a terminal or CI,
   `ultrapaint check <link> --url http://localhost:5173/orders` does the same (`--width` and
   `--theme` pick one view). It lists every difference by the design's layer (`*Search* (c_4):
-  inset left 8 → 2`, `*Pink dot* (c_9) is missing`), what followed from each under it, and a
-  picture of the two side by side, numbered on both. Other tags, extra wrappers, margins for gaps
-  and a slightly different face are not differences. The command exits 1 on any difference, 0 on
-  none, 2 when the check could not be made. A build behind a login: run `ultrapaint login <url>`
-  once and sign in in the window it opens; later checks use that session. Or hand the agent's
-  picture of the build in as the URL (a PNG file): the check then compares the pictures only, and
-  says so.
+  inset left 8 → 2`, `*Pink dot* (c_9) is missing`) and, on the layer around it, a box or a picture
+  only the build draws (`*Row* (c_7): a box in it, 8×8 at 232, 14, fill #dc2626, is not in the
+  design`), what followed from each under it, and a picture of the two side by side, numbered on
+  both. Other tags, extra wrappers, margins for gaps and a slightly different face are not
+  differences. The command exits 1 on any difference, 0 on none, 2 when the check could not be
+  made. A build behind a login: run `ultrapaint login <url>` once and sign in in the window it
+  opens; later checks use that session. Or hand the agent's picture of the build in as the URL (a
+  PNG file): the check then compares the pictures only, and says so.
 - **Agents outside the editor.** Connected through `claude mcp add` (**Connect** in **Settings** ›
   **Connections**), an agent is told how to use `handoff`: what there is to implement, drafts
   included, the task for one, marking it implemented, writing a behaviour note on a page or a
