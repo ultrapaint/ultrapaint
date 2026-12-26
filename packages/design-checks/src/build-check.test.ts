@@ -7717,6 +7717,79 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
     });
   });
 
+  describe("in a slightly different face", () => {
+    const FACES = [
+      ["wider", ".3px"],
+      ["narrower", "-.3px"],
+    ].map(([what, by]) => [what, `letter-spacing:${by}`] as const);
+    const ASIDE = "flex:none";
+    const dated = (css = "", id = "note") => text(css, id, "Updated 4 May");
+    const HUGS: DesignLayers = {
+      box: { crossAlign: "center", name: "Box", type: "row", width: "hug" },
+      note: { name: "Note", type: "text" },
+      second: { name: "Second", type: "text" },
+    };
+    for (const [what, face] of FACES) {
+      describe(`a little ${what}`, () => {
+        lists([
+          [
+            "is no difference between a select as wide as its words and an icon",
+            boxed(text(ASIDE) + glyph()),
+            boxed(select(`${ASIDE};${face}`) + glyph()),
+          ],
+          [
+            "is no difference between an input about as wide as its words and an icon",
+            boxed(text(ASIDE) + glyph()),
+            boxed(input(`${ASIDE};width:46px;${face}`) + glyph()),
+          ],
+        ]);
+        // 90 px of words, 44 of a column and the icon reach across the box, which is wider by itself.
+        const column = (css = "") => text(`flex:none;width:90px;${css}`);
+        for (const width of ["fill", 240] as const) {
+          lists(
+            [
+              [
+                `is no difference in a row that is ${width} wide and only happens to be reached across`,
+                boxed(dated(ASIDE) + column() + glyph()),
+                boxed(dated(`${ASIDE};${face}`) + column(face) + glyph()),
+              ],
+            ],
+            { ...HUGS, box: { ...BOX, width } }
+          );
+        }
+        const HUG = "width:max-content";
+        const centred = (css = "") =>
+          text(`flex:none;width:120px;text-align:center;${css}`);
+        const between = (css = "") =>
+          dated(`${ASIDE};${css}`) + centred(css) + dated(css, "second");
+        lists(
+          [4, 14].map((gap) => [
+            `is listed once with gaps of ${gap} px in a box as wide as what it holds`,
+            boxed(between(), HUG),
+            boxed(between(face), `${HUG};gap:${gap}px`),
+            `1. *Box* (box): gap 8, 8 → ${gap}, ${gap}`,
+          ]),
+          HUGS
+        );
+        const MIDDLE = "justify-content:center";
+        lists(
+          [
+            [
+              "is listed once with a gap of 4 px in a row that centres what it holds",
+              boxed(text(ASIDE) + dated(ASIDE), MIDDLE),
+              boxed(
+                text(`${ASIDE};${face}`) + dated(`${ASIDE};${face}`),
+                `${MIDDLE};gap:4px`
+              ),
+              "1. *Box* (box): gap 8 → 4",
+            ],
+          ],
+          { ...HUGS, box: { ...BOX, align: "center" } }
+        );
+      });
+    }
+  });
+
   describe("that fills a row", () => {
     const CENTRED = `${FILLS};text-align:center;text-align-last:center`;
     for (const [where, align, css] of [AT_ITS_END, IN_ITS_MIDDLE]) {
