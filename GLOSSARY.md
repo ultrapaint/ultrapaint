@@ -728,7 +728,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   apart from the findings.
 - **Review models**: the models a design is reviewed by, the person's choice, in the order they
   take turns (ADR 0020; called the **council** before): each a **review model**, an agent,
-  one of its models and its effort (contracts' `ReviewModel`). They have no score of their own:
+  one of its models, found by the name it had when chosen, and its effort (contracts'
+  `ReviewModel`, `offeredReviewModel`). They have no score of their own:
   each scores the design out of 100, overall and per **category** (a concern the design skill
   holds rules for), from its own findings, each with a **severity**; one that gave no review has **no
   score**. A page no picture could be drawn of is **reviewed without its picture**, from its

@@ -26,6 +26,7 @@ import {
   type AgentConfig,
   isEffortOption,
   isModelOption,
+  offeredReviewModel,
 } from "@ultrapaint/contracts/threads";
 import {
   Effect,
@@ -37,7 +38,8 @@ import {
 } from "effect";
 import { AgentConfigs } from "../threads/agent-configs.ts";
 import { AgentLauncher } from "../threads/agent-launcher.ts";
-import { mapConfigOptions, optionValue } from "../threads/transcript.ts";
+import { ChatPreferences } from "../threads/chat-preferences.ts";
+import { offeredBy, optionValue } from "../threads/transcript.ts";
 import {
   answerOf,
   type PageAnswer,
@@ -115,6 +117,7 @@ const unanswered = (
 export const makeReviewer = Effect.fnUntraced(function* () {
   const agents = yield* AgentConfigs;
   const launcher = yield* AgentLauncher;
+  const preferences = yield* ChatPreferences;
   const fs = yield* FileSystem.FileSystem;
 
   /** The model's answer to `prompt`, page by page, in a session of its own on `root`. */
@@ -167,7 +170,11 @@ export const makeReviewer = Effect.fnUntraced(function* () {
       failed
     );
     const { sessionId } = session;
-    const options = mapConfigOptions(session.configOptions) ?? [];
+    const offered = offeredBy(config.id, session);
+    const options = offered.configOptions;
+    // The round's line and Settings › Review find the model's name among the options remembered:
+    // these, so that both name the model that reviews.
+    yield* preferences.remember(offered);
     const set = Effect.fnUntraced(function* (
       is: (option: (typeof options)[number]) => boolean,
       value: string | undefined,
@@ -202,9 +209,10 @@ export const makeReviewer = Effect.fnUntraced(function* () {
         );
       }
     });
-    // A model chosen before the agent's update may have left its list and still run, by a value
-    // the agent knows for it.
-    yield* set(isModelOption, model.model, "the model", "ask");
+    // A model chosen before the agent's update may go by another value now, or have left its list
+    // and still run, by a value the agent knows for it.
+    const { model: offeredValue } = offeredReviewModel(model, options);
+    yield* set(isModelOption, offeredValue, "the model", "ask");
     yield* set(isEffortOption, model.effort, "the effort", "refuse");
     const readOnly = session.modes?.availableModes.find((m) =>
       READ_ONLY_MODES.includes(m.id)

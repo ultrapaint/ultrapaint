@@ -48,6 +48,10 @@ const pressed = () =>
 const rows = () =>
   [...container.querySelectorAll("label")].map((l) => l.textContent);
 
+/** The button that names the review models and opens the list of them. */
+const trigger = () =>
+  container.querySelector<HTMLElement>("button[aria-label^='Review models']");
+
 beforeEach(() => {
   fakeApi.reset();
   fakeApi.respond("agents.options", () => []);
@@ -139,11 +143,7 @@ describe("Settings › Review", () => {
         { agentId: "codex", model: "sol" },
       ],
     });
-    act(() =>
-      container
-        .querySelector<HTMLElement>("button[aria-label^='Review models']")
-        ?.click()
-    );
+    act(() => trigger()?.click());
     const handle = (name: string) =>
       document.body.querySelector<HTMLElement>(
         `button[aria-label='Move ${name}']`
@@ -203,9 +203,7 @@ describe("the review models to add", () => {
     useAgents.setState({ agents });
     render(undefined);
     await act(async () => {
-      container
-        .querySelector<HTMLElement>("button[aria-label^='Review models']")
-        ?.click();
+      trigger()?.click();
       await fakeApi.requested("agents.discover", 2);
     });
     await act(async () => {
@@ -222,5 +220,85 @@ describe("the review models to add", () => {
         c.method === "agents.discover" ? [c.input] : []
       )
     ).toEqual([{ agentId: "claude" }, { agentId: "codex" }]);
+  });
+
+  /** Agent `a` offering these models, each a value and its name. */
+  const offering = (models: Readonly<Record<string, string>>) => {
+    useAgents.setState({ agents: [agent("a")] });
+    fakeApi.respond("agents.list", () => [agent("a")]);
+    fakeApi.respond("threads.list", () => []);
+    fakeApi.respond("agents.options", () => [
+      {
+        agentId: "a",
+        configOptions: [
+          {
+            category: "model",
+            currentValue: Object.keys(models)[0] ?? "",
+            id: "model",
+            name: "Model",
+            options: Object.entries(models).map(([value, name]) => ({
+              name,
+              value,
+            })),
+          },
+        ],
+      },
+    ]);
+  };
+  /** The settings shown once what the agents offer has come, and the list of models opened. */
+  const opened = async (review: ReviewSettings | undefined) => {
+    render(review);
+    await act(() => fakeApi.requested("agents.options"));
+    act(() => trigger()?.click());
+  };
+  /** A model to add, by its name. */
+  const toAdd = (name: string) =>
+    [...document.body.querySelectorAll("button")].find(
+      (b) => b.textContent === name
+    );
+
+  it("saves a model with the name its agent gives it", async () => {
+    offering({ large: "Large 1", small: "Small 1" });
+    await opened(undefined);
+    act(() => toAdd("Large 1")?.click());
+    expect(saved.at(-1)?.reviewModels).toEqual([
+      { agentId: "a", model: "large", name: "Large 1" },
+    ]);
+  });
+
+  it("shows a model that goes by another value now as the one that was chosen", async () => {
+    offering({ large: "Large 2", "large-1": "Large 1" });
+    await opened({
+      reviewModels: [{ agentId: "a", model: "large", name: "Large 1" }],
+    });
+    expect(trigger()?.textContent).toBe("Large 1");
+    // The newer model is there to add; the one chosen, already in use, is not.
+    expect(toAdd("Large 2")).toBeDefined();
+    expect(toAdd("Large 1")).toBeUndefined();
+    // Opening it rewrites nothing.
+    expect(saved).toEqual([]);
+  });
+
+  it("saves a model that goes by another value now with that value, beside the newer one", async () => {
+    offering({ large: "Large 2", "large-1": "Large 1" });
+    await opened({
+      reviewModels: [{ agentId: "a", model: "large", name: "Large 1" }],
+    });
+    act(() => toAdd("Large 2")?.click());
+    expect(saved.at(-1)?.reviewModels).toEqual([
+      { agentId: "a", model: "large-1", name: "Large 1" },
+      { agentId: "a", model: "large", name: "Large 2" },
+    ]);
+  });
+
+  it("shows one saved without a name by its value, and gives it none", async () => {
+    offering({ large: "Large 2", "large-1": "Large 1" });
+    await opened({ reviewModels: [{ agentId: "a", model: "large" }] });
+    expect(trigger()?.textContent).toBe("Large 2");
+    act(() => toAdd("Large 1")?.click());
+    expect(saved.at(-1)?.reviewModels).toEqual([
+      { agentId: "a", model: "large" },
+      { agentId: "a", model: "large-1", name: "Large 1" },
+    ]);
   });
 });

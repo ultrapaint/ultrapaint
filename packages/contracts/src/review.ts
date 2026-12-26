@@ -496,7 +496,14 @@ export type Approval = (typeof APPROVAL)[number];
 export const ReviewModel = Schema.Struct({
   agentId: Schema.String,
   effort: Schema.optional(Schema.String),
+  /** The value of the agent's model option it had when it was saved. */
   model: Schema.String,
+  /**
+   * What the agent called it when it was chosen ("Opus 5.5"), which finds it where an update gives
+   * it another value (`offeredReviewModel`). Absent on one chosen before names were kept: its
+   * value stands.
+   */
+  name: Schema.optional(Schema.String),
 });
 export type ReviewModel = typeof ReviewModel.Type;
 

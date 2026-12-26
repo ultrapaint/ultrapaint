@@ -38,7 +38,7 @@ import { SecretStore } from "../secret-store.ts";
 import type { LaunchedAcpAgent } from "./agent-launcher.ts";
 import { ChatPreferences } from "./chat-preferences.ts";
 import { ThreadStore } from "./thread-store.ts";
-import { mapConfigOptions, optionValue } from "./transcript.ts";
+import { mapConfigOptions, offeredBy, optionValue } from "./transcript.ts";
 
 export const agentFailure = (error: AcpError) =>
   new AgentFailure({ message: error.message });
@@ -244,20 +244,11 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
           : agentFailure(error)
       )
     );
-    const modes = info.modes?.availableModes.map((m) => ({
-      id: m.id,
-      name: m.name,
-      ...(m.description ? { description: m.description } : {}),
-    }));
-    const reported = mapConfigOptions(info.configOptions) ?? [];
+    const offered = offeredBy(thread.agentId, info);
+    const { configOptions: reported, modes } = offered;
     // A new session offers the agent's own defaults: what the next thread starts from.
     if (!resumed) {
-      yield* preferences.remember({
-        agentId: thread.agentId,
-        configOptions: reported,
-        currentModeId: info.modes?.currentModeId,
-        modes,
-      });
+      yield* preferences.remember(offered);
     }
     // Chosen before the session existed, or while it booted: the thread's, else the defaults.
     const wanted = withNamedChoices(

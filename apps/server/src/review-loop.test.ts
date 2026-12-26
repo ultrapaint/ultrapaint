@@ -765,6 +765,163 @@ describe("a design's review", () => {
       ]);
     }));
 
+  /** Scripted's models since its update: `large`, Large 1 until then, is a newer model's value. */
+  const updated = {
+    configOptions: [
+      {
+        category: "model",
+        currentValue: "small",
+        id: "model",
+        name: "Model",
+        options: [
+          { name: "Large 2", value: "large" },
+          { name: "Large 1", value: "large-1" },
+          { name: "Small 1", value: "small" },
+        ],
+        type: "select" as const,
+      },
+    ],
+  };
+  const largeOne = { agentId: "scripted", model: "large", name: "Large 1" };
+
+  /** The model the reviewer's session was set to. */
+  const modelAsked = (reviewer: LaunchedAgent) =>
+    Effect.map(reviewer.calls, (calls) =>
+      calls.flatMap(({ method, params }) =>
+        method === "session/set_config_option"
+          ? [params as { readonly configId: string; readonly value: unknown }]
+          : []
+      )
+    ).pipe(
+      Effect.map((set) =>
+        set.flatMap((o) => (o.configId === "model" ? [o.value] : []))
+      )
+    );
+
+  test("reviews with the model that was chosen when its agent's update lists it another way", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      yield* agents.script(updated);
+      const { threadId } = yield* designed({
+        review: { approval: "one", reviewModels: [largeOne] },
+      });
+      const { reviewer, turn } = yield* nextReviewer;
+      assert.deepStrictEqual(yield* modelAsked(reviewer), ["large-1"]);
+      yield* turn.say(answer([], true));
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(
+        reviewsOf(items)[0]?.reviewers.map((r) => [r.key, r.name]),
+        // By the short name it was saved with, as its goal and the findings log have it.
+        [["scripted:large", "Large 1"]]
+      );
+    }));
+
+  /** Other's models before its update, as the last session it had said. */
+  const otherBefore = Effect.gen(function* () {
+    const agents = yield* ScriptedAgents;
+    yield* agents.script(updated, "other");
+    yield* (yield* ChatPreferences).remember({
+      agentId: "other",
+      configOptions: [
+        {
+          category: "model",
+          currentValue: "large",
+          id: "model",
+          name: "Model",
+          options: [{ name: "Large 1", value: "large" }],
+        },
+      ],
+    });
+  });
+
+  test("has the same model look twice when its first look's session tells of the update", () =>
+    Effect.gen(function* () {
+      yield* otherBefore;
+      const { designer } = yield* designed({
+        review: {
+          approval: "one",
+          eachRound: "one",
+          reviewModels: [
+            { ...largeOne, agentId: "other" },
+            { agentId: "scripted", model: "fast" },
+          ],
+        },
+      });
+      const first = yield* nextReviewer;
+      assert.deepStrictEqual(yield* modelAsked(first.reviewer), ["large-1"]);
+      yield* first.turn.say(answer([finding("Uneven gap")], false));
+      yield* first.turn.end();
+      const fixing = yield* designer.nextTurn;
+      yield* fixing.say("Evened the gap out.");
+      yield* fixing.end();
+      const second = yield* nextReviewer;
+      assert.strictEqual(second.reviewer.config.id, "other");
+      assert.deepStrictEqual(yield* modelAsked(second.reviewer), ["large-1"]);
+      const agents = yield* ScriptedAgents;
+      // The designer and the two looks: the other model isn't asked for a second one.
+      assert.strictEqual(yield* agents.launched, 3);
+    }));
+
+  test("names the model that reviews once its session tells of the update", () =>
+    Effect.gen(function* () {
+      yield* otherBefore;
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          reviewModels: [{ agentId: "other", model: "large" }],
+        },
+      });
+      const { turn } = yield* nextReviewer;
+      yield* turn.say(answer([], true));
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(
+        reviewsOf(items)[0]?.reviewers.map((r) => r.name),
+        ["Large 2"]
+      );
+    }));
+
+  test("holds a model that goes by another value now to its own target", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      yield* agents.script(updated);
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          goal: { reviewers: { "scripted:large": null } },
+          reviewModels: [largeOne],
+        },
+      });
+      const { turn } = yield* nextReviewer;
+      yield* turn.say(answer([], false));
+      yield* turn.end();
+      // Advisory: the review ends approved though it didn't sign off.
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.strictEqual(reviewsOf(items)[0]?.end?.reason, "approved");
+    }));
+
+  test("names the newer model where the one that was chosen is offered no more", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      yield* agents.script(updated);
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          reviewModels: [{ ...largeOne, name: "Large 0" }],
+        },
+      });
+      const { reviewer, turn } = yield* nextReviewer;
+      assert.deepStrictEqual(yield* modelAsked(reviewer), ["large"]);
+      yield* turn.say(answer([], true));
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(
+        reviewsOf(items)[0]?.reviewers.map((r) => [r.key, r.name]),
+        [["scripted:large", "Large 2"]]
+      );
+    }));
+
   test("says a review model's agent doesn't offer it when the agent refuses it", () =>
     Effect.gen(function* () {
       const { threadId } = yield* designed({

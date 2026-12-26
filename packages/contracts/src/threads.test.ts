@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+  type AgentOptions,
   type ConfigOption,
   defaultChoice,
   editorToolOf,
@@ -8,7 +9,9 @@ import {
   isPersonaOption,
   namedChoices,
   offeredChoice,
+  offeredReviewModels,
   PromptAttachment,
+  reviewModelName,
   startingMode,
   summarise,
   TEXT_ATTACHMENT_LIMIT,
@@ -54,37 +57,39 @@ const fast: ConfigOption = {
   ],
 };
 
+/** The model option offering these, each a value and its name. */
+const modelsOf = (choices: Readonly<Record<string, string>>): ConfigOption => ({
+  ...claudeModels,
+  options: Object.entries(choices).map(([value, name]) => ({ name, value })),
+});
+
 describe("offeredChoice", () => {
   /** A model option that offers `choices`, each a value and its name. */
-  const offers = (choices: Readonly<Record<string, string>>): ConfigOption => ({
-    ...claudeModels,
-    options: Object.entries(choices).map(([value, name]) => ({ name, value })),
-  });
-  const before = offers({
+  const before = modelsOf({
     "claude-large-2": "Large 2",
     large: "Large 1",
     small: "Small 1",
   });
 
   it("keeps the model that was chosen when its value now means a newer one", () => {
-    const now = offers({ large: "Large 2", "large-1": "Large 1" });
+    const now = modelsOf({ large: "Large 2", "large-1": "Large 1" });
     expect(offeredChoice(now, before, "large")).toBe("large-1");
   });
 
   it("keeps the model that was chosen when it goes by another value", () => {
-    const now = offers({ large: "Large 2", "large-1": "Large 1" });
+    const now = modelsOf({ large: "Large 2", "large-1": "Large 1" });
     expect(offeredChoice(now, before, "claude-large-2")).toBe("large");
   });
 
   it("takes the value where the model is no longer offered by its name", () => {
-    const now = offers({ large: "Large 3", small: "Small 1" });
+    const now = modelsOf({ large: "Large 3", small: "Small 1" });
     expect(offeredChoice(now, before, "large")).toBe("large");
     expect(offeredChoice(now, before, "small")).toBe("small");
     expect(offeredChoice(now, undefined, "small")).toBe("small");
   });
 
   it("is undefined where neither the model nor its value is offered", () => {
-    const now = offers({ small: "Small 1" });
+    const now = modelsOf({ small: "Small 1" });
     expect(offeredChoice(now, before, "large")).toBeUndefined();
   });
 
@@ -98,6 +103,66 @@ describe("offeredChoice", () => {
     };
     expect(offeredChoice(renamed, effort, "medium")).toBe("medium");
     expect(offeredChoice(renamed, effort, "high")).toBeUndefined();
+  });
+});
+
+describe("the review models as their agents list them now", () => {
+  /** What `agentId` offers: its models, each a value and its name, and its efforts. */
+  const offers = (
+    agentId: string,
+    choices: Readonly<Record<string, string>>
+  ): AgentOptions => ({
+    agentId,
+    configOptions: [modelsOf(choices), effort],
+  });
+  const since = [offers("a", { large: "Large 2", "large-1": "Large 1" })];
+  const one = { agentId: "a", effort: "high", model: "large", name: "Large 1" };
+
+  it("finds one by its name when its value now means a newer model, its effort kept", () => {
+    const [model] = offeredReviewModels([one], since);
+    expect(model).toEqual({ ...one, model: "large-1" });
+    expect(reviewModelName(one, since)).toBe("Large 1");
+  });
+
+  it("keeps the value of one saved without a name, and guesses no name", () => {
+    const nameless = { agentId: "a", model: "large" };
+    expect(offeredReviewModels([nameless], since)).toEqual([nameless]);
+    expect(reviewModelName(nameless, since)).toBe("Large 2");
+  });
+
+  it("keeps the value where no model goes by the name any more, listed or not", () => {
+    const renamed = { ...one, name: "Large 0" };
+    expect(offeredReviewModels([renamed], since)).toEqual([renamed]);
+    expect(reviewModelName(renamed, since)).toBe("Large 2");
+    const gone = { agentId: "a", model: "gone", name: "Gone 1" };
+    expect(offeredReviewModels([gone], since)).toEqual([gone]);
+    expect(reviewModelName(gone, since)).toBe("Gone 1");
+  });
+
+  it("keeps those of an agent that hasn't said what it offers, by the name they had", () => {
+    const other = { ...one, agentId: "b" };
+    expect(offeredReviewModels([other], since)).toEqual([other]);
+    expect(reviewModelName(other, since)).toBe("Large 1");
+    expect(reviewModelName({ agentId: "b", model: "large" }, since)).toBe(
+      "large"
+    );
+  });
+
+  it("tells two apart that were saved by one value under two names", () => {
+    const two = { agentId: "a", model: "large", name: "Large 2" };
+    expect(offeredReviewModels([one, two], since).map((m) => m.model)).toEqual([
+      "large-1",
+      "large",
+    ]);
+  });
+
+  it("has two that are now one model once, as the first of them", () => {
+    const same = { agentId: "a", model: "large-1" };
+    const other = { agentId: "b", model: "large-1" };
+    expect(offeredReviewModels([one, same, other], since)).toEqual([
+      { ...one, model: "large-1" },
+      other,
+    ]);
   });
 });
 

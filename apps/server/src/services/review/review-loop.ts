@@ -32,11 +32,11 @@ import {
 } from "@ultrapaint/contracts/review";
 import { parseCommand } from "@ultrapaint/contracts/tasks";
 import {
-  isModelOption,
   isReviewed,
   type ReviewEnd,
   type RoundFinding,
   type RoundReviewer,
+  reviewModelName,
   type ThreadItem,
   waitsForAnswers,
 } from "@ultrapaint/contracts/threads";
@@ -720,16 +720,10 @@ export class ReviewLoop extends Context.Service<
 
       /** The model in the round, as its agent names it, still looking. */
       const looking = Effect.fnUntraced(function* (model: ReviewModel) {
-        const known = yield* preferences.options;
-        const option = known
-          .find((a) => a.agentId === model.agentId)
-          ?.configOptions.find(isModelOption);
         const entry: RoundReviewer = {
           findings: 0,
           key: formatReviewModel(model),
-          name:
-            option?.options.find((o) => o.value === model.model)?.name ??
-            model.model,
+          name: reviewModelName(model, yield* preferences.options),
           status: "looking",
         };
         return entry;
@@ -866,6 +860,7 @@ export class ReviewLoop extends Context.Service<
         Effect.gen(function* () {
           const key = formatReviewModel(model);
           const { failure, looked } = yield* lookAtParts(review, state, model);
+          // Named once more: its session may have said what the agent offers since an update.
           const entry = yield* looking(model);
           const given = partsResult(
             looked,
@@ -878,7 +873,10 @@ export class ReviewLoop extends Context.Service<
             state.scores[key] = given.result;
             state.found.push(...given.found);
             state.left.push(...given.left);
-            return yield* setReviewer(review, state, key, given.patch);
+            return yield* setReviewer(review, state, key, {
+              ...given.patch,
+              name: entry.name,
+            });
           }
           // A round has a page (`reviewFrom`): a model with no part answered had a failure.
           if (failure === undefined) {
@@ -895,6 +893,7 @@ export class ReviewLoop extends Context.Service<
             signedOff: false,
           };
           yield* setReviewer(review, state, key, {
+            name: entry.name,
             reason,
             status: "no-score",
           });

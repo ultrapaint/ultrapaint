@@ -4,6 +4,7 @@
  * publishing and keeping the cursor to the caller.
  */
 import type {
+  NewSessionResponse,
   Plan,
   PromptResponse,
   SessionConfigOption,
@@ -13,6 +14,7 @@ import type {
   ToolCallLocation,
 } from "@ultrapaint/acp/acp-agent";
 import {
+  type AgentOptions,
   type ConfigOption,
   type ContextUsage,
   editorToolOf,
@@ -159,6 +161,21 @@ export const mapConfigOptions = (
     options: opt.type === "boolean" ? BOOLEAN_OPTIONS : choicesOf(opt.options),
     type: opt.type,
   }));
+
+/** What the agent's session offers, new or taken up again, as every reader of it is told. */
+export const offeredBy = (
+  agentId: string,
+  session: Pick<NewSessionResponse, "configOptions" | "modes">
+): AgentOptions => ({
+  agentId,
+  configOptions: mapConfigOptions(session.configOptions) ?? [],
+  currentModeId: session.modes?.currentModeId,
+  modes: session.modes?.availableModes.map((m) => ({
+    id: m.id,
+    name: m.name,
+    ...(m.description ? { description: m.description } : {}),
+  })),
+});
 
 /** An option's value as ACP sets it: a boolean's as a boolean, a select's as its choice. */
 export const optionValue = (
