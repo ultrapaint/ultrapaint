@@ -116,6 +116,7 @@ export const RecordedElement = Schema.Struct({
   id: Schema.optional(Schema.String),
   label: Schema.optional(Schema.String),
   parent: Schema.Number,
+  picture: Schema.optional(Schema.Literal(true)),
   radius: Schema.Number,
   role: Schema.optional(Schema.String),
   src: Schema.optional(Schema.String),
