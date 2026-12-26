@@ -107,9 +107,25 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by
   its place beside the nearest once-written text sharing its box. Boxes holding texts pair by
   their texts, deepest first, and a box whose one text the build draws in the same element (a
-  button holding its label, or the bare field of a label holding nothing else) pairs with that
-  element, its words measured where they sit. Textless boxes pair by their place within their
-  parent's pair and their size; a control by its role and label, an image by its file or alt text.
+  button holding its label) pairs with that element, its words measured where they sit. Textless
+  boxes pair by their place within their parent's pair and their size; a control by its role and
+  label, an image by its file or alt text.
+- **A field and its box may be one element.** A build often draws a box and the field in it as one
+  padded field, an icon or a shortcut laid over it. The design's box is the nearest element with a
+  fill or a border around the field, or the field itself when it draws a look of its own there (a
+  label around it is then the same box); corners alone draw none. No text the build draws outside
+  its field may be in it. The build's field stands for that box, with the wrapper it fills where
+  that has the border, unless the build draws a box of its own there: an element around its field
+  that holds no text of the design's but the box's and is no other box the design draws further
+  out, which draws a fill or a border where the field draws none or, where both do or neither does,
+  is nearer the design's box by its look and the space over, under and before the field's words.
+  Then each pairs with its own. Looks and size are compared once, on the box; a second border
+  inside the box's is seen too, and is the field's. The field is held to its words: the space
+  inside its padding, an input's one line in its middle, or where its alignment sets them. Insets,
+  gaps and order are measured to them, so a padding that puts the words elsewhere, or an icon
+  missing or on their other side, is listed. A text laid over the field is found by its words too,
+  whatever holds it there. A field that shows no words, not even a placeholder, says nothing of
+  where they go: it is compared as an element of its own.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's

@@ -590,9 +590,9 @@ const SEARCH_LAYERS: DesignLayers = {
 
 const FIELD_BOX =
   "box-sizing:border-box;border:1px solid #e4e4e7;height:36px;width:";
-/** An empty field, drawn as `css` says. */
-const emptyField = (css: string) =>
-  `<input placeholder="Boat or berth" style="all:unset;display:block;color:#111827;font:14px/20px sans-serif;${css}">`;
+/** An empty field with `attributes`, drawn as `css` says. */
+const emptyField = (css: string, attributes = "") =>
+  `<input ${attributes} placeholder="Boat or berth" style="all:unset;display:block;color:#111827;font:14px/20px sans-serif;${css}">`;
 /** An empty field `wide` px wide, filling the label the editor draws around it. */
 const labelled = (wide = 240) =>
   `<label data-ed-node="search" style="display:flex">${emptyField(`${FIELD_BOX}${wide}px`)}</label>`;
@@ -600,24 +600,35 @@ const labelled = (wide = 240) =>
 const withIcon = (wide = 240) =>
   `<div data-ed-node="search" style="position:relative;${FIELD_BOX}${wide}px"><i data-ed-node="icon" style="position:absolute;left:8px;top:9px;width:16px;height:16px;background:#71717a"></i>${emptyField("height:34px;width:100%;box-sizing:border-box;padding-left:32px")}</div>`;
 
-describe.skipIf(CHROME === undefined)("a field the design labels", () => {
-  /** What the check says of a build drawing `built` where the design draws `drawn`. */
-  const against = async (drawn: string, built: string) => {
-    const page = (field: string) =>
-      `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;height:900px;padding:24px;box-sizing:border-box"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${field}</div></body>`;
-    const check = checkBuild(
-      await recorded(page(drawn), undefined),
-      await recorded(page(built), undefined),
-      {
-        icon: { name: "Icon", type: "image" },
-        root: { crossAlign: "start", name: "Page", type: "page" },
-        search: { name: "Search", type: "instance", width: 240 },
-        title: { name: "Title", type: "text" },
-      }
-    );
-    return checkText(check).split("\n");
-  };
+/** What the check says of a build drawing `built` where the design draws `drawn`. */
+const against = async (drawn: string, built: string) => {
+  const page = (field: string) =>
+    `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;height:900px;padding:24px;box-sizing:border-box"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${field}</div></body>`;
+  const check = checkBuild(
+    await recorded(page(drawn), undefined),
+    await recorded(page(built), undefined),
+    {
+      box: {
+        crossAlign: "center",
+        height: 36,
+        name: "Box",
+        type: "row",
+        width: 240,
+      },
+      card: { name: "Card", type: "column", width: 272 },
+      field: { name: "Field", type: "instance", width: "fill" },
+      hint: { name: "Hint", type: "text" },
+      icon: { name: "Icon", type: "image" },
+      inner: { crossAlign: "center", name: "Inner", type: "row" },
+      root: { crossAlign: "start", name: "Page", type: "page" },
+      search: { name: "Search", type: "instance", width: 240 },
+      title: { name: "Title", type: "text" },
+    }
+  );
+  return checkText(check).split("\n");
+};
 
+describe.skipIf(CHROME === undefined)("a field the design labels", () => {
   it(
     "is a build's bare field",
     async () => {
@@ -659,6 +670,17 @@ describe.skipIf(CHROME === undefined)("a field the design labels", () => {
   );
 
   it(
+    "is the build's same field, with its name above it and a text laid over it",
+    async () => {
+      const named = `<label data-ed-node="search" style="display:flex;flex-direction:column;gap:6px;width:240px"><span style="font:14px/20px sans-serif">Berth</span><span style="position:relative;display:flex;flex-direction:column"><span style="position:absolute;top:0;bottom:0;left:12px;display:flex;align-items:center;font:12px/16px sans-serif"><span data-ed-node="hint">Ctrl K</span></span>${emptyField(`${FIELD_BOX}100%;padding-left:59px`)}</span></label>`;
+      assert.deepStrictEqual(await against(named, named), [
+        "No differences. 4 of 4 layers found in the build (100%).",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "is not the field of a box that holds an icon too",
     async () => {
       assert.deepStrictEqual(await against(withIcon(), withIcon()), [
@@ -672,6 +694,1033 @@ describe.skipIf(CHROME === undefined)("a field the design labels", () => {
     BROWSER_TIMEOUT
   );
 });
+
+const BOX_LOOKS =
+  "box-sizing:border-box;height:36px;border:1px solid #e4e4e7;border-radius:6px";
+/** An icon 16 px square, placed as `css` says. */
+const icon = (id: string, css = "") =>
+  `<i ${id} style="flex:none;width:16px;height:16px;background:#71717a;${css}"></i>`;
+/** The design's box: `inside` in a row 12 px from its edges, 8 px between them. */
+const boxed = (inside: string, css = "") =>
+  `<div data-ed-node="box" style="display:flex;align-items:center;gap:8px;width:240px;padding:0 11px;${BOX_LOOKS};${css}">${inside}</div>`;
+const FIELD = 'data-ed-node="field"';
+const BARE = emptyField("flex:1;min-width:0", FIELD);
+const BOXED = boxed(BARE);
+const BOXED_WITH_ICON = boxed(icon('data-ed-node="icon"') + BARE);
+/** A field with the box's looks and padding. */
+const padded = (css = "", attributes = "") =>
+  emptyField(`width:240px;padding:0 11px;${BOX_LOOKS};${css}`, attributes);
+/** The same page as a build has it, its elements without layer ids. */
+const unnamed = (html: string) => html.replaceAll(/data-ed-node="\w+"/g, "");
+/** What the check says of a box whose build has no border: nothing is left with corners. */
+const LOST_BORDER = [
+  "1. *Box* (box): border 1 #e4e4e7 → none",
+  "2. *Box* (box): radius 6 → 0",
+];
+/** The build's padded input with an icon laid over its start, in a wrapper that draws nothing. */
+const overlaid = ({ field = "", over = "left:12px" } = {}) =>
+  `<div style="position:relative;width:240px">${icon("", `position:absolute;top:10px;${over}`)}${padded(`padding-left:35px;${field}`)}</div>`;
+
+/** A card 272 px wide around what it holds, 16 px from it but for what `css` says. */
+const card = (id: string, fill: string, inside: string, css = "") =>
+  `<section ${id} style="box-sizing:border-box;width:272px;padding:16px;background:${fill};${css}">${inside}</section>`;
+
+describe.skipIf(CHROME === undefined)(
+  "a field a build draws as one with its box",
+  () => {
+    const FOUND = "No differences. 4 of 4 layers found in the build (100%).";
+    const FOUND_WITH_ICON =
+      "No differences. 5 of 5 layers found in the build (100%).";
+
+    it(
+      "is the box and the field, with no difference",
+      async () => {
+        assert.deepStrictEqual(await against(BOXED, padded()), [FOUND]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found under an icon laid over it",
+      async () => {
+        assert.deepStrictEqual(await against(BOXED_WITH_ICON, overlaid()), [
+          FOUND_WITH_ICON,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found under an icon laid over it from outside the field's own wrapper",
+      async () => {
+        assert.deepStrictEqual(
+          await against(
+            BOXED_WITH_ICON,
+            icon("", "position:absolute;left:36px;top:86px") +
+              padded("padding-left:35px")
+          ),
+          [FOUND_WITH_ICON]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a lost border listed in a wrapper that draws nothing",
+      async () => {
+        const built = `<div style="width:240px">${padded("border-color:transparent")}</div>`;
+        assert.deepStrictEqual(
+          (await against(BOXED, built)).slice(1),
+          LOST_BORDER
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found when the design's field is filled as the box is",
+      async () => {
+        const white = "background:#ffffff";
+        assert.deepStrictEqual(
+          await against(
+            boxed(emptyField(`flex:1;min-width:0;${white}`, FIELD), white),
+            padded(white)
+          ),
+          [FOUND]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    for (const [what, css, line] of [
+      ["border", "border-color:#dc2626", "border 1 #e4e4e7 → 1 #dc2626"],
+      ["corners", "border-radius:0", "radius 6 → 0"],
+      ["fill", "background:#fef3c7", "fill none → #fef3c7"],
+      ["size", "width:300px", "size 240×36 → 300×36"],
+    ] as const) {
+      it(
+        `has the box's ${what} held to its own, once`,
+        async () => {
+          assert.deepStrictEqual((await against(BOXED, padded(css))).slice(1), [
+            `1. *Box* (box): ${line}`,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      "has its words held to where the box puts them",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(BOXED, padded("padding-left:3px"))).slice(1),
+          ["1. *Box* (box): inset left 12 → 4"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words held to their space from the icon",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED_WITH_ICON,
+              overlaid({ field: "padding-left:47px" })
+            )
+          ).slice(1),
+          ["1. *Box* (box): gap 8 → 20"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a missing icon listed",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(BOXED_WITH_ICON, padded("padding-left:35px"))).slice(
+            1
+          ),
+          ["1. *Icon* (icon) is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a missing icon listed when a text under it has one",
+      async () => {
+        const under = `<p style="display:flex;margin:0;font:12px/16px sans-serif">${icon("")}<span>Berths too</span></p>`;
+        assert.include(
+          await against(
+            BOXED_WITH_ICON,
+            `<div>${padded("padding-left:35px")}${under}</div>`
+          ),
+          "1. *Icon* (icon) is missing"
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has an icon on the other side of its words listed",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED_WITH_ICON,
+              overlaid({ field: "padding:0 35px 0 11px", over: "right:12px" })
+            )
+          ).slice(1),
+          ["1. *Box* (box): order Icon, Boat or berth → Boat or berth, Icon"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words' size held to the field's",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(BOXED, padded("font-size:16px"))).slice(1),
+          ['1. Text "Boat or berth" (field): size 14 → 16']
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a wrong space listed beside a wrong size of its words",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED_WITH_ICON,
+              overlaid({ field: "padding-left:47px;font-size:16px" })
+            )
+          ).slice(1),
+          [
+            '1. Text "Boat or berth" (field): size 14 → 16',
+            "2. *Box* (box): gap 8 → 20",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found by its place when it says something else",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED_WITH_ICON,
+              overlaid().replace("Boat or berth", "Find a boat")
+            )
+          ).slice(1),
+          ['1. Text "Boat or berth" → "Find a boat" (field)']
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the space in a row that draws nothing held to that row's",
+      async () => {
+        const drawn = boxed(
+          `<div data-ed-node="inner" style="display:flex;flex:1;align-items:center;gap:8px">${icon('data-ed-node="icon"')}${BARE}</div>`
+        );
+        assert.deepStrictEqual(await against(drawn, overlaid()), [
+          "No differences. 6 of 6 layers found in the build (100%).",
+        ]);
+        assert.deepStrictEqual(
+          (
+            await against(drawn, overlaid({ field: "padding-left:47px" }))
+          ).slice(1),
+          ["1. *Inner* (inner): gap 8 → 20"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const hint = (css = "") =>
+      `<span data-ed-node="hint" style="box-sizing:border-box;width:40px;white-space:nowrap;font:12px/16px sans-serif;${css}">Ctrl K</span>`;
+    const BOXED_WITH_HINT = boxed(BARE + hint());
+    /** The build's padded input with that text laid over its end. */
+    const hinted = (css = "") =>
+      `<div style="position:relative;width:240px">${padded(`padding-right:59px;${css}`)}${unnamed(hint("position:absolute;right:12px;top:10px"))}</div>`;
+
+    it(
+      "is found with a text laid over its end",
+      async () => {
+        assert.deepStrictEqual(await against(BOXED_WITH_HINT, hinted()), [
+          FOUND_WITH_ICON,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** The field with that text in an overlay as tall as the field, padded from its edge. */
+    const overlay = (side: "left" | "right", inside: string, field = "") =>
+      `<div style="position:relative;width:240px">${padded(`padding-${side}:59px;${field}`)}<span style="position:absolute;top:0;bottom:0;${side}:0;box-sizing:border-box;width:52px;padding-${side}:12px;display:flex;align-items:center;font:12px/16px sans-serif">${inside}</span></div>`;
+
+    for (const [side, drawn] of [
+      ["right", BOXED_WITH_HINT],
+      ["left", boxed(hint() + BARE)],
+    ] as const) {
+      it(
+        `is found with a text in an overlay as tall as it, at its ${side}`,
+        async () => {
+          const said = await Promise.all(
+            ["Ctrl K", "<span>Ctrl K</span>"].map((inside) =>
+              against(drawn, overlay(side, inside))
+            )
+          );
+          assert.deepStrictEqual(said, [[FOUND_WITH_ICON], [FOUND_WITH_ICON]]);
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      "has its words held to their space from a text in such an overlay",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              boxed(hint() + BARE),
+              overlay("left", "Ctrl K", "padding-left:71px")
+            )
+          ).slice(1),
+          ["1. *Box* (box): gap 8 → 20"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a missing text of the box listed",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(BOXED_WITH_HINT, padded("padding-right:59px"))).slice(
+            1
+          ),
+          ['1. Text "Ctrl K" is missing (*Hint* (hint))']
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const CARD = 'data-ed-node="card"';
+    const CLOSE = "width:246px;padding:2px;border:1px solid #e4e4e7";
+    const BOXED_IN_CARD = card(CARD, "#f4f4f5", BOXED);
+
+    it(
+      "is told from a card around the box",
+      async () => {
+        assert.deepStrictEqual(
+          await against(BOXED_IN_CARD, card("", "#f4f4f5", padded())),
+          [FOUND_WITH_ICON]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the fill of a card around the box held to its own",
+      async () => {
+        assert.deepStrictEqual(
+          (await against(BOXED_IN_CARD, card("", "#fee2e2", padded()))).slice(
+            1
+          ),
+          ["1. *Card* (card): fill #f4f4f5 → #fee2e2"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a border it lacks listed on the box in a card",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED_IN_CARD,
+              card("", "#f4f4f5", padded("border-color:transparent"))
+            )
+          ).slice(1),
+          LOST_BORDER
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words held to the box in a card drawn close around it",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              card(CARD, "#f4f4f5", BOXED, CLOSE),
+              card("", "#f4f4f5", padded("padding-left:3px"), CLOSE)
+            )
+          ).slice(1),
+          ["1. *Box* (box): inset left 12 → 4"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is held to its own box when the build leaves out the card around it",
+      async () => {
+        const lines = await against(
+          card(CARD, "#f4f4f5", padded("", FIELD)),
+          padded()
+        );
+        assert.include(lines, "1. *Card* (card): fill #f4f4f5 → none");
+        // The lines on where the page is, as the card left out pairs with it, are another rule's.
+        assert.notInclude(lines.join("\n"), "(field)");
+        assert.notInclude(lines.join("\n"), "border");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is without the border the build draws around a button beside it too",
+      async () => {
+        const border = "border:1px solid #e4e4e7;border-radius:6px";
+        const row = (css: string, field: string) =>
+          `<div style="display:flex;align-items:center;box-sizing:border-box;height:36px;width:300px;${css}">${field}<button data-ed-node="hint" style="all:unset;font:12px/16px sans-serif">Go</button></div>`;
+        assert.deepStrictEqual(
+          (
+            await against(
+              row("", BOXED),
+              unnamed(row(border, padded("border-color:transparent")))
+            )
+          ).slice(1),
+          LOST_BORDER
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the label around the design's field too, its words held to that field's",
+      async () => {
+        const drawn = `<label data-ed-node="search" style="display:flex">${padded()}</label>`;
+        assert.deepStrictEqual(
+          (await against(drawn, padded("padding-left:3px"))).slice(1),
+          ["1. *Search* (search): inset left 12 → 4"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "may be a text area, its lines held to where the box starts them",
+      async () => {
+        const area = (id: string, css: string) =>
+          `<textarea ${id} placeholder="Boat or berth" style="all:unset;display:block;box-sizing:border-box;font:14px/20px sans-serif;color:#111827;${css}"></textarea>`;
+        const drawn = `<div data-ed-node="card" style="box-sizing:border-box;width:272px;height:96px;padding:11px;border:1px solid #e4e4e7">${area('data-ed-node="field"', "width:100%;height:100%")}</div>`;
+        const built = (padding: string) =>
+          area(
+            "",
+            `width:272px;height:96px;padding:${padding};border:1px solid #e4e4e7`
+          );
+        assert.deepStrictEqual(await against(drawn, built("11px")), [FOUND]);
+        assert.deepStrictEqual(
+          (await against(drawn, built("4px 11px 11px"))).slice(1),
+          ["1. *Card* (card): inset top 12 → 5"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    for (const [what, field, over, ...lines] of [
+      [
+        "a missing icon",
+        "padding-left:11px",
+        "display:none",
+        "1. *Icon* (icon) is missing",
+        "   - follows from it: *Box* (box): inset left 36 → 12",
+      ],
+      [
+        "an icon on the other side",
+        "padding:0 35px 0 11px",
+        "right:12px",
+        "1. *Box* (box): order Icon, Boat or berth → Boat or berth, Icon",
+      ],
+      [
+        "a wrong space from the icon",
+        "padding-left:23px",
+        "left:12px",
+        "1. *Box* (box): gap 8 → -4",
+      ],
+    ] satisfies [string, string, string, ...string[]][]) {
+      it(
+        `has ${what} listed in a container that has padding of its own`,
+        async () => {
+          const said = await Promise.all(
+            [12, 16, 24].map((padding) =>
+              against(
+                BOXED_WITH_ICON,
+                `<div style="padding:0 ${padding}px">${overlaid({ field, over })}</div>`
+              )
+            )
+          );
+          for (const [, ...listed] of said) {
+            assert.deepStrictEqual(listed, lines);
+          }
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      "has its size held to its own in a wrapper a little wider that draws nothing",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED,
+              `<div style="width:240px">${padded("width:234px")}</div>`
+            )
+          ).slice(1),
+          ["1. *Box* (box): size 240×36 → 234×36"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe("filling a wrapper that has the border", () => {
+      const filling = (css = "", wrapper = "") =>
+        `<div style="width:240px;${BOX_LOOKS};${wrapper}">${emptyField(`box-sizing:border-box;width:100%;height:34px;padding:0 11px;${css}`)}</div>`;
+
+      it(
+        "is the box, with no difference",
+        async () => {
+          assert.deepStrictEqual(await against(BOXED, filling()), [FOUND]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is found under an icon laid over the two",
+        async () => {
+          assert.deepStrictEqual(
+            await against(
+              BOXED_WITH_ICON,
+              `<div style="position:relative;width:240px">${icon("", "position:absolute;top:10px;left:12px")}${filling("padding-left:35px")}</div>`
+            ),
+            [FOUND_WITH_ICON]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the box when the fill is its own",
+        async () => {
+          const white = "background:#ffffff";
+          assert.deepStrictEqual(
+            await against(boxed(BARE, white), filling(white)),
+            [FOUND]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has a second border inside the box's listed, on the field",
+        async () => {
+          const said = await Promise.all(
+            ["#e4e4e7", "#dc2626"].map((colour) =>
+              against(BOXED, filling(`border:1px solid ${colour}`))
+            )
+          );
+          assert.deepStrictEqual(
+            said.map((lines) => lines.slice(1)),
+            [
+              ["1. *Field* (field): border none → 1 #e4e4e7"],
+              ["1. *Field* (field): border none → 1 #dc2626"],
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      for (const [what, css, wrapper, line] of [
+        ["border", "", "border-color:#dc2626", "border 1 #e4e4e7 → 1 #dc2626"],
+        ["size", "", "width:300px", "size 240×36 → 300×36"],
+        ["space", "padding-left:3px", "", "inset left 12 → 4"],
+      ] as const) {
+        it(
+          `has a wrong ${what} listed once, on the box`,
+          async () => {
+            assert.deepStrictEqual(
+              (await against(BOXED, filling(css, wrapper))).slice(1),
+              [`1. *Box* (box): ${line}`]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    });
+
+    it(
+      "has its words held to where they start in a box that does not say how it is laid out",
+      async () => {
+        const drawn = BOXED_WITH_HINT.replace("box", "search");
+        assert.deepStrictEqual(await against(drawn, hinted()), [
+          FOUND_WITH_ICON,
+        ]);
+        assert.deepStrictEqual(
+          (await against(drawn, hinted("padding-left:3px"))).slice(1),
+          ["1. *Search* (search): inset left 12 → 4"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words held to an icon laid over the design's own field",
+      async () => {
+        const drawn = `<div data-ed-node="search" style="position:relative;width:240px;${BOX_LOOKS}">${icon('data-ed-node="icon"', "position:absolute;left:11px;top:9px")}${emptyField("box-sizing:border-box;width:100%;height:34px;padding-left:35px", FIELD)}</div>`;
+        assert.deepStrictEqual(await against(drawn, overlaid()), [
+          FOUND_WITH_ICON,
+        ]);
+        assert.deepStrictEqual(
+          (
+            await against(drawn, overlaid({ field: "padding-left:47px" }))
+          ).slice(1),
+          ["1. *Search* (search): gap 8 → 20"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has an icon on the other side listed when what holds the two is a column",
+      async () => {
+        const drawn = `<div data-ed-node="card" style="position:relative;width:240px">${icon('data-ed-node="icon"', "position:absolute;left:12px;top:10px")}${padded("padding-left:35px", FIELD)}</div>`;
+        assert.deepStrictEqual(await against(drawn, overlaid()), [
+          FOUND_WITH_ICON,
+        ]);
+        assert.deepStrictEqual(
+          (
+            await against(
+              drawn,
+              overlaid({ field: "padding:0 35px 0 11px", over: "right:12px" })
+            )
+          ).slice(1),
+          ["1. *Card* (card): order Icon, Boat or berth → Boat or berth, Icon"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the design's own field in a wrapper that draws nothing, a text laid over it",
+      async () => {
+        const drawn = hinted()
+          .replace("<div", '<div data-ed-node="search"')
+          .replace("<input", `<input ${FIELD}`)
+          .replace("<span", '<span data-ed-node="hint"');
+        assert.deepStrictEqual(await against(drawn, hinted()), [
+          FOUND_WITH_ICON,
+        ]);
+        assert.deepStrictEqual(
+          (await against(drawn, hinted("border-color:#dc2626"))).slice(1),
+          ["1. *Search* (search): border 1 #e4e4e7 → 1 #dc2626"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe("in a wrapper that holds a text laid over it too", () => {
+      const held = (wrapper: string, layer = "") =>
+        `<div ${layer} style="position:relative;width:240px;${wrapper}">${padded("padding-right:59px;background:transparent", layer && FIELD)}${layer ? hint("position:absolute;right:12px;top:10px") : unnamed(hint("position:absolute;right:12px;top:10px"))}</div>`;
+      const plain = held("", 'data-ed-node="card"');
+      const filled = held("background:#fef3c7", 'data-ed-node="card"');
+      const box = boxed(BARE + hint("flex:none"), "background:transparent");
+
+      for (const [what, drawn, built, ...lines] of [
+        ["nothing for the same look", plain, held("")],
+        [
+          "nothing for the same fill on both",
+          filled,
+          held("background:#fef3c7"),
+        ],
+        [
+          "the wrapper's own fill",
+          plain,
+          held("background:#fee2e2"),
+          "1. *Card* (card): fill none → #fee2e2",
+        ],
+        [
+          "another fill on the wrapper",
+          filled,
+          held("background:#fee2e2"),
+          "1. *Card* (card): fill #fef3c7 → #fee2e2",
+        ],
+        [
+          "the wrapper's own border",
+          plain,
+          held("border-bottom:2px solid #dc2626"),
+          "1. *Card* (card): border 1 #e4e4e7 → 2 #dc2626",
+        ],
+        [
+          "the wrapper's own border all round",
+          plain,
+          held("border:1px solid #dc2626"),
+          "1. *Card* (card): border 1 #e4e4e7 → 1 #dc2626",
+        ],
+        [
+          "the wrapper's own fill, where the design's box holds both",
+          box,
+          held("background:#fee2e2"),
+          "1. *Box* (box): fill none → #fee2e2",
+        ],
+      ] as const) {
+        it(
+          `lists ${what}`,
+          async () => {
+            assert.deepStrictEqual(
+              (await against(drawn, built)).slice(1),
+              lines
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    });
+
+    describe("in a component's instance with an icon laid over it", () => {
+      const drawn = `<div data-ed-node="card" style="position:relative;width:240px">${icon('data-ed-node="icon"', "position:absolute;left:12px;top:10px")}<label data-ed-node="search" style="display:flex">${padded("padding-left:35px", FIELD)}</label></div>`;
+
+      it(
+        "is found with no difference",
+        async () => {
+          assert.deepStrictEqual(await against(drawn, overlaid()), [
+            "No differences. 6 of 6 layers found in the build (100%).",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      for (const [what, built, ...lines] of [
+        [
+          "an icon at the other end, its words where they were",
+          { over: "right:12px" },
+          "inset left 12 → 36",
+          "order Icon, Boat or berth → Boat or berth, Icon",
+        ],
+        ["a wrong space, once", { field: "padding-left:47px" }, "gap 8 → 20"],
+      ] as const) {
+        it(
+          `has ${what} listed`,
+          async () => {
+            assert.deepStrictEqual(
+              (await against(drawn, overlaid(built))).slice(1),
+              lines.map((line, n) => `${n + 1}. *Card* (card): ${line}`)
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    });
+
+    for (const [what, css, from, to] of [
+      ["centred", "text-align:center", 60, 100],
+      ["set at the end", "text-align:right", 120, 180],
+    ] as const) {
+      it(
+        `has words ${what} listed`,
+        async () => {
+          // How wide the words are is the machine's own font's to say.
+          const lines = await against(BOXED, padded(css));
+          assert.lengthOf(lines, 2);
+          const [said, start] = (lines[1] ?? "").split(" → ");
+          assert.strictEqual(said, "1. *Box* (box): inset left 12");
+          assert.isAbove(Number(start), from);
+          assert.isBelow(Number(start), to);
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    it(
+      "has words set too low or too high in it listed",
+      async () => {
+        const said = await Promise.all([
+          against(BOXED, padded("padding-top:8px")),
+          against(BOXED_WITH_ICON, overlaid({ field: "padding-bottom:8px" })),
+          against(BOXED, padded("padding-top:6px;padding-bottom:6px")),
+        ]);
+        assert.deepStrictEqual(
+          said.map((lines) => lines.slice(1)),
+          [
+            ["1. *Box* (box): inset top 8 → 12"],
+            ["1. *Box* (box): inset top 8 → 4"],
+            [],
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "may be a textarea, whose words start at its top",
+      async () => {
+        const area = (css: string) =>
+          padded(css)
+            .replace("<input", '<textarea rows="1"')
+            .concat("</textarea>");
+        const said = await Promise.all([
+          against(BOXED, area("padding:7px 11px 0")),
+          against(BOXED, area("padding:7px 11px 3px")),
+          against(BOXED, area("padding:0 11px")),
+        ]);
+        assert.deepStrictEqual(
+          said.map((lines) => lines.slice(1)),
+          [[], [], ["1. *Box* (box): inset top 8 → 1"]]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has words off their line listed once, in the row or the column that holds them",
+      async () => {
+        const row = `<div data-ed-node="inner" style="display:flex;align-items:center;gap:8px;flex:1;min-width:0">${icon('data-ed-node="icon"') + BARE}</div>`;
+        const column = `<div data-ed-node="card" style="flex:1;min-width:0"><span data-ed-node="hint" style="display:block;font:10px/12px sans-serif">Pier</span>${BARE}</div>`;
+        const built = (field: string, label = 2) =>
+          `<div style="position:relative;width:240px">${icon("", "position:absolute;top:10px;left:12px")}<span style="position:absolute;top:${label}px;left:36px;font:10px/12px sans-serif">Pier</span>${padded(`padding-left:35px;${field}`)}</div>`;
+        const withLabel = boxed(icon('data-ed-node="icon"') + column);
+        const said = await Promise.all([
+          against(boxed(row), overlaid()),
+          against(boxed(row), overlaid({ field: "padding-top:8px" })),
+          against(withLabel, built("padding-top:12px")),
+          against(withLabel, built("padding-top:24px")),
+          against(withLabel, built("padding-top:20px", 6)),
+        ]);
+        assert.deepStrictEqual(
+          said.map((lines) => lines.slice(1)),
+          [
+            [],
+            ["1. *Box* (box): inset top 8 → 12"],
+            [],
+            ["1. *Card* (card): gap 0 → 6"],
+            ["1. *Box* (box): inset top 2 → 6"],
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its words measured as they are shown",
+      async () => {
+        const atEnd = "text-align:right";
+        const end = (look: string) =>
+          boxed(emptyField(`flex:1;min-width:0;${atEnd};${look}`, FIELD));
+        const said = await Promise.all([
+          // An indent in percent is of the field's width.
+          against(BOXED, padded("padding-left:0;text-indent:5%")),
+          // An empty field's words are its placeholder's, in a face of its own.
+          against(
+            end(""),
+            `<style>.quay{font-size:28px !important}.quay::placeholder{font-size:14px}</style>${padded(atEnd, 'class="quay"')}`
+          ),
+          against(
+            end("text-transform:uppercase"),
+            padded(`${atEnd};text-transform:uppercase`).replace(
+              "Boat or berth",
+              "BOAT OR BERTH"
+            )
+          ),
+          against(
+            boxed(
+              `<span ${FIELD} style="flex:1;${atEnd};color:#757575;font:14px/20px sans-serif;letter-spacing:4px">Boat or berth</span>`
+            ),
+            padded(`${atEnd};letter-spacing:4px`)
+          ),
+        ]);
+        assert.deepStrictEqual(
+          said.map((lines) => lines.slice(1)),
+          [[], [], [], []]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "may indent its words rather than pad them",
+      async () => {
+        assert.deepStrictEqual(
+          await against(BOXED, padded("padding-left:0;text-indent:11px")),
+          [FOUND]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "a field in a box of the build's own",
+  () => {
+    const OWN = unnamed(BOXED_WITH_ICON);
+    /** The design's box and the field in it, both drawn as `look` says, `before` it in the row. */
+    const filled = (before: string, look = "background:#ffffff") =>
+      boxed(before + emptyField(`flex:1;min-width:0;${look}`, FIELD), look);
+    const FOUND = "No differences. 5 of 5 layers found in the build (100%).";
+
+    it(
+      "is found with that box the same",
+      async () => {
+        assert.deepStrictEqual(await against(BOXED_WITH_ICON, OWN), [FOUND]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    for (const [what, from, to, lines] of [
+      [
+        "wrong border",
+        "solid #e4e4e7",
+        "solid #dc2626",
+        ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"],
+      ],
+      ["missing border", "solid #e4e4e7", "solid transparent", LOST_BORDER],
+      [
+        "wrong size",
+        "width:240px",
+        "width:300px",
+        ["1. *Box* (box): size 240×36 → 300×36"],
+      ],
+    ] satisfies [string, string, string, string[]][]) {
+      it(
+        `has that box's ${what} listed`,
+        async () => {
+          assert.deepStrictEqual(
+            (await against(BOXED_WITH_ICON, OWN.replace(from, to))).slice(1),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    for (const [what, height, look] of [
+      ["far taller", 90, ""],
+      ["taller, the field filled as the box is", 66, "background:#ffffff"],
+    ] as const) {
+      it(
+        `is held to that box when it is ${what}`,
+        async () => {
+          const drawn = filled("", look);
+          assert.deepStrictEqual(
+            (
+              await against(
+                drawn,
+                unnamed(drawn).replace("height:36px", `height:${height}px`)
+              )
+            ).slice(1),
+            [`1. *Box* (box): size 240×36 → 240×${height}`]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+
+    describe("with a text the design has none of", () => {
+      const WITH_TEXT = unnamed(
+        boxed(
+          `${icon("")}${BARE}<button style="all:unset;font:12px/16px sans-serif">x</button>`
+        )
+      );
+      const EXTRA = '1. Text "x" is not in the design (in *Box* (box))';
+
+      it(
+        "is held to that box, the text listed",
+        async () => {
+          assert.deepStrictEqual(
+            (await against(BOXED_WITH_ICON, WITH_TEXT)).slice(1),
+            [EXTRA]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is held to that box when the text is wide and the field is filled as the box is",
+        async () => {
+          const drawn = filled(icon('data-ed-node="icon"'));
+          const built = unnamed(drawn).replace(
+            "</div>",
+            '<span style="flex:none;width:80px;font:12px/16px sans-serif">x</span></div>'
+          );
+          assert.deepStrictEqual((await against(drawn, built)).slice(1), [
+            EXTRA,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has that box's wrong border listed too",
+        async () => {
+          assert.deepStrictEqual(
+            (
+              await against(
+                BOXED_WITH_ICON,
+                WITH_TEXT.replace("solid #e4e4e7", "solid #dc2626")
+              )
+            ).slice(1),
+            [EXTRA, "2. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    it(
+      "is not taken for the box when it has the box's fill and the card has lost its own",
+      async () => {
+        const drawn = card(
+          'data-ed-node="card"',
+          "#f4f4f5",
+          filled(icon('data-ed-node="icon"'))
+        );
+        assert.deepStrictEqual(
+          (
+            await against(
+              drawn,
+              unnamed(drawn).replace("background:#f4f4f5", "")
+            )
+          ).slice(1),
+          ["1. *Card* (card): fill #f4f4f5 → none"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is held to that box when the build leaves out the card around it",
+      async () => {
+        const drawn = card('data-ed-node="card"', "#f4f4f5", BOXED_WITH_ICON);
+        const lines = await against(drawn, OWN);
+        assert.include(lines, "1. *Card* (card): fill #f4f4f5 → none");
+        // The lines on where the page is, as the card left out pairs with it, are another rule's.
+        assert.notInclude(lines.join("\n"), "*Box*");
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
 
 describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
   it(

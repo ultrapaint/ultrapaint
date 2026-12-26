@@ -50,8 +50,10 @@ export interface RecordedElement {
   readonly text: string;
   readonly width: number;
   /**
-   * Where its own words sit, as lines of its line height: absent when it shows none, or shows them
-   * in a field. A button that holds its label directly has its padding around these.
+   * Where its own words sit: absent when it shows none. As lines of its line height, so a button
+   * that holds its label directly has its padding around them. A field's are the space
+   * inside its padding, one line of it in the middle for an input, and no wider than the words
+   * themselves when they are centred there or set at its end.
    */
   readonly words?: {
     readonly x: number;
@@ -215,11 +217,66 @@ export const recordInBrowser = (
     return text;
   };
 
+  // What draws an element's words: an empty field's are its placeholder's, styled on its own.
+  const wordsStyleOf = (el: Element, style: CSSStyleDeclaration) =>
+    isField(el) && el.value === "" && el.placeholder !== ""
+      ? getComputedStyle(el, "::placeholder")
+      : style;
+
+  // Where a field's words go: inside its border and padding, an input's on a line in the middle.
+  // Aligned to the start they are as wide as that space, else as wide as the words.
+  const fieldWordsOf = (
+    el: HTMLInputElement | HTMLTextAreaElement,
+    style: CSSStyleDeclaration
+  ) => {
+    const rect = el.getBoundingClientRect();
+    const [top, right, bottom, left] = (
+      ["Top", "Right", "Bottom", "Left"] as const
+    ).map(
+      (side) =>
+        (Number.parseFloat(style[`border${side}Width`]) || 0) +
+        (Number.parseFloat(style[`padding${side}`]) || 0)
+    ) as [number, number, number, number];
+    const inside = rect.width / scale - left - right;
+    const indented = Number.parseFloat(style.textIndent) || 0;
+    const indent = style.textIndent.endsWith("%")
+      ? (indented / 100) * inside
+      : indented;
+    const across = inside - indent;
+    const down = rect.height / scale - top - bottom;
+    const line =
+      Number.parseFloat(style.lineHeight) ||
+      Number.parseFloat(style.fontSize) * 1.2;
+    const height = el instanceof HTMLTextAreaElement ? down : line;
+    const pen = document.createElement("canvas").getContext("2d");
+    const centred = style.textAlign === "center";
+    let width = across;
+    if (pen && (centred || ["end", "right"].includes(style.textAlign))) {
+      const words = wordsStyleOf(el, style);
+      pen.font = words.font;
+      pen.letterSpacing =
+        words.letterSpacing === "normal" ? "0px" : words.letterSpacing;
+      const shown = shownText(ownText(el), words.textTransform);
+      width = Math.min(across, pen.measureText(shown).width);
+    }
+    return {
+      height: round(height),
+      width: round(width),
+      x: round(
+        (rect.left - origin.left) / scale +
+          left +
+          indent +
+          (across - width) / (centred ? 2 : 1)
+      ),
+      y: round((rect.top - origin.top) / scale + top + (down - height) / 2),
+    };
+  };
+
   // The lines its own words take: the words' extent across, and each line's height down, as the
   // words' glyphs sit centred in their line.
   const wordsOf = (el: Element, style: CSSStyleDeclaration) => {
     if (isField(el)) {
-      return;
+      return fieldWordsOf(el, style);
     }
     const range = document.createRange();
     let rects: DOMRect[] = [];
@@ -260,12 +317,6 @@ export const recordInBrowser = (
     style.visibility === "hidden" ||
     Number(style.opacity) === 0 ||
     (rect.width <= 1 && rect.height <= 1 && style.overflow !== "visible");
-
-  // What draws an element's words: an empty field's are its placeholder's, styled on its own.
-  const wordsStyleOf = (el: Element, style: CSSStyleDeclaration) =>
-    isField(el) && el.value === "" && el.placeholder !== ""
-      ? getComputedStyle(el, "::placeholder")
-      : style;
 
   // How it looks: its fill, border, corners and the face of its words. The paper a frame lays a
   // page with no fill on is the editor's: such a page has none, its background the application's.
