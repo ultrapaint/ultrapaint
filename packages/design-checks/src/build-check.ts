@@ -3217,8 +3217,25 @@ export const checkBuild = (
           (f.side % 2 === 1) === (pos === "x")
       )
       .reduce((sum, f) => sum + Number(f.build) - Number(f.design), 0);
+    // What is beside a group that is left out takes from the space left in the group too.
+    const grownBeside = (g: Node): number => {
+      const above = D[holdersOf(g)[0] ?? -1];
+      if (!(above && leftOut.has(g.i))) {
+        return 0;
+      }
+      const kids = pairedKids(above);
+      return axisOf(above, kids)[0] === pos
+        ? kids.reduce(
+            (sum, k) => (k === g.i ? sum : sum + grownBy(k)),
+            grownBeside(above)
+          )
+        : 0;
+    };
     // All that takes from the space left in the box: what it holds, and an inset listed already.
-    const filledBy = ordered.reduce((sum, k) => sum + grownBy(k), insetBy);
+    const filledBy = ordered.reduce(
+      (sum, k) => sum + grownBy(k),
+      insetBy + grownBeside(d)
+    );
     const lost = layerKids(d)
       .filter((k) => !pair.has(k))
       .map((k) => D[k] as Node);
@@ -3323,10 +3340,10 @@ export const checkBuild = (
       linkInsets(d, pos);
     }
   };
-  /** The space a group left out, that holds the child `k` of `d` or is it, has on `side`. */
+  /** The space a group left out in `d`, that holds its child `k` or is it, has on `side`. */
   const spaceOfGroup = (d: Node, k: number, side: number): number => {
     const group = [k, ...ancestors(D, D[k] as Node)]
-      .filter((g) => leftOut.has(g) && under(g, d.i))
+      .filter((g) => leftOut.has(g) && g !== d.i && under(g, d.i))
       .at(-1);
     return group === undefined
       ? 0
@@ -3357,12 +3374,7 @@ export const checkBuild = (
         spaceOfGroup(d, of.at(end) as number, side)
       ) as [number, number];
       const change = Number(inset?.build) - Number(inset?.design);
-      if (
-        cause &&
-        inset &&
-        was !== is &&
-        Math.abs(change - (is - was)) <= NEAR
-      ) {
+      if (cause && inset && Math.abs(change - (is - was)) <= NEAR) {
         inset.cause = cause;
       }
     }
@@ -3439,8 +3451,11 @@ export const checkBuild = (
     const isOutermost =
       inOrder(kids, pos).at(side === 0 || side === 3 ? 0 : -1) === d.i;
     return (
-      directionOf(layers[D[d.parent]?.id ?? ""]) !== undefined &&
-      !(isHugging(d, len) || freeIn(d.i).has(side)) &&
+      !(
+        isHugging(d, len) ||
+        freeSides(layers[d.id ?? ""]).has(side) ||
+        freeIn(d.i).has(side)
+      ) &&
       // Only a group that takes the room left reaches the end of what the box lays out.
       (way !== pos || (isOutermost && layers[d.id ?? ""]?.[len] === "fill"))
     );
@@ -3487,7 +3502,13 @@ export const checkBuild = (
           (boxFree.has(side) || Math.abs(off - movedBy(side, kids)) > NEAR)
         );
       };
-      const moved = [start, end].find(isMoved);
+      const together = movedBy(start, kids);
+      // What has moved with the rest at its start has moved at its end too, and is listed once.
+      const isWithRest =
+        !boxFree.has(start) &&
+        Math.abs(together) > NEAR &&
+        Math.abs(movedBy(start, [d.i]) - together) <= NEAR;
+      const moved = isWithRest ? undefined : [start, end].find(isMoved);
       if (moved !== undefined) {
         const space = own[moved] as number;
         listInset(d.i, pair.get(d.i) as number, moved, [
@@ -3547,7 +3568,8 @@ export const checkBuild = (
   compareAllSpacing();
   /**
    * Lists the space inside a box under that of a group left out, where what the group holds is what
-   * was nearest to that side and has moved by itself: the box's space tells of the same move.
+   * was nearest to that side and has moved by itself: the box's space tells of the same move. The
+   * space of the group is itself under the box's order, or a gap in it, along the way it is laid out.
    */
   const linkToGroups = () => {
     for (const f of found) {
@@ -3557,12 +3579,21 @@ export const checkBuild = (
       }
       const above = holdersOf(D[at] as Node)[0] ?? -1;
       const inset = found.find((g) => g.at === above && g.side === side);
-      const rest = pairedKids(D[above] as Node).filter((k) => k !== at);
+      const kids = pairedKids(D[above] as Node);
+      const rest = kids.filter((k) => k !== at);
       const [mine, theirs] = [designPlaceOf, placeOf].map(
         (of) => insetsOf(of(above), span(rest.map(of)))[side] as number
       ) as [number, number];
-      if (inset && rest.length > 0 && Math.abs(mine - theirs) <= NEAR) {
+      if (inset && Math.abs(mine - theirs) <= NEAR) {
         inset.cause = f;
+      }
+      const isAlong =
+        (axisOf(D[above] as Node, kids)[0] === "x") === (side % 2 === 1);
+      const told = found.find(
+        (g) => g.at === above && (g.kind === "order" || g.kind === "gap")
+      );
+      if (isAlong && told) {
+        f.cause = told;
       }
     }
   };
