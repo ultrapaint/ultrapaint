@@ -94,8 +94,9 @@ export interface RecordedElement {
    * closed select, which say where they would. As lines of its line height, so a button that holds
    * its label directly has its padding around them. A field's are the space inside its padding, one
    * line of it in the middle for an input or a select, or where a select the page styles whole has
-   * it, and no wider than the words themselves when they are centred there or set at its end.
-   * `line` is how high one line of them is, absent when that is their height.
+   * it, and no wider than the words themselves when they are centred there or set at its right.
+   * `line` is how high one line of them is, absent when that is their height; `right`, whether a
+   * line of them is set at its right, as from right to left.
    */
   readonly words?: {
     readonly x: number;
@@ -103,6 +104,7 @@ export interface RecordedElement {
     readonly width: number;
     readonly height: number;
     readonly line?: number;
+    readonly right?: true;
   };
   readonly x: number;
   readonly y: number;
@@ -381,20 +383,32 @@ export const recordInBrowser = (
     return style.alignItems.includes("end") ? 1 : 0;
   };
 
+  // The side a line of words is set at, for its start and its end are other sides from right to left.
+  const sideOf = ({
+    direction,
+    textAlign,
+  }: Pick<CSSStyleDeclaration, "direction" | "textAlign">) => {
+    const [start, end] =
+      direction === "rtl" ? ["right", "left"] : ["left", "right"];
+    if (textAlign === "end") {
+      return end;
+    }
+    return ["center", "left", "right"].includes(textAlign) ? textAlign : start;
+  };
+
   // The side a field's words are set at. A select's are set as its chosen option says, which has
   // the select's own alignment and direction but where it is given others.
   const alignOf = (el: Element, style: CSSStyleDeclaration) => {
     if (showsOption(el) && isStyledWhole(style)) {
-      return "start";
+      return sideOf({ direction: style.direction, textAlign: "start" });
     }
     const option = showsOption(el) ? chosenOption(el) : undefined;
-    const { direction, textAlign } = option ? getComputedStyle(option) : style;
-    return textAlign === "end" && direction === "rtl" ? "left" : textAlign;
+    return sideOf(option ? getComputedStyle(option) : style);
   };
 
   // Where a field's words go: inside its border and padding and beside a select's arrow, on a
   // line in the middle but for a text area's and those of a select the page styles whole.
-  // Aligned to the start they are as wide as that space, else as wide as the words.
+  // Set at the left they are as wide as that space, else as wide as the words.
   const fieldWordsOf = (
     el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement,
     style: CSSStyleDeclaration
@@ -432,7 +446,7 @@ export const recordInBrowser = (
     const align = alignOf(el, style);
     const centred = align === "center";
     let width = across;
-    if (pen && (centred || ["end", "right"].includes(align))) {
+    if (pen && align !== "left") {
       pen.letterSpacing =
         words.letterSpacing === "normal" ? "0px" : words.letterSpacing;
       const shown = shownText(ownText(el), words.textTransform);
@@ -441,11 +455,12 @@ export const recordInBrowser = (
     return {
       height: round(height),
       line: round(line),
+      ...(align === "right" && { right: true as const }),
       width: round(width),
       x: round(
         (rect.left - origin.left) / scale +
           left +
-          indent +
+          (style.direction === "rtl" ? 0 : indent) +
           (across - width) / (centred ? 2 : 1)
       ),
       y: round(
@@ -487,6 +502,7 @@ export const recordInBrowser = (
     return {
       height: round(height),
       line: round((glyphs + 2 * leading) / scale),
+      ...(sideOf(style) === "right" && { right: true as const }),
       width: round((right - left) / scale),
       x: round((left - origin.left) / scale),
       y: round((top - leading - origin.top) / scale),

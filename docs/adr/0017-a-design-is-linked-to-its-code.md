@@ -190,22 +190,29 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
   (insets) and the gaps along its direction, so margins standing for a gap match. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
-  mistake. Each thing in a box is held to its own place in it too, as an inset of the box. Across
-  the way the box lays them out, that is the start, the middle or the end, where the layout or the
-  thing's own size sets it, and the far side as well for one that is stretched to it. Along it, the
-  last is held to the end where the layout sets things there, all of them together to the middle
-  where it centres them, and each to its own place where it sets them apart. The place is the one
-  seen: the words of a text, what a group that draws nothing holds, and the nearest box around that
-  is drawn, so a padding of one may stand for that of another. What wider words explain is no move.
-  One move is one difference: what moved with the rest, with a gap or with a space listed already is
-  not listed again, the space the first or the last leaves at its end of the box by moving alone
-  follows from the gap on its other side, a box that aligns all it holds otherwise is listed once,
-  on the first of them, and a wrong place in a field drawn as one with its box waits until what is
-  wrong in the field is right. Of things set apart, a wrong space beside one moves the others, so
-  one is listed where a single space explains all the gaps, and each that moved where none does, but
-  only the last where that has left its end. Nothing is held along the way beside a layer the build lacks, nor
-  across it where the build breaks the lines of a row elsewhere, nor is a part a component draws,
-  which has no place of its own among the layers.
+  mistake. The space beside a text is measured from its words, on the side they are set at: the
+  left, or the right from right to left and where they are aligned there; words in the middle are
+  held where they are seen. How wide the element around them is shows nowhere, so it is no
+  difference on either side, and the space it leaves over in its row is no gap: the words, and what
+  stands after that space, are each held to their own place in the box. Three are measured from the
+  element's own edge: the space beside an element as much wider than its words as the design's, the
+  one after a field on both sides whose words are at the left, and the one beside a text on several
+  lines where that changed. Each thing in a box is held to its own place in it too, as an inset of
+  the box. Across the way the box lays them out, that is the start, the middle or the end, where
+  the layout or the thing's own size sets it, and the far side as well for one that is stretched to
+  it. Along it, the last is held to the end where the layout sets things there, all of them
+  together to the middle where it centres them, and each to its own place where it sets them apart.
+  The place is the one seen: the words of a text, what a group that draws nothing holds, and the
+  nearest box around that is drawn, so a padding of one may stand for that of another. What wider
+  words explain is no move. One move is one difference: what moved with the rest, with a gap or
+  with a space listed already is not listed again, the space the first or the last leaves at its
+  end of the box by moving alone follows from the gap on its other side, a box that aligns all it
+  holds otherwise is listed once, on the first of them, and a wrong place in a field drawn as one
+  with its box waits until what is wrong in the field is right. Of things set apart, a wrong space
+  beside one moves the others, so one is listed where a single space explains all the gaps, and
+  each that moved where none does, but only the last where that has left its end. Nothing is held
+  along the way beside a layer the build lacks, nor across it where the build breaks the lines of a
+  row elsewhere, nor is a part a component draws, which has no place of its own among the layers.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button not built is one
