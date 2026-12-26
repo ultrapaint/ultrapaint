@@ -104,17 +104,18 @@ build can be asked for), waits for its faces, and records every element it shows
 computed looks, own words, role and label, image). `design-checks` pairs the two lists and
 compares them (`build-check.ts`); the records are `record.ts`'s, read the same way on both sides.
 
-- **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by
-  its place beside the nearest once-written text sharing its box. Boxes holding texts pair by
-  their texts, deepest first, and a box whose one text the build draws in the same element (a
-  button holding its label) pairs with that element, its words measured where they sit. Textless
-  boxes pair by their place within their parent's pair and their size; a control by its role and
-  label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs first,
-  what is at its place with its fill and border before what moved, and then what draws nothing and
-  only holds it; so a lost icon takes no neighbour's. One found nowhere there is looked for over
-  its place in what is further out, so a build with fewer elements around it is told of nothing
-  missing where it is still there. An element that shows nothing stands for no picture, nor does
-  one that holds another layer's.
+- **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
+  place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
+  texts, deepest first, and a box whose one text the build draws in the same element (a button
+  holding its label) pairs with that element, its words measured where they sit. A box that is seen
+  pairs with one that is seen and as large, wherever in the same row it is. Textless boxes pair by
+  their place within their parent's pair and their size; a control by its role and label, an image
+  by its file or alt text. What is seen (a fill, a border, a picture) pairs first, what is at its
+  place with its fill and border before what moved, and then what draws nothing and only holds it;
+  so a lost icon takes no neighbour's. One found nowhere there is looked for over its place in what
+  is further out, so a build with fewer elements around it is told of nothing missing where it is
+  still there. An element that shows nothing stands for no picture, nor does one that holds another
+  layer's.
 - **A field and its box may be one element.** Either side may draw a box and the field in it as one
   padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
   nearest element with a fill or a border around the field, or the field itself when it draws a look
@@ -184,10 +185,25 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   differ by their `fill` and its corners. A filled square behind the icon is a difference of its
   own. A picture whose colour is not read (a drawing in more than one colour or of shapes from
   elsewhere, an image, what styles draw) has none compared, and an opacity is not read, an icon's or
-  another element's. Spacing is measured between boxes (insets, and gaps along the direction), never
-  read from CSS, so margins standing for a gap match; the side the layout leaves free, or the one
-  after a text, is not compared, so a wider face is not a spacing mistake. Sizes are compared where
-  the design fixes them, and order among paired siblings.
+  another element's. Sizes are compared where the design fixes them, and order among paired
+  siblings.
+- **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
+  (insets) and the gaps along its direction, so margins standing for a gap match. The side the
+  layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
+  mistake. Each thing in a box is held to its own place in it too, as an inset of the box. Across
+  the way the box lays them out, that is the start, the middle or the end, where the layout or the
+  thing's own size sets it, and the far side as well for one that is stretched to it. Along it, the
+  last is held to the end where the layout sets things there, all of them together to the middle
+  where it centres them, and each to its own place where it sets them apart. The place is the one
+  seen: the words of a text, what a group that draws nothing holds, and the nearest box around that
+  is drawn, so a padding of one may stand for that of another. What wider words explain is no move.
+  One move is one difference: what moved with the rest, with a gap or with a space listed already is
+  not listed again, the space the first or the last leaves at its end of the box by moving alone
+  follows from the gap on its other side, a box that aligns all it holds otherwise is listed once,
+  on the first of them, and a wrong place in a field drawn as one with its box waits until what is
+  wrong in the field is right. Nothing is held along the way beside a layer the build lacks, nor
+  across it where the build breaks the lines of a row elsewhere, nor is a part a component draws,
+  which has no place of its own among the layers.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button not built is one

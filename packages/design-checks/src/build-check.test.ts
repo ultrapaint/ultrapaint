@@ -6363,6 +6363,873 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
+  const FACE = "font:14px/20px sans-serif";
+  const ONE = "Two berths are free";
+  const text = (css = "") =>
+    `<span data-ed-node="words" style="display:block;${FACE};${css}">${ONE}</span>`;
+  const LABELS = { cancel: "Cancel", later: "Later", save: "Save" };
+  const press = (id: keyof typeof LABELS, css = "") =>
+    `<button data-ed-node="${id}" style="box-sizing:border-box;flex:none;margin:0;height:32px;padding:0 11px;border:1px solid #a1a1aa;border-radius:6px;background:none;${FACE};${css}">${LABELS[id]}</button>`;
+  const row = (inside: string, css = "") =>
+    `<div data-ed-node="row" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;${css}">${inside}</div>`;
+  /** A 272×100 card with 12 px from its edge to what it holds. */
+  const panel = (inside: string, css = "") =>
+    `<div data-ed-node="panel" style="box-sizing:border-box;display:flex;flex-direction:column;gap:24px;width:272px;height:100px;padding:11px;border:1px solid #e4e4e7;border-radius:8px;${css}">${inside}</div>`;
+  const SAVE = press("save");
+  const CANCEL = press("cancel");
+  const LATER = press("later");
+  const TEXT = text();
+  const LOW = "position:relative;top:6px";
+  const HIGH = "position:relative;top:-6px";
+  const FURTHER = "position:relative;left:9px";
+  const [TO_START, IN_MIDDLE, AROUND, BETWEEN, FILLED] = [
+    "justify-content:flex-start",
+    "justify-content:center",
+    "justify-content:space-around",
+    "justify-content:space-between",
+    "flex:1",
+  ];
+  const TOOLBAR = `${IN_MIDDLE};border:1px solid #a1a1aa;padding:5px 11px`;
+  /** An icon and a button in a group that draws nothing. */
+  const ICON_AND_CANCEL = `<div data-ed-node="group" style="display:flex;align-items:center;gap:8px">${ICON}${CANCEL}</div>`;
+  const GROUP_LAYER: DesignLayers = {
+    group: { crossAlign: "center", name: "Group", type: "row" },
+  };
+  /** Two buttons in a group that draws nothing. */
+  const CANCEL_AND_SAVE = `<div data-ed-node="group" style="display:flex;align-items:center;gap:8px">${CANCEL}${SAVE}</div>`;
+  /** A button as a box with its words in it, which the build may draw as one element. */
+  const boxPress = (id: "cancel" | "save", css = "", isOne = false) =>
+    `<div data-ed-node="${id}" style="box-sizing:border-box;display:flex;align-items:center;height:32px;padding:0 11px;border:1px solid #a1a1aa;border-radius:6px;${FACE};${css}">${isOne ? LABELS[id] : `<span data-ed-node="${id}-words">${LABELS[id]}</span>`}</div>`;
+  const BOXES: DesignLayers = {
+    cancel: { crossAlign: "center", name: "Cancel", type: "row" },
+    "cancel-words": { name: "Cancel words", type: "text" },
+    save: { crossAlign: "center", name: "Save", type: "row" },
+    "save-words": { name: "Save words", type: "text" },
+  };
+  const BOXED_SAVE = panel(TEXT + row(boxPress("save")));
+  const BOXED_TWO = panel(TEXT + row(boxPress("cancel") + boxPress("save")));
+  /** For a row that breaks three buttons into two lines. */
+  const WRAPS = `${TO_START};flex-wrap:wrap;width:140px`;
+  const FILLS = press("save", "align-self:stretch");
+  const IN_COLUMN = TEXT + SAVE + CANCEL;
+  const CENTRED_PANEL: DesignLayers = {
+    panel: { crossAlign: "center", name: "Panel", type: "column", width: 272 },
+  };
+  const ONE_BUTTON = panel(TEXT + row(SAVE));
+  const TWO_BUTTONS = panel(TEXT + row(CANCEL + SAVE));
+  /** The panel in a face a little wider than the design's. */
+  const wider = (html: string, by = 0.5) =>
+    html.replaceAll(FACE, `${FACE};letter-spacing:${by}px`);
+  type Align = "around" | "between" | "center" | "end" | "start";
+  /** The layers, with the row's things at `align` of it. */
+  const aligned = (align: Align, more: DesignLayers = {}): DesignLayers => ({
+    cancel: { name: "Cancel", type: "text" },
+    later: { name: "Later", type: "text" },
+    panel: { height: 100, name: "Panel", type: "column", width: 272 },
+    row: { align, crossAlign: "center", name: "Row", type: "row" },
+    save: { name: "Save", type: "text" },
+    words: { name: "Words", type: "text" },
+    ...more,
+  });
+  type Case = [
+    what: string,
+    align: Align,
+    drawn: string,
+    built: string,
+    ...lines: string[],
+  ];
+  const lists = (cases: readonly Case[], more?: DesignLayers) => {
+    for (const [what, align, drawn, built, ...lines] of cases) {
+      it(
+        what,
+        async () => {
+          assert.deepStrictEqual(
+            (await against(drawn, unnamed(built), aligned(align, more))).slice(
+              1
+            ),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  };
+
+  describe("across the row it is in", () => {
+    lists([
+      [
+        "is listed where the only button is too low",
+        "end",
+        ONE_BUTTON,
+        panel(TEXT + row(press("save", LOW))),
+        "1. *Row* (row): inset top 0 → 6",
+      ],
+      [
+        "is listed where one of two buttons is too low",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + press("save", LOW))),
+        "1. *Row* (row): inset top 0 → 6",
+      ],
+      [
+        "is listed where one of two buttons is too high",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(press("cancel", HIGH) + SAVE)),
+        "1. *Row* (row): inset top 0 → -6",
+      ],
+      [
+        "is listed where a button is too low in an element of its own",
+        "end",
+        TWO_BUTTONS,
+        panel(
+          TEXT + row(`${CANCEL}<div style="padding-top:12px">${SAVE}</div>`)
+        ),
+        "1. *Row* (row): inset top 0 → 12",
+      ],
+      [
+        "is listed where an icon is off the line of the button beside it",
+        "center",
+        panel(row(ICON + SAVE, TOOLBAR)),
+        panel(row(`${icon("", "position:relative;top:4px")}${SAVE}`, TOOLBAR)),
+        "1. *Row* (row): inset top 14 → 18",
+      ],
+      [
+        "is listed where a button that fills the row is too low in it",
+        "start",
+        panel(TEXT + row(press("save", FILLED), TO_START)),
+        panel(TEXT + row(press("save", FILLED), `${TO_START};padding-top:9px`)),
+        "1. *Row* (row): inset top 0 → 9",
+      ],
+      [
+        "is listed where a text is too low by its own padding",
+        "end",
+        panel(row(TEXT + SAVE)),
+        panel(row(text("padding-top:12px") + SAVE)),
+        "1. *Row* (row): inset top 6 → 12",
+      ],
+      [
+        "is listed where a button is too low on the first line of two",
+        "start",
+        panel(row(CANCEL + LATER + SAVE, WRAPS), "height:auto"),
+        panel(row(press("cancel", LOW) + LATER + SAVE, WRAPS), "height:auto"),
+        "1. *Row* (row): inset top 0 → 6",
+      ],
+      [
+        "is listed once where the row sets all it holds at its top",
+        "end",
+        panel(row(TEXT + ICON + SAVE)),
+        panel(row(TEXT + ICON + SAVE, "align-items:flex-start")),
+        "1. *Row* (row): inset top 6 → 0",
+      ],
+      [
+        "is listed once where the two lines of a row are further apart",
+        "start",
+        panel(row(CANCEL + LATER + SAVE, WRAPS), "height:auto"),
+        panel(
+          row(CANCEL + LATER + SAVE, `${WRAPS};row-gap:14px`),
+          "height:auto"
+        ),
+        "1. *Row* (row): inset top 40 → 46",
+        "   - follows from it: *Panel* (panel): size 272×96 → 272×102",
+      ],
+      [
+        "is listed for each of two that moved by their own",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(press("cancel", HIGH) + press("save", LOW))),
+        "1. *Row* (row): inset top 0 → -6",
+        "2. *Row* (row): inset top 0 → 6",
+      ],
+    ]);
+    lists(
+      [
+        [
+          "is listed on a group the build leaves out",
+          "end",
+          panel(TEXT + row(ICON_AND_CANCEL + SAVE)),
+          panel(TEXT + row(icon("", LOW) + CANCEL + SAVE)),
+          "1. *Group* (group): inset top 8 → 14",
+        ],
+        [
+          "is listed once where all of a group the build leaves out is too low",
+          "end",
+          panel(TEXT + row(ICON_AND_CANCEL + SAVE)),
+          panel(TEXT + row(icon("", LOW) + press("cancel", LOW) + SAVE)),
+          "1. *Row* (row): inset top 0 → 6",
+        ],
+      ],
+      GROUP_LAYER
+    );
+    lists(
+      [
+        [
+          "is listed from the foot of a row that sets it there",
+          "end",
+          panel(row(ICON + SAVE, "align-items:flex-end")),
+          panel(
+            row(
+              `${icon("", "margin-bottom:4px")}${SAVE}`,
+              "align-items:flex-end"
+            )
+          ),
+          "1. *Row* (row): inset bottom 0 → 4",
+        ],
+        [
+          "is listed once from the foot where all are too low",
+          "end",
+          panel(
+            row(
+              `${icon('data-ed-node="icon"', "margin-bottom:4px")}${SAVE}`,
+              "align-items:flex-end"
+            )
+          ),
+          panel(
+            row(
+              `${icon("", `margin-bottom:4px;${LOW}`)}${press("save", LOW)}`,
+              "align-items:flex-end"
+            )
+          ),
+          "1. *Row* (row): inset bottom 4 → -2",
+        ],
+      ],
+      { row: { align: "end", crossAlign: "end", name: "Row", type: "row" } }
+    );
+    it(
+      "is listed in a row whose layout the design does not say",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              TWO_BUTTONS,
+              unnamed(panel(TEXT + row(CANCEL + press("save", LOW)))),
+              aligned("end", { row: { name: "Row", type: "instance" } })
+            )
+          ).slice(1),
+          ["1. *Row* (row): inset top 0 → 6"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  describe("along the row it is in", () => {
+    lists([
+      [
+        "is listed where a button set at the end is at the start",
+        "end",
+        ONE_BUTTON,
+        panel(TEXT + row(SAVE, TO_START)),
+        "1. *Row* (row): inset right 0 → 192",
+      ],
+      [
+        "is listed where a button set at the end is a little before it",
+        "end",
+        ONE_BUTTON,
+        panel(TEXT + row(SAVE, "padding-right:9px")),
+        "1. *Row* (row): inset right 0 → 9",
+      ],
+      [
+        "is listed once where two set at the end are at the start",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE, TO_START)),
+        "1. *Row* (row): inset right 0 → 117",
+      ],
+      [
+        "is listed where a button set in the middle is off it",
+        "center",
+        panel(TEXT + row(SAVE, IN_MIDDLE)),
+        panel(TEXT + row(press("save", FURTHER), IN_MIDDLE)),
+        "1. *Row* (row): inset left 96 → 105",
+      ],
+      [
+        "is listed from the side that moved where a button in the middle is wider",
+        "center",
+        panel(TEXT + row(press("save", "width:80px"), IN_MIDDLE)),
+        panel(
+          TEXT +
+            row(
+              press("save", "width:120px;position:relative;left:20px"),
+              IN_MIDDLE
+            )
+        ),
+        "1. *Row* (row): inset right 84 → 44",
+      ],
+      [
+        "is listed once where two set in the middle are at the start",
+        "center",
+        panel(TEXT + row(CANCEL + SAVE, IN_MIDDLE)),
+        panel(TEXT + row(CANCEL + SAVE, TO_START)),
+        "1. *Row* (row): inset left 58 → 0",
+      ],
+      [
+        "is listed where the last of two set apart is before the end",
+        "between",
+        panel(TEXT + row(CANCEL + SAVE, BETWEEN)),
+        panel(TEXT + row(CANCEL + SAVE, `${BETWEEN};padding-right:9px`)),
+        "1. *Row* (row): inset right 0 → 9",
+      ],
+      [
+        "is listed where the last of two set apart is a little before the end in wider words",
+        "between",
+        panel(TEXT + row(CANCEL + SAVE, BETWEEN)),
+        wider(panel(TEXT + row(CANCEL + SAVE, `${BETWEEN};padding-right:5px`))),
+        "1. *Row* (row): inset right 0 → 5",
+      ],
+      [
+        "is listed where one between two set apart is nearer to one of them",
+        "between",
+        panel(TEXT + row(CANCEL + LATER + SAVE, BETWEEN)),
+        panel(
+          TEXT +
+            row(
+              CANCEL + press("later", "position:relative;left:20px") + SAVE,
+              BETWEEN
+            )
+        ),
+        "1. *Row* (row): inset left 102 → 122",
+      ],
+      [
+        "is listed where the last of two with space around them is further on",
+        "around",
+        panel(TEXT + row(CANCEL + SAVE, AROUND)),
+        panel(TEXT + row(CANCEL + press("save", FURTHER), AROUND)),
+        "1. *Row* (row): inset right 29 → 20",
+      ],
+      [
+        "is told by the gap alone where one of two at the end has moved",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + press("save", FURTHER))),
+        "1. *Row* (row): gap 8 → 17",
+      ],
+      [
+        "is told by the gap alone where one of two in the middle has moved",
+        "center",
+        panel(TEXT + row(CANCEL + SAVE, IN_MIDDLE)),
+        panel(TEXT + row(CANCEL + press("save", FURTHER), IN_MIDDLE)),
+        "1. *Row* (row): gap 8 → 17",
+      ],
+      [
+        "is told by the gap alone where the first of two in the middle has moved",
+        "center",
+        panel(TEXT + row(CANCEL + SAVE, IN_MIDDLE)),
+        panel(
+          TEXT +
+            row(
+              press("cancel", "position:relative;left:-9px") + SAVE,
+              IN_MIDDLE
+            )
+        ),
+        "1. *Row* (row): gap 8 → 17",
+      ],
+      [
+        "is listed beside a wrong gap where all are at the other end",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE, `${TO_START};gap:14px`)),
+        "1. *Row* (row): gap 8 → 14",
+        "2. *Row* (row): inset right 0 → 111",
+      ],
+      [
+        "leaves a wrong gap to its own line",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE, "gap:16px")),
+        "1. *Row* (row): gap 8 → 16",
+      ],
+      [
+        "leaves a wrong order to its own line",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(SAVE + CANCEL)),
+        "1. *Row* (row): order Cancel, Save → Save, Cancel",
+      ],
+      [
+        "is listed beside a group the build leaves out",
+        "end",
+        panel(TEXT + row(ICON_AND_CANCEL + SAVE)),
+        panel(TEXT + row(ICON + CANCEL + SAVE, "padding-right:9px")),
+        "1. *Row* (row): inset right 0 → 9",
+      ],
+      [
+        "leaves a missing button to its own line",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL, "padding-right:9px")),
+        '1. Text "Save" is missing (*Save* (save))',
+      ],
+    ]);
+    lists(
+      [
+        [
+          "is listed on the row where a box with its words is at the start",
+          "end",
+          BOXED_SAVE,
+          panel(TEXT + row(boxPress("save"), TO_START)),
+          "1. *Row* (row): inset right 0 → 192",
+        ],
+        [
+          "is listed on the row where a box drawn as one with its words is at the start",
+          "end",
+          BOXED_SAVE,
+          panel(TEXT + row(boxPress("save", "", true), TO_START)),
+          "1. *Row* (row): inset right 0 → 192",
+        ],
+        [
+          "is listed beside the wrong border of a box at the start",
+          "end",
+          BOXED_SAVE,
+          panel(TEXT + row(boxPress("save", "border-color:#dc2626"), TO_START)),
+          "1. *Save* (save): border 1 #a1a1aa → 1 #dc2626",
+          "2. *Row* (row): inset right 0 → 192",
+        ],
+        [
+          "is told by the gap where the last of two boxes has moved on",
+          "end",
+          BOXED_TWO,
+          panel(TEXT + row(boxPress("cancel") + boxPress("save", FURTHER))),
+          "1. *Row* (row): gap 8 → 17",
+          "   - follows from it: *Row* (row): inset right 0 → -9",
+        ],
+        [
+          "is told by the gap where the last of two boxes has moved back",
+          "end",
+          BOXED_TWO,
+          panel(
+            TEXT +
+              row(
+                boxPress("cancel") +
+                  boxPress("save", "position:relative;left:-5px")
+              )
+          ),
+          "1. *Row* (row): gap 8 → 3",
+          "   - follows from it: *Row* (row): inset right 0 → 5",
+        ],
+        [
+          "is told by the gap where the first of two boxes has moved back",
+          "start",
+          panel(TEXT + row(boxPress("cancel") + boxPress("save"), TO_START)),
+          panel(
+            TEXT +
+              row(
+                boxPress("cancel", "position:relative;left:-9px") +
+                  boxPress("save"),
+                TO_START
+              )
+          ),
+          "1. *Row* (row): gap 8 → 17",
+          "   - follows from it: *Row* (row): inset left 0 → -9",
+        ],
+        [
+          "is listed beside a wrong gap where both boxes end early",
+          "end",
+          BOXED_TWO,
+          panel(
+            TEXT +
+              row(
+                boxPress("cancel") + boxPress("save"),
+                "gap:14px;padding-right:9px"
+              )
+          ),
+          "1. *Row* (row): inset right 0 → 9",
+          "2. *Row* (row): gap 8 → 14",
+        ],
+        [
+          "is no difference where a box at the end has wider words",
+          "end",
+          BOXED_SAVE,
+          wider(panel(TEXT + row(boxPress("save", "", true)))),
+        ],
+      ],
+      BOXES
+    );
+    lists(
+      [
+        [
+          "is listed where a group of two set at the end is before it",
+          "end",
+          panel(TEXT + row(CANCEL_AND_SAVE)),
+          panel(TEXT + row(CANCEL_AND_SAVE, "padding-right:60px")),
+          "1. *Row* (row): inset right 0 → 60",
+        ],
+      ],
+      GROUP_LAYER
+    );
+  });
+
+  describe("under or over another", () => {
+    lists([
+      [
+        "is listed where a text starts further in",
+        "end",
+        ONE_BUTTON,
+        panel(text("margin-left:9px") + row(SAVE)),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is listed where a text starts further in by its own padding",
+        "end",
+        ONE_BUTTON,
+        panel(text("padding-left:9px") + row(SAVE)),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is listed where a text starts further in by the padding around it",
+        "end",
+        ONE_BUTTON,
+        panel(`<div style="padding-left:9px">${TEXT}</div>${row(SAVE)}`),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is listed where a row that sets its buttons apart starts further in",
+        "between",
+        panel(TEXT + row(CANCEL + SAVE, BETWEEN)),
+        panel(TEXT + row(CANCEL + SAVE, `${BETWEEN};margin-left:9px`)),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is listed where a row that sets its buttons apart ends early",
+        "between",
+        panel(TEXT + row(CANCEL + SAVE, BETWEEN)),
+        panel(TEXT + row(CANCEL + SAVE, `${BETWEEN};margin-right:9px`)),
+        "1. *Panel* (panel): inset right 12 → 21",
+      ],
+      [
+        "is listed where a button that fills the width starts further in",
+        "end",
+        panel(SAVE + CANCEL, "height:auto"),
+        panel(press("save", "margin-left:9px") + CANCEL, "height:auto"),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is listed where a button that fills the width ends early",
+        "end",
+        panel(SAVE + CANCEL, "height:auto"),
+        panel(press("save", "margin-right:9px") + CANCEL, "height:auto"),
+        "1. *Panel* (panel): inset right 12 → 21",
+      ],
+    ]);
+    lists(
+      [
+        [
+          "is listed once where the panel sets all it centres at its start",
+          "end",
+          panel(IN_COLUMN, "height:auto;align-items:center"),
+          panel(IN_COLUMN, "height:auto;align-items:flex-start"),
+          "1. *Panel* (panel): inset left 76 → 12",
+        ],
+      ],
+      CENTRED_PANEL
+    );
+    lists(
+      [
+        [
+          "is listed once where the panel centres all it sets at its start",
+          "end",
+          panel(SAVE + TEXT + CANCEL, "height:auto;align-items:flex-start"),
+          panel(SAVE + TEXT + CANCEL, "height:auto;align-items:center"),
+          "1. *Panel* (panel): inset left 12 → 76",
+        ],
+        [
+          "is listed where a button that fills a panel that sets the rest at its start ends early",
+          "end",
+          panel(FILLS + TEXT, "height:auto;align-items:flex-start"),
+          panel(
+            press("save", "align-self:stretch;margin-right:9px") + TEXT,
+            "height:auto;align-items:flex-start"
+          ),
+          "1. *Panel* (panel): inset right 12 → 21",
+        ],
+      ],
+      {
+        panel: {
+          crossAlign: "start",
+          name: "Panel",
+          type: "column",
+          width: 272,
+        },
+        save: { name: "Save", type: "text", width: "fill" },
+      }
+    );
+
+    it(
+      "is listed where a field drawn as one with its box starts further in",
+      async () => {
+        assert.deepStrictEqual(
+          (
+            await against(
+              BOXED,
+              `<div style="padding:0 12px">${padded()}</div>`
+            )
+          ).slice(1),
+          ["1. *Page* (root): inset left 24 → 36"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  describe("with all the box holds", () => {
+    const narrow = (width: number) => press("save", `width:${width}px`);
+    lists([
+      [
+        "is one line where all start further in",
+        "start",
+        panel(TEXT + row(CANCEL + SAVE, TO_START)),
+        panel(TEXT + row(CANCEL + SAVE, TO_START), "padding-left:20px"),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is one line where all start further in and the row's buttons stay at its end",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE), "padding-left:20px"),
+        "1. *Panel* (panel): inset left 12 → 21",
+      ],
+      [
+        "is one line where the whole row is lower",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE, LOW)),
+        "1. *Panel* (panel): gap 24 → 30",
+      ],
+      [
+        "is one line where both buttons are lower in the row",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(press("cancel", LOW) + press("save", LOW))),
+        "1. *Row* (row): inset top 0 → 6",
+      ],
+      [
+        "is one line where an icon and a button are lower in the row",
+        "end",
+        panel(TEXT + row(ICON + SAVE)),
+        panel(TEXT + row(icon("", LOW) + press("save", LOW))),
+        "1. *Row* (row): inset top 8 → 14",
+      ],
+      [
+        "is one line where a wider button goes to a line of its own",
+        "start",
+        panel(row(`${press("cancel", "width:70px")}${narrow(60)}`, WRAPS)),
+        panel(row(`${press("cancel", "width:70px")}${narrow(76)}`, WRAPS)),
+        "1. *Row* (row): gap 8 → -70",
+      ],
+    ]);
+    lists(
+      [
+        [
+          "is one line where padding in a lower row stands for a margin",
+          "start",
+          panel(TEXT + row(ICON_AND_CANCEL, TO_START)),
+          panel(
+            TEXT +
+              row(
+                `<div style="display:flex;align-items:center;gap:8px;margin-top:-4px;padding-top:4px">${ICON}${CANCEL}</div>`,
+                `${TO_START};${LOW}`
+              )
+          ),
+          "1. *Panel* (panel): gap 24 → 30",
+        ],
+      ],
+      GROUP_LAYER
+    );
+    it(
+      "is left to the space listed already where the layout is not known",
+      async () => {
+        const list = (css: string) =>
+          `<div data-ed-node="row" style="border:1px solid #a1a1aa;width:200px;${css}">${TEXT}</div>`;
+        assert.deepStrictEqual(
+          (
+            await against(
+              panel(SAVE + list("margin-left:6px"), "gap:8px"),
+              unnamed(panel(SAVE + list("margin-left:9px"), "gap:16px")),
+              aligned("start", {
+                panel: { name: "Panel", type: "instance" },
+                row: { name: "Row", type: "instance" },
+              })
+            )
+          ).slice(1),
+          [
+            "1. *Panel* (panel): gap 8 → 16",
+            "   - follows from it: *Panel* (panel): inset bottom 26 → 18",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  describe("is no difference", () => {
+    const HUGGING =
+      press("save", "align-self:flex-start") +
+      press("cancel", "align-self:flex-start");
+    lists([
+      [
+        "where the words of a button at the end are wider",
+        "end",
+        ONE_BUTTON,
+        wider(ONE_BUTTON),
+      ],
+      [
+        "where the words of two buttons at the end are wider",
+        "end",
+        TWO_BUTTONS,
+        wider(TWO_BUTTONS),
+      ],
+      [
+        "where the words of two buttons in the middle are wider",
+        "center",
+        panel(TEXT + row(CANCEL + SAVE, IN_MIDDLE)),
+        wider(panel(TEXT + row(CANCEL + SAVE, IN_MIDDLE))),
+      ],
+      [
+        "where the words of two buttons set apart are wider",
+        "between",
+        panel(TEXT + row(CANCEL + SAVE, BETWEEN)),
+        wider(panel(TEXT + row(CANCEL + SAVE, BETWEEN))),
+      ],
+      [
+        "where the words of the only button of a row that sets things apart are wider",
+        "between",
+        panel(TEXT + row(SAVE, BETWEEN)),
+        wider(panel(TEXT + row(SAVE, BETWEEN))),
+      ],
+      [
+        "where the words of the widest button of a column are wider",
+        "start",
+        panel(HUGGING, "height:auto"),
+        wider(panel(HUGGING, "height:auto")),
+      ],
+      [
+        "where the words of two buttons with space around them are wider",
+        "around",
+        panel(TEXT + row(CANCEL + SAVE, AROUND)),
+        wider(panel(TEXT + row(CANCEL + SAVE, AROUND)), 1),
+      ],
+      [
+        "where the words of three buttons set apart are wider",
+        "between",
+        panel(TEXT + row(CANCEL + LATER + SAVE, BETWEEN)),
+        wider(panel(TEXT + row(CANCEL + LATER + SAVE, BETWEEN))),
+      ],
+      [
+        "where the words of buttons on two lines are wider",
+        "start",
+        panel(row(CANCEL + LATER + SAVE, WRAPS), "height:auto"),
+        wider(panel(row(CANCEL + LATER + SAVE, WRAPS), "height:auto")),
+      ],
+      [
+        "where wider words at the end of a row are as wide as their element",
+        "end",
+        panel(row(SAVE + text(FILLED))),
+        wider(panel(row(SAVE + TEXT, TO_START))),
+      ],
+      [
+        "where wider words in the middle are as wide as their element",
+        "end",
+        panel(text("text-align:center") + row(SAVE)),
+        wider(panel(text("align-self:center") + row(SAVE))),
+      ],
+      [
+        "where the row is as wide as its buttons, at the panel's end",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + SAVE, "align-self:flex-end")),
+      ],
+      [
+        "where each button has an element of its own",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(`<div>${CANCEL}</div><div>${SAVE}</div>`)),
+      ],
+      [
+        "where a margin stands for the gap",
+        "end",
+        TWO_BUTTONS,
+        panel(TEXT + row(CANCEL + press("save", "margin-left:8px"), "gap:0")),
+      ],
+      [
+        "where the panel's padding stands for the row's, at the end",
+        "end",
+        panel(TEXT + row(SAVE, "padding-right:4px")),
+        panel(TEXT + row(SAVE), "padding-right:15px"),
+      ],
+      [
+        "where the row's padding stands for the panel's",
+        "end",
+        TWO_BUTTONS,
+        panel(
+          text("margin:11px 11px 0") + row(CANCEL + SAVE, "padding:0 11px"),
+          "padding:0"
+        ),
+      ],
+      [
+        "where the gap stands for the row's padding",
+        "end",
+        panel(TEXT + row(CANCEL + SAVE, "padding-top:6px"), "gap:18px"),
+        TWO_BUTTONS,
+      ],
+      [
+        "where another line height has the words beside a button in the same place",
+        "start",
+        panel(row(TEXT + SAVE, TO_START)),
+        panel(row(text("line-height:28px") + SAVE, TO_START)),
+      ],
+    ]);
+    // A layer as wide as its words is written at the start of a panel that centres the rest.
+    const HUGGED =
+      text("text-align:center") +
+      press("cancel", "align-self:flex-start").replace(
+        "Cancel<",
+        "Cancel this booking<"
+      );
+    lists(
+      [
+        [
+          "where the words of a button at the start of a centred panel are wider",
+          "end",
+          panel(HUGGED, "height:auto"),
+          wider(panel(HUGGED, "height:auto")),
+        ],
+      ],
+      {
+        ...CENTRED_PANEL,
+        cancel: { name: "Cancel", type: "text", width: "hug" },
+      }
+    );
+    lists(
+      [
+        [
+          "where a button at the top of a row that centres is taller with what it holds",
+          "end",
+          panel(
+            row(TEXT + press("save", "align-self:flex-start"), "height:60px")
+          ),
+          panel(
+            row(
+              TEXT + press("save", "align-self:flex-start;height:40px"),
+              "height:60px"
+            )
+          ),
+        ],
+      ],
+      { save: { height: "hug", name: "Save", type: "text" } }
+    );
+    const AT_END = panel(TEXT + press("cancel", "align-self:flex-end"));
+    lists([
+      [
+        "where the words of a button that sets itself at the end are wider",
+        "end",
+        AT_END,
+        wider(AT_END),
+      ],
+    ]);
+  });
+});
+
 describe.skipIf(CHROME === undefined)("an empty field's placeholder", () => {
   it(
     "is held to the opacity it is drawn with, not its colour alone",
