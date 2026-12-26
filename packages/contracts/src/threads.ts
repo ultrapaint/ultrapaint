@@ -5,6 +5,8 @@ import {
   Category,
   CheckKind,
   DecidedBy,
+  formatReviewModel,
+  type ReviewModel,
   ReviewSettings,
   Severity,
 } from "./review.ts";
@@ -188,7 +190,7 @@ export const withNamedChoices = (
  */
 export const offeredChoice = (
   offered: ConfigOption,
-  before: ConfigOption | undefined,
+  before: Pick<ConfigOption, "options"> | undefined,
   value: string
 ): string | undefined => {
   const same = offered.options.find((c) => c.value === value);
@@ -513,6 +515,64 @@ export const AgentOptions = Schema.Struct({
   modes: Schema.optional(Schema.Array(SessionMode)),
 });
 export type AgentOptions = typeof AgentOptions.Type;
+
+/**
+ * The review model by the value its agent's `options` have for it now: the one its name says, as
+ * a chat's model is found (`offeredChoice`), else its value as it is, listed or not (ADR 0020).
+ */
+export const offeredReviewModel = (
+  model: ReviewModel,
+  options: readonly ConfigOption[]
+): ReviewModel => {
+  const offered = options.find(isModelOption);
+  const before =
+    model.name === undefined
+      ? undefined
+      : { options: [{ name: model.name, value: model.model }] };
+  const value = offered && offeredChoice(offered, before, model.model);
+  return value === undefined ? model : { ...model, model: value };
+};
+
+const optionsOf = (agentId: string, known: readonly AgentOptions[]) =>
+  known.find((a) => a.agentId === agentId)?.configOptions ?? [];
+
+/**
+ * The review models by the values their agents have for them now, in order, as Settings › Review
+ * lists them. Two that are now one model are listed once, as the first of them. A review names
+ * its models by the value saved, the same all through its rounds, and its agent's session is set
+ * to the one of now (`offeredReviewModel`).
+ */
+export const offeredReviewModels = (
+  models: readonly ReviewModel[],
+  known: readonly AgentOptions[]
+): readonly ReviewModel[] => {
+  const offered = new Map<string, ReviewModel>();
+  for (const chosen of models) {
+    const model = offeredReviewModel(chosen, optionsOf(chosen.agentId, known));
+    const key = formatReviewModel(model);
+    if (!offered.has(key)) {
+      offered.set(key, model);
+    }
+  }
+  return [...offered.values()];
+};
+
+/**
+ * What a review model is called: as its agent lists it now, else, where the agent doesn't list it
+ * or hasn't said what it offers, as it was when chosen, else its value.
+ */
+export const reviewModelName = (
+  model: ReviewModel,
+  known: readonly AgentOptions[]
+): string => {
+  const options = optionsOf(model.agentId, known);
+  const { model: value } = offeredReviewModel(model, options);
+  return (
+    options.find(isModelOption)?.options.find((c) => c.value === value)?.name ??
+    model.name ??
+    model.model
+  );
+};
 
 /** What a new thread starts with. Each is optional: absent is the first agent, its own model. */
 export const ChatDefaults = Schema.Struct({

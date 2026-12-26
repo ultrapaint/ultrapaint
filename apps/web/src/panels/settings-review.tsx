@@ -21,6 +21,8 @@ import {
   isEffortOption,
   isModelOption,
   namedChoices,
+  offeredReviewModels,
+  reviewModelName,
   withNamedChoices,
 } from "@ultrapaint/contracts/threads";
 import { ChevronDown, GripVertical, Search, X } from "lucide-react";
@@ -165,12 +167,6 @@ const choicesOf = (options: AgentOptions | undefined): Choices => {
   };
 };
 
-/** A review model's name as its agent names the model. */
-const nameOf = (model: ReviewModel, known: readonly AgentOptions[]) =>
-  choicesOf(known.find((k) => k.agentId === model.agentId)).models.find(
-    (m) => m.value === model.model
-  )?.name ?? model.model;
-
 const same = (a: ReviewModel, b: ReviewModel) =>
   a.agentId === b.agentId && a.model === b.model;
 
@@ -256,11 +252,12 @@ const ChosenRow = ({
  * first one is Quick's; Standard goes down the list.
  */
 const ReviewModelsPicker = ({
-  models,
+  chosen,
   onChange,
   ordered,
 }: {
-  models: readonly ReviewModel[];
+  /** As they were saved; shown, and saved again, as their agents list them now. */
+  chosen: readonly ReviewModel[];
   onChange: (models: readonly ReviewModel[]) => void;
   /** They take turns, or Quick uses the first: their order says something. */
   ordered: boolean;
@@ -279,7 +276,8 @@ const ReviewModelsPicker = ({
       .catch(reportError);
   const machine = useMachineAgents((s) => s.agents);
   const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
-  const names = models.map((m) => nameOf(m, known));
+  const models = offeredReviewModels(chosen, known);
+  const names = models.map((m) => reviewModelName(m, known));
   const summary =
     names.length > 0 ? names.join(", ") : "Strongest of each agent";
   const move = (from: number, to: number) => {
@@ -431,7 +429,7 @@ const ReviewModelsPicker = ({
                       onClick={() =>
                         onChange([
                           ...models,
-                          { agentId: agent.id, model: c.value },
+                          { agentId: agent.id, model: c.value, name: c.name },
                         ])
                       }
                       type="button"
@@ -659,7 +657,7 @@ export const ReviewGroup = ({
             title="Review models"
           >
             <ReviewModelsPicker
-              models={review?.reviewModels ?? []}
+              chosen={review?.reviewModels ?? []}
               onChange={(reviewModels) =>
                 set({ reviewModels: [...reviewModels] })
               }

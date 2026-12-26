@@ -8,7 +8,7 @@ import { AgentConfigs } from "./agent-configs.ts";
 import { AgentLauncher } from "./agent-launcher.ts";
 import { ChatPreferences } from "./chat-preferences.ts";
 import { ThreadStore } from "./thread-store.ts";
-import { mapConfigOptions } from "./transcript.ts";
+import { offeredBy } from "./transcript.ts";
 
 /** A first `npx` run downloads the agent before it can answer. */
 const PROBE_TIMEOUT = "2 minutes";
@@ -66,16 +66,7 @@ export class AgentDiscovery extends Context.Service<
           const info = yield* agent.newSession(dir, {
             meta: agent.confined ? config.sandboxMeta : undefined,
           });
-          return {
-            agentId: config.id,
-            configOptions: mapConfigOptions(info.configOptions) ?? [],
-            currentModeId: info.modes?.currentModeId,
-            modes: info.modes?.availableModes.map((m) => ({
-              id: m.id,
-              name: m.name,
-              ...(m.description ? { description: m.description } : {}),
-            })),
-          } satisfies AgentOptions;
+          return offeredBy(config.id, info);
         }).pipe(
           Effect.scoped,
           Effect.timeout(PROBE_TIMEOUT),

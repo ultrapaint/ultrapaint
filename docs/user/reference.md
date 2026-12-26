@@ -71,7 +71,7 @@ The agent's own slash commands are listed after these.
 | `ignoredProblems` | The warnings the team left as they are in **Problems**, by id; written by **Ignore for the project** and **Show again**, not by hand |
 | `pagePngs` | `true` to keep a PNG of every page beside its file (off by default) |
 | `pageBriefs` | `true` to keep a brief of every page beside its file, for agents that work without Ultrapaint (off by default) |
-| `review` | How designs are reviewed: `on`, `reviewModels` (each an `agentId`, a `model` and an optional `effort`, in the order they take turns), `eachRound` (`one`, `rotate` or `all`), `approval` (`all` or `one`) and a `goal`. Absent, Standard with the strongest model of each agent signed in |
+| `review` | How designs are reviewed: `on`, `reviewModels` (each an `agentId`, a `model`, and optionally the `name` the agent gives it, by which it is found again when an update gives it another `model` value, and an `effort`, in the order they take turns), `eachRound` (`one`, `rotate` or `all`), `approval` (`all` or `one`) and a `goal`. Absent, Standard with the strongest model of each agent signed in |
 | `skills.disabled` | Design skills agents are not told: `ultrapaint` for the design skill, a project file's name for its own |
 | `skills.briefing` | How a design thread is told the design skill: `router` (the default) tells its core whole and has the agent read its references when the core sends it there; `full` tells the core and every reference whole; `summaries` tells each skill by its title and summary, read whole when needed |
 

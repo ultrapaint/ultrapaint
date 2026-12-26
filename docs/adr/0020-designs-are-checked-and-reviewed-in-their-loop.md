@@ -26,20 +26,25 @@ for one page stays there. A review would otherwise flag the pages left behind.
 
 ## The person picks the review models and a level, the narrower setting winning
 
-On screen and in code the reviewers are the **review models** (`reviewModels`, each a
-`ReviewModel`: agent, model, effort, in turn order) and signing off is **approval**. A **review
-level** names the usual settings: Off, Quick (the first model looks and approves alone), Standard
-(the models look in turn, all approve), Thorough (all look every round); anything else is Custom
+On screen and in code the reviewers are the **review models** (`reviewModels`, each a `ReviewModel`:
+agent, model, its name, effort, in turn order) and signing off is **approval**. A **review level**
+names the usual settings: Off, Quick (the first model looks and approves alone), Standard (the
+models look in turn, all approve), Thorough (all look every round); anything else is Custom
 (`levelOf`, `withLevel`). `ReviewSettings` holds `reviewModels`, `eachRound`, `approval`, `goal`,
-`on` and `findingsLog`; the project's live under `review` in `ultrapaint.config.json`, a design's
-in `Thread.review` (the composer's Review chip), and the narrower wins field by field
+`on` and `findingsLog`; the project's live under `review` in `ultrapaint.config.json`, a design's in
+`Thread.review` (the composer's Review chip), and the narrower wins field by field
 (`reviewSettingsOf`, defaults in `DEFAULT_REVIEW`).
 
 With no models chosen, the strongest model of each signed-in agent reviews, and one the account
 refuses is passed over for the next model of its agent until a restart or a sign-in. A model the
 person chose is never passed over: one its agent no longer lists is still asked for, and one the
-agent refuses shows its error each round. It is kept by its value alone, so an agent's update that
-gives the value (`opus`) to a newer model changes what reviews.
+agent refuses shows its error each round. It is kept by its value and by what its agent called it,
+and is the one the agent lists by that name now, as a chat's model is (`offeredChoice`), so an
+update that gives the value (`opus`) to a newer model changes neither what reviews nor what
+Settings › Review shows. Where no model goes by the name any more, or none was kept (chosen before
+names were, or saved since by an editor that doesn't know them), the value stands, whatever it
+means. A review's rounds, its goal and the findings log keep the short name of the value saved, so
+an update in the middle of a review doesn't make its model another.
 
 ## A review is a first look and a second, and spends only on what can reach the designer
 
