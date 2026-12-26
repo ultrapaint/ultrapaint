@@ -22,6 +22,7 @@ import type { Reference } from "@ultrapaint/contracts/sources";
 import {
   type AgentConfig,
   type ConfigOption,
+  offeredChoice,
   type Thread,
   withNamedChoices,
 } from "@ultrapaint/contracts/threads";
@@ -149,7 +150,10 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
     return { info, resumed: false };
   });
 
-  /** Sets on a fresh session the values the thread chose, where they differ and still exist. */
+  /**
+   * Sets on a fresh session the values the thread chose, where they differ and still exist: the
+   * model by its name, as an agent's update may give its value to a newer one.
+   */
   const applyOptions = Effect.fnUntraced(function* (
     agent: AcpAgent,
     sessionId: string,
@@ -159,14 +163,10 @@ export const makeSessionOpener = Effect.fnUntraced(function* () {
     let current = reported;
     for (const want of wanted) {
       const offered = current.find((o) => o.id === want.id);
-      if (
-        !offered ||
-        offered.currentValue === want.currentValue ||
-        !offered.options.some((o) => o.value === want.currentValue)
-      ) {
+      const value = offered && offeredChoice(offered, want, want.currentValue);
+      if (!offered || value === undefined || offered.currentValue === value) {
         continue;
       }
-      const value = want.currentValue;
       current = yield* agent
         .setConfigOption(sessionId, want.id, optionValue(offered, value))
         .pipe(

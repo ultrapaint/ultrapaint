@@ -295,7 +295,10 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
     prompt,
     ...(files.length > 0 && { attachments: files.map(attachmentOfFile) }),
     ...(chosen && { agentId: chosen.agentId }),
-    ...(chosen?.model !== undefined && { model: chosen.model }),
+    ...(chosen?.model !== undefined && {
+      model: chosen.model,
+      modelName: chosen.label,
+    }),
   });
 
   const send = async () => {

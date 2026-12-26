@@ -117,3 +117,6 @@ export const promptBlock = (
 
 /** The code ACP gives "authentication required": the agent must be signed in first. */
 export const AUTH_REQUIRED = -32_000;
+
+/** The code JSON-RPC gives "invalid params": the agent does not take a value it was sent. */
+export const INVALID_PARAMS = -32_602;

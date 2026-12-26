@@ -34,7 +34,12 @@ import {
   writtenAtOnce,
 } from "./acp-agent.ts";
 import { type AcpError, AcpProcessExited, AcpRequestError } from "./errors.ts";
-import { BASELINE, negotiated } from "./negotiated.ts";
+import {
+  AUTH_REQUIRED,
+  BASELINE,
+  INVALID_PARAMS,
+  negotiated,
+} from "./negotiated.ts";
 import { makeUpdates } from "./updates.ts";
 
 type ConfigOptions = NonNullable<NewSessionResponse["configOptions"]>;
@@ -67,11 +72,15 @@ export interface AgentScript {
   readonly requiresAuth?: boolean;
   /** Whether the agent can resume a stored session without replaying it (`session/resume`). */
   readonly resume?: boolean;
+  /** Its sign-in ends once a session is open: `session/set_config_option` is refused for it. */
+  readonly signInEnds?: boolean;
   /**
    * Whether it says it takes a prompt into the turn it works on (`_session/steering`); one
    * that does not refuses the request as an unknown method.
    */
   readonly steering?: boolean;
+  /** Models it takes though its option does not list them; any other unlisted one it refuses. */
+  readonly takesUnlisted?: readonly string[];
 }
 
 /** A call the host made, by its ACP method, with what it sent. */
@@ -214,8 +223,8 @@ export const makeScriptedAgent = Effect.fnUntraced(function* (options: {
       );
     });
 
-  const refused = (method: string, message: string) =>
-    Effect.fail(new AcpRequestError({ code: -32_000, message, method }));
+  const refused = (method: string, message: string, code = AUTH_REQUIRED) =>
+    Effect.fail(new AcpRequestError({ code, message, method }));
 
   /** An update, sent and handled. */
   const send = (sessionId: string, update: SessionUpdate) =>
@@ -412,15 +421,37 @@ export const makeScriptedAgent = Effect.fnUntraced(function* (options: {
       call(
         "session/set_config_option",
         { configId, sessionId, value },
-        Effect.sync(() => {
-          const configOptions = (sessionOptions.get(sessionId) ?? []).map(
-            (option) =>
-              option.id === configId
-                ? ({ ...option, currentValue: value } as ConfigOptions[number])
-                : option
+        Effect.suspend(() => {
+          if (script.signInEnds) {
+            return refused(
+              "session/set_config_option",
+              "Authentication required"
+            );
+          }
+          const offered = sessionOptions.get(sessionId) ?? [];
+          const model = offered.find((option) => option.category === "model");
+          if (
+            typeof value === "string" &&
+            model?.id === configId &&
+            model.type === "select" &&
+            !model.options
+              .flatMap((o) => ("options" in o ? o.options : [o]))
+              .some((o) => o.value === value) &&
+            !script.takesUnlisted?.includes(value)
+          ) {
+            return refused(
+              "session/set_config_option",
+              `Invalid value for config option ${configId}: ${value}`,
+              INVALID_PARAMS
+            );
+          }
+          const configOptions = offered.map((option) =>
+            option.id === configId
+              ? ({ ...option, currentValue: value } as ConfigOptions[number])
+              : option
           );
           sessionOptions.set(sessionId, configOptions);
-          return { configOptions };
+          return Effect.succeed({ configOptions });
         })
       ),
     setMode: (sessionId, modeId) =>

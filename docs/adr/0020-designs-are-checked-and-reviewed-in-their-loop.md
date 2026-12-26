@@ -37,7 +37,9 @@ in `Thread.review` (the composer's Review chip), and the narrower wins field by 
 
 With no models chosen, the strongest model of each signed-in agent reviews, and one the account
 refuses is passed over for the next model of its agent until a restart or a sign-in. A model the
-person chose is never swapped: it shows its error each round.
+person chose is never passed over: one its agent no longer lists is still asked for, and one the
+agent refuses shows its error each round. It is kept by its value alone, so an agent's update that
+gives the value (`opus`) to a newer model changes what reviews.
 
 ## A review is a first look and a second, and spends only on what can reach the designer
 

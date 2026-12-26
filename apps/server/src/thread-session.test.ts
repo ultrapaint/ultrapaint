@@ -431,6 +431,57 @@ describe("a thread's session", () => {
       assert.strictEqual(thread.currentModeId, "auto");
     }));
 
+  test("keeps a chat's model when the agent's update gives its value to a newer one", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      /** The scripted agent, offering `models`, each a value and its name. */
+      const offers = (models: Readonly<Record<string, string>>) =>
+        agents.script({
+          configOptions: [
+            {
+              category: "model",
+              currentValue: "small",
+              id: "model",
+              name: "Model",
+              options: Object.entries(models).map(([value, name]) => ({
+                name,
+                value,
+              })),
+              type: "select",
+            },
+          ],
+        });
+      yield* offers({ large: "Large 1", small: "Small 1" });
+      const first = yield* started();
+      yield* first.turn.end();
+      yield* threadWhen(first.threadId, turnEnded);
+      yield* onThread(first.threadId, (s) =>
+        s.setConfigOption("model", "large")
+      );
+      // The agent goes away and is updated; the next prompt starts the newer one.
+      yield* first.agent.exit(0);
+      yield* first.agent.stopped;
+      yield* offers({
+        large: "Large 2",
+        "large-1": "Large 1",
+        small: "Small 1",
+      });
+      yield* send(first.threadId, "go on");
+      const agent = yield* agents.next;
+      const turn = yield* agent.nextTurn;
+      assert.deepInclude(yield* agent.calls, {
+        method: "session/set_config_option",
+        params: {
+          configId: "model",
+          sessionId: turn.sessionId,
+          value: "large-1",
+        },
+      });
+      yield* turn.end();
+      const { thread } = yield* threadWhen(first.threadId, turnEnded);
+      assert.strictEqual(thread.configOptions?.[0]?.currentValue, "large-1");
+    }));
+
   test("starts a new thread with the default agent and model", () =>
     Effect.gen(function* () {
       const threads = yield* ThreadSessions;

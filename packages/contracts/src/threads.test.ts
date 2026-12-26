@@ -7,6 +7,7 @@ import {
   isEditorMcpCall,
   isPersonaOption,
   namedChoices,
+  offeredChoice,
   PromptAttachment,
   startingMode,
   summarise,
@@ -52,6 +53,53 @@ const fast: ConfigOption = {
     { name: "Off", value: "off" },
   ],
 };
+
+describe("offeredChoice", () => {
+  /** A model option that offers `choices`, each a value and its name. */
+  const offers = (choices: Readonly<Record<string, string>>): ConfigOption => ({
+    ...claudeModels,
+    options: Object.entries(choices).map(([value, name]) => ({ name, value })),
+  });
+  const before = offers({
+    "claude-large-2": "Large 2",
+    large: "Large 1",
+    small: "Small 1",
+  });
+
+  it("keeps the model that was chosen when its value now means a newer one", () => {
+    const now = offers({ large: "Large 2", "large-1": "Large 1" });
+    expect(offeredChoice(now, before, "large")).toBe("large-1");
+  });
+
+  it("keeps the model that was chosen when it goes by another value", () => {
+    const now = offers({ large: "Large 2", "large-1": "Large 1" });
+    expect(offeredChoice(now, before, "claude-large-2")).toBe("large");
+  });
+
+  it("takes the value where the model is no longer offered by its name", () => {
+    const now = offers({ large: "Large 3", small: "Small 1" });
+    expect(offeredChoice(now, before, "large")).toBe("large");
+    expect(offeredChoice(now, before, "small")).toBe("small");
+    expect(offeredChoice(now, undefined, "small")).toBe("small");
+  });
+
+  it("is undefined where neither the model nor its value is offered", () => {
+    const now = offers({ small: "Small 1" });
+    expect(offeredChoice(now, before, "large")).toBeUndefined();
+  });
+
+  it("goes by the value alone for any other option", () => {
+    const renamed: ConfigOption = {
+      ...effort,
+      options: [
+        { name: "Medium", value: "low" },
+        { name: "Even", value: "medium" },
+      ],
+    };
+    expect(offeredChoice(renamed, effort, "medium")).toBe("medium");
+    expect(offeredChoice(renamed, effort, "high")).toBeUndefined();
+  });
+});
 
 describe("a call of the editor's tools", () => {
   it.each([

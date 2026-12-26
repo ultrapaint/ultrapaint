@@ -90,6 +90,19 @@ describe("the start screen's prompt", () => {
     expect(fakeApi.calls).toEqual([]);
   });
 
+  it("keeps the model chosen by its name where its value is another's by then", async () => {
+    withPrompt({
+      agentId: "claude-code",
+      look: "agent",
+      model: "sonnet",
+      modelName: "Opus",
+      prompt: "A habit tracker",
+    });
+    answerThreads();
+    await sendFirstPrompt();
+    expect(call("threads.setConfigOption")).toMatchObject({ value: "opus" });
+  });
+
   it("carries the pictures and files attached on the start screen", async () => {
     const attachments = [
       {

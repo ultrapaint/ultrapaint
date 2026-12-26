@@ -180,6 +180,26 @@ export const withNamedChoices = (
       : { ...o, currentValue: fallback };
   });
 
+/**
+ * The value `offered` has now for `value`, chosen among the choices of `before`; undefined where
+ * it offers it no more. A model is the one its name says ("Opus 5.5"), as the person read it when
+ * they chose it: an agent's update may give its value (`opus`) to a newer model, or the model
+ * another value. Where no model goes by that name any more, the value stands, whatever it means.
+ */
+export const offeredChoice = (
+  offered: ConfigOption,
+  before: ConfigOption | undefined,
+  value: string
+): string | undefined => {
+  const same = offered.options.find((c) => c.value === value);
+  const name = isModelOption(offered)
+    ? before?.options.find((c) => c.value === value)?.name
+    : undefined;
+  return name === undefined || same?.name === name
+    ? same?.value
+    : (offered.options.find((c) => c.name === name) ?? same)?.value;
+};
+
 /** The model a thread answers with, by the name its agent gives it; undefined when none says. */
 export const modelNameOf = (
   options: readonly ConfigOption[] | undefined

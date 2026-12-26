@@ -17,6 +17,7 @@ import type {
 import type { AcpError } from "@ultrapaint/acp/errors";
 import {
   AUTH_REQUIRED,
+  INVALID_PARAMS,
   negotiated,
   promptBlock,
 } from "@ultrapaint/acp/negotiated";
@@ -170,16 +171,20 @@ export const makeReviewer = Effect.fnUntraced(function* () {
     const set = Effect.fnUntraced(function* (
       is: (option: (typeof options)[number]) => boolean,
       value: string | undefined,
-      what: string
+      what: string,
+      /** What to do with a value the option does not list: refuse it here, or ask the agent. */
+      unlisted: "refuse" | "ask"
     ) {
       const option = options.find(is);
       if (value === undefined || option === undefined) {
         return;
       }
-      if (!option.options.some((o) => o.value === value)) {
-        return yield* new ReviewerFailure({
-          message: `${config.name} doesn't offer ${what} ${value}.`,
-        });
+      const listed = option.options.some((o) => o.value === value);
+      const notOffered = new ReviewerFailure({
+        message: `${config.name} doesn't offer ${what} ${value}.`,
+      });
+      if (!listed && unlisted === "refuse") {
+        return yield* notOffered;
       }
       if (option.currentValue !== value) {
         yield* Effect.mapError(
@@ -188,12 +193,19 @@ export const makeReviewer = Effect.fnUntraced(function* () {
             option.id,
             optionValue(option, value)
           ),
-          failed
+          (error) =>
+            !listed &&
+            error._tag === "AcpRequestError" &&
+            error.code === INVALID_PARAMS
+              ? notOffered
+              : failed(error)
         );
       }
     });
-    yield* set(isModelOption, model.model, "the model");
-    yield* set(isEffortOption, model.effort, "the effort");
+    // A model chosen before the agent's update may have left its list and still run, by a value
+    // the agent knows for it.
+    yield* set(isModelOption, model.model, "the model", "ask");
+    yield* set(isEffortOption, model.effort, "the effort", "refuse");
     const readOnly = session.modes?.availableModes.find((m) =>
       READ_ONLY_MODES.includes(m.id)
     );
