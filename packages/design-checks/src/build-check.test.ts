@@ -5964,8 +5964,173 @@ describe.skipIf(CHROME === undefined)("a group the build leaves out", () => {
         boxed(PIER + word("Quay", PUSHED), "padding-left:30px"),
         "1. *Box* (box): inset left 12 → 31",
       ],
+      [
+        "that fills a row is one difference under the order it is in",
+        boxed(inGroup(PIER, "flex:1") + QUAY),
+        boxed(QUAY + PIER),
+        "1. *Box* (box): order Inner, Quay → Quay, Inner",
+        "   - follows from it: *Inner* (inner): inset left 0 → 68",
+      ],
+      [
+        "that fills a row is no difference with its indent before wider words",
+        boxed(
+          inGroup(
+            word("Pier", "width:150px") + PLAIN_ICON,
+            "flex:1;padding-left:24px"
+          )
+        ),
+        boxed(word("Pier", "width:156px") + PLAIN_ICON, "padding-left:35px"),
+      ],
     ],
     { inner: { name: "Inner", type: "row", width: "fill" } }
+  );
+  lists(
+    [
+      [
+        "that fills a row set at its end is one difference under the gap",
+        boxed(inGroup(PIER, "flex:1") + QUAY, END),
+        boxed(PIER + QUAY, END),
+        "1. *Box* (box): gap 96 → 8",
+        "   - follows from it: *Inner* (inner): inset left 0 → 88",
+      ],
+    ],
+    {
+      box: {
+        align: "end",
+        crossAlign: "center",
+        height: 36,
+        name: "Box",
+        type: "row",
+        width: 240,
+      },
+      inner: { name: "Inner", type: "row", width: "fill" },
+    }
+  );
+  lists(
+    [
+      [
+        "that fills another beside wider words is no difference",
+        boxed(
+          QUAY +
+            inGroup(PIER + inGroup(BERTH, `flex:1;${END}`, "after"), "flex:1")
+        ),
+        boxed(wide("Quay") + wide("Pier") + wide("Berth", PUSHED)),
+      ],
+    ],
+    {
+      after: { align: "end", name: "After", type: "row", width: "fill" },
+      inner: { name: "Inner", type: "row", width: "fill" },
+    }
+  );
+  lists(
+    [
+      [
+        "that ends before a text is told by the gap alone",
+        boxed(inGroup(PIER, `flex:1;${END}`) + QUAY),
+        boxed(PIER + word("Quay", PUSHED)),
+        "1. *Box* (box): gap 8 → 96",
+      ],
+    ],
+    { inner: { align: "end", name: "Inner", type: "row", width: "fill" } }
+  );
+  lists(
+    [
+      [
+        "of a set width is no difference after words that are wider",
+        boxed(QUAY + inGroup(framed("save", PIER), `width:120px;${END}`)),
+        boxed(wide("Quay") + framed("save", PIER, "margin-left:36px")),
+      ],
+    ],
+    {
+      ...BUTTONS,
+      inner: { align: "end", name: "Inner", type: "row", width: 120 },
+    }
+  );
+  lists(
+    [
+      [
+        "is no difference in a column that is as wide as its wider words",
+        column(
+          framed("cancel", word("Quay", "width:120px")) +
+            inGroup(framed("save", PIER), APART),
+          "width:fit-content"
+        ),
+        column(
+          framed("cancel", word("Quay", "width:126px")) +
+            framed("save", PIER, "align-self:flex-start"),
+          "width:fit-content"
+        ),
+      ],
+    ],
+    {
+      ...BUTTONS,
+      box: { crossAlign: "stretch", name: "Box", type: "column", width: "hug" },
+      inner: { align: "between", name: "Inner", type: "row" },
+    }
+  );
+  /** The build's text at a place of its own in its box. */
+  const setAt = (text: string, left: number, top: number) =>
+    word(text, `position:absolute;left:${left}px;top:${top}px`);
+  lists(
+    [
+      [
+        "with a wrong order in it has the padding that moved under that",
+        boxed(
+          word("Dock") +
+            inGroup(
+              PIER + inGroup(QUAY, "padding-top:6px", "after"),
+              "flex-direction:column;align-items:flex-start;gap:4px;padding-top:6px"
+            ),
+          "align-items:stretch;height:80px"
+        ),
+        boxed(
+          setAt("Dock", 11, 0) + setAt("Quay", 79, 12) + setAt("Pier", 79, 36),
+          "position:relative;height:80px"
+        ),
+        "1. *Inner* (inner): order Pier, After → After, Pier",
+        "   - follows from it: *Inner* (inner): inset top 6 → 12",
+      ],
+    ],
+    {
+      after: { name: "After", type: "row" },
+      box: { crossAlign: "stretch", name: "Box", type: "row", width: 240 },
+      inner: { crossAlign: "start", name: "Inner", type: "column" },
+    }
+  );
+  lists(
+    [
+      [
+        "that moved with the text beside it is one difference, on the box",
+        boxed(
+          inGroup(
+            PIER,
+            "flex-direction:column;align-items:flex-start;justify-content:flex-end;height:40px"
+          ) + QUAY,
+          "align-items:stretch;height:80px"
+        ),
+        boxed(
+          word("Pier", "align-self:flex-start;margin-top:20px") + QUAY,
+          "align-items:stretch;height:80px;padding-top:9px"
+        ),
+        "1. *Box* (box): inset top 1 → 10",
+      ],
+    ],
+    {
+      box: {
+        crossAlign: "stretch",
+        height: 80,
+        name: "Box",
+        type: "row",
+        width: 240,
+      },
+      inner: {
+        align: "end",
+        crossAlign: "start",
+        height: 40,
+        name: "Inner",
+        type: "column",
+      },
+    }
   );
   lists(
     [
