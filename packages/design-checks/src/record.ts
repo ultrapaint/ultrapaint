@@ -68,10 +68,11 @@ export interface RecordedElement {
   readonly text: string;
   readonly width: number;
   /**
-   * Where its own words sit: absent when it shows none. As lines of its line height, so a button
-   * that holds its label directly has its padding around them. A field's are the space
-   * inside its padding, one line of it in the middle for an input, and no wider than the words
-   * themselves when they are centred there or set at its end.
+   * Where its own words sit: absent when it shows none, but for a field a person writes in, which
+   * says where they would. As lines of its line height, so a button that holds its label directly
+   * has its padding around them. A field's are the space inside its padding, one line of it in the
+   * middle for an input, and no wider than the words themselves when they are centred there or set
+   * at its end.
    */
   readonly words?: {
     readonly x: number;
@@ -235,13 +236,16 @@ export const recordInBrowser = (
   ];
   const wordedTypes = [...writtenTypes, "button", "reset", "submit"];
 
+  const isWritten = (
+    el: Element
+  ): el is HTMLInputElement | HTMLTextAreaElement =>
+    el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && writtenTypes.includes(el.type));
+
   const showsPlaceholder = (
     el: Element
   ): el is HTMLInputElement | HTMLTextAreaElement =>
-    isField(el) &&
-    el.value === "" &&
-    el.placeholder !== "" &&
-    (el instanceof HTMLTextAreaElement || writtenTypes.includes(el.type));
+    isWritten(el) && el.value === "" && el.placeholder !== "";
 
   // A password, however many characters it has.
   const DOTS = "••••••••";
@@ -633,7 +637,7 @@ export const recordInBrowser = (
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
     const text = shownText(ownText(el), wordsStyle.textTransform);
-    const words = text === "" ? undefined : wordsOf(el, style);
+    const words = text !== "" || isWritten(el) ? wordsOf(el, style) : undefined;
     const looks = looksOf(el, style, wordsStyle, width, height);
     const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;

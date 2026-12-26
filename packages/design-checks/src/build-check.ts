@@ -7,14 +7,16 @@
  * written several times, by its place beside the nearest once-written text of its box; a control
  * by its role and label, an image by its file or alt text; a box by the texts it holds, deepest
  * first, or by the element of its one text when the build draws the two as one (a button holding
- * its label, its words measured where they sit; a padded field standing for the box drawn around
- * the design's); a box with no text by its place within its parent's pair, and its size.
+ * its label, its words measured where they sit; a field and the box around it, on either side); a
+ * field with no words by where they would go; a box with no text by its place within its parent's
+ * pair, and its size.
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
- * matches. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is measured between boxes, never read from CSS: the insets between a box and
- * what it holds, and the gaps between its children. The design's layout says which sides are free
- * space the layout hands out, so a text that is wider in another face is not a spacing mistake.
+ * matches. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is
+ * measured between boxes, never read from CSS: the insets between a box and what it holds, and the
+ * gaps between its children. The design's layout says which sides are free space the layout hands
+ * out, so a text that is wider in another face is not a spacing mistake.
  *
  * A difference that follows from another, a gap that grew around an element taken out or a line
  * between rows that changed places, is a knock-on, listed under the mistake that caused it.
@@ -100,9 +102,13 @@ const ALIKE = 0.3;
 const AT_PLACE = 4;
 const MOVED = 48;
 
+/** The text of a field that shows no words on either side, which tells its boxes as words do. */
+const BLANK = "\u0000";
+
 interface Node extends RecordedElement {
   readonly i: number;
   readonly kids: number[];
+  text: string;
 }
 
 const nodesOf = (records: readonly RecordedElement[]): Node[] => {
@@ -344,6 +350,20 @@ const insetsOf = (n: CheckBox, u: Span) => [
   n.y + n.height - u.bottom,
   u.left - n.x,
 ];
+
+/** Whether the space around their words differs in two fields: it is padding one of them has. */
+const isPaddedOtherwise = (d: Node, b: Node) => {
+  const [mine, theirs] = [d, b].map((n) => {
+    const [top, right, bottom, left] = insetsOf(n, span([n.words ?? n])) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return [left, right, n.tag === "textarea" ? top : (top - bottom) / 2];
+  }) as [number[], number[]];
+  return mine.some((space, at) => Math.abs(space - (theirs[at] ?? 0)) > NEAR);
+};
 
 /** What comes before the first of `nodes` that is `stop`. */
 const upTo = (nodes: readonly Node[], stop: (n: Node) => boolean) => {
@@ -590,8 +610,8 @@ export const checkBuild = (
     d[0] >= p[0] + p[1] ? d[0] - p[0] - p[1] + b[0] + b[1] : d[0] - p[0] + b[0];
   /** Where a text's words sit: a button holding its label, or a field, has its padding around them. */
   const wordsOf = (n: Node): CheckBox => (n.words ? n.words : n);
-  /** Where the build would draw `d`'s words, by the paired text nearest it. */
-  const expectedAt = (d: Node): CheckBox => {
+  /** The paired text nearest `d`, on each side. */
+  const nearestTo = (d: Node) => {
     let near: [Node, Node] | undefined;
     let nearest = Number.POSITIVE_INFINITY;
     for (const [di, bi] of pair) {
@@ -602,6 +622,11 @@ export const checkBuild = (
         nearest = distance;
       }
     }
+    return near;
+  };
+  /** Where the build would draw `d`'s words, by the paired text nearest it. */
+  const expectedAt = (d: Node): CheckBox => {
+    const near = nearestTo(d);
     const own = wordsOf(d);
     if (!near) {
       return own;
@@ -652,7 +677,77 @@ export const checkBuild = (
   };
   settleTexts();
 
+  // Fields that show no words, by where theirs would go: the nearest first, none further than a
+  // box may have moved, unless they are on the same line inside that place, with more space around.
+  const isBlank = (n: Node) =>
+    n.text === "" && isField(n) && n.words !== undefined;
+  /** Where the words of `d` would be: by the text nearest it, and on its line, on its other side. */
+  const expectedAround = (d: Node): CheckBox[] => {
+    const at = expectedAt(d);
+    const near = nearestTo(d);
+    if (!near) {
+      return [at];
+    }
+    const own = wordsOf(d);
+    const [p, b] = near.map(wordsOf) as [CheckBox, CheckBox];
+    const after = own.x - (p.x + p.width);
+    const ahead = p.x - (own.x + own.width);
+    if (!onOneLine(own, p) || Math.max(after, ahead) < 0) {
+      return [at];
+    }
+    const x = after >= 0 ? b.x - after - own.width : b.x + b.width + ahead;
+    return [at, { ...at, x }];
+  };
+  const pairBlanks = () => {
+    const blanks = B.filter((b) => isBlank(b) && !taken.has(b.i));
+    const options = D.filter((d) => isBlank(d) && !pair.has(d.i)).flatMap(
+      (d) => {
+        const places = expectedAround(d);
+        return blanks.flatMap((b): [number, number, number][] => {
+          const words = wordsOf(b);
+          const distances = places.map((at) => {
+            const start = words.x - at.x;
+            const end = start + words.width - at.width;
+            const across = [start, (start + end) / 2, end].map(Math.abs);
+            return Math.min(...across) + Math.abs(words.y - at.y);
+          });
+          const nearest = Math.min(...distances);
+          const isInside = places.some(
+            (at) => onOneLine(words, at) && overlap(words, at) > 0
+          );
+          return nearest <= MOVED || isInside ? [[nearest, d.i, b.i]] : [];
+        });
+      }
+    );
+    options.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+    for (const [, d, b] of options) {
+      if (!(pair.has(d) || taken.has(b))) {
+        take(d, b);
+      }
+    }
+  };
+  pairBlanks();
+  /** From here on what holds two such fields that are one is told by them, as by a text. */
+  const markBlanks = () => {
+    const mark = (nodes: readonly Node[], texts: Set<number>[], n: Node) => {
+      n.text = BLANK;
+      for (const k of [n.i, ...ancestors(nodes, n)]) {
+        texts[k]?.add(n.i);
+      }
+    };
+    for (const [di, bi] of pair) {
+      const d = D[di] as Node;
+      const b = B[bi] as Node;
+      if (isBlank(d) && isBlank(b)) {
+        mark(D, dTexts, d);
+        mark(B, bTexts, b);
+      }
+    }
+  };
+  markBlanks();
+
   // Boxes holding texts, by the texts they hold, deepest first.
+  const seenOf = seenIn(D);
   const layered = (d: Node) => d.id !== undefined && d.text === "";
   const holding = D.filter(
     (d) => layered(d) && (dTexts[d.i]?.size ?? 0) > 0
@@ -674,16 +769,25 @@ export const checkBuild = (
     );
   };
   /**
-   * The boxes the build draws as one with the field in them: by the design's text of that field,
-   * the innermost box, whose looks and spacing the build's field is held to.
+   * The design's fields held to the build's together with their box: the design's innermost element
+   * at that box's place, or the field where it is its own box, and the element of the build that is
+   * the box's edge. The looks of the one, field and all, are held to the other's.
    */
-  const joined = new Map<number, Node>();
-  /** The build's fields that stand for those boxes, each the outermost box drawn at its place. */
-  const joinedFields = new Set<number>();
-  /** What such a box holds its field in, drawing nothing: by its place in the list, the box. */
+  const joined = new Map<number, { readonly box: Node; readonly edge: Node }>();
+  /** The build's edges that stand for a box and its field where one side draws them as one. */
+  const edges = new Set<number>();
+  /** The design's fields whose space is measured to their words: the box around them is seen. */
+  const worded = new Set<number>();
+  /** The build's fields and edges a text of the design may be laid over. */
+  const underTexts = new Set<Node>();
+  /** What the design holds such a field in, inside its box, drawing nothing. */
+  const between = new Set<number>();
+  /** Those the build draws as one with the field, by their place in the list, each with the box. */
   const inJoined = new Map<number, Node>();
+  /** The design's layers around such a field alone, its label: their looks are the field's. */
+  const labels = new Set<number>();
   /** The design's layers at the place of such a box, each with the field in it. */
-  const joinedBoxes = new Map<number, number>();
+  const fieldBoxes = new Map<number, number>();
   /** The elements around `n`, nearest first, but the page's outermost. */
   const wrappersOf = (nodes: readonly Node[], n: Node) =>
     ancestors(nodes, n)
@@ -700,40 +804,47 @@ export const checkBuild = (
         return b === undefined || isOver(b, field);
       })
     );
-  /** Whether `d` shows no box of its own in `box`: it draws none, or one that is the box's. */
-  const isBareIn = (d: Node, box: Node) =>
-    sameBox(d, box) ||
-    (d.border === undefined &&
-      (d.fill === undefined || sameColour(d.fill, box.fill)));
+  /** Whether `n` shows no box of its own in `box`: it draws none, or one that is the box's. */
+  const isBareIn = (n: Node, box: Node) =>
+    sameBox(n, box) ||
+    (n.border === undefined &&
+      (n.fill === undefined || sameColour(n.fill, box.fill)));
   /**
-   * Whether the build draws a box of its own for the design's `box` around its field: an element
-   * around that field (`own`, with what is at its place) that holds no text of the design's but
-   * the box's, is no other box of the design's around it, and draws one where the field does not.
-   * Where both do or neither does, the one that fits the design's box better is the box.
+   * The edge the build draws apart from its field for the design's `box`, which is around the
+   * field or the field itself: an element around the build's field (`own`, with what is at its
+   * place) that holds no text of the design's but those in the box or over it, and is no other
+   * box of the design's around it. It is the nearest that draws one where the field does not.
+   * Where both do or neither does, it is one that fits the design's box better than the field.
+   * One drawn away from the box's place, in another look, gives way to what is at that place and
+   * lost its own: an element around the field, or the field itself, which then has no edge.
    */
-  const hasOwnBox = (d: Node, box: Node, b: Node, own: readonly Node[]) => {
+  const edgeOf = (d: Node, box: Node, b: Node, own: readonly Node[]) => {
     const words = span([wordsOf(d)]);
     const bWords = span([wordsOf(b)]);
     const field = own[0] as Node;
     const look = lookOf(own);
-    // How far an element of the build is from the design's `n`, in pixels: the space it leaves
-    // over, under and before the field's words, whatever its width, a wrong fill or border as 8.
-    const misfit = (n: Node, built: Node, shown: ReturnType<typeof lookOf>) => {
+    const shownBy = (n: Node) => lookOf(stackOf(B, bTexts, n));
+    // How far an element of the build leaves other space than the design's `n` over, under and
+    // before the field's words, whatever its width.
+    const offsOf = (n: Node, built: Node) => {
       const mine = insetsOf(n, words);
       const theirs = insetsOf(built, bWords);
+      return [0, 2, 3].map((at) =>
+        Math.abs((mine[at] as number) - (theirs[at] as number))
+      );
+    };
+    // How far it is from it, in pixels: that, and a wrong fill or border as 8.
+    const misfit = (n: Node, built: Node, shown: ReturnType<typeof lookOf>) => {
       const wanted = lookOf(stackOf(D, dTexts, n));
-      return SIDES.reduce(
-        (sum, side, at) =>
-          side === "right"
-            ? sum
-            : sum + Math.abs((mine[at] as number) - (theirs[at] as number)),
+      return offsOf(n, built).reduce(
+        (sum, off) => sum + off,
         (sameBorder(wanted.border, shown.border) ? 0 : 8) +
           (sameColour(wanted.fill, shown.fill) ? 0 : 8)
       );
     };
     const others = wrappersOf(D, box).filter(draws);
-    return wrappersOf(B, field).some((n) => {
-      const shown = lookOf(stackOf(B, bTexts, n));
+    const options = wrappersOf(B, field).filter((n) => {
+      const shown = shownBy(n);
       const asBox = misfit(box, n, shown);
       const nearer =
         draws(shown) === draws(look)
@@ -742,49 +853,169 @@ export const checkBuild = (
       return (
         nearer &&
         [...(bTexts[n.i] as Set<number>)].every((t) => {
-          const mine = taken.get(t);
-          return mine === undefined || dTexts[box.i]?.has(mine);
+          const mine = D[taken.get(t) ?? -1];
+          return (
+            mine === undefined ||
+            dTexts[box.i]?.has(mine.i) ||
+            isOver(mine, box)
+          );
         }) &&
         !others.some((o) => misfit(o, n, shown) < asBox)
       );
     });
+    const isAtPlace = (n: Node) =>
+      offsOf(box, n).every((off) => off <= AT_PLACE);
+    const isAlike = (n: Node) => {
+      const wanted = lookOf(stackOf(D, dTexts, box));
+      const shown = shownBy(n);
+      return (
+        sameBorder(wanted.border, shown.border) &&
+        sameColour(wanted.fill, shown.fill) &&
+        Math.abs(wanted.radius - shown.radius) <= 0.5
+      );
+    };
+    const drawn = options.find((n) => draws(shownBy(n)));
+    if (!drawn || isAtPlace(drawn) || isAlike(drawn)) {
+      return drawn ?? options[0];
+    }
+    // A box of another look further out is another box, where what is at the place has lost its own.
+    return !draws(look) && isAtPlace(field)
+      ? undefined
+      : (options.find((n) => !draws(shownBy(n)) && isAtPlace(n)) ?? drawn);
   };
-  /**
-   * A build may draw a field and the box around it as one padded field. The design's box is the
-   * nearest one drawn around its field, or the field's own when it draws another look than that
-   * one. The build's field stands for it, with the wrappers at its place, unless the build draws
-   * a box of its own there. A field that is its own box in no layer at its place is compared as
-   * the field it is.
-   */
-  const joinField = (d: Node, b: Node) => {
-    const around = aroundText(d, b);
-    const nearest = around.find(draws);
-    const holds = nearest !== undefined && isBareIn(d, nearest);
-    const box = holds ? nearest : d;
-    const bare = holds ? upTo(around, draws) : [];
+  /** Holds the field `d` to its words in the box around it, whose layers are `boxes`. */
+  const measureToWords = (
+    d: Node,
+    bare: readonly Node[],
+    boxes: readonly Node[]
+  ) => {
+    worded.add(d.i);
+    for (const n of bare) {
+      between.add(n.i);
+    }
+    for (const n of boxes.filter(layered)) {
+      fieldBoxes.set(n.i, d.i);
+    }
+  };
+  /** What is around `d` inside `box` drawing nothing, and what is at the place of `box`. */
+  const layersOf = (d: Node, box: Node, around: readonly Node[]) => {
+    const bare = box === d ? [] : upTo(around, draws);
     // What else is drawn at the box's place is the box too: a label around the field.
     const boxes = upTo(around.slice(bare.length), (n) => !sameBox(n, box));
-    const [innermost] = boxes;
+    return { bare, boxes };
+  };
+  /** Pairs the layers of `boxes` with the build's `edge`, or what they are the box of, `d`. */
+  const standFor = (boxes: readonly Node[], edge: Node, d: Node) => {
+    for (const n of boxes.filter(layered)) {
+      pair.set(n.i, edge.i);
+    }
+    if (!taken.has(edge.i)) {
+      taken.set(edge.i, (boxes.find(layered) ?? d).i);
+    }
+  };
+  /** The layers of `bare` around the field `d` that hold nothing else, neither words nor drawn. */
+  const labelsOf = (d: Node, bare: readonly Node[]) =>
+    bare.filter(
+      (n) =>
+        layered(n) &&
+        dTexts[n.i]?.size === 1 &&
+        seenOf(n).every((s) => s === d || ancestors(D, s).includes(d.i))
+    );
+  /**
+   * The design's box around its field `d` where the build draws that box too: each pairs with its
+   * own, whatever other box is around it, and the padding may be on the box on one side and on the
+   * field on the other.
+   */
+  const keepsBox = (d: Node, b: Node, own: readonly Node[]) => {
+    const around = wrappersOf(D, d);
+    const box = around.find(draws);
+    const edge = box && isBareIn(d, box) && edgeOf(d, box, b, own);
+    if (!(box && edge)) {
+      return;
+    }
+    const { bare, boxes } = layersOf(d, box, around);
+    const holdsAll = [...(dTexts[box.i] as Set<number>)].every((t) => {
+      const built = pair.get(t);
+      return built === undefined || bTexts[edge.i]?.has(built);
+    });
+    if (holdsAll) {
+      standFor(boxes, edge, box);
+    }
+    const isMeasured = isBareIn(b, edge) && isPaddedOtherwise(d, b);
+    for (const n of labelsOf(d, bare)) {
+      if (isMeasured || sameBox(n, d)) {
+        pair.set(n.i, b.i);
+      }
+      if (isMeasured) {
+        labels.add(n.i);
+      }
+    }
+    if (isMeasured) {
+      joined.set(d.i, { box, edge });
+      measureToWords(d, bare, boxes);
+      underTexts.add(b);
+    }
+    return box;
+  };
+  /** Holds the design's `box`, around its field `d` or that field itself, to the build's `edge`. */
+  const joinTo = (
+    d: Node,
+    box: Node,
+    { bare, boxes }: ReturnType<typeof layersOf>,
+    edge: Node
+  ) => {
+    const isLayer = box !== d || boxes.some(layered);
+    joined.set(d.i, { box: (isLayer ? boxes[0] : d) ?? d, edge });
+    edges.add(edge.i);
+    underTexts.add(edge);
+    if (isLayer) {
+      measureToWords(d, bare, boxes);
+    }
+    for (const n of bare) {
+      inJoined.set(n.i, box);
+    }
+    for (const n of bare.filter(layered)) {
+      pair.set(n.i, edge.i);
+    }
+    standFor(boxes, edge, d);
+  };
+  /**
+   * A field and the box around it may be one element on either side. The design's box is the
+   * nearest one drawn around its field, or the field's own when it draws another look than that
+   * one. Where the box is around its field, the build's field stands for it, with the wrappers at
+   * its place, unless the build draws a box of its own there. Where the box is the field's own and
+   * the build's field draws no border, the box the build draws around it stands for it, if any. A
+   * field that is its own box on both sides, in no layer at its place, is held to the build's as
+   * that box is: what lies over it is no part of it.
+   */
+  const joinField = (d: Node, b: Node) => {
     const stack = stackOf(B, bTexts, b);
     // A border on a wrapper the field fills is the field's edge.
     const own = stack.slice(Math.max(0, stack.findIndex(draws)));
-    const alone = !(holds || boxes.some(layered));
-    if (!innermost || alone || hasOwnBox(d, box, b, own)) {
+    const field = own[0] as Node;
+    const kept = keepsBox(d, b, own);
+    const around = aroundText(d, b);
+    if (kept && around.includes(kept)) {
       return;
     }
-    const field = own[0] as Node;
-    joined.set(d.i, innermost);
-    joinedFields.add(field.i);
-    for (const n of bare) {
-      inJoined.set(n.i, innermost);
-    }
-    for (const n of boxes.filter(layered)) {
-      joinedBoxes.set(n.i, d.i);
-    }
-    for (const n of [...bare, ...boxes]) {
-      if (layered(n)) {
-        pair.set(n.i, field.i);
+    const nearest = around.find(draws);
+    if (nearest && isBareIn(d, nearest)) {
+      if (!edgeOf(d, nearest, b, own)) {
+        joinTo(d, nearest, layersOf(d, nearest, around), field);
       }
+      return;
+    }
+    const edge = edgeOf(d, d, b, own);
+    // A text laid over the field in the design may be beside the build's, in its edge.
+    const layersAt = layersOf(d, d, edge ? aroundText(d, edge) : around);
+    const isLayer = layersAt.boxes.some(layered);
+    const isOwn = draws(lookOf(stackOf(D, dTexts, d)));
+    if (edge && isOwn && lookOf(own).border === undefined) {
+      joinTo(d, d, layersAt, edge);
+    } else if (!edge && isLayer) {
+      joinTo(d, d, layersAt, field);
+    } else if (!edge && isOwn && isField(d)) {
+      joined.set(d.i, { box: d, edge: field });
     }
   };
   const joinFields = () => {
@@ -847,15 +1078,15 @@ export const checkBuild = (
   pairHolding();
 
   /**
-   * Texts the build draws as one element with their box, but a field's (`joined`): their words
-   * are where they sit.
+   * Texts the build draws as one element with their box, but a field measured to its words
+   * (`worded`): their words are where they sit.
    */
   const drawnWithBox = new Set<number>();
   const markDrawnWithBox = () => {
     for (const d of holding) {
       const b = B[pair.get(d.i) ?? -1];
       const t = b && b.text !== "" ? taken.get(b.i) : undefined;
-      if (t !== undefined && t !== d.i && !joined.has(t)) {
+      if (t !== undefined && t !== d.i && !worded.has(t)) {
         drawnWithBox.add(t);
       }
     }
@@ -911,11 +1142,11 @@ export const checkBuild = (
   };
   /**
    * Where the build may draw what a box of the design's holds, `PB` being that box's pair: within
-   * it. What a field standing for its box holds may be laid over it from anywhere in the page, or
+   * it. What the edge standing for a field's box holds may be laid over it from anywhere in the page, or
    * be beside it, in the outermost element around it that draws nothing and holds no other text.
    */
   const heldBy = (PB: Node) => {
-    if (!joinedFields.has(PB.i)) {
+    if (!edges.has(PB.i)) {
       return { near: within(PB.i), over: new Set<number>() };
     }
     const bare = upTo(
@@ -927,7 +1158,6 @@ export const checkBuild = (
       over: new Set(B.filter((b) => isOver(b, PB)).map((b) => b.i)),
     };
   };
-  const seenOf = seenIn(D);
   const seenInBuild = seenIn(B);
   /** Whether the build's `b` may stand for the textless `d`, by what each shows and holds. */
   const isFree = (b: Node, d: Node) => {
@@ -1149,6 +1379,9 @@ export const checkBuild = (
   };
   /** A text's colour and face. */
   const compareFaces = (d: Node, b: Node) => {
+    if (d.text === BLANK) {
+      return;
+    }
     const faces: [string, string, string][] = [
       ["colour", d.color, b.color],
       ["size", String(d.fontSize), String(b.fontSize)],
@@ -1265,16 +1498,20 @@ export const checkBuild = (
     const outer = stack[0] as Node;
     return [...upTo(around, (n) => !sameBox(n, outer))].reverse().concat(stack);
   };
-  /** The looks of a field's `box` and the field in it against the build's field, on the box. */
-  const compareJoined = (d: Node, box: Node, b: Node) => {
+  /**
+   * The looks of a field's box and the field in it against the build's, on the box: `box` in the
+   * design and `edge` in the build, whose field `b` is seen in it.
+   */
+  const compareJoined = (d: Node, box: Node, edge: Node, b: Node) => {
     // The field's own look is the box's when it is at its place: a stack starts from the text.
     const mine = stackOf(D, dTexts, sameBox(d, box) ? d : box);
-    const theirs = stackOf(B, bTexts, b);
+    const seen = stackOf(B, bTexts, edge);
+    const theirs = seen.includes(b) ? seen : [...seen, b];
     const stack = boxStackOf(
       mine,
       upTo(
         wrappersOf(D, mine[0] as Node),
-        (n) => layered(n) && !joinedBoxes.has(n.i)
+        (n) => layered(n) && !fieldBoxes.has(n.i)
       )
     );
     const built = boxStackOf(
@@ -1282,7 +1519,7 @@ export const checkBuild = (
       // What stands for another layer of the design's is compared there.
       upTo(wrappersOf(B, theirs[0] as Node), (n) => taken.has(n.i))
     );
-    compareStack(box, b, stack, built);
+    compareStack(box, edge, stack, built);
     // A border inside the box's own is seen beside it: the field's, where the two are one.
     const [outer, inner] = stack.flatMap((n) => n.border ?? []);
     const [bOuter, bInner] = built.flatMap((n) => n.border ?? []);
@@ -1309,10 +1546,14 @@ export const checkBuild = (
       // A text drawn with its box has its box's looks compared on the box.
       const stacked =
         d.text === "" ? d.id !== undefined : !drawnWithBox.has(di);
-      const box = joined.get(di);
-      if (box) {
-        compareJoined(d, box, b);
-      } else if (stacked && !(inJoined.has(di) || joinedBoxes.has(di))) {
+      const one = joined.get(di);
+      const held =
+        inJoined.has(di) ||
+        labels.has(di) ||
+        joined.has(fieldBoxes.get(di) ?? -1);
+      if (one) {
+        compareJoined(d, one.box, one.edge, b);
+      } else if (stacked && !held) {
         compareStack(d, b);
       }
     }
@@ -1337,18 +1578,17 @@ export const checkBuild = (
     return out;
   };
   /**
-   * The design's texts the build lays over a field that stands for its box. What holds one there
+   * The design's texts the build lays over a field, or over the edge around it. What holds one there
    * may be as tall as the field and padded from its edge: such a text is found by its words.
    */
   const laidOver = new Set<number>();
   const markLaidOver = () => {
-    const fields = [...joinedFields].map((k) => B[k] as Node);
     for (const [di, bi] of pair) {
       const b = B[bi] as Node;
       if (
         D[di]?.text !== "" &&
         !isField(b) &&
-        fields.some((f) => isOver(b, f))
+        [...underTexts].some((f) => isOver(b, f))
       ) {
         laidOver.add(di);
       }
@@ -1356,12 +1596,11 @@ export const checkBuild = (
   };
   markLaidOver();
   /**
-   * Where the design draws an element: a field the build draws as one with its box, its words. A
-   * text it draws for such a field reaches from where its words start to its own end.
+   * Where the words of the design's field `d` are. A text it draws for a field reaches from where
+   * its words start to its own end.
    */
-  const designPlaceOf = (di: number): Node => {
-    const d = D[di] as Node;
-    if (!(joined.has(di) && d.words)) {
+  const lineOf = (d: Node): Node => {
+    if (!d.words) {
       return d;
     }
     const { x } = d.words;
@@ -1369,13 +1608,16 @@ export const checkBuild = (
       ? { ...d, ...d.words }
       : { ...d, width: d.x + d.width - x, x };
   };
+  /** Where the design draws an element: a field measured to its words, them. */
+  const designPlaceOf = (di: number): Node =>
+    worded.has(di) ? lineOf(D[di] as Node) : (D[di] as Node);
   /**
-   * Where the words of a field drawn as one with its box are: an input's line sits in its middle
+   * Where the words of `d` are in the build's field `b`: an input's line sits in its middle
    * however tall, and a field does not say how wide its words are.
    */
-  const fieldPlaceOf = (di: number, b: Node): Node => {
+  const builtLineOf = (d: Node, b: Node): Node => {
     const words = wordsOf(b);
-    const mine = designPlaceOf(di);
+    const mine = lineOf(d);
     const line = b.tag === "input" ? mine.height : words.height;
     return {
       ...b,
@@ -1428,16 +1670,20 @@ export const checkBuild = (
     }
   };
   /**
-   * Where the build draws a design element: its pair, or for a text, the box its words sit in.
+   * Where the build draws a design element: its pair, or for a text, the box its words sit in, or
+   * the edge of a field that is its own box.
    */
   const placeOf = (di: number): Node => {
     const d = D[di] as Node;
     const b = B[pair.get(di) as number] as Node;
-    if (joined.has(di)) {
-      return fieldPlaceOf(di, b);
+    if (worded.has(di)) {
+      return builtLineOf(d, b);
     }
-    if (d.text === "") {
-      return inJoined.has(di) ? heldPlaceOf(d, b) : b;
+    if (d.text === "" || d.text === BLANK) {
+      return between.has(di) ? heldPlaceOf(d, b) : (joined.get(di)?.edge ?? b);
+    }
+    if (joined.has(di)) {
+      return joined.get(di)?.edge as Node;
     }
     if (laidOver.has(di)) {
       return placeAround(d, b, span([wordsOf(d)]), span([wordsOf(b)]));
@@ -1450,26 +1696,38 @@ export const checkBuild = (
 
   // Sizes the design fixes.
   const grew = new Map<number, boolean>();
+  /** The build's element a layer's size is held to: what a field's box holds has its own. */
+  const sizedAs = (di: number) =>
+    between.has(di) && !inJoined.has(di) && !labels.has(di)
+      ? (B[pair.get(di) as number] as Node)
+      : placeOf(di);
+  /** Whether a text is a field its words do not size: its own box, or one that shows none. */
+  const isOwnBox = (d: Node) =>
+    !worded.has(d.i) && (joined.has(d.i) || d.text === BLANK);
   const compareSizes = () => {
     for (const [di] of pair) {
       const d = D[di] as Node;
-      const b = placeOf(di);
-      // A field drawn as one with its box is as large as the box, which is what grew.
+      const b = sizedAs(di);
+      // A field measured to its words is as large as its box, which is what grew.
       grew.set(
         di,
-        !joined.has(di) &&
+        !worded.has(di) &&
           (Math.abs(d.width - b.width) > NEAR ||
             Math.abs(d.height - b.height) > NEAR)
       );
-      if (d.id === undefined || d.text !== "" || inJoined.has(di)) {
+      const isSizedByWords = d.text !== "" && !isOwnBox(d);
+      if (d.id === undefined || isSizedByWords || inJoined.has(di)) {
         continue;
       }
       const layer = layers[d.id];
       const leaf = d.kids.length === 0;
       const fixedW =
         typeof layer?.width === "number" || (leaf && layer?.width !== "fill");
+      // The space over and under a field is measured from its line, so its box says how high it is.
       const fixedH =
-        typeof layer?.height === "number" || (leaf && layer?.height !== "fill");
+        typeof layer?.height === "number" ||
+        (leaf && layer?.height !== "fill") ||
+        fieldBoxes.has(di);
       if (
         (fixedW && Math.abs(d.width - b.width) > NEAR) ||
         (fixedH && Math.abs(d.height - b.height) > NEAR)
@@ -1520,11 +1778,13 @@ export const checkBuild = (
       layer?.type === "row" ||
       layer?.type === "column" ||
       layer?.type === "page";
+    const isWorded = (n: Node) =>
+      n.text !== "" && (n.text !== BLANK || worded.has(n.i));
     const touching = (side: number) =>
       kids.map(designPlaceOf).filter((n) => {
         const edge = [n.y, n.x + n.width, n.y + n.height, n.x][side] as number;
         const of = [du.top, du.right, du.bottom, du.left][side] as number;
-        return n.text !== "" && Math.abs(edge - of) <= 1;
+        return isWorded(n) && Math.abs(edge - of) <= 1;
       });
     if (touching(1).length > 0) {
       free.add(1);
@@ -1548,24 +1808,17 @@ export const checkBuild = (
    */
   const lineAmong = (kids: readonly number[]): number | undefined => {
     const at = onLine(kids)
-      ? (kids.find((k) => joined.has(k)) ?? kids.find((k) => inJoined.has(k)))
+      ? (kids.find((k) => worded.has(k)) ?? kids.find((k) => between.has(k)))
       : [...kids].sort((p, q) => designPlaceOf(p).y - designPlaceOf(q).y)[0];
-    return at !== undefined && inJoined.has(at)
+    return at !== undefined && between.has(at)
       ? lineAmong(pairedKids(D[at] as Node))
       : at;
   };
   /**
-   * A box that centres what it holds leaves the space over and under it free, but a field drawn as
-   * one with its box places its words itself: an input in the middle of its padding, a textarea
-   * under it. Padding that differs moves them off the design's line.
+   * How high a field's words, or what sits on their line, are in a box: `mine` in the design's `d`
+   * and `theirs` in the build's `b`.
    */
-  const compareLine = (d: Node, b: Node, kids: readonly number[]) => {
-    const at = lineAmong(kids);
-    if (at === undefined) {
-      return;
-    }
-    const mine = designPlaceOf(at);
-    const theirs = placeOf(at);
+  const compareLine = (d: Node, b: Node, mine: Node, theirs: Node) => {
     const lineIn = (n: Node, box: Node) =>
       theirs.tag === "input"
         ? n.y + n.height / 2 - (box.y + box.height / 2)
@@ -1581,16 +1834,44 @@ export const checkBuild = (
       });
     }
   };
+  /**
+   * The space before and over the words of a field that is its own box in the design, `d`, in the
+   * build's `edge` of its field `b`: an element around it, or the field itself.
+   */
+  const compareWords = (d: Node, b: Node, edge: Node) => {
+    const mine = lineOf(d);
+    const theirs = builtLineOf(d, b);
+    const [left, builtLeft] = [mine.x - d.x, theirs.x - edge.x];
+    if (Math.abs(left - builtLeft) > NEAR) {
+      found.push({
+        at: d.i,
+        build: round(builtLeft),
+        buildAt: edge.i,
+        design: round(left),
+        kind: "inset",
+        what: "inset left",
+      });
+    }
+    compareLine(d, edge, mine, theirs);
+  };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
     const du = span(kids.map(designPlaceOf));
     const dIn = insetsOf(d, du);
     const bIn = insetsOf(b, span(kids.map(placeOf)));
     const free = freeOf(d, kids, du, dIn);
-    if (joinedBoxes.has(d.i) && free.has(0) && free.has(2)) {
-      compareLine(d, b, kids);
+    // A box that centres what it holds leaves the space over and under it free, but a field places
+    // its words itself: an input in the middle of its padding, a textarea under it. Padding that
+    // differs moves them off the design's line, which is one mistake over and under them.
+    const alone = kids.length === 1 && worded.has(kids[0] as number);
+    const line =
+      fieldBoxes.has(d.i) && (alone || (free.has(0) && free.has(2)))
+        ? lineAmong(kids)
+        : undefined;
+    if (line !== undefined) {
+      compareLine(d, b, designPlaceOf(line), placeOf(line));
     }
-    for (const s of [0, 1, 2, 3]) {
+    for (const s of line === undefined ? [0, 1, 2, 3] : [1, 3]) {
       const mine = dIn[s] as number;
       const theirs = bIn[s] as number;
       if (!free.has(s) && Math.abs(mine - theirs) > NEAR) {
@@ -1607,7 +1888,8 @@ export const checkBuild = (
   };
   const shownNameOf = (k: number) => {
     const n = D[k] as Node;
-    return n.text || layers[n.id ?? ""]?.name || n.id || n.tag;
+    const text = n.text === BLANK ? "" : n.text;
+    return text || layers[n.id ?? ""]?.name || n.id || n.tag;
   };
   const reordered: Reordered[] = [];
   /** Whether the build shows `ordered` in another order along `pos`, reported if so. */
@@ -1711,27 +1993,27 @@ export const checkBuild = (
       });
     }
   };
-  /** Whether a field drawn as one with its box is among `kids`, and they all share its line. */
+  /** Whether a field measured to its words is among `kids`, and they all share its line. */
   const besideField = (kids: readonly number[]) =>
-    kids.length > 1 && kids.some((k) => joined.has(k)) && onLine(kids);
+    kids.length > 1 && kids.some((k) => worded.has(k)) && onLine(kids);
   /**
    * What `d` spaces. A layer at the place of a field's box may hold the field in another there, a
    * component's instance, with an icon laid over it: the icon is beside the field's words.
    */
   const spacedKids = (d: Node): number[] => {
     const kids = pairedKids(d);
-    if (!joinedBoxes.has(d.i)) {
+    if (!fieldBoxes.has(d.i)) {
       return kids;
     }
-    const fields = kids.map((k) => joinedBoxes.get(k) ?? k);
+    const fields = kids.map((k) => fieldBoxes.get(k) ?? k);
     return besideField(fields) ? fields : kids;
   };
   /** Whether a layer around `d`, at the place of the same box, spaces the field in it. */
   const spacedAround = (d: Node) =>
-    joinedBoxes.has(d.i) &&
+    fieldBoxes.has(d.i) &&
     ancestors(D, d).some(
       (k) =>
-        joinedBoxes.get(k) === joinedBoxes.get(d.i) &&
+        fieldBoxes.get(k) === fieldBoxes.get(d.i) &&
         besideField(spacedKids(D[k] as Node))
     );
   /** Space around and between a box's children, and their order. */
@@ -1772,6 +2054,10 @@ export const checkBuild = (
       const d = D[di] as Node;
       if (d.text === "" && d.id !== undefined) {
         compareSpacing(d, placeOf(di));
+      }
+      const edge = worded.has(di) ? undefined : joined.get(di)?.edge;
+      if (edge) {
+        compareWords(d, B[pair.get(di) as number] as Node, edge);
       }
     }
   };

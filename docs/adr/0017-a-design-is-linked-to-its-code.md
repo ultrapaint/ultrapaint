@@ -115,22 +115,28 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   its place in what is further out, so a build with fewer elements around it is told of nothing
   missing where it is still there. An element that shows nothing stands for no picture, nor does
   one that holds another layer's.
-- **A field and its box may be one element.** A build often draws a box and the field in it as one
-  padded field, an icon or a shortcut laid over it. The design's box is the nearest element with a
-  fill or a border around the field, or the field itself when it draws a look of its own there (a
-  label around it is then the same box); corners alone draw none. No text the build draws outside
-  its field may be in it. The build's field stands for that box, with the wrapper it fills where
-  that has the border, unless the build draws a box of its own there: an element around its field
-  that holds no text of the design's but the box's and is no other box the design draws further
-  out, which draws a fill or a border where the field draws none or, where both do or neither does,
-  is nearer the design's box by its look and the space over, under and before the field's words.
-  Then each pairs with its own. Looks and size are compared once, on the box; a second border
-  inside the box's is seen too, and is the field's. The field is held to its words: the space
-  inside its padding, an input's one line in its middle, or where its alignment sets them. Insets,
-  gaps and order are measured to them, so a padding that puts the words elsewhere, or an icon
-  missing or on their other side, is listed. A text laid over the field is found by its words too,
-  whatever holds it there. A field that shows no words, not even a placeholder, says nothing of
-  where they go: it is compared as an element of its own.
+- **A field and its box may be one element.** Either side may draw a box and the field in it as one
+  padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
+  nearest element with a fill or a border around the field, or the field itself when it draws a look
+  of its own there (a label around it is then the same box); corners alone draw none. The build's
+  box is the edge it draws around its field: an element that holds no text of the design's but the
+  box's and those over it, that is no other box the design draws further out, and that draws a fill
+  or a border where the field draws none or, where both do or neither does, is nearer the design's
+  box by its look and the space over, under and before the field's words. The nearest one is the
+  edge; one further out with another look is a card, and no edge while the field itself is where the
+  design's box is. With no such edge the build's box is its field, with the wrapper it fills where
+  that has the border, unless the build draws a text of the box outside that field. Where each side
+  has a box and a field, each pairs with its own, whatever card is around either, and a label that
+  draws nothing around the design's field alone is that field. Looks and size,
+  its height too where the design fixes none, are compared once, on the box; a second border inside
+  the box's is seen too, and is the field's. The field is held to its words: the space inside its
+  padding, an input's one line in its middle, or where its alignment sets them. Insets, gaps and
+  order are measured to them, whichever of the box and the field has the padding, so a padding that
+  puts the words elsewhere, or an icon missing or on their other side, is listed. A text laid over
+  the field is found by its words too, whatever holds it there. A field that shows no words, not
+  even a placeholder, is found by where they would go beside the nearest text, on that text's other
+  side too, the nearest first, also further in on the same line, and is held to that place as
+  another is to its words; only the words are not compared.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as
