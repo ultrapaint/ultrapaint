@@ -144,10 +144,17 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
   looks, not the field's own. A page with no fill leaves its background to the application, so that
-  is not compared. Spacing is measured between boxes (insets, and gaps along the direction),
-  never read from CSS, so margins standing for a gap match; the side the layout leaves free, or
-  the one after a text, is not compared, so a wider face is not a spacing mistake. Sizes are
-  compared where the design fixes them, and order among paired siblings.
+  is not compared. An icon's colour is the one it is seen in, however each side draws it: the fill a
+  mask's file cuts to its shape, or the one colour an inline drawing's shapes are painted in, by
+  their fill or their stroke, the same colour with less alpha being a shade of it. Where a side
+  draws it inline the difference is a `colour`, `none` for a drawing that paints nothing; two masks
+  differ by their `fill` and its corners. A filled square behind the icon is a difference of its
+  own. A picture whose colour is not read (a drawing in more than one colour or of shapes from
+  elsewhere, an image, what styles draw) has none compared, and an opacity is not read, an icon's or
+  another element's. Spacing is measured between boxes (insets, and gaps along the direction), never
+  read from CSS, so margins standing for a gap match; the side the layout leaves free, or the one
+  after a text, is not compared, so a wider face is not a spacing mistake. Sizes are compared where
+  the design fixes them, and order among paired siblings.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button left out is one

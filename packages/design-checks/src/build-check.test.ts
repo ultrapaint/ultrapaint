@@ -2908,3 +2908,271 @@ describe("a build checked against its design, element by element", () => {
     assert.strictEqual(changed?.what, "fill", checkText(check));
   });
 });
+
+const SHAPE = `url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27M2 2h12v12H2z%27/%3E%3C/svg%3E")`;
+/** An icon 16 px square in one colour, a mask's file cutting it out of a fill. */
+const masked = (colour: string, css = "") =>
+  `<span role="img" data-ed-node="icon" style='flex:none;width:16px;height:16px;background:${colour};mask-image:${SHAPE};${css}'></span>`;
+/** An icon 16 px square drawn inline: `attributes` on the drawing, `inside` its shapes. */
+const inline = (attributes: string, inside: string) =>
+  `<svg data-ed-node="icon" width="16" height="16" viewBox="0 0 16 16" ${attributes}>${inside}</svg>`;
+const SQUARE = "M2 2h12v12H2z";
+const CHEVRON = "M4 6l4 4 4-4";
+const GREY = "#71717a";
+const RED = "#dc2626";
+
+const filled = (colour: string) =>
+  inline("", `<path d="${SQUARE}" style="fill:${colour}"/>`);
+const stroked = (colour: string) =>
+  inline("", `<path d="${CHEVRON}" fill="none" stroke="${colour}"/>`);
+
+/** The ways a build draws an icon inline in one colour. */
+const INLINE: readonly (readonly [string, (colour: string) => string])[] = [
+  ["its fill", filled],
+  ["its stroke", stroked],
+  [
+    "its stroke, as wide as a value of its page works out",
+    (c) =>
+      inline(
+        `style="color:${c}"`,
+        `<path d="${CHEVRON}" fill="none" stroke="currentColor" style="stroke-width:calc(var(--stroke, 2) * 0.75)"/>`
+      ),
+  ],
+  [
+    "currentColor, as a stroke set on the drawing",
+    (c) =>
+      inline(
+        `fill="none" stroke="currentColor" stroke-width="2" style="color:${c}"`,
+        `<path d="${CHEVRON}"/><line x1="2" y1="14" x2="14" y2="14"/>`
+      ),
+  ],
+  [
+    "currentColor, as a fill",
+    (c) =>
+      `<span style="display:flex;color:${c}">${inline('fill="currentColor"', `<g><path d="${SQUARE}"/></g>`)}</span>`,
+  ],
+  [
+    "lines, which have no inside to paint",
+    (c) =>
+      inline(
+        `stroke="${c}"`,
+        '<path d="M2 8h12"/><path d="M12 4 4 12M4 4l8 8"/><line x1="2" y1="2" x2="14" y2="14"/>'
+      ),
+  ],
+  [
+    "a colour and a lighter shade of it",
+    (c) =>
+      inline(
+        `fill="${c}"`,
+        `<path fill="color-mix(in srgb, ${c} 20%, transparent)" d="${SQUARE}"/><circle cx="8" cy="8" r="2"/>`
+      ),
+  ],
+  [
+    "a colour an opacity fades, as the mask's file may",
+    (c) => inline(`fill="${c}"`, `<g opacity="0.75"><path d="${SQUARE}"/></g>`),
+  ],
+  [
+    "a colour, beside shapes that are not seen",
+    (c) =>
+      inline(
+        `fill="${c}"`,
+        `<defs><clipPath id="cut"><rect width="16" height="16" fill="white"/></clipPath></defs><rect width="16" height="16" fill="none"/><rect width="16" height="16" fill="transparent"/><rect width="16" height="16" fill="white" fill-opacity="0.01"/><g style="display:none"><path fill="blue" d="${SQUARE}"/></g><path visibility="hidden" fill="blue" d="${SQUARE}"/><g clip-path="url(#cut)"><path d="${SQUARE}"/></g>`
+      ),
+  ],
+];
+/** Drawings with no one colour that is read. */
+const UNREAD: readonly (readonly [string, string])[] = [
+  [
+    "a drawing in two colours",
+    inline(
+      "",
+      `<path fill="${GREY}" d="${SQUARE}"/><circle fill="${RED}" cx="8" cy="8" r="3"/>`
+    ),
+  ],
+  [
+    "a drawing in a gradient",
+    inline(
+      "",
+      `<linearGradient id="fade"><stop stop-color="${RED}"/></linearGradient><path fill="url(#fade)" d="${SQUARE}"/>`
+    ),
+  ],
+  [
+    "a drawing of a shape from elsewhere",
+    inline(
+      `fill="${RED}"`,
+      `<symbol id="shape" viewBox="0 0 16 16"><path d="${SQUARE}"/></symbol><use href="#shape"/>`
+    ),
+  ],
+  [
+    "an icon its styles draw",
+    '<span class="drawn" style="flex:none;width:16px;height:16px"><style>.drawn::before{content:"";display:block;height:16px;background:red}</style></span>',
+  ],
+  [
+    "an image",
+    `<img alt="" width="16" height="16" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+  ],
+];
+
+describe.skipIf(CHROME === undefined)("the colour of an icon", () => {
+  /** What is listed of an icon beside a field, once every layer is found. */
+  const listed = async (drawn: string, built: string) => {
+    const [score, ...lines] = await against(
+      boxed(BARE + drawn),
+      unnamed(boxed(BARE + built))
+    );
+    return score?.includes("5 of 5 layers found") ? lines : [score, ...lines];
+  };
+
+  it.each(INLINE)(
+    "is the design's, drawn by a mask, where the build draws it inline by %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await listed(masked(GREY), built(GREY)), []);
+      assert.deepStrictEqual(await listed(masked(GREY), built(RED)), [
+        "1. *Icon* (icon): colour #71717a → #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(INLINE)(
+    "is the design's, drawn inline by %s, where the build draws it by a mask",
+    async (_, drawn) => {
+      assert.deepStrictEqual(await listed(drawn(GREY), masked(GREY)), []);
+      assert.deepStrictEqual(await listed(drawn(GREY), masked(RED)), [
+        "1. *Icon* (icon): colour #71717a → #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared where both draw it inline",
+    async () => {
+      assert.deepStrictEqual(await listed(filled(GREY), stroked(GREY)), []);
+      assert.deepStrictEqual(await listed(filled(GREY), stroked(RED)), [
+        "1. *Icon* (icon): colour #71717a → #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the fill, with its corners, where both draw it by a mask",
+    async () => {
+      assert.deepStrictEqual(await listed(masked(GREY), masked(GREY)), []);
+      assert.deepStrictEqual(
+        await listed(masked(GREY), masked(RED, "border-radius:4px")),
+        [
+          "1. *Icon* (icon): fill #71717a → #dc2626",
+          "2. *Icon* (icon): radius 0 → 4",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in the drawing",
+      inline(
+        `fill="${GREY}" style="background:${GREY}"`,
+        `<path d="${SQUARE}"/>`
+      ),
+    ],
+    [
+      "in an element around the drawing",
+      `<span style="display:flex;background:${GREY}">${inline(`fill="${GREY}"`, `<path d="${SQUARE}"/>`)}</span>`,
+    ],
+    [
+      "in an element around a mask",
+      `<span style="display:flex;background:${GREY}">${masked(GREY)}</span>`,
+    ],
+  ])(
+    "is not a filled square the build puts behind it, %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await listed(masked(GREY), built), [
+        "1. *Icon* (icon): fill none → #71717a",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(UNREAD)(
+    "is not compared with %s",
+    async (_, picture) => {
+      assert.deepStrictEqual(await listed(masked(GREY), picture), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not compared where the design draws it in a gradient",
+    async () => {
+      const drawn = masked("linear-gradient(red, blue)");
+      assert.deepStrictEqual(await listed(drawn, filled(GREY)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["has no shapes", inline("", "")],
+    [
+      "paints none of its shapes",
+      inline('fill="none"', `<path d="${CHEVRON}"/>`),
+    ],
+  ])(
+    "is lost in a drawing that %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await listed(masked(GREY), built), [
+        "1. *Icon* (icon): colour #71717a → none",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is read beside an HTML element a script put in the drawing",
+    async () => {
+      const built = `${filled(GREY)}<style onload="this.previousElementSibling.append(document.createElement('path'))"></style>`;
+      assert.deepStrictEqual(await listed(masked(GREY), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is a fill the build lost where it draws no icon",
+    async () => {
+      const empty = '<span style="flex:none;width:16px;height:16px"></span>';
+      assert.deepStrictEqual(await listed(masked(GREY), empty), [
+        "1. *Icon* (icon): fill #71717a → none",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a box a mask only fades",
+      "span",
+      "linear-gradient(#000, transparent)",
+      "",
+    ],
+    [
+      "a box that holds something",
+      "span",
+      SHAPE,
+      `<i style="width:8px;height:8px;background:${RED}"></i>`,
+    ],
+    ["the backdrop of an image", "img", SHAPE, ""],
+  ])(
+    "is not the fill of %s",
+    async (_, tag, mask, inside) => {
+      const drawn = `<${tag} data-ed-node="icon" style='flex:none;display:flex;width:16px;height:16px;background:${GREY};mask-image:${mask}'>${inside}`;
+      const records = await recordedWith(drawn);
+      const drawnIcon = records.find((e) => e.id === "icon");
+      assert.strictEqual(drawnIcon?.fill, GREY);
+      assert.strictEqual(drawnIcon?.cutOut, undefined);
+    },
+    BROWSER_TIMEOUT
+  );
+});

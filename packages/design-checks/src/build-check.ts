@@ -12,7 +12,7 @@
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
- * matches. Space is measured between boxes, never read from CSS: the insets between a box and
+ * matches. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is measured between boxes, never read from CSS: the insets between a box and
  * what it holds, and the gaps between its children. The design's layout says which sides are free
  * space the layout hands out, so a text that is wider in another face is not a spacing mistake.
  *
@@ -178,9 +178,12 @@ const PICTURES = new Set([
   "video",
 ]);
 
+/** Whether it is a picture: an icon, an image, a drawing or a control. */
+const isPicture = (n: Node) =>
+  n.cutOut === true || n.picture === true || PICTURES.has(n.tag);
+
 /** Whether something of it is seen besides words: its box, or the picture it is. */
-const isSeen = (n: Node) =>
-  draws(n) || PICTURES.has(n.tag) || n.picture === true;
+const isSeen = (n: Node) => draws(n) || isPicture(n);
 
 /** What is seen besides words in an element of `nodes`: itself, and all it holds. */
 const seenIn = (nodes: readonly Node[]) => {
@@ -269,7 +272,8 @@ const sameColour = (a: string | undefined, b: string | undefined) => {
   if (a === undefined || b === undefined) {
     return a === b;
   }
-  if (a === "gradient" || b === "gradient") {
+  // `gradient`, and an icon's `none`, are like nothing but themselves.
+  if (!(a.startsWith("#") && b.startsWith("#"))) {
     return a === b;
   }
   const ca = channels(a);
@@ -293,6 +297,19 @@ const lookOf = (stack: readonly Node[]) => {
   const drawn = stack.filter(draws);
   const radius = Math.max(0, ...drawn.map((n) => n.radius));
   return { border, fill, radius };
+};
+
+/** What a stack's boxes show: the fill a mask cuts to an icon's shape is no box's. */
+const boxLookOf = (stack: readonly Node[]) =>
+  lookOf(stack.map((n) => (n.cutOut ? { ...n, fill: undefined } : n)));
+
+/**
+ * The one colour `pictures` are seen in, or `gradient`, or `none` when they paint nothing;
+ * undefined when there is no picture, one is not read or they are in several.
+ */
+const inkOf = (pictures: readonly Node[]) => {
+  const [first, ...others] = pictures.map((n) => (n.cutOut ? n.fill : n.ink));
+  return others.every((ink) => sameColour(ink, first)) ? first : undefined;
 };
 
 /** A face named by its first word, so `Inter Variable` is `Inter`. */
@@ -404,6 +421,17 @@ interface Looks {
   border?: Found;
   readonly mine: ReturnType<typeof lookOf>;
   readonly theirs: ReturnType<typeof lookOf>;
+}
+
+/** What two stacks show, as it is compared: `corners` where the design's are seen. */
+interface HeldLooks extends Pick<Looks, "mine" | "theirs"> {
+  readonly corners: boolean;
+  /** Their icons' colours, under the word a difference between them is listed by. */
+  readonly ink?: {
+    readonly build: string;
+    readonly design: string;
+    readonly what: "colour" | "fill";
+  };
 }
 
 /** The build checked against the design: every difference, and how much was paired. */
@@ -1148,6 +1176,49 @@ export const checkBuild = (
   const sameFill = (at: number, mine?: string, theirs?: string) =>
     sameColour(mine, theirs) ||
     (mine === undefined && layers[D[at]?.id ?? ""]?.type === "page");
+  /**
+   * What two stacks show, to be held one to the other. An icon's colour is the one it is seen in,
+   * whether a mask cuts it out of a fill or a drawing is painted in it, and is held to the other
+   * icon's; what lies behind the one is then held to what lies behind the other. Where either side
+   * has no picture there, a mask's fill is held to the other's as a box's is.
+   */
+  const heldLooks = (
+    stack: readonly Node[],
+    built: readonly Node[]
+  ): HeldLooks => {
+    const mine = lookOf(stack);
+    const theirs = lookOf(built);
+    const drawn = stack.filter(isPicture);
+    const builtDrawn = built.some(isPicture)
+      ? built.filter(isPicture)
+      : seenInBuild(built.at(-1) as Node).filter(isPicture);
+    const holds =
+      drawn.length > 0 || seenOf(stack.at(-1) as Node).some(isPicture);
+    if (!holds || builtDrawn.length === 0) {
+      return { corners: draws(mine), mine, theirs };
+    }
+    const box = boxLookOf(stack);
+    const builtBox = boxLookOf(built);
+    const boxes = { corners: draws(box), mine: box, theirs: builtBox };
+    const design = inkOf(drawn);
+    const build = inkOf(builtDrawn);
+    if (design === undefined || build === undefined) {
+      return boxes;
+    }
+    // Two masks each cut a fill, whose corners are seen too.
+    if ([...drawn, ...builtDrawn].every((n) => n.cutOut)) {
+      return {
+        corners: true,
+        ink: { build, design, what: "fill" },
+        mine: { ...box, radius: mine.radius },
+        theirs: { ...builtBox, radius: theirs.radius },
+      };
+    }
+    // A drawing has a colour and no fill: that word would be for a square behind it.
+    return design === "gradient" || build === "gradient"
+      ? boxes
+      : { ...boxes, ink: { build, design, what: "colour" } };
+  };
   /** The looks of a stack of the design's against the build's, once, on the layer of `on`. */
   const compareStack = (
     on: Node,
@@ -1158,8 +1229,7 @@ export const checkBuild = (
     if (stack.some((n) => looked.has(n.i))) {
       return;
     }
-    const mine = lookOf(stack);
-    const theirs = lookOf(built);
+    const { corners, ink, mine, theirs } = heldLooks(stack, built);
     const at = on.text === "" ? layerOf(on) : on.i;
     const looks: Looks = { mine, theirs };
     for (const n of stack) {
@@ -1173,6 +1243,9 @@ export const checkBuild = (
     if (!sameFill(at, mine.fill, theirs.fill)) {
       differs("fill", mine.fill ?? "none", theirs.fill ?? "none");
     }
+    if (ink && !sameColour(ink.design, ink.build)) {
+      differs(ink.what, ink.design, ink.build);
+    }
     if (!sameBorder(mine.border, theirs.border)) {
       looks.border = differs(
         "border",
@@ -1180,10 +1253,7 @@ export const checkBuild = (
         theirs.border ?? "none"
       );
     }
-    if (
-      (mine.fill !== undefined || mine.border !== undefined) &&
-      Math.abs(mine.radius - theirs.radius) > 0.5
-    ) {
+    if (corners && Math.abs(mine.radius - theirs.radius) > 0.5) {
       differs("radius", round(mine.radius), round(theirs.radius));
     }
   };

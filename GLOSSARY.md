@@ -699,7 +699,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   server's `BuildBrowser`. It reports each **difference** by the design's layer and id with the
   two values, its **knock-ons** listed under the mistake they follow from, an order by the
   **stretch** of children that moved, and a side-by-side picture, the differences numbered on
-  both. Given a PNG of the build it compares pictures only. Not one of the
+  both. An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a fill
+  (`cutOut`) or an inline drawing is painted in it. Given a PNG of the build it compares pictures
+  only. Not one of the
   **design checks**, which measure a drawn page against rules.
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
   contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
