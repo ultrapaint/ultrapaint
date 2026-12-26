@@ -37,16 +37,21 @@ export const sendPrompt = async (
       ...(start.agentId && { agentId: start.agentId }),
     });
     const model = thread.configOptions?.find(isModelOption);
+    // Found as a chat finds its own again: by its name, else by its value.
+    const chosen =
+      start.model === undefined
+        ? undefined
+        : (model?.options.find((choice) => choice.name === start.modelName) ??
+          model?.options.find((choice) => choice.value === start.model));
     if (
-      start.model !== undefined &&
       model !== undefined &&
-      model.currentValue !== start.model &&
-      model.options.some((choice) => choice.value === start.model)
+      chosen !== undefined &&
+      model.currentValue !== chosen.value
     ) {
       await api().request("threads.setConfigOption", {
         optionId: model.id,
         threadId: thread.id,
-        value: start.model,
+        value: chosen.value,
       });
     }
     await showLeftPanel({ chat: thread });

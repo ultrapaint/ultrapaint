@@ -5,6 +5,7 @@ import {
   type ConfigOption,
   isEffortOption,
   isModelOption,
+  offeredChoice,
   startingMode,
   type Thread,
   withNamedChoices,
@@ -48,6 +49,10 @@ export class ChatPreferences extends Context.Service<
      * and mode chosen where it offers them.
      */
     readonly optionsFor: (agentId: string) => Effect.Effect<ThreadOptions>;
+    /**
+     * Keeps what the agent's sessions offer now. The default model stays the one that was chosen
+     * where the agent still offers it, under another value too (`offeredChoice`).
+     */
     readonly remember: (options: AgentOptions) => Effect.Effect<void>;
     readonly setDefaults: (defaults: ChatDefaults) => Effect.Effect<void>;
   }
@@ -133,6 +138,22 @@ export class ChatPreferences extends Context.Service<
           };
         });
 
+      /** The defaults once their agent offers `now`: the same model, by the value it has there. */
+      const defaultsOn = (now: AgentOptions): ChatDefaults => {
+        const { agentId, model } = state.defaults;
+        const offered = now.configOptions.find(isModelOption);
+        if (agentId !== now.agentId || model === undefined || !offered) {
+          return state.defaults;
+        }
+        const before = state.agents
+          .find((a) => a.agentId === agentId)
+          ?.configOptions.find(isModelOption);
+        return {
+          ...state.defaults,
+          model: offeredChoice(offered, before, model) ?? model,
+        };
+      };
+
       return ChatPreferences.of({
         defaults: Effect.sync(() => state.defaults),
         options: Effect.sync(() => state.agents),
@@ -141,11 +162,11 @@ export class ChatPreferences extends Context.Service<
           options: AgentOptions
         ) {
           state = {
-            ...state,
             agents: [
               ...state.agents.filter((a) => a.agentId !== options.agentId),
               options,
             ],
+            defaults: defaultsOn(options),
           };
           yield* save;
         }),

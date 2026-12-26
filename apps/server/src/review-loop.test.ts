@@ -738,6 +738,75 @@ describe("a design's review", () => {
       );
     }));
 
+  test("reviews with a model the agent no longer lists but still takes", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      yield* agents.script({ takesUnlisted: ["fast-1"] });
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          reviewModels: [{ agentId: "scripted", model: "fast-1" }],
+        },
+      });
+      const { reviewer, turn } = yield* nextReviewer;
+      assert.deepInclude(yield* reviewer.calls, {
+        method: "session/set_config_option",
+        params: {
+          configId: "model",
+          sessionId: turn.sessionId,
+          value: "fast-1",
+        },
+      });
+      yield* turn.say(answer([], true));
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(linesOf(reviewsOf(items)[0]), [
+        ["scripted:fast-1", "done", undefined],
+      ]);
+    }));
+
+  test("says a review model's agent doesn't offer it when the agent refuses it", () =>
+    Effect.gen(function* () {
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          eachRound: "all",
+          reviewModels: [
+            { agentId: "scripted", model: "gone" },
+            { agentId: "other", model: "fast" },
+          ],
+        },
+      });
+      const agents = yield* ScriptedAgents;
+      const launched = [yield* agents.next, yield* agents.next];
+      const other = launched.find((a) => a.config.id === "other");
+      assert.isDefined(other);
+      const turn = yield* other.nextTurn;
+      yield* turn.say(answer([], true));
+      yield* turn.end();
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(linesOf(reviewsOf(items)[0]), [
+        ["scripted:gone", "no-score", "Scripted doesn't offer the model gone."],
+        ["other:fast", "done", undefined],
+      ]);
+    }));
+
+  test("says an agent isn't signed in when it is asked for a model it no longer lists", () =>
+    Effect.gen(function* () {
+      const agents = yield* ScriptedAgents;
+      yield* agents.script({ signInEnds: true });
+      const { threadId } = yield* designed({
+        review: {
+          approval: "one",
+          reviewModels: [{ agentId: "scripted", model: "fast-1" }],
+        },
+      });
+      const { items } = yield* threadWhen(threadId, reviewEnded);
+      assert.deepStrictEqual(linesOf(reviewsOf(items)[0]), [
+        ["scripted:fast-1", "no-score", "Scripted isn't signed in."],
+      ]);
+    }));
+
   test("hands the round on when a review model doesn't answer in 5 minutes", () =>
     Effect.gen(function* () {
       const { threadId } = yield* designed({

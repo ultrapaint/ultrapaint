@@ -142,3 +142,103 @@ describe("a new thread of the default agent (ADR 0020)", () => {
     })
   );
 });
+
+/** The agent as OFFERED, offering the models `models`, each a value and its name. */
+const offering = (
+  models: Readonly<Record<string, string>>,
+  agentId = OFFERED.agentId
+) => ({
+  ...OFFERED,
+  agentId,
+  configOptions: OFFERED.configOptions.map((o) =>
+    o.id === "model"
+      ? {
+          ...o,
+          currentValue: Object.keys(models)[0] ?? "",
+          options: Object.entries(models).map(([value, name]) => ({
+            name,
+            value,
+          })),
+        }
+      : o
+  ),
+});
+
+describe("the default model, when the agent offers other models than before (ADR 0007)", () => {
+  /** The defaults kept, and the model a new thread takes, after `agentId` offers `now`. */
+  const afterUpdate = (
+    model: string,
+    now: Readonly<Record<string, string>>,
+    agentId = "claude-code"
+  ) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const user = yield* fs.makeTempDirectoryScoped();
+      yield* Effect.scoped(
+        ChatPreferences.use((p) =>
+          Effect.gen(function* () {
+            yield* p.remember(
+              offering({
+                "claude-large-2": "Large 2",
+                large: "Large 1",
+                small: "Small 1",
+              })
+            );
+            yield* p.setDefaults({ agentId: "claude-code", model });
+          })
+        ).pipe(Effect.provide(preferencesOf(user)))
+      );
+      // Updated between two starts of the editor, and read back as a third start reads it.
+      yield* Effect.scoped(
+        ChatPreferences.use((p) => p.remember(offering(now, agentId))).pipe(
+          Effect.provide(preferencesOf(user))
+        )
+      );
+      return yield* Effect.scoped(
+        ChatPreferences.use((p) =>
+          Effect.gen(function* () {
+            const options = yield* p.optionsFor("claude-code");
+            return {
+              kept: (yield* p.defaults).model,
+              started: options.configOptions?.find((o) => o.id === "model")
+                ?.currentValue,
+            };
+          })
+        ).pipe(Effect.provide(preferencesOf(user)))
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+
+  it.effect("stays the model it was where that has another value", () =>
+    Effect.gen(function* () {
+      const now = { large: "Large 2", "large-1": "Large 1", small: "Small 1" };
+      assert.deepStrictEqual(yield* afterUpdate("large", now), {
+        kept: "large-1",
+        started: "large-1",
+      });
+      assert.deepStrictEqual(yield* afterUpdate("claude-large-2", now), {
+        kept: "large",
+        started: "large",
+      });
+    })
+  );
+
+  it.effect(
+    "is kept where the agent offers it no more, and a thread takes the agent's own",
+    () =>
+      Effect.gen(function* () {
+        assert.deepStrictEqual(
+          yield* afterUpdate("claude-large-2", { small: "Small 1" }),
+          { kept: "claude-large-2", started: "small" }
+        );
+      })
+  );
+
+  it.effect("is not touched by what another agent offers", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* afterUpdate("large", { "large-1": "Large 1" }, "other"),
+        { kept: "large", started: "large" }
+      );
+    })
+  );
+});

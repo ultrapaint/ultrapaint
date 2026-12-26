@@ -217,6 +217,8 @@ export const FirstPrompt = Schema.Struct({
   look: Schema.Literals(["agent", "pick"]),
   /** A value of the agent's model option, as the chat remembers it. */
   model: Schema.optional(Schema.String),
+  /** The model's name, as the person read it: an agent's update may give its value to another. */
+  modelName: Schema.optional(Schema.String),
   prompt: Schema.String,
 });
 export type FirstPrompt = typeof FirstPrompt.Type;

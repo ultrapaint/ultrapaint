@@ -28,11 +28,12 @@ how its designs are built, once (ADR 0017); the first change's save adds nothing
 
 ## A new project starts from a prompt, and its look is chosen by seeing it
 
-With nothing open, the start screen asks what to make: a prompt with where it goes (a new folder
-in `~/Ultrapaint`, or a chosen one), the look and the model. *Agent picks the look* settles it
-from the prompt; *I'll pick the look* opens the look page, dials over sample screens. The start
-screen has no server, so chat preferences are the user's, in
-`~/.ultrapaint/chat/preferences.json`, not a project's. A new project is designs only; its code's
+With nothing open, the start screen asks what to make: a prompt with where it goes (a new folder in
+`~/Ultrapaint`, or a chosen one), the look and the model. *Agent picks the look* settles it from
+the prompt; *I'll pick the look* opens the look page, dials over sample screens. The start screen
+has no server, so chat preferences are the user's, in `~/.ultrapaint/chat/preferences.json`, not a
+project's. The model chosen for new chats, on the start screen, and a chat's own, is kept by its
+name when an agent's update lists it under another value. A new project is designs only; its code's
 stack is chosen at the first implementation.
 
 ## A project has no design system until the person makes one
