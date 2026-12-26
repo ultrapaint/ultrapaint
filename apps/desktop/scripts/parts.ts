@@ -156,7 +156,11 @@ export const buildAdapters = async () => {
   const require = createRequire(path.join(desktopDir, "package.json"));
   mkdirSync(out, { recursive: true });
   const bundleOne = async ({ adapter }: BuiltInAgent) => {
-    const source = require.resolve(`${adapter.package}/${adapter.entry}`);
+    // By its manifest: a package may export that and its library, not the file that starts it.
+    const home = path.dirname(
+      require.resolve(`${adapter.package}/package.json`)
+    );
+    const source = path.join(home, adapter.entry);
     // Codex's adapter is a bundle already, with its own `require`; Claude's is plain ESM.
     const bundled = readFileSync(source, "utf8").includes("__createRequire");
     await build({
@@ -174,7 +178,7 @@ export const buildAdapters = async () => {
     });
     // Its licence goes with it.
     cpSync(
-      path.join(path.dirname(source), "..", "LICENSE"),
+      path.join(home, "LICENSE"),
       path.join(out, `${adapter.bundle}.LICENSE`)
     );
   };

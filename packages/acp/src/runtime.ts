@@ -27,6 +27,11 @@ export const RuntimeAgent = Schema.Struct({
   env: Schema.Record(Schema.String, Schema.String),
   /** Said in place of the configuration's hint when the agent cannot start: how to install it. */
   hint: Schema.optional(Schema.String),
+  /**
+   * The person's own copy of the agent where it is too old for the adapter, which is not told of
+   * it: still an outside agent (ADR 0003).
+   */
+  outdated: Schema.optional(Schema.String),
 });
 export type RuntimeAgent = typeof RuntimeAgent.Type;
 

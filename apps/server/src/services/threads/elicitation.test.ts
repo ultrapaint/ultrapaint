@@ -145,7 +145,7 @@ describe("an agent's own question, as its adapter asks it", () => {
     { const: "Leave as is", title: "Leave as is" },
   ];
 
-  // Claude's AskUserQuestion through claude-agent-acp 0.95: each question `question_<n>`, its
+  // Claude's AskUserQuestion through claude-agent-acp 0.119: each question `question_<n>`, its
   // own answer in `question_<n>_custom`, nothing required.
   const claude = {
     properties: {

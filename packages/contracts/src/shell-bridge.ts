@@ -82,7 +82,7 @@ export const PlatformAgent = Schema.Struct({
   customPath: Schema.optional(Schema.String),
   /** What was found, or what is missing and how to put it right: a sentence or two. */
   detail: Schema.String,
-  /** What the shell can download in its place, when it is missing: a release, its size in bytes. */
+  /** What the shell can download in its place, when it is missing or outdated: a release, its size in bytes. */
   download: Schema.optional(
     Schema.Struct({ size: Schema.Number, version: Schema.String })
   ),
@@ -108,11 +108,18 @@ export const PlatformAgent = Schema.Struct({
   signInWith: Schema.optional(Schema.String),
   /** Where the executable came from: the PATH, the shell's settings, or the shell's download. */
   source: Schema.optional(Schema.Literals(["path", "setting", "download"])),
-  /** `ready`: found and signed in; `signed-out`: found; `missing`: not found. */
-  state: Schema.Literals(["ready", "signed-out", "missing"]),
+  /**
+   * `ready`: found and signed in; `signed-out`: found; `outdated`: found, older than its adapter
+   * works with; `missing`: not found.
+   */
+  state: Schema.Literals(["ready", "signed-out", "outdated", "missing"]),
   version: Schema.optional(Schema.String),
 });
 export type PlatformAgent = typeof PlatformAgent.Type;
+
+/** Whether no session starts on the agent as it is on this machine: it is missing, or too old. */
+export const cannotRun = (agent: Pick<PlatformAgent, "state">) =>
+  agent.state === "missing" || agent.state === "outdated";
 
 /** A folder on another machine, reached over SSH, as the dialog asks for it. */
 const RemoteProjectRequest = Schema.Struct({

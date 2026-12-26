@@ -564,10 +564,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   signs in (never by the editor on its own).
 - **Built-in agent**: an agent that ships with the tool (Claude Code, Codex), each one
   **descriptor** in acp's `built-in`: how the command launches it through `npx`, the ACP adapter
-  the desktop app bundles in its place, its program, how it is asked whether it is signed in and
-  what its answer says, a sign-in through its adapter, the variable a key goes in, and its
-  variables by where the app found it (ADRs 0002 and 0005). Their ids are contracts'
-  `BuiltInAgentId`; any other agent is a JSON file of the user's.
+  the desktop app bundles in its place, its program and the oldest version of it the adapter runs
+  with, how it is asked whether it is signed in and what its answer says, a sign-in through its
+  adapter, the variable a key goes in, and its variables by where the app found it (ADRs 0002 and
+  0005). Their ids are contracts' `BuiltInAgentId`; any other agent is a JSON file of the user's.
 - **Task**: what the editor asks an agent to do (implement a page, a setup step, a sync), named
   by a typed **task request**; a **slash command** is a request written as text. A thread's purpose
   (design or implement, which its briefing and review follow; both write the repository) is read from the request before its session

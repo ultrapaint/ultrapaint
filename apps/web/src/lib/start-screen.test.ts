@@ -94,9 +94,12 @@ describe("the models the start screen offers", () => {
     ]);
   });
 
-  it("leave out an agent that is not on this machine", () => {
+  it("leave out an agent that is not on this machine, or is too old to run", () => {
     expect(
-      startModels([agent("codex", "missing")], { agents: [], defaults: {} })
+      startModels(
+        [agent("codex", "missing"), agent("claude-code", "outdated")],
+        { agents: [], defaults: {} }
+      )
     ).toEqual([]);
   });
 

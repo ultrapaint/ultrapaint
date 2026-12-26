@@ -44,7 +44,7 @@ export interface CodexRelease {
 
 export type AgentRelease = ClaudeRelease | CodexRelease;
 
-const CLAUDE_VERSION = "2.1.308";
+const CLAUDE_VERSION = "2.1.355";
 const claude = (
   platform: string,
   zst: readonly [string, number],
@@ -76,67 +76,67 @@ const RELEASES = {
     "darwin-arm64": claude(
       "darwin-arm64",
       [
-        "e4d214226582e2f52eafa3de4b2f55469677974e49e6e96376aad740c37d2557",
-        92_822_156,
+        "ab57703c66f6da53767aba34309ba69dea142dcc1a39bd4845878ec6db94b026",
+        120_472_894,
       ],
       [
-        "ca923c86ac84b30574a82331a05b6e066c27477a926ceaffe46a845a33e4dd37",
-        274_675_680,
+        "6242fc4c883d615fa49ad051efe64b5879bc8d580252cf5e85ebb6860ee64853",
+        339_611_984,
       ]
     ),
     "darwin-x64": claude(
       "darwin-x64",
       [
-        "540f89af5ad8e2048390719961739939d59d64a0f3b01af1a158cb1be6f412ae",
-        98_219_435,
+        "8e0dad10ec0077a812886ea72a9f563617185e55238de5e0fbf27f16391662fe",
+        125_047_285,
       ],
       [
-        "9a0bc140f5fb06e6366624d770371ef290e6731d1e84c4def5daf4df946d1b59",
-        285_902_384,
+        "fe99e8b15d56c7411accf28e98ad0d72975520690b4f609ff44e0438d7347ec9",
+        318_132_368,
       ]
     ),
     "linux-arm64": claude(
       "linux-arm64",
       [
-        "6f872ce2362e3485abbd7dcb921514e3319ebe36c2efabb7193f128ed337d8d4",
-        102_117_787,
+        "95a32606169178802aeb6196df14ba3b79dab9ce77c7d10e7ca36f8dbe2ee869",
+        129_610_919,
       ],
       [
-        "fdd22e6cbb734d580f5664c48df4294eeec850218ff07f186f9af30426396ee1",
-        292_085_944,
+        "9122e782be1afe2477fc686d38ef821670a92d5a9ae1b7a24835bf924b4d9947",
+        350_545_480,
       ]
     ),
     "linux-arm64-musl": claude(
       "linux-arm64-musl",
       [
-        "855a21751041185dbd5d73386e5a9e454f0ce434a8a4b23cb2ca66add70b5427",
-        100_464_884,
+        "801ebc49b0d3a9276cd99f8fb514ac57af88b9acc8afdfe6007ec5084ee4b9fb",
+        125_623_885,
       ],
       [
-        "b820bec20177aa09875515cf5ffadb445ecf814ec7c8ed51ba2f86c3090a692d",
-        284_313_472,
+        "5e2998af7aca24fd14b62700389a056dcced847ebafc610a09e73c5002436b1c",
+        341_865_496,
       ]
     ),
     "linux-x64": claude(
       "linux-x64",
       [
-        "f8b3641a8d3664420bde0153433e03fd3fad5351a1a12cf6f798ed86c52c9ea9",
-        103_095_977,
+        "e0e4c62c5d9c9ae6b8c66104ab3dedca89d8b702fddd21a219a44e4a57a18426",
+        130_720_506,
       ],
       [
-        "356733f185fa988e6bf3aa9a555269fdd167982a2e2a80d3c8a78037bb92ad58",
-        292_232_560,
+        "74c5538dddbdbacc701f55ada9b49f5b28790929678fcefe7e2e0c0331e48eb2",
+        326_361_776,
       ]
     ),
     "linux-x64-musl": claude(
       "linux-x64-musl",
       [
-        "0c66f9a325b6c5c308272fd087c0f0994e6ebc081e64a4a51fcbcfbbfb484c37",
-        101_509_546,
+        "34fca3199647e76a253f8bd43f202f44800f16feb5fba9cc29bf476a31ccad38",
+        126_618_465,
       ],
       [
-        "45cc10091e10ca658daa691e879058ba1d4752218c63577d1c7d54b0c7dc9a68",
-        285_896_848,
+        "9379e8d2af9f9c0f5ee053d18facf0b6eac6b230fbf2333a519a030e4aff2b18",
+        317_002_960,
       ]
     ),
   },

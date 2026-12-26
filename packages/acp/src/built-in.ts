@@ -60,6 +60,8 @@ export interface BuiltInAgent<Id extends BuiltInAgentId = BuiltInAgentId> {
     readonly env: string;
     /** Where to read how to install it. */
     readonly install: string;
+    /** The oldest version its adapter works with, where the adapter refuses an older one. */
+    readonly minimum?: string;
     /** Its command, as it is on the PATH. */
     readonly program: string;
   };

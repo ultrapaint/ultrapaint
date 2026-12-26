@@ -6,7 +6,7 @@ import {
   type BuiltInAgent,
   type BuiltInAgents,
 } from "@ultrapaint/acp/built-in";
-import { Effect, FileSystem, Layer } from "effect";
+import { Effect, FileSystem, Layer, Option } from "effect";
 import { AgentDownloads } from "./agent-downloads.ts";
 import { AgentSettings } from "./agent-settings.ts";
 import { Agents, electronReads, makeRuntime, signInHint } from "./agents.ts";
@@ -50,7 +50,11 @@ describe("the agent runtime the app hands its servers", () => {
   });
 
   it("still brings an agent not found, which then says how to install it", () => {
-    const runtime = makeRuntime(layout, {}, { codex: "Install Codex." });
+    const runtime = makeRuntime(
+      layout,
+      {},
+      { codex: { hint: "Install Codex." } }
+    );
     expect(runtime.agents.codex).toEqual({
       adapter: "/opt/app/adapters/codex-acp.mjs",
       env: {},
@@ -71,6 +75,7 @@ describe("the agent runtime the app hands its servers", () => {
 /** A directory with fake `claude` and `codex` executables that answer as the real ones do. */
 const fakeAgents = (options: {
   claudeSignedIn: boolean;
+  claudeVersion?: string;
   codexSignedIn: boolean;
 }) =>
   Effect.gen(function* () {
@@ -84,7 +89,7 @@ const fakeAgents = (options: {
     yield* write(
       "claude",
       [
-        'if [ "$1" = "--version" ]; then echo "2.1.308 (Claude Code)"; exit 0; fi',
+        `if [ "$1" = "--version" ]; then echo "${options.claudeVersion ?? "2.1.355"} (Claude Code)"; exit 0; fi`,
         options.claudeSignedIn
           ? `echo '{"loggedIn": true, "authMethod": "claude.ai"}'; exit 0`
           : `echo '{"loggedIn": false, "authMethod": "none"}'; exit 1`,
@@ -149,7 +154,7 @@ describe("Agents", { timeout: PROCESSES_TIMEOUT_MS }, () => {
             name: "Claude Code",
             source: "path",
             state: "ready",
-            version: "2.1.308",
+            version: "2.1.355",
           },
           {
             detail:
@@ -207,6 +212,97 @@ describe("Agents", { timeout: PROCESSES_TIMEOUT_MS }, () => {
           "is not installed"
         );
         expect(result.runtime.reads).toContain(bin);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  /** What the app says of a Claude Code too old for its adapter, on the PATH or set in Settings. */
+  const withOldClaude = Effect.fnUntraced(function* (from: "path" | "setting") {
+    const fs = yield* FileSystem.FileSystem;
+    const bin = yield* fakeAgents({
+      claudeSignedIn: true,
+      claudeVersion: "2.1.99",
+      codexSignedIn: true,
+    });
+    const data = yield* fs.makeTempDirectoryScoped();
+    return yield* Effect.gen(function* () {
+      const executable = path.join(bin, "claude");
+      if (from === "setting") {
+        const settings = yield* AgentSettings;
+        yield* settings.update("claude-code", () => ({ path: executable }));
+      }
+      const agents = yield* Agents;
+      const [status] = yield* agents.status;
+      const runtime = yield* agents.runtime;
+      return { executable, runtime: runtime.agents["claude-code"], status };
+    }).pipe(
+      Effect.provide(agentsOn(from === "path" ? bin : "/nonexistent", data))
+    );
+  });
+  const { minimum } = BUILT_IN_AGENTS["claude-code"].executable;
+
+  it.effect.each(["path", "setting"] as const)(
+    "says a Claude Code older than its adapter takes is too old, found by its %s",
+    (from) =>
+      Effect.gen(function* () {
+        const { executable, status } = yield* withOldClaude(from);
+        expect(status).toMatchObject({
+          detail: `This app needs ${minimum} or newer.`,
+          executable,
+          source: from,
+          state: "outdated",
+          version: "2.1.99",
+        });
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  it.effect.each([
+    ["path", "download it or set where a newer one is in Settings"],
+    ["setting", "or set another in Settings"],
+  ] as const)(
+    "tells the server's chats what to do about one too old, found by its %s",
+    ([from, fix]) =>
+      Effect.gen(function* () {
+        const { executable, runtime } = yield* withOldClaude(from);
+        expect(runtime?.env).toEqual({});
+        expect(runtime?.outdated).toBe(executable);
+        expect(runtime?.hint).toContain(
+          `Claude Code 2.1.99 is too old: this app needs ${minimum} or newer`
+        );
+        expect(runtime?.hint).toContain(fix);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+
+  it.effect(
+    "runs the Claude Code it downloaded where the one on the PATH is too old",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const bin = yield* fakeAgents({
+          claudeSignedIn: true,
+          claudeVersion: "2.1.99",
+          codexSignedIn: true,
+        });
+        const data = yield* fs.makeTempDirectoryScoped();
+        const located = yield* Effect.provide(
+          Agents.use((a) => a.locate("claude-code")),
+          Agents.layer(layout).pipe(
+            Layer.provide(AgentSettings.layer(data)),
+            Layer.provide(
+              Layer.mock(AgentDownloads)({
+                installed: () => Effect.succeedSome("/data/agents/claude"),
+                offer: () => Option.none(),
+              })
+            ),
+            Layer.provide(Secrets.layerTest),
+            Layer.provide(LoginShell.layerTest({ PATH: bin })),
+            Layer.provide(NodeServices.layer)
+          )
+        );
+        expect(located).toEqual({
+          _tag: "Found",
+          executable: "/data/agents/claude",
+          source: "download",
+        });
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
   );
 

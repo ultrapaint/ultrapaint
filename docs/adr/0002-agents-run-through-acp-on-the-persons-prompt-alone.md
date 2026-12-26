@@ -89,7 +89,9 @@ comment went to, queued while that chat's agent works.
 Every prompt site is listed with its reason, each `threads.prompt` and `threads.sendQueued` in
 `apps/web/src/agent-prompts.test.ts` and each `.prompt(` and `.steer(` in
 `apps/server/src/agent-prompts.test.ts`, and a new one fails until listed. A session that sends
-no prompt is allowed: discovery reads each agent's models at launch (`--no-discovery`).
+no prompt is allowed: discovery reads each agent's models at launch (`--no-discovery`). An adapter
+that prompts on its own is told not to: Claude Code's would compact a chat left idle
+(`CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS`).
 
 ## A stop the agent ignores is forced
 

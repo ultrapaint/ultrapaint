@@ -222,7 +222,7 @@ describe("a form the agent waits on", () => {
   test("from Claude's own question tool is one question, and a typed answer goes back as its Other (ADR 0003)", () =>
     Effect.gen(function* () {
       const { cards, threadId } = yield* cardsOfNewThread;
-      // AskUserQuestion as claude-agent-acp 0.95 asks it.
+      // AskUserQuestion as claude-agent-acp 0.119 asks it.
       const claudeAsks = {
         message: "A spacing check says the navbar sits close to the panel",
         mode: "form",

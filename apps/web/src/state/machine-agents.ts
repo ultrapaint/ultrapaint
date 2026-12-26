@@ -27,7 +27,11 @@ export const readiness = (agent: PlatformAgent | undefined) => {
   if (!agent || agent.state === "ready") {
     return null;
   }
-  return agent.state === "missing" ? "Not installed" : "Not signed in";
+  return {
+    missing: "Not installed",
+    outdated: "Too old",
+    "signed-out": "Not signed in",
+  }[agent.state];
 };
 
 /**

@@ -47,7 +47,7 @@ const unlessStrayed = <A, E, R>(
 const questionsOf = (items: readonly ThreadItem[]) =>
   items.filter((i) => i.kind === "question");
 
-describe("Claude Code asking with ask_user (claude-agent-acp 0.95)", () => {
+describe("Claude Code asking with ask_user (claude-agent-acp 0.119)", () => {
   const test = replaying("claude-code-ask-user.ndjson");
 
   test("the answer reaches the agent, which carries on in its turn", () =>
@@ -82,13 +82,13 @@ describe("Claude Code asking with ask_user (claude-agent-acp 0.95)", () => {
       );
       assert.isTrue(
         ended.items.some(
-          (i) => i.kind === "agent" && i.text.includes("the Pro plan")
+          (i) => i.kind === "agent" && i.text.includes("design for **Pro**")
         )
       );
     }));
 });
 
-describe("Claude Code asking the same questions again (claude-agent-acp 0.95)", () => {
+describe("Claude Code asking the same questions again (claude-agent-acp 0.119)", () => {
   const test = replaying("claude-code-ask-user-again.ndjson");
 
   test("the older card is no longer asked, and the answer reaches the newer one", () =>

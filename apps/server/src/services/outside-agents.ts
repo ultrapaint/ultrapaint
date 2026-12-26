@@ -93,7 +93,8 @@ const make = (machine: Machine, ran: Effect.Effect<readonly Ran[]>) =>
       const found = runtime?.agents[line.id];
       const executable = found?.downloaded
         ? undefined
-        : found?.env[BUILT_IN_AGENTS[line.id].executable.env];
+        : (found?.env[BUILT_IN_AGENTS[line.id].executable.env] ??
+          found?.outdated);
       return executable === undefined
         ? machine.find(line.program)
         : Effect.succeed(Option.some(executable));
