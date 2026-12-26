@@ -26,6 +26,11 @@ export interface RecordedElement {
   readonly alt?: string;
   /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
   readonly border?: string;
+  /**
+   * Whether none of its box is seen, for what is around it hides what stands out of it: a slide
+   * beside the one shown, what a closed section folds away. What a person scrolls to is not that.
+   */
+  readonly clipped?: true;
   readonly color: string;
   /**
    * Whether its fill is seen only in the shape a mask's file cuts, as an icon's colour is, and is
@@ -707,12 +712,39 @@ export const recordInBrowser = (
     return isMarked ? [{ ...box, width: 2 * MARKER, x: start - MARKER }] : [];
   };
 
+  // Whether what is placed in an element is placed by it, whatever its own position: even what is
+  // fixed is then not placed on the window.
+  const holdsPlaced = (style: CSSStyleDeclaration) => {
+    const names = (value: string, of: readonly string[]) =>
+      of.some((name) => value.includes(name));
+    return (
+      [
+        style.transform,
+        style.translate,
+        style.rotate,
+        style.scale,
+        style.perspective,
+        style.filter,
+        style.backdropFilter,
+      ].some((value) => value !== "none") ||
+      names(style.willChange, [
+        "transform",
+        "translate",
+        "rotate",
+        "scale",
+        "perspective",
+        "filter",
+      ]) ||
+      names(style.contain, ["layout", "paint", "strict", "content"])
+    );
+  };
+
   // What an element placed by its styles is placed in: the nearest one around it that is placed.
   const placedIn = (el: Element): Element => {
     let at = el;
     while (at.parentElement) {
-      const { position, transform } = getComputedStyle(at);
-      if (position !== "static" || transform !== "none") {
+      const style = getComputedStyle(at);
+      if (style.position !== "static" || holdsPlaced(style)) {
         break;
       }
       at = at.parentElement;
@@ -1016,8 +1048,66 @@ export const recordInBrowser = (
     };
   };
 
+  /** What is left of a box once what is around it hides what stands out of it, by its edges. */
+  interface Shown {
+    readonly bottom: number;
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+  }
+  // What is around an element hides it as it is placed: in the flow, by what it is positioned in,
+  // or on the window.
+  interface Clips {
+    readonly fixed: Shown;
+    readonly flow: Shown;
+    readonly placed: Shown;
+  }
+  const ALL: Shown = {
+    bottom: Number.POSITIVE_INFINITY,
+    left: Number.NEGATIVE_INFINITY,
+    right: Number.POSITIVE_INFINITY,
+    top: Number.NEGATIVE_INFINITY,
+  };
+
+  const clipOf = (style: CSSStyleDeclaration, clips: Clips): Shown => {
+    if (style.position === "fixed") {
+      return clips.fixed;
+    }
+    return style.position === "absolute" ? clips.placed : clips.flow;
+  };
+
+  // What an element leaves of what it holds. A page's own overflow is the window's.
+  const clipsIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    clips: Clips
+  ): Clips => {
+    const hides = (overflow: string) =>
+      ["clip", "hidden"].includes(overflow) && el !== document.body;
+    const around = clipOf(style, clips);
+    const across = hides(style.overflowX) ? rect : ALL;
+    const down = hides(style.overflowY) ? rect : ALL;
+    const flow = {
+      bottom: Math.min(around.bottom, down.bottom),
+      left: Math.max(around.left, across.left),
+      right: Math.min(around.right, across.right),
+      top: Math.max(around.top, down.top),
+    };
+    const isHeld = holdsPlaced(style);
+    return {
+      fixed: isHeld ? flow : clips.fixed,
+      flow,
+      placed: isHeld || style.position !== "static" ? flow : clips.placed,
+    };
+  };
+
+  const isClipped = (rect: DOMRect, shown: Shown) =>
+    Math.min(rect.right, shown.right) <= Math.max(rect.left, shown.left) ||
+    Math.min(rect.bottom, shown.bottom) <= Math.max(rect.top, shown.top);
+
   const records: RecordedElement[] = [];
-  const visit = (el: Element, parent: number, depth: number) => {
+  const visit = (el: Element, parent: number, depth: number, clips: Clips) => {
     const tag = el.tagName.toLowerCase();
     const style = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
@@ -1027,23 +1117,32 @@ export const recordInBrowser = (
     let here = parent;
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
-      records.push(recordOf(el, tag, style, rect, parent, depth));
+      const isEmpty = rect.width === 0 || rect.height === 0;
+      records.push({
+        ...recordOf(el, tag, style, rect, parent, depth),
+        ...(!isEmpty && isClipped(rect, clipOf(style, clips))
+          ? { clipped: true }
+          : {}),
+      });
       here = records.length - 1;
     }
     if (tag === "svg") {
       return;
     }
     const inner = here === parent ? depth : depth + 1;
+    const within =
+      style.display === "contents" ? clips : clipsIn(el, style, rect, clips);
     for (const child of el.children) {
-      visit(child, here, inner);
+      visit(child, here, inner, within);
     }
   };
+  const unclipped: Clips = { fixed: ALL, flow: ALL, placed: ALL };
   if (root instanceof ShadowRoot) {
     for (const child of root.children) {
-      visit(child, -1, 0);
+      visit(child, -1, 0, unclipped);
     }
   } else {
-    visit(root, -1, 0);
+    visit(root, -1, 0, unclipped);
   }
   return records;
 };
