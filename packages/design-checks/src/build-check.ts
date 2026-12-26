@@ -94,6 +94,11 @@ export interface BuildCheck {
 
 /** How far two lengths may be apart and still be one, in CSS pixels. */
 const NEAR = 1.5;
+/** The share of its size two boxes that are one may differ by. */
+const ALIKE = 0.3;
+/** How far from its place, in px, a box is still at it, and how far one may have moved. */
+const AT_PLACE = 4;
+const MOVED = 48;
 
 interface Node extends RecordedElement {
   readonly i: number;
@@ -160,6 +165,36 @@ const isField = (n: Node) => n.tag === "input" || n.tag === "textarea";
 /** Whether it draws a box: one with corners alone shows none. */
 const draws = (n: Pick<Node, "border" | "fill">) =>
   n.fill !== undefined || n.border !== undefined;
+
+/** Tags of elements that are a picture themselves, whatever box they draw. */
+const PICTURES = new Set([
+  "audio",
+  "canvas",
+  "embed",
+  "iframe",
+  "img",
+  "object",
+  "svg",
+  "video",
+]);
+
+/** Whether something of it is seen besides words: its box, or the picture it is. */
+const isSeen = (n: Node) =>
+  draws(n) || PICTURES.has(n.tag) || n.picture === true;
+
+/** What is seen besides words in an element of `nodes`: itself, and all it holds. */
+const seenIn = (nodes: readonly Node[]) => {
+  const known = new Map<number, readonly Node[]>();
+  const seenOf = (n: Node): readonly Node[] => {
+    const seen = known.get(n.i) ?? [
+      ...(isSeen(n) ? [n] : []),
+      ...n.kids.flatMap((k) => seenOf(nodes[k] as Node)),
+    ];
+    known.set(n.i, seen);
+    return seen;
+  };
+  return seenOf;
+};
 
 /** Whether `n` is drawn over `box`: its middle is inside it. */
 const isOver = (n: CheckBox, box: CheckBox) => {
@@ -799,20 +834,43 @@ export const checkBuild = (
   };
   markDrawnWithBox();
 
+  /**
+   * A page none of whose texts is in the build is the build itself: its outermost element, or the
+   * one inside it that alone holds the rest and is most alike in its box, about as wide.
+   * What fills the page in the design is what the page holds, never the page.
+   */
+  const pairPage = () => {
+    const page = D.find((d) => d.id !== undefined);
+    let [best] = B;
+    if (page?.text !== "" || pair.has(page.i)) {
+      return;
+    }
+    const isAsLarge = (d: Node) => overlap(page, d) >= 1 - ALIKE;
+    const isFilled =
+      !isSeen(page) && D.some((d) => d !== page && isSeen(d) && isAsLarge(d));
+    for (let at = best; at; at = B[at.kids[0] as number]) {
+      const wide = Math.abs(at.width - page.width) <= page.width * ALIKE;
+      if (best && wide && overlap(page, at) > overlap(page, best)) {
+        best = at;
+      }
+      const inside = at.kids.length === 1 && B[at.kids[0] as number];
+      // What is seen there is what fills the page in the design, or else the application's paper.
+      if (!inside || inside.kids.length === 0 || (isFilled && isSeen(inside))) {
+        break;
+      }
+    }
+    if (best) {
+      take(page.i, best.i);
+    }
+  };
+  pairPage();
+
   // Boxes with no text, by their place within their parent's pair and their size.
   const textless = D.filter(
     (d) => layered(d) && (dTexts[d.i]?.size ?? 0) === 0 && !pair.has(d.i)
   );
-  const depths = [...new Set(textless.map((d) => d.depth))].sort(
-    (a, b) => a - b
-  );
-  const pairedAbove = (d: Node) => {
-    let at = d.parent;
-    while (at >= 0 && !pair.has(at)) {
-      at = D[at]?.parent ?? -1;
-    }
-    return at;
-  };
+  /** What is around `d` and in the build, the nearest first. */
+  const holdersOf = (d: Node) => ancestors(D, d).filter((k) => pair.has(k));
   const within = (b: number) => {
     const out = new Set<number>();
     const stack = [b];
@@ -823,7 +881,6 @@ export const checkBuild = (
     }
     return out;
   };
-  const lostBoxes: Node[] = [];
   /**
    * Where the build may draw what a box of the design's holds, `PB` being that box's pair: within
    * it. What a field standing for its box holds may be laid over it from anywhere in the page, or
@@ -842,9 +899,60 @@ export const checkBuild = (
       over: new Set(B.filter((b) => isOver(b, PB)).map((b) => b.i)),
     };
   };
-  /** The build's free textless boxes `d` may be, where its paired parent holds it, with a cost. */
-  const textlessOptionsOf = (d: Node): [number, number, number][] => {
-    const above = pairedAbove(d);
+  const seenOf = seenIn(D);
+  const seenInBuild = seenIn(B);
+  /** Whether the build's `b` may stand for the textless `d`, by what each shows and holds. */
+  const isFree = (b: Node, d: Node) => {
+    if (b.text !== "" || taken.has(b.i) || (bTexts[b.i]?.size ?? 0) > 0) {
+      return false;
+    }
+    const held = seenOf(d).filter((n) => n !== d);
+    const inBuild = seenInBuild(b).filter((n) => n !== b);
+    const bare = !isSeen(d) || (draws(d) && !isSeen(b));
+    if (bare && held.some((n) => pair.has(n.i))) {
+      // A button that draws nothing, or lost its fill, is around its icon in the build too.
+      const builds = new Set(held.map((n) => pair.get(n.i)));
+      return inBuild.some((n) => builds.has(n.i));
+    }
+    if (isSeen(b)) {
+      // A button whose icon is lost is no other icon. Where its icon is no layer, a component's
+      // instance is one element with it.
+      return isSeen(d) || inBuild.length > 0 || !held.some(layered);
+    }
+    if (inBuild.length === 0) {
+      // An empty element is a box that lost its fill, or a button left without its icon. It is no
+      // picture, and nothing would tell what is lost where that is no layer.
+      return isSeen(d)
+        ? draws(d) && layered(d)
+        : held.length === 0 || held.some(layered);
+    }
+    // One that draws nothing is no icon while it holds one, and is no other's button.
+    return held.length > 0 && inBuild.some((n) => !taken.has(n.i));
+  };
+  const isSized = (b: Node, d: Node) =>
+    Math.abs(b.width - d.width) <= Math.max(3, d.width * ALIKE) &&
+    Math.abs(b.height - d.height) <= Math.max(3, d.height * ALIKE);
+  /** Whether the two may be one icon: a mask is filled with its colour, a drawing has no fill. */
+  const isSameIcon = (b: Node, d: Node) =>
+    seenOf(d).length === 1 &&
+    seenInBuild(b).length === 1 &&
+    [b, d].some((n) => n.fill === undefined && PICTURES.has(n.tag));
+  /** What other looks cost a pair, as if it were that many px away. */
+  const looksCost = (b: Node, d: Node) =>
+    (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : 30) +
+    (sameBorder(b.border, d.border) ? 0 : 30) +
+    (isSeen(d) && !isSeen(b) ? 30 : 0);
+  /**
+   * The build's free textless boxes `d` may be, with a cost: at most `moved` px from its place
+   * within the pair of its nearest holder, or over that place within the pair of the holder
+   * `further` out. One sought at its very place has its looks too.
+   */
+  const textlessOptionsOf = (
+    d: Node,
+    further: number,
+    moved: number
+  ): [number, number, number][] => {
+    const above = holdersOf(d)[further] ?? -1;
     const P = inJoined.get(above) ?? D[above];
     const PB = B[pair.get(above) ?? -1];
     if (!(P && PB)) {
@@ -856,51 +964,107 @@ export const checkBuild = (
     const options: [number, number, number][] = [];
     for (const k of new Set([...over, ...near])) {
       const b = B[k] as Node;
-      const free =
-        b.text === "" && !taken.has(k) && (bTexts[k]?.size ?? 0) === 0;
-      const sized =
-        Math.abs(b.width - d.width) <= Math.max(3, d.width * 0.3) &&
-        Math.abs(b.height - d.height) <= Math.max(3, d.height * 0.3);
-      const distance =
-        Math.abs(b.x + b.width / 2 - PB.x - cx) +
-        Math.abs(b.y + b.height / 2 - PB.y - cy);
-      if (free && sized && (distance <= 48 || over.has(k))) {
-        options.push([
-          distance + (sameColour(b.fill, d.fill) ? 0 : 30),
-          d.i,
-          k,
-        ]);
+      const dx = Math.abs(b.x + b.width / 2 - PB.x - cx);
+      const dy = Math.abs(b.y + b.height / 2 - PB.y - cy);
+      const distance = dx + dy;
+      const placed =
+        further === 0 || moved === AT_PLACE
+          ? distance <= moved || (moved > AT_PLACE && over.has(k))
+          : dx <= d.width / 2 && dy <= d.height / 2;
+      const cost = looksCost(b, d);
+      const alike = moved > AT_PLACE || cost === 0;
+      if (placed && alike && isFree(b, d) && isSized(b, d)) {
+        options.push([distance + cost, d.i, k]);
       }
     }
     return options;
   };
-  const pairTextless = () => {
-    for (const depth of depths) {
-      const atDepth = textless.filter((d) => d.depth === depth);
-      const options = atDepth.flatMap(textlessOptionsOf);
-      lostBoxes.push(...atDepth);
-      options.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
-      for (const [, d, b] of options) {
-        if (!(pair.has(d) || taken.has(b))) {
-          take(d, b);
-        }
+  const pairByPlace = (
+    boxes: readonly Node[],
+    further: number,
+    moved: number
+  ) => {
+    const options = boxes.flatMap((d) => textlessOptionsOf(d, further, moved));
+    options.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
+    for (const [, d, b] of options) {
+      if (!pair.has(d) && isFree(B[b] as Node, D[d] as Node)) {
+        take(d, b);
       }
     }
   };
+  /**
+   * What is seen and holds no text: an icon that is no layer too, which a component's instance
+   * draws and a lost one beside it would take.
+   */
+  const seenBoxes = D.filter(
+    (d) =>
+      isSeen(d) &&
+      d.text === "" &&
+      (dTexts[d.i]?.size ?? 0) === 0 &&
+      !pair.has(d.i)
+  );
+  const seenAt = new Set(seenBoxes.map((d) => d.i));
+  const inTurn = (boxes: readonly Node[], turnOf: (d: Node) => number) => {
+    const turns = new Map<number, Node[]>();
+    for (const d of boxes) {
+      turns.set(turnOf(d), [...(turns.get(turnOf(d)) ?? []), d]);
+    }
+    return [...turns].sort(([a], [b]) => a - b).map(([, turn]) => turn);
+  };
+  const turnsOfSeen = inTurn(
+    seenBoxes,
+    (d) => ancestors(D, d).filter((k) => seenAt.has(k)).length
+  );
+  const turnsOfHolders = inTurn(
+    textless.filter((d) => !isSeen(d)),
+    (d) => d.depth
+  );
+  /**
+   * What is seen first, the outermost before what is in it, then what draws nothing and only holds
+   * some of it, then what is seen again, now that its holder may be known. All of it at its place
+   * before any that moved, so that a lost one takes no neighbour's.
+   */
+  const pairTextless = () => {
+    const deepest = Math.max(0, ...D.map((d) => d.depth));
+    const turns = [...turnsOfSeen, ...turnsOfHolders, ...turnsOfSeen];
+    const go = (further: number, moved: number) => {
+      for (const turn of turns) {
+        pairByPlace(
+          turn.filter((d) => !pair.has(d.i)),
+          further,
+          moved
+        );
+      }
+    };
+    for (let further = 0; further <= deepest; further += 1) {
+      go(further, AT_PLACE);
+    }
+    go(0, MOVED);
+    // A build with fewer elements around a box may draw it outside the pair of its holder.
+    for (let further = 1; further <= deepest; further += 1) {
+      go(further, MOVED);
+    }
+  };
   pairTextless();
+  /**
+   * The textless layers the build leaves out, where something of them is seen: one that draws
+   * itself, and one that only holds what is drawn when none of that is found either, for a build
+   * may show the same without it. Each is listed once, on the outermost, for all that is lost
+   * with it.
+   */
   const reportLostBoxes = () => {
-    for (const d of lostBoxes) {
-      const drawn =
-        d.fill !== undefined ||
-        d.border !== undefined ||
-        d.tag === "svg" ||
-        d.tag === "img";
-      // Inside something already missing, it is part of that.
-      const insideMissing = ancestors(D, d).some(
-        (k) =>
-          D[k]?.id !== undefined && !pair.has(k) && (dTexts[k]?.size ?? 0) === 0
-      );
-      if (!(pair.has(d.i) || insideMissing) && drawn) {
+    const listed = new Set<number>();
+    for (const d of textless) {
+      const seen = seenOf(d);
+      const whole = seen.every((n) => !pair.has(n.i));
+      const inside = ancestors(D, d).some((k) => listed.has(k));
+      if (pair.has(d.i) || seen.length === 0 || inside) {
+        continue;
+      }
+      if (whole) {
+        listed.add(d.i);
+      }
+      if (whole || isSeen(d)) {
         found.push({
           at: d.i,
           build: "",

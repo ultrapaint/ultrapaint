@@ -620,8 +620,10 @@ const against = async (drawn: string, built: string) => {
         type: "row",
         width: 240,
       },
+      button: { crossAlign: "center", name: "Button", type: "row", width: 24 },
       card: { name: "Card", type: "column", width: 272 },
       field: { name: "Field", type: "instance", width: "fill" },
+      group: { crossAlign: "center", name: "Group", type: "row" },
       hint: { name: "Hint", type: "text" },
       icon: { name: "Icon", type: "image" },
       inner: { crossAlign: "center", name: "Inner", type: "row" },
@@ -729,6 +731,419 @@ const overlaid = ({ field = "", over = "left:12px" } = {}) =>
 /** A card 272 px wide around what it holds, 16 px from it but for what `css` says. */
 const card = (id: string, fill: string, inside: string, css = "") =>
   `<section ${id} style="box-sizing:border-box;width:272px;padding:16px;background:${fill};${css}">${inside}</section>`;
+
+/**
+ * Whether something of an element is on screen, whatever it holds. Said here apart from the check's
+ * own rule, so a mistake in that one is not repeated.
+ */
+const isSeen = (e: RecordedElement) =>
+  e.text !== "" ||
+  e.fill !== undefined ||
+  e.border !== undefined ||
+  e.picture === true ||
+  ["canvas", "iframe", "img", "svg", "video"].includes(e.tag);
+/** The places in `records` of all but the element at `at` and what it holds. */
+const without = (records: readonly RecordedElement[], at: number) => {
+  const kept = new Set<number>();
+  records.forEach((e, i) => {
+    if (i !== at && (e.parent < 0 || kept.has(e.parent))) {
+      kept.add(i);
+    }
+  });
+  return kept;
+};
+/** The elements of `records` at `kept`, as a build has them: with no layer ids. */
+const renumbered = (
+  records: readonly RecordedElement[],
+  kept: ReadonlySet<number>
+): RecordedElement[] => {
+  const places = [...kept];
+  return places.map((i) => {
+    const { id: _, ...e } = records[i] as RecordedElement;
+    return { ...e, parent: places.indexOf(e.parent) };
+  });
+};
+
+const ICON = icon('data-ed-node="icon"');
+/** A button 24 px square that draws nothing around `inside`. */
+const button = (inside: string, css = "") =>
+  `<span data-ed-node="button" style="flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;${css}">${inside}</span>`;
+/** A group that draws nothing around what it holds, 4 px between them. */
+const group = (inside: string) =>
+  `<span data-ed-node="group" style="flex:none;display:flex;align-items:center;gap:4px">${inside}</span>`;
+/** A mark 12 px square, in a colour of its own. */
+const mark = (id: string) =>
+  icon(id, "width:12px;height:12px;background:#dc2626");
+const INNER = 'data-ed-node="inner"';
+/** An icon 16 px square that is a drawing, with no box of its own. */
+const drawing = (id: string, css = "") =>
+  `<svg ${id} viewBox="0 0 16 16" style="flex:none;width:16px;height:16px;${css}"><path d="M4 6l4 4 4-4" stroke="#71717a" fill="none"/></svg>`;
+const DRAWING = drawing('data-ed-node="icon"');
+/** An element of the build's that draws nothing around `inside`. */
+const bare = (inside: string, css = "") =>
+  `<span style="flex:none;display:flex;${css}">${inside}</span>`;
+/** The lines that say what is missing. */
+const missingIn = (lines: readonly string[]) =>
+  lines.filter((line) => line.endsWith("is missing"));
+
+describe.skipIf(CHROME === undefined)("what a build leaves out", () => {
+  it(
+    "is listed on the button that draws nothing around its icon",
+    async () => {
+      const lost = [
+        "1 difference. 4 of 6 layers found in the build (66%).",
+        "1. *Button* (button) is missing",
+      ];
+      const drawn = boxed(BARE + button(ICON));
+      assert.deepStrictEqual(await against(drawn, BOXED), lost);
+      // The same with the box and the field drawn as one.
+      assert.deepStrictEqual(await against(drawn, padded()), lost);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed on a button around an icon that is no layer",
+    async () => {
+      assert.deepStrictEqual(
+        await against(boxed(BARE + button(icon(""))), BOXED),
+        [
+          "1 difference. 4 of 5 layers found in the build (80%).",
+          "1. *Button* (button) is missing",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed once, on the group that draws nothing around all of it",
+    async () => {
+      assert.deepStrictEqual(
+        await against(boxed(BARE + group(mark(INNER) + button(ICON))), BOXED),
+        [
+          "1 difference. 4 of 8 layers found in the build (50%).",
+          "1. *Group* (group) is missing",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed by itself where the rest of its group is in the build",
+    async () => {
+      assert.deepStrictEqual(
+        (
+          await against(
+            boxed(BARE + group(mark(INNER) + button(ICON))),
+            boxed(BARE + bare(mark(""), "margin-right:28px"))
+          )
+        ).slice(1),
+        ["1. *Button* (button) is missing"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed beside one of the same looks, whatever the build has around that",
+    async () => {
+      assert.deepStrictEqual(
+        (
+          await against(
+            boxed(BARE + icon(INNER) + ICON),
+            boxed(BARE + bare(icon("")))
+          )
+        ).slice(1),
+        ["1. *Inner* (inner) is missing"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a button that draws nothing, where the build has its icon",
+    async () => {
+      assert.deepStrictEqual(
+        await against(
+          boxed(BARE + button(ICON)),
+          boxed(BARE + icon("", "margin:4px"))
+        ),
+        ["No differences. 5 of 6 layers found in the build (83%)."]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a button no larger than its icon, where the build has the icon",
+    async () => {
+      assert.deepStrictEqual(
+        await against(
+          boxed(BARE + button(ICON, "width:16px;height:16px")),
+          boxed(BARE + icon(""))
+        ),
+        ["No differences. 5 of 6 layers found in the build (83%)."]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a button whose icon is no layer, where the build has the icon",
+    async () => {
+      assert.deepStrictEqual(
+        await against(
+          boxed(BARE + button(icon(""))),
+          boxed(BARE + icon("", "margin:4px"))
+        ),
+        ["No differences. 4 of 5 layers found in the build (80%)."]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a button beside others, where the build has its icon by itself",
+    async () => {
+      const other = (id: string) =>
+        `<span data-ed-node="${id}" style="flex:none;display:flex;padding:4px">${drawing(`data-ed-node="${id}Icon"`)}</span>`;
+      const row = (last: string) =>
+        boxed(other("first") + group(button(drawing("")) + mark(INNER)) + last);
+      assert.deepStrictEqual(
+        missingIn(
+          await against(
+            row(other("last")),
+            unnamed(row(drawing("", "margin:4px")))
+          )
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not an icon in another colour, where the build has nothing around it",
+    async () => {
+      assert.deepStrictEqual(
+        (
+          await against(
+            boxed(`${BARE}<span ${INNER}>${button(ICON)}</span>`),
+            boxed(BARE + icon("", "margin:4px;background:#dc2626"))
+          )
+        ).slice(1),
+        ["1. *Icon* (icon): fill #71717a → #dc2626"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed on a button beside one whose icon is no layer",
+    async () => {
+      const beside = `<span ${INNER} style="flex:none;display:flex;padding:4px">${drawing("")}</span>`;
+      assert.deepStrictEqual(
+        (
+          await against(
+            boxed(BARE + beside + button(DRAWING)),
+            boxed(BARE + unnamed(beside) + bare("", "width:24px"))
+          )
+        ).slice(1),
+        ["1. *Button* (button) is missing"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed on a button beside a filled one, where the build draws its icons as drawings",
+    async () => {
+      const filled = (inside: string) =>
+        `<span ${INNER} style="flex:none;display:flex;padding:4px;background:#f4f4f5">${inside}</span>`;
+      const lines = await against(
+        boxed(filled(icon("")) + button(ICON)),
+        unnamed(boxed(filled(drawing(""))))
+      );
+      assert.deepStrictEqual(missingIn(lines), [
+        "1. *Button* (button) is missing",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is listed beside a drawing the build has in an element of its own",
+    async () => {
+      const lines = await against(
+        boxed(BARE + group(DRAWING + drawing(INNER))),
+        boxed(BARE + bare(drawing(""), "margin-right:20px"))
+      );
+      assert.deepStrictEqual(missingIn(lines), [
+        "1. *Inner* (inner) is missing",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a drawing", DRAWING],
+    [
+      "a background",
+      `<i data-ed-node="icon" style="flex:none;width:16px;height:16px;background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></i>`,
+    ],
+    [
+      "what its styles draw before it",
+      `<style>.mark::before { content: "\\2713" }</style><i data-ed-node="icon" class="mark" style="flex:none;width:16px;height:16px;font:16px/16px sans-serif"></i>`,
+    ],
+    [
+      "what its styles draw before words only a reader is told",
+      `<style>.mark::before { content: "\\2713" }</style><i data-ed-node="icon" class="mark" style="flex:none;width:16px;height:16px;font:16px/16px sans-serif"><!-- Done --><b></b><b style="position:absolute;width:1px;height:1px;overflow:hidden">Done</b></i>`,
+    ],
+    [
+      "an object",
+      `<object data-ed-node="icon" type="image/svg+xml" data="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" style="flex:none;width:16px;height:16px"></object>`,
+    ],
+    [
+      "a control the browser draws",
+      `<input data-ed-node="icon" type="checkbox" style="flex:none;width:16px;height:16px;margin:0">`,
+    ],
+  ])(
+    "is a picture that is %s, where the build keeps its place empty",
+    async (_, picture) => {
+      const drawn = boxed(BARE + picture);
+      assert.deepStrictEqual(await against(drawn, unnamed(drawn)), [
+        "No differences. 5 of 5 layers found in the build (100%).",
+      ]);
+      assert.deepStrictEqual(
+        (
+          await against(drawn, boxed(BARE + bare("", "width:16px;height:16px")))
+        ).slice(1),
+        ["1. *Icon* (icon) is missing"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    "content: ' '",
+    "content: '\\2713'; display: none",
+    "content: '\\2713'; visibility: hidden",
+  ])(
+    "is not an element whose styles draw nothing before it: %s",
+    async (css) => {
+      const empty = `<style>.mark::before { ${css} }</style><i data-ed-node="icon" class="mark" style="flex:none;width:16px;height:16px"></i>`;
+      assert.deepStrictEqual(await against(boxed(BARE + empty), BOXED), [
+        "No differences. 4 of 5 layers found in the build (80%).",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a drawing", drawing("")],
+    ["a mask", icon("")],
+  ])(
+    "is listed on a button whose icon is no layer, %s, where the build keeps it empty",
+    async (_, picture) => {
+      const close = "width:20px;height:20px";
+      const drawn = boxed(BARE + button(picture, close));
+      assert.deepStrictEqual(
+        (await against(drawn, boxed(BARE + unnamed(button("", close))))).slice(
+          1
+        ),
+        ["1. *Button* (button) is missing"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a border", "border:1px solid #e4e4e7", "border 1 #e4e4e7 → none"],
+    ["a fill", "background:#f4f4f5", "fill #f4f4f5 → none"],
+  ])(
+    "is not a button that lost %s, nor its icon, nearly as large",
+    async (_, css, line) => {
+      const large = (id: string) => drawing(id, "width:20px;height:20px");
+      const look = `box-sizing:border-box;${css}`;
+      assert.deepStrictEqual(
+        (
+          await against(
+            boxed(BARE + button(large('data-ed-node="icon"'), look)),
+            boxed(BARE + unnamed(button(large(""))))
+          )
+        ).slice(1),
+        [`1. *Button* (button): ${line}`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not one of two icons beside a text, where the build has no row around them",
+    async () => {
+      const inside = `${ICON}${icon(INNER)}<span data-ed-node="hint" style="font:12px/16px sans-serif">Ctrl K</span>`;
+      const row = `<span data-ed-node="group" style="display:flex;align-items:center;gap:8px">${inside}</span>`;
+      const lines = await against(boxed(row), unnamed(boxed(inside)));
+      assert.include(lines[0], "7 of 7 layers found in the build");
+      assert.deepStrictEqual(missingIn(lines), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not an icon the build draws outside the row its text is in",
+    async () => {
+      const hint =
+        '<span data-ed-node="hint" style="font:12px/16px sans-serif">Ctrl K</span>';
+      const lines = await against(
+        boxed(BARE + group(ICON + hint)),
+        boxed(BARE + icon("", "margin-right:-4px") + unnamed(hint))
+      );
+      assert.include(lines[0], "7 of 7 layers found in the build");
+      assert.deepStrictEqual(missingIn(lines), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not listed where nothing of it is seen",
+    async () => {
+      assert.deepStrictEqual(await against(boxed(BARE + button("")), BOXED), [
+        "No differences. 4 of 5 layers found in the build (80%).",
+      ]);
+      assert.deepStrictEqual(
+        await against(boxed(BARE + group(button(""))), BOXED),
+        ["No differences. 4 of 6 layers found in the build (66%)."]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  // Over a second on the largest page: it is checked once for each of its layers, some 400, in
+  // about 5 ms each, and only leaving out every one shows that none is passed over.
+  it.each(Object.keys(PAGES))(
+    "is never passed over on %s, whichever layer it is",
+    async (name) => {
+      const { html, layers } = fixture(name);
+      const design = await recorded(html, undefined);
+      const passedOver = design.flatMap((layer, at) => {
+        const kept = without(design, at);
+        const seen = design.some((e, i) => !kept.has(i) && isSeen(e));
+        const check = checkBuild(design, renumbered(design, kept), layers);
+        return layer.id !== undefined &&
+          layer.parent >= 0 &&
+          seen &&
+          check.differences.length === 0
+          ? [layer.id]
+          : [];
+      });
+      assert.deepStrictEqual(passedOver, []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
 
 describe.skipIf(CHROME === undefined)(
   "a field a build draws as one with its box",
@@ -2376,6 +2791,99 @@ describe("a build checked against its design, element by element", () => {
     assert.lengthOf(check.differences, 1, checkText(check));
     assert.strictEqual(missing?.kind, "missing", checkText(check));
     assert.strictEqual(missing?.layer?.id, "hero", checkText(check));
+  });
+
+  describe("of a page with no text", () => {
+    /** One picture in a holder, both `width` px wide, or the holder alone. */
+    const page = (ids: boolean, picture: boolean, width = 24) => {
+      const box = { height: 900, width: 1440, x: 0, y: 0 };
+      const id = (name: string) => (ids ? { id: name } : {});
+      const hero = { height: (width * 900) / 1440, width, x: 0, y: 0 };
+      return [
+        element({ ...id("root"), ...box, parent: -1, tag: "div" }),
+        element({ ...id("holder"), ...hero, parent: 0, tag: "div" }),
+        ...(picture
+          ? [element({ ...id("hero"), ...hero, parent: 1, tag: "svg" })]
+          : []),
+      ];
+    };
+    const layers: DesignLayers = {
+      hero: { name: "Hero", type: "image" },
+      holder: { name: "Holder", type: "row" },
+      root: { name: "Page", type: "page" },
+    };
+
+    it("finds the picture it has", () => {
+      assert.strictEqual(
+        checkText(checkBuild(page(true, true), page(false, true), layers)),
+        "No differences. 3 of 3 layers found in the build (100%)."
+      );
+    });
+
+    it("is not the picture that fills it, in a build 4 px taller", () => {
+      const [root, , hero] = page(false, true, 1440);
+      const built = [
+        { ...root, height: 904 },
+        { ...hero, parent: 0 },
+      ] as RecordedElement[];
+      const said = checkText(checkBuild(page(true, true, 1440), built, layers));
+      assert.notInclude(said, "missing");
+    });
+
+    it("is not the box that fills it, in a build 20 px taller", () => {
+      const [root, holder, hero] = page(true, true, 1440);
+      const filled = [root, { ...holder, fill: "#f4f4f5" }, hero];
+      const built = [{ ...root, height: 920 }, filled[1], hero].map((e) => ({
+        ...e,
+        id: undefined,
+      }));
+      const said = checkText(
+        checkBuild(
+          filled as RecordedElement[],
+          built as unknown as RecordedElement[],
+          layers
+        )
+      );
+      assert.notInclude(said, "missing");
+    });
+
+    it("is the box the application fills, in a build 40 px taller", () => {
+      const [root, , hero] = page(true, true);
+      const drawn = [root, { ...hero, parent: 0, x: 10, y: 10 }];
+      const built = [
+        { ...root, height: 940 },
+        { ...root, fill: "#ffffff", parent: 0, y: 4 },
+        { ...hero, parent: 1, x: 10, y: 14 },
+      ].map((e) => ({ ...e, id: undefined }));
+      assert.strictEqual(
+        checkText(
+          checkBuild(
+            drawn as RecordedElement[],
+            built as unknown as RecordedElement[],
+            layers
+          )
+        ),
+        "No differences. 2 of 2 layers found in the build (100%)."
+      );
+    });
+
+    it.each([24, 1440])("finds the picture it lacks, %i px wide", (width) => {
+      const said = checkText(
+        checkBuild(page(true, true, width), page(false, false, width), layers)
+      );
+      assert.include(said, "1. *Hero* (hero) is missing");
+    });
+
+    it("finds what an empty build lacks", () => {
+      const said = checkText(
+        checkBuild(
+          page(true, true, 1440),
+          page(false, false).slice(0, 1),
+          layers
+        )
+      );
+      assert.include(said, "1. *Holder* (holder) is missing");
+    });
   });
 
   it("leaves the background of a page with no fill to the application", () => {

@@ -35,6 +35,11 @@ export interface RecordedElement {
   readonly label?: string;
   /** The nearest recorded element holding it, by its place in the list; -1 for none. */
   readonly parent: number;
+  /**
+   * Whether it shows a picture its tag does not tell: a background's, an icon its styles draw
+   * before or after it, a tree of its own, or a control the browser draws, as a checkbox.
+   */
+  readonly picture?: true;
   /** Its corners' radius, the largest; 999 when the corners are fully round. */
   readonly radius: number;
   /** What it is to a reader: its `role`, else what its tag is (`button`, `link`, `heading`). */
@@ -416,6 +421,55 @@ export const recordInBrowser = (
     };
   };
 
+  const drawnBeside = (el: Element, side: "::after" | "::before") => {
+    const style = getComputedStyle(el, side);
+    if (
+      ["none", "normal"].includes(style.content) ||
+      style.display === "none" ||
+      style.visibility !== "visible" ||
+      Number(style.opacity) === 0
+    ) {
+      return false;
+    }
+    return (
+      style.content.replace(/["\s\u200B]/g, "") !== "" ||
+      style.backgroundImage !== "none" ||
+      colourOf(style.backgroundColor) !== undefined ||
+      borderOf(style) !== undefined
+    );
+  };
+
+  // Whether none of what it holds is shown: words, or elements but those only a reader is told of
+  // and those empty and of no size.
+  const showsNothingInside = (el: Element) =>
+    ownText(el).trim() === "" &&
+    [...el.children].every((child) => {
+      const rect = child.getBoundingClientRect();
+      return (
+        (child.childNodes.length === 0 && rect.width * rect.height === 0) ||
+        hidden(child.tagName.toLowerCase(), getComputedStyle(child), rect)
+      );
+    });
+
+  const isPicture = (el: Element, tag: string, style: CSSStyleDeclaration) => {
+    const isControl =
+      el instanceof HTMLInputElement && !wordedTypes.includes(el.type);
+    if (
+      style.backgroundImage.includes("url(") ||
+      ["meter", "progress", "select"].includes(tag) ||
+      (isControl && style.appearance !== "none")
+    ) {
+      return true;
+    }
+    return (
+      (isControl || !isField(el)) &&
+      showsNothingInside(el) &&
+      (el.shadowRoot !== null ||
+        drawnBeside(el, "::before") ||
+        drawnBeside(el, "::after"))
+    );
+  };
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -441,6 +495,7 @@ export const recordInBrowser = (
       x: round((rect.left - origin.left) / scale),
       y: round((rect.top - origin.top) / scale),
       ...looksOf(el, style, wordsStyle, width, height),
+      ...(isPicture(el, tag, style) ? { picture: true } : {}),
       text,
       ...(words ? { words } : {}),
       ...meaningOf(el, tag),

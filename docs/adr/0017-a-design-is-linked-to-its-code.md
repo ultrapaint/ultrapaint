@@ -109,7 +109,12 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   their texts, deepest first, and a box whose one text the build draws in the same element (a
   button holding its label) pairs with that element, its words measured where they sit. Textless
   boxes pair by their place within their parent's pair and their size; a control by its role and
-  label, an image by its file or alt text.
+  label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs first,
+  what is at its place with its fill and border before what moved, and then what draws nothing and
+  only holds it; so a lost icon takes no neighbour's. One found nowhere there is looked for over
+  its place in what is further out, so a build with fewer elements around it is told of nothing
+  missing where it is still there. An element that shows nothing stands for no picture, nor does
+  one that holds another layer's.
 - **A field and its box may be one element.** A build often draws a box and the field in it as one
   padded field, an icon or a shortcut laid over it. The design's box is the nearest element with a
   fill or a border around the field, or the field itself when it draws a look of its own there (a
@@ -130,11 +135,11 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as
   a drawn box, so its value (`on`, `40`) is no text of the page. What the browser draws of it by
-  itself (a tick, a date, the border of a box to tick with no style) is not read. A password is
-  eight dots whatever it is: its value never leaves the page, its words do not tell its length, and
-  two of any length are the same words, at the same place in a field whose width its layout sets.
-  The picture shows the dots the screen does. A password that a button has turned into text is on
-  screen, so it is read as any other words.
+  itself (a tick, a date, the border of a box to tick with no style) is not compared, only whether
+  it is there. A password is eight dots whatever it is: its value never leaves the page, its words
+  do not tell its length, and two of any length are the same words, at the same place in a field
+  whose width its layout sets. The picture shows the dots the screen does. A password that a button
+  has turned into text is on screen, so it is read as any other words.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
   are compared on an element together with the wrappers drawn at its place, so other tags and
   extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
@@ -143,6 +148,18 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   never read from CSS, so margins standing for a gap match; the side the layout leaves free, or
   the one after a text, is not compared, so a wider face is not a spacing mistake. Sizes are
   compared where the design fixes them, and order among paired siblings.
+- **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
+  with no text that the build lacks is listed when it draws something itself. One that draws nothing
+  is listed when it holds something drawn and none of that is found: an icon button left out is one
+  line, on the button. Where part of what it holds is found, each lost part is listed and it is not;
+  where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
+  the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
+  drawing, a background's, what an element's styles draw before or after it where it shows nothing
+  else, and a control the browser draws; two alike are told apart by their place alone. A part of a
+  component's instance that is no layer is not listed, nor is a picture lost from a box that is
+  still there. A page with none of its texts in the build is the build's outermost element, or the
+  one inside it that alone holds the rest, where that is about as wide and nearer the page's box; a
+  box or a picture that fills the page in the design too is not the page.
 - **Reporting.** Each difference names the design's layer, its id and the two values (`*New order*
   (new): radius 6 → 999`); a difference that follows from another (a gap grown around a missing
   element) is listed under it. A border that follows the place and not the row (all but the last
