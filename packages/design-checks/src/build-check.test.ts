@@ -7790,6 +7790,95 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
     }
   });
 
+  describe("held where the layers say", () => {
+    const UPDATED = "Updated yesterday";
+    const updated = (css = "") => text(css, "hint", UPDATED);
+    const updatedInput = (css = "") => input(css).replace("Weekly", UPDATED);
+    const HUG = "width:max-content";
+    const SET = "flex:none;width:122px";
+    const IN_120 = "flex:none;width:120px;text-align:right";
+    const FROM_START: DesignLayers = {
+      box: { align: "start", crossAlign: "center", name: "Box", type: "row" },
+    };
+    const RIGHT_IN_HUG = boxed(text(IN_120), HUG);
+    lists([
+      [
+        "is listed once with words 3 px too far in, and narrower by twice as much",
+        boxed(updated("flex:none")),
+        boxed(updated("flex:none;margin-left:3px;letter-spacing:-0.35px")),
+        "1. *Box* (box): inset left 12 → 15",
+      ],
+    ]);
+    lists(
+      FIELDS.map(
+        ([what, field]): Case => [
+          `is listed once with the words of ${what} set at the right in a box padded too much at the left`,
+          RIGHT_IN_HUG,
+          boxed(
+            field(`${IN_120};text-align-last:right`),
+            `${HUG};padding-left:20px`
+          ),
+          "1. *Box* (box): inset left 86 → 95",
+        ]
+      ),
+      FROM_START
+    );
+    // The words, 90 px of a column and the icon reach across a box whose layer states no width.
+    const reaching = (face = "") =>
+      text(`flex:none;${face}`, "note", "Updated 4 May") +
+      text(`flex:none;width:90px;${face}`) +
+      glyph();
+    lists(
+      ["0.3px", "-0.3px"].map(
+        (by): Case => [
+          `is no difference in a row only just reached across, the words spaced by ${by}`,
+          boxed(reaching()),
+          boxed(reaching(`letter-spacing:${by}`)),
+        ]
+      ),
+      { ...NOTE, ...FROM_START }
+    );
+    const CENTRED = `${FILLS};text-align:center`;
+    lists([
+      [
+        "is listed once with words in the middle where an input had them at its start",
+        boxed(`<input data-ed-node="hint" ${input(FILLS).slice(7)}`),
+        boxed(text(CENTRED)),
+        "1. *Box* (box): inset left 12 → 97",
+      ],
+    ]);
+    const AT_END = "width:360px;justify-content:flex-end";
+    lists(
+      [14, 18].map(
+        (gap): Case => [
+          `is listed once with a gap of ${gap} px after an input a little wider than its words`,
+          boxed(updated(SET) + glyph(), AT_END),
+          boxed(updatedInput(SET) + glyph(), `${AT_END};gap:${gap}px`),
+          `1. *Box* (box): gap 8 → ${gap}`,
+        ]
+      ),
+      {
+        box: { ...BOX, align: "end", width: 360 },
+        hint: { name: "Hint", type: "text", width: 122 },
+      }
+    );
+    const NARROW = "width:170px";
+    lists(
+      FIELDS.map(
+        ([what, field]): Case => [
+          `is listed once with a gap of 4 px between an icon and ${what} a little wider than its words`,
+          boxed(glyph() + updated(FILLS), NARROW),
+          boxed(
+            glyph() + field(FILLS).replace("Weekly", UPDATED),
+            `${NARROW};gap:4px`
+          ),
+          "1. *Box* (box): gap 8 → 4",
+        ]
+      ),
+      { box: { ...BOX, width: 170 }, ...FILLING_TEXT }
+    );
+  });
+
   describe("that fills a row", () => {
     const CENTRED = `${FILLS};text-align:center;text-align-last:center`;
     for (const [where, align, css] of [AT_ITS_END, IN_ITS_MIDDLE]) {
