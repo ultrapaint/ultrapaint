@@ -19,6 +19,7 @@ import {
   type DesignLayers,
   type Difference,
 } from "./build-check.ts";
+import { drawingsInBrowser } from "./glyph.ts";
 import { type RecordedElement, recordInBrowser } from "./record.ts";
 
 /**
@@ -264,6 +265,22 @@ afterAll(async () => {
 const inPage = <A, R>(page: Page, fn: (arg: A) => R, arg: A): Promise<R> =>
   page.evaluate(`(${fn.toString()})(${JSON.stringify(arg)})`) as Promise<R>;
 
+/** The icons drawn, by name: the last folder of an address `http://icons.test/` serves is one. */
+const SERVED = {
+  bin: "M2 4h12v10H2z",
+  next: "M4 0l8 8-8 8z",
+  plus: "M7 0h2v16H7z",
+};
+const serveIcons = (page: Page) =>
+  page.route("http://icons.test/**", (route) => {
+    const shape = new URL(route.request().url()).pathname.split("/").at(-2);
+    return route.fulfill({
+      body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="${SERVED[shape as keyof typeof SERVED]}"/></svg>`,
+      contentType: "image/svg+xml",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+
 /** The page drawn, with a mistake planted and built again when asked: its records. */
 const recorded = async (
   html: string,
@@ -276,6 +293,9 @@ const recorded = async (
     viewport: { height: Number(height), width: Number(width) },
   });
   try {
+    if (html.includes("http://icons.test/")) {
+      await serveIcons(page);
+    }
     await page.setContent(html);
     if (build?.mistake) {
       await inPage(page, plantInBrowser, build.mistake);
@@ -284,7 +304,7 @@ const recorded = async (
       await inPage(page, restructureInBrowser, undefined);
     }
     return (await page.evaluate(
-      `(${recordInBrowser.toString()})((host => host.shadowRoot ?? host)(document.querySelector(".ed-host")))`
+      `((root) => (${drawingsInBrowser.toString()})(root).then((drawings) => (${recordInBrowser.toString()})(root, { drawings })))((host => host.shadowRoot ?? host)(document.querySelector(".ed-host")))`
     )) as RecordedElement[];
   } finally {
     await page.close();
@@ -9231,6 +9251,779 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
       },
       BROWSER_TIMEOUT
     );
+  });
+
+  describe("that shows no words", () => {
+    const SHAPES = SERVED;
+    type Shape = keyof typeof SHAPES;
+    const shapeIn = (shape: Shape) =>
+      `<path d="${SHAPES[shape]}" fill="currentColor"/>`;
+    const source = (shape: Shape) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="${SHAPES[shape]}"/></svg>`;
+    const file = (shape: Shape) =>
+      `data:image/svg+xml,${encodeURIComponent(source(shape))}`;
+    const SQUARE = "flex:none;display:block;width:16px;height:16px";
+    /** The ways a page draws an icon. */
+    const WAYS = {
+      background: (id: string, shape: Shape) =>
+        `<i data-ed-node="${id}" style='${SQUARE};background-image:url("${file(shape)}")'></i>`,
+      "base64 image": (id: string, shape: Shape) =>
+        `<img data-ed-node="${id}" alt="" src="data:image/svg+xml;base64,${btoa(source(shape))}" style="${SQUARE}">`,
+      drawing: (id: string, shape: Shape, colour = "#71717a") =>
+        `<svg data-ed-node="${id}" viewBox="0 0 16 16" style="${SQUARE};color:${colour}">${shapeIn(shape)}</svg>`,
+      image: (id: string, shape: Shape) =>
+        `<img data-ed-node="${id}" alt="" src="${file(shape)}" style="${SQUARE}">`,
+      mask: (id: string, shape: Shape, colour = "#71717a") =>
+        `<i data-ed-node="${id}" style='${SQUARE};background:${colour};mask-image:url("${file(shape)}")'></i>`,
+      sheet: (id: string, shape: Shape) =>
+        `<i data-ed-node="${id}" style='${SQUARE};background:url("${file("bin")}") 0 ${{ bin: 0, next: -16, plus: -32 }[shape]}px'></i>`,
+      sign: (id: string, shape: Shape) =>
+        `<style>.sign-${shape}::before{content:"${{ bin: "✕", next: "›", plus: "＋" }[shape]}"}</style><i class="sign-${shape}" data-ed-node="${id}" style="${SQUARE};font:16px/16px sans-serif;overflow:hidden"></i>`,
+      sprite: (id: string, shape: Shape) =>
+        `<svg data-ed-node="${id}" viewBox="0 0 16 16" style="${SQUARE};color:#71717a"><use href="#${shape}"/></svg>`,
+    };
+    const ICON_OF = { bin: "bin", next: "next", save: "plus" } as const;
+    type Id = keyof typeof ICON_OF;
+    /** A button 32 px square around `inside`. */
+    const around = (id: Id, inside: string, css = "") =>
+      `<button data-ed-node="${id}" style="box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;margin:0;width:32px;height:32px;padding:0;border:1px solid #a1a1aa;border-radius:6px;background:none;${css}">${inside}</button>`;
+    /** The button `id` around its icon. */
+    const iconButton = (id: Id, css = "", way: keyof typeof WAYS = "drawing") =>
+      around(id, WAYS[way](`${id}_icon`, ICON_OF[id]), css);
+    const PLUS = iconButton("save");
+    const BIN = iconButton("bin");
+    const NEXT = iconButton("next");
+    const LAYERS: DesignLayers = Object.fromEntries(
+      (["bin", "next", "save"] as const).flatMap((id) => {
+        const name = `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+        return [
+          [id, { height: 32, name, type: "row", width: 32 }],
+          [`${id}_icon`, { name: `${name} icon`, type: "image" }],
+          [`${id}_wrap`, { height: 32, name: `${name} wrap`, type: "row" }],
+        ];
+      })
+    );
+    const inRow = (inside: string, css = "") => panel(TEXT + row(inside, css));
+    /** The button `id` in a box as large that draws nothing. */
+    const inWrap = (id: Id) =>
+      `<div data-ed-node="${id}_wrap" style="flex:none;display:flex">${iconButton(id)}</div>`;
+    /** What the check says of all of it, how much it found first. */
+    const saysOf = async (align: Align, drawn: string, built: string) =>
+      against(drawn, unnamed(built), aligned(align, LAYERS));
+
+    it.each(Object.keys(WAYS) as (keyof typeof WAYS)[])(
+      "is listed once at the other end of its row, its icon a %s",
+      async (way) => {
+        const drawn = iconButton("save", "", way);
+        assert.deepStrictEqual(
+          await saysOf("end", inRow(drawn), inRow(drawn, TO_START)),
+          [
+            "1 difference. 7 of 7 layers found in the build (100%).",
+            "1. *Row* (row): inset right 0 → 216",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const AT_END = inRow(PLUS);
+    const APART = inRow(BIN + PLUS, BETWEEN);
+    const BARE_PLUS = iconButton("save", "border:0");
+    const RIGHT_TO_LEFT = "direction:rtl";
+    const NOT_IN_PLACE = "1. *Row* (row): inset right 0 → 216";
+    const LOST = "1. *Save* (save) is missing";
+    lists(
+      [
+        [
+          "is listed once at the other end where its button draws nothing",
+          "end",
+          inRow(BARE_PLUS),
+          inRow(BARE_PLUS, TO_START),
+          NOT_IN_PLACE,
+        ],
+        [
+          "is listed once at the other end where it is an icon alone",
+          "end",
+          inRow(WAYS.mask("save", "plus")),
+          inRow(WAYS.mask("save", "plus"), TO_START),
+          "1. *Row* (row): inset right 0 → 232",
+        ],
+        [
+          "is listed once at the other end of a row from right to left",
+          "end",
+          inRow(PLUS, RIGHT_TO_LEFT),
+          inRow(PLUS, `${RIGHT_TO_LEFT};${TO_START}`),
+          "1. *Row* (row): inset right 216 → 0",
+        ],
+        [
+          "is listed once where it is packed beside another",
+          "between",
+          APART,
+          inRow(BIN + PLUS, TO_START),
+          NOT_IN_PLACE.replace("216", "176"),
+        ],
+        [
+          "is listed with the colour of its border, its fill and its icon, each once",
+          "end",
+          AT_END,
+          inRow(
+            around(
+              "save",
+              WAYS.drawing("save_icon", "plus", "#dc2626"),
+              "border-color:#2563eb;background:#fef08a"
+            ),
+            TO_START
+          ),
+          "1. *Save* (save): fill none → #fef08a",
+          "2. *Save* (save): border 1 #a1a1aa → 1 #2563eb",
+          "3. *Save icon* (save_icon): colour #71717a → #dc2626",
+          "4. *Row* (row): inset right 0 → 216",
+        ],
+        [
+          "is missing alone where the one before it slid into its place",
+          "end",
+          inRow(BIN + PLUS),
+          inRow(BIN),
+          LOST,
+          "   - follows from it: *Row* (row): inset right 40 → 0",
+        ],
+        [
+          "is missing alone where all after it slid into the places before theirs",
+          "start",
+          inRow(PLUS + BIN + NEXT, TO_START),
+          inRow(BIN + NEXT, TO_START),
+          LOST,
+          "   - follows from it: *Row* (row): inset left 40 → 0",
+        ],
+        [
+          "is missing alone where the design wraps each and those before it slid",
+          "end",
+          inRow(inWrap("bin") + inWrap("next") + inWrap("save")),
+          inRow(BIN + NEXT),
+          "1. *Save wrap* (save_wrap) is missing",
+          "   - follows from it: *Row* (row): inset right 40 → 0",
+        ],
+        [
+          "is missing with another as it is where the one left could be either",
+          "end",
+          inRow(PLUS + around("next", WAYS.drawing("next_icon", "plus")) + BIN),
+          inRow(PLUS),
+          LOST,
+          "2. *Next* (next) is missing",
+        ],
+        [
+          "is missing alone where it is left out before another",
+          "end",
+          inRow(PLUS + BIN),
+          inRow(BIN),
+          LOST,
+        ],
+        [
+          "is missing alone where it is left out after another",
+          "between",
+          APART,
+          inRow(BIN, BETWEEN),
+          LOST,
+        ],
+        [
+          "is missing alone where it is left out between two",
+          "between",
+          inRow(BIN + PLUS + NEXT, BETWEEN),
+          inRow(BIN + NEXT, BETWEEN),
+          LOST,
+        ],
+        [
+          "is missing where one of another size is at the other end",
+          "end",
+          inRow(PLUS + CANCEL),
+          inRow(
+            iconButton("save", "width:40px;height:40px;margin-right:auto") +
+              CANCEL
+          ),
+          LOST,
+          "2. *Row* (row): a box in it, 40×40 at 0, 0, border 1 #a1a1aa, is not in the design",
+        ],
+        [
+          "is missing where one of its size and looks says it is another",
+          "end",
+          inRow(PLUS.replace("<button", '<button aria-label="Save"')),
+          inRow(PLUS.replace("<button", '<button aria-label="Help"'), TO_START),
+          LOST,
+        ],
+        [
+          "is missing where one of its size holds a second icon",
+          "end",
+          AT_END,
+          inRow(
+            around(
+              "save",
+              WAYS.drawing("save_icon", "plus") +
+                WAYS.drawing("next_icon", "next")
+            ),
+            TO_START
+          ),
+          LOST,
+          "2. *Row* (row): a picture in it, 16×16 at 16, 8, is not in the design",
+        ],
+        [
+          "is missing where a box of its size holds no icon",
+          "end",
+          AT_END,
+          inRow(around("save", ""), TO_START),
+          LOST,
+        ],
+      ],
+      LAYERS
+    );
+    it(
+      "is listed once at the other end of its column",
+      async () => {
+        const inColumn = (css = "") =>
+          panel(
+            row(PLUS, `flex-direction:column;height:200px;${css}`),
+            "height:auto"
+          );
+        assert.deepStrictEqual(
+          await against(
+            inColumn(),
+            unnamed(inColumn(TO_START)),
+            aligned("end", {
+              ...LAYERS,
+              row: {
+                align: "end",
+                crossAlign: "center",
+                name: "Row",
+                type: "column",
+              },
+            })
+          ),
+          [
+            "1 difference. 6 of 6 layers found in the build (100%).",
+            "1. *Row* (row): inset bottom 0 → 168",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(Object.keys(WAYS) as (keyof typeof WAYS)[])(
+      "is missing where one with another %s for its icon is at the other end",
+      async (way) => {
+        const other = around("save", WAYS[way]("save_icon", "bin"));
+        const says = await saysOf(
+          "end",
+          inRow(iconButton("save", "", way)),
+          inRow(other, TO_START)
+        );
+        assert.include(says, LOST);
+        assert.notInclude(says.join("\n"), "inset");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe.each([
+      ["mask", "drawing"],
+      ["base64 image", "drawing"],
+      ["image", "drawing"],
+      ["background", "drawing"],
+      ["drawing", "mask"],
+      ["mask", "image"],
+    ] as const)(
+      "whose icon is a %s that the build draws as a %s",
+      (mine, theirs) => {
+        const shown = (shape: Shape) =>
+          around("save", WAYS[theirs]("save_icon", shape));
+        it(
+          "is listed once at the other end",
+          async () => {
+            const says = await saysOf(
+              "end",
+              inRow(iconButton("save", "", mine)),
+              inRow(shown("plus"), TO_START)
+            );
+            assert.include(says[0], "7 of 7 layers found");
+            assert.include(says.join("\n"), "*Row* (row): inset right 0 → 216");
+          },
+          BROWSER_TIMEOUT
+        );
+        it(
+          "is missing where another icon is there",
+          async () => {
+            assert.include(
+              await saysOf(
+                "end",
+                inRow(iconButton("save", "", mine)),
+                inRow(shown("bin"), TO_START)
+              ),
+              LOST
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    );
+
+    describe("and whose icon is one drawing in another state", () => {
+      const NEXT_ICON = WAYS.drawing("save_icon", "next");
+      const TURNED = "transform:rotate(180deg)";
+      const star = (fill: string) =>
+        `<svg data-ed-node="save_icon" viewBox="0 0 16 16" style="${SQUARE};color:#71717a"><path d="M8 1l7 14H1z" fill="${fill}" stroke="currentColor"/></svg>`;
+      const part = (at: string) =>
+        `<i data-ed-node="save_icon" style='${SQUARE};background:url("${file("bin")}") ${at} 0/300% 100%'></i>`;
+      const holding = (inside: string, css = "") =>
+        inRow(around("save", inside, css));
+      const holdingAway = (inside: string, css = "") =>
+        inRow(around("save", inside, css), TO_START);
+      lists(
+        [
+          [
+            "is missing where the icon there is turned",
+            "end",
+            holding(NEXT_ICON),
+            holdingAway(NEXT_ICON.replace('style="', `style="${TURNED};`)),
+            LOST,
+          ],
+          [
+            "is missing where the button there is turned",
+            "end",
+            holding(NEXT_ICON),
+            holdingAway(NEXT_ICON, "rotate:180deg"),
+            LOST,
+          ],
+          [
+            "is listed at its place where both are turned, each in its own way",
+            "end",
+            holding(NEXT_ICON, "rotate:180deg"),
+            holdingAway(NEXT_ICON.replace('style="', `style="${TURNED};`)),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the icon there is filled",
+            "end",
+            holding(star("none")),
+            holdingAway(star("currentColor")),
+            LOST,
+          ],
+          [
+            "is missing where the icon there is another part of the sheet",
+            "end",
+            holding(part("0%")),
+            holdingAway(part("50%")),
+            LOST,
+          ],
+          [
+            "is listed at its place where it is the same part of the sheet",
+            "end",
+            holding(part("50%")),
+            holdingAway(part("50%")),
+            NOT_IN_PLACE,
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    describe("nor a picture", () => {
+      const swatch = (colour: string) =>
+        `<div data-ed-node="save" style="flex:none;width:24px;height:24px;background:${colour}"></div>`;
+      lists(
+        [
+          [
+            "is listed at its place where its looks are the same",
+            "end",
+            inRow(swatch("#dc2626")),
+            inRow(swatch("#dc2626"), TO_START),
+            "1. *Row* (row): inset right 0 → 224",
+          ],
+          [
+            "is missing where the one there has other looks",
+            "end",
+            inRow(swatch("#dc2626")),
+            inRow(swatch("#2563eb"), TO_START),
+            LOST,
+            "2. *Row* (row): a box in it, 24×24 at 0, 0, fill #2563eb, is not in the design",
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    it(
+      "is missing where another of its size took the place of the one beside it",
+      async () => {
+        assert.include(
+          (await saysOf("between", APART, inRow(NEXT + PLUS, TO_START))).join(
+            "\n"
+          ),
+          "is missing"
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe("and whose icon is a file that can be read", () => {
+      const LETTER = (letter: string) =>
+        `<svg data-ed-node="save_icon" viewBox="0 0 16 16" style="${SQUARE}"><text x="2" y="13">${letter}</text></svg>`;
+      const READ = (shape: Shape, name: string) =>
+        around(
+          "save",
+          `<i data-ed-node="save_icon" style='${SQUARE};background:#71717a;mask-image:url("http://icons.test/${shape}/${name}")'></i>`
+        );
+      lists(
+        [
+          [
+            "is listed at its place where the build draws it inline",
+            "end",
+            inRow(READ("plus", "24.svg")),
+            inRow(PLUS, TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where the build's file has another name",
+            "end",
+            inRow(READ("plus", "24.svg")),
+            inRow(READ("plus", "add.svg"), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where the page answers no request, told by its name",
+            "end",
+            inRow(READ("plus", "24.svg")),
+            `<script>window.fetch = () => new Promise(() => {});</script>${inRow(READ("plus", "24.svg"), TO_START)}`,
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where its address holds the file as it is written",
+            "end",
+            inRow(PLUS),
+            inRow(
+              around(
+                "save",
+                `<style>.raw{mask-image:url('data:image/svg+xml,${source("plus").replace("<svg", '<svg width="100%"')}')}</style><i class="raw" data-ed-node="save_icon" style="${SQUARE};background:#71717a"></i>`
+              ),
+              TO_START
+            ),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the other end's icon writes another letter",
+            "end",
+            inRow(around("save", LETTER("A"))),
+            inRow(around("save", LETTER("B")), TO_START),
+            LOST,
+          ],
+          [
+            "is missing where a file of the same name draws another icon",
+            "end",
+            inRow(READ("plus", "24.svg")),
+            inRow(READ("bin", "24.svg"), TO_START),
+            LOST,
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    describe("and whose icon is drawn in another way", () => {
+      const SMALL_FRAME = 'viewBox="0 0 16 16"';
+      const inline = (inside: string, frame = SMALL_FRAME) =>
+        around(
+          "save",
+          `<svg data-ed-node="save_icon" ${frame} style="${SQUARE}">${inside}</svg>`
+        );
+      const inFile = (inside: string, frame = SMALL_FRAME) => {
+        const bytes = new TextEncoder().encode(
+          `<svg xmlns="http://www.w3.org/2000/svg" ${frame}>${inside}</svg>`
+        );
+        return around(
+          "save",
+          `<img data-ed-node="save_icon" alt="" src="data:image/svg+xml;base64,${btoa(String.fromCodePoint(...bytes))}" style="${SQUARE}">`
+        );
+      };
+      const LINES = `<path d="${SHAPES.next}" fill="none" stroke="#000"/>`;
+      const UNPAINTED = `<path d="${SHAPES.next}"/>`;
+      const DOT = '<circle cx="4" cy="4" r="2"/>';
+      const BLOCK = '<rect width="4" height="4"/>';
+      const aside = (inside: string) =>
+        `<g transform="translate(8 8)">${inside}</g>`;
+      const arrow = (css: string, own = "") =>
+        around(
+          "save",
+          `<style>.arrow::before{display:block;content:"›";${css}}</style><i class="arrow" data-ed-node="save_icon" style="${SQUARE};font:16px/16px sans-serif;overflow:hidden;${own}"></i>`
+        );
+      const TURNED = "transform:rotate(180deg)";
+      const PORTRAIT = around(
+        "bin",
+        `<img data-ed-node="bin_icon" alt="" src="file:///photos/anna.png" style="${SQUARE}">`
+      );
+      lists(
+        [
+          [
+            "is listed at its place where a file writes the same sign",
+            "end",
+            inRow(inline('<text x="2" y="13">✓</text>')),
+            inRow(inFile('<text x="2" y="13">✓</text>'), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where a file's style paints it",
+            "end",
+            inRow(
+              inFile(UNPAINTED, `${SMALL_FRAME} style="fill:none;stroke:#000"`)
+            ),
+            inRow(inline(LINES), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where a file's rules paint it",
+            "end",
+            inRow(
+              inFile(
+                `<style>.a{fill:none;stroke:#000}.b{fill:#000}</style><g class="a">${UNPAINTED}</g>`
+              )
+            ),
+            inRow(inline(LINES), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where the nearer of a file's rules paints it",
+            "end",
+            inRow(
+              inFile(
+                `<style>.a{fill:none;stroke:#000}g path,path{fill:#000}</style>${UNPAINTED.replace("/>", ' class="a"/>')}`
+              )
+            ),
+            inRow(inline(LINES), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where the later of a file's like rules paints it",
+            "end",
+            inRow(
+              inFile(
+                `<style>path{fill:#000}path{fill:none;stroke:#000}</style>${UNPAINTED}`
+              )
+            ),
+            inRow(inline(LINES), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where a file's rule that is important paints it",
+            "end",
+            inRow(
+              inFile(
+                `<style>path{fill:none!important;stroke:#000}</style>${UNPAINTED.replace("/>", ' style="fill:#000"/>')}`
+              )
+            ),
+            inRow(inline(LINES), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where a file's style fills it",
+            "end",
+            inRow(
+              inFile(UNPAINTED, `${SMALL_FRAME} style="fill:none;stroke:#000"`)
+            ),
+            inRow(inline(UNPAINTED), TO_START),
+            LOST,
+          ],
+          [
+            "is missing where the icon there has a line around it",
+            "end",
+            inRow(inline(DOT)),
+            inRow(inline(DOT.replace("/>", ' stroke="#000"/>')), TO_START),
+            LOST,
+          ],
+          [
+            "is missing where another of its shapes is set aside",
+            "end",
+            inRow(inline(aside(BLOCK) + DOT)),
+            inRow(inline(BLOCK + aside(DOT)), TO_START),
+            LOST,
+          ],
+          [
+            "is listed at its place where the shape is set aside by itself",
+            "end",
+            inRow(inline(aside(DOT) + BLOCK)),
+            inRow(
+              inline(
+                DOT.replace("/>", ' transform="translate(8 8)"/>') + BLOCK
+              ),
+              TO_START
+            ),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where another part of the drawing shows",
+            "end",
+            inRow(inline(DOT + aside(BLOCK), 'viewBox="0 0 8 8"')),
+            inRow(inline(DOT + aside(BLOCK), 'viewBox="8 8 8 8"'), TO_START),
+            LOST,
+          ],
+          [
+            "is listed at its place where the file says its size alone",
+            "end",
+            inRow(inFile(DOT, 'width="16" height="16px"')),
+            inRow(inline(DOT), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the sign there is turned",
+            "end",
+            inRow(arrow("")),
+            inRow(arrow(TURNED), TO_START),
+            LOST,
+          ],
+          [
+            "is listed at its place where the sign is turned, or what holds it",
+            "end",
+            inRow(arrow(TURNED)),
+            inRow(arrow("", TURNED), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is listed at its place where a turn that shows nothing is on the sign",
+            "end",
+            inRow(arrow("")),
+            inRow(arrow(`display:inline;${TURNED}`), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the file there is too long to be read",
+            "end",
+            inRow(inline(DOT)),
+            inRow(
+              around(
+                "save",
+                `<img data-ed-node="save_icon" alt="" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" ${SMALL_FRAME}>${DOT}<desc>`)}${"a".repeat(500_000)}%3C/desc%3E%3C/svg%3E" style="${SQUARE}">`
+              ),
+              TO_START
+            ),
+            LOST,
+          ],
+          [
+            "is listed at its place where it took that of a photo left out",
+            "start",
+            inRow(PORTRAIT + PLUS, TO_START),
+            inRow(PLUS, TO_START),
+            "1. *Bin* (bin) is missing",
+            "   - follows from it: *Row* (row): inset left 40 → 0",
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    // Nothing is at these addresses: the files are told by their names.
+    describe("and whose icon is a file", () => {
+      const NAMED = (name: string) =>
+        around(
+          "save",
+          `<i data-ed-node="save_icon" style='${SQUARE};background:#71717a;mask-image:url("file:///icons/${name}")'></i>`
+        );
+      lists(
+        [
+          [
+            "is listed at its place where a bundler put a digest in the name",
+            "end",
+            inRow(NAMED("plus.svg")),
+            inRow(NAMED("plus-B1cD2eF3.svg?v=2"), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the address tells no name",
+            "end",
+            inRow(NAMED("plus.svg")),
+            inRow(NAMED("image?of=plus"), TO_START),
+            LOST,
+          ],
+          [
+            "is missing where a word of the name is as long as a digest",
+            "end",
+            inRow(NAMED("icon.svg")),
+            inRow(NAMED("icon-calendar.svg"), TO_START),
+            LOST,
+          ],
+          [
+            "is missing where the build draws one inline that it cannot be held against",
+            "end",
+            inRow(NAMED("plus.png")),
+            inRow(PLUS, TO_START),
+            LOST,
+          ],
+          [
+            "is missing where the file has another name",
+            "end",
+            inRow(NAMED("plus.svg")),
+            inRow(NAMED("minus.svg"), TO_START),
+            LOST,
+          ],
+          [
+            "is listed at its place where the design's address names the file it asks for",
+            "end",
+            inRow(NAMED("api/asset?canvas=shop&src=assets%2Ficons%2Fplus.svg")),
+            inRow(NAMED("plus-B1cD2eF3.svg"), TO_START),
+            NOT_IN_PLACE,
+          ],
+          [
+            "is missing where the design's address asks for another file",
+            "end",
+            inRow(NAMED("api/asset?canvas=shop&src=assets%2Ficons%2Fplus.svg")),
+            inRow(NAMED("minus.svg"), TO_START),
+            LOST,
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    describe("and has one alike beside it", () => {
+      const TWIN = around("bin", WAYS.drawing("bin_icon", "plus"));
+      const PAIR = inRow(TWIN + PLUS);
+      lists(
+        [
+          [
+            "is not told of as moved where either may be the one that did",
+            "end",
+            PAIR,
+            inRow(iconButton("save", "margin-right:auto") + TWIN),
+            "1. *Bin* (bin) is missing",
+          ],
+          [
+            "is not told of as moved where both did",
+            "end",
+            PAIR,
+            inRow(TWIN + PLUS, TO_START),
+            "1. *Bin* (bin) is missing",
+            "2. *Save* (save) is missing",
+          ],
+          [
+            "is not told of as moved where one between their places may be either",
+            "between",
+            inRow(TWIN + PLUS, BETWEEN),
+            inRow(PLUS, IN_MIDDLE),
+            "1. *Bin* (bin) is missing",
+            "2. *Save* (save) is missing",
+          ],
+          [
+            "is not told of as moved where the build has it twice elsewhere",
+            "end",
+            AT_END,
+            inRow(PLUS + PLUS, TO_START),
+            LOST,
+            "2. *Row* (row): a box in it, 32×32 at 40, 0, border 1 #a1a1aa, is not in the design",
+          ],
+          [
+            "is told of as moved where the other has another icon",
+            "end",
+            inRow(BIN + PLUS),
+            inRow(iconButton("bin", "margin-right:auto") + PLUS),
+            "1. *Row* (row): gap 8 → 184",
+          ],
+        ],
+        LAYERS
+      );
+    });
   });
 
   describe("is no difference", () => {

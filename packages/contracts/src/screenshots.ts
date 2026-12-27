@@ -123,6 +123,15 @@ export const RecordedElement = Schema.Struct({
   fontFamily: Schema.String,
   fontSize: Schema.Number,
   fontWeight: Schema.Number,
+  glyph: Schema.optional(
+    Schema.Struct({
+      at: Schema.optional(Schema.String),
+      file: Schema.optional(Schema.String),
+      shape: Schema.optional(Schema.String),
+      sign: Schema.optional(Schema.String),
+      turn: Schema.optional(Schema.String),
+    })
+  ),
   height: Schema.Number,
   id: Schema.optional(Schema.String),
   ink: Schema.optional(Schema.String),

@@ -6,6 +6,8 @@
  * JSON back, as the functions of `in-page.ts` are.
  */
 
+import type { Glyph } from "./glyph.ts";
+
 /** The direction an element lays out its children, as a browser draws them. */
 export type Flow = "row" | "column" | "grid" | "block";
 
@@ -53,6 +55,8 @@ export interface RecordedElement {
   readonly fontFamily: string;
   readonly fontSize: number;
   readonly fontWeight: number;
+  /** What a picture is drawn from; absent when nothing tells. */
+  readonly glyph?: Glyph;
   readonly height: number;
   /** The design's layer it draws, read from the id attribute asked for; absent in a build. */
   readonly id?: string;
@@ -134,6 +138,8 @@ export interface RecordedElement {
 
 /** What is read, and how much: the attribute that names layers, and a bound on the elements. */
 export interface RecordOptions {
+  /** The source of the SVG files the page draws, by address (`drawingsInBrowser`). */
+  readonly drawings?: Readonly<Record<string, string>>;
   /** The attribute holding a design's layer id: `data-ed-node` on a frame the editor drew. */
   readonly idAttribute?: string;
   /** At most this many elements are read, the first in the page's order. */
@@ -621,6 +627,12 @@ export const recordInBrowser = (
     };
   };
 
+  // The name of the file at an address.
+  const fileOf = (address: string) => {
+    const path = (address.split("#")[0] ?? "").split("?")[0] ?? "";
+    return path.slice(path.lastIndexOf("/") + 1);
+  };
+
   // What it is to a reader: its role, its label, and an image's file and alt text.
   const meaningOf = (el: Element, tag: string) => {
     const field =
@@ -631,13 +643,256 @@ export const recordInBrowser = (
     const label = el.getAttribute("aria-label");
     const image = el instanceof HTMLImageElement ? el : null;
     const address = image ? image.currentSrc || image.src : "";
-    const src = (address.split("#")[0] ?? "").split("?")[0] ?? "";
+    const src = fileOf(address);
     return {
       ...(role ? { role } : {}),
       ...(label ? { label: label.trim() } : {}),
-      ...(src ? { src: src.slice(src.lastIndexOf("/") + 1) } : {}),
+      ...(src ? { src } : {}),
       ...(image?.alt ? { alt: image.alt.trim() } : {}),
     };
+  };
+
+  // A short name for a long text, the same for the same one.
+  const digestOf = (text: string) => {
+    let digest = 7;
+    for (const letter of text) {
+      digest = (digest * 31 + (letter.codePointAt(0) ?? 0)) % 4_294_967_291;
+    }
+    return digest.toString(36);
+  };
+
+  // The path of the file an address names: its own, or the one it asks a server for, as the
+  // editor's address of a canvas's file does and an image server's does.
+  const namedBy = (address: string) => {
+    const [path = "", query] = (address.split("#")[0] ?? "").split("?");
+    return [path, ...new URLSearchParams(query).values()].find((at) =>
+      /\.[a-z]\w*$/gi.test(at)
+    );
+  };
+
+  // What places the shapes of a drawing.
+  const GEOMETRY = "cx,cy,d,height,points,r,rx,ry,width,x,x1,x2,y,y1,y2".split(
+    ","
+  );
+  const DRAWN_PARTS =
+    "circle,ellipse,image,line,path,polygon,polyline,rect,text,use";
+
+  // What a shape is painted with, inside or along its line.
+  type PaintOf = (part: Element, how: "fill" | "stroke") => string;
+  const paintInPage: PaintOf = (part, how) => getComputedStyle(part)[how];
+
+  // How much a selector counts beside others: its names, then its classes, then its tags.
+  const weightOf = (selector: string) =>
+    [/#[\w-]/g, /[.:[][\w-]/g, /(^|[\s>+~])[a-z]/gi].reduce(
+      (weight, kind) =>
+        weight * 100 + Math.min(99, selector.match(kind)?.length ?? 0),
+      0
+    );
+
+  // The same in a file, which no page lays out: what its attributes, its rules or its styles say,
+  // whichever counts most, as a browser takes them.
+  const paintIn = (file: Document): PaintOf => {
+    const [ITS_OWN, IMPORTANT] = [1e7, 1e8];
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      [...file.querySelectorAll("style")].map((el) => el.textContent).join(" ")
+    );
+    const rules = [...sheet.cssRules]
+      .filter((rule) => rule instanceof CSSStyleRule)
+      .flatMap(({ selectorText, style }) =>
+        selectorText
+          .split(/,(?![^(]*\))/g)
+          .map((selector) => ({ selector, style, weight: weightOf(selector) }))
+      );
+    const saidOf = (el: Element, how: "fill" | "stroke") => {
+      let said = el.getAttribute(how);
+      let most = 0;
+      const own = { style: (el as SVGElement).style, weight: ITS_OWN };
+      for (const { style, weight } of [
+        ...rules.filter(({ selector }) => el.matches(selector)),
+        own,
+      ]) {
+        const counts =
+          weight + (style.getPropertyPriority(how) === "" ? 0 : IMPORTANT);
+        if (style.getPropertyValue(how) !== "" && counts >= most) {
+          said = style.getPropertyValue(how);
+          most = counts;
+        }
+      }
+      return said;
+    };
+    return (part, how) => {
+      for (let el: Element | null = part; el; el = el.parentElement) {
+        const said = saidOf(el, how);
+        if (said && said !== "inherit") {
+          return said;
+        }
+      }
+      return how === "fill" ? "black" : "none";
+    };
+  };
+
+  // Where a shape is moved or turned to in its drawing, by itself and by what holds it.
+  const movedIn = (svg: Element, part: Element) => {
+    const moves: string[] = [];
+    for (
+      let el: Element | null = part;
+      el && el !== svg;
+      el = el.parentElement
+    ) {
+      moves.push(el.getAttribute("transform") ?? "");
+    }
+    return moves.filter(Boolean).join(" ");
+  };
+
+  // The part of its shapes' plane a drawing shows.
+  const frameOf = (svg: Element) =>
+    (
+      svg.getAttribute("viewBox") ??
+      `0 0 ${svg.getAttribute("width")} ${svg.getAttribute("height")}`
+    )
+      .trim()
+      .split(/[\s,]+/g)
+      .map(Number.parseFloat)
+      .join(" ");
+
+  // The shapes of a drawing, where each is and how it is painted, in no order: two that draw one
+  // picture may list them in their own.
+  const shapeOf = (svg: Element, paintOf: PaintOf) => {
+    const parts = [...svg.querySelectorAll(DRAWN_PARTS)].map((part) => {
+      const from =
+        part.getAttribute("href") ?? part.getAttribute("xlink:href") ?? "";
+      return [
+        part.tagName,
+        ...GEOMETRY.map((name) => part.getAttribute(name)),
+        movedIn(svg, part),
+        from.slice(from.indexOf("#") + 1),
+        part.tagName === "text" ? part.textContent?.trim() : "",
+        paintOf(part, "fill") !== "none",
+        paintOf(part, "stroke") !== "none",
+      ].join();
+    });
+    return parts.length === 0
+      ? undefined
+      : digestOf([frameOf(svg), ...parts.sort()].join(";"));
+  };
+
+  const shapes = new Map<string, string | undefined>();
+  const shapeAt = (address: string) => {
+    const source = options.drawings?.[address];
+    if (source !== undefined && !shapes.has(address)) {
+      try {
+        const file = new DOMParser().parseFromString(source, "image/svg+xml");
+        shapes.set(address, shapeOf(file.documentElement, paintIn(file)));
+      } catch {
+        // A page may let no source be parsed (Trusted Types): the file is told by its name.
+        shapes.set(address, undefined);
+      }
+    }
+    return shapes.get(address);
+  };
+
+  // The picture at an address: its shapes, and its file's name or a digest of what it holds. One
+  // that names no file and could not be read tells nothing.
+  const pictureAt = (address: string): Glyph | undefined => {
+    const shape = shapeAt(address);
+    const path = namedBy(address);
+    const file = address.startsWith("data:")
+      ? digestOf(address)
+      : path?.slice(path.lastIndexOf("/") + 1);
+    const part = address.startsWith("data:") ? "" : address.split("#")[1];
+    return shape === undefined && file === undefined
+      ? undefined
+      : {
+          ...(part ? { at: part } : {}),
+          ...(file === undefined ? {} : { file }),
+          ...(shape === undefined ? {} : { shape }),
+        };
+  };
+
+  // What its styles draw it from: an image, with the part they show where that is not all of it,
+  // or a sign.
+  const styledFrom = (style: CSSStyleDeclaration): Glyph | undefined => {
+    const { backgroundImage, content, maskImage } = style;
+    const drawn = `${maskImage} ${backgroundImage} ${content}`;
+    const address = drawn
+      .match(/url\("[^"\\]*(\\.[^"\\]*)*"\)/g)?.[0]
+      .slice(5, -2)
+      .replaceAll(/\\(.)/g, "$1");
+    if (address === undefined) {
+      return content.startsWith('"') && !content.startsWith('""')
+        ? { sign: content }
+        : undefined;
+    }
+    const [size, position] = maskImage.includes("url(")
+      ? [style.maskSize, style.maskPosition]
+      : [style.backgroundSize, style.backgroundPosition];
+    const isWhole = /^(contain|cover|100%( 100%)?)$/g.test(size);
+    const picture = pictureAt(address);
+    return picture && !isWhole
+      ? { ...picture, at: `${picture.at ?? ""} ${size} ${position}` }
+      : picture;
+  };
+
+  // How its own styles turn or mirror a box.
+  const turnIn = ({ rotate, scale: scaled, transform }: CSSStyleDeclaration) =>
+    new DOMMatrix(
+      [
+        /^-?[\d.]+deg$/g.test(rotate) ? `rotate(${rotate})` : "",
+        scaled === "none"
+          ? ""
+          : `scale(${scaled.split(" ").slice(0, 2).join(",")})`,
+        transform === "none" ? "" : transform,
+      ]
+        .join(" ")
+        .trim()
+    );
+
+  // How an element and all that holds it are turned or mirrored.
+  const turns = new Map<Element, DOMMatrix>();
+  const turnedBy = (el: Element): DOMMatrix => {
+    const known = turns.get(el);
+    if (known) {
+      return known;
+    }
+    const own = turnIn(getComputedStyle(el));
+    const turned = el.parentElement
+      ? turnedBy(el.parentElement).multiply(own)
+      : own;
+    turns.set(el, turned);
+    return turned;
+  };
+
+  // How a picture is turned or mirrored as it shows, whatever its size: by its element and by the
+  // box beside its words that draws it, where one does. A box in a line of words turns nothing.
+  const turnOf = (el: Element, beside: CSSStyleDeclaration | undefined) => {
+    const { a, b, c, d } =
+      beside && beside.display !== "inline"
+        ? turnedBy(el).multiply(turnIn(beside))
+        : turnedBy(el);
+    const size = Math.sqrt(Math.abs(a * d - b * c)) || 1;
+    const turn = [a, b, c, d].map((n) => Math.round((n / size) * 10) / 10 + 0);
+    return turn.join() === "1,0,0,1" ? undefined : turn.join();
+  };
+
+  // What the picture an element shows is drawn from.
+  const glyphOf = (el: Element, tag: string, style: CSSStyleDeclaration) => {
+    const shape = tag === "svg" ? shapeOf(el, paintInPage) : undefined;
+    let from: Glyph | undefined = shape === undefined ? undefined : { shape };
+    let beside: CSSStyleDeclaration | undefined;
+    if (el instanceof HTMLImageElement) {
+      from = pictureAt(el.currentSrc || el.src);
+    } else {
+      from ??= styledFrom(style);
+      for (const side of ["::before", "::after"]) {
+        if (from === undefined) {
+          beside = getComputedStyle(el, side);
+          from = styledFrom(beside);
+        }
+      }
+    }
+    const turn = from && turnOf(el, beside);
+    return turn === undefined ? from : { ...from, turn };
   };
 
   const drawnBeside = (el: Element, side: "::after" | "::before") => {
@@ -1506,6 +1761,11 @@ export const recordInBrowser = (
     const looks = looksOf(el, style, wordsStyle, width, height);
     const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;
+    const picture = isPicture(el, tag, style);
+    const glyph =
+      cutOut || picture || ["img", "svg"].includes(tag)
+        ? glyphOf(el, tag, style)
+        : undefined;
     return {
       ...(id ? { id } : {}),
       depth,
@@ -1514,9 +1774,10 @@ export const recordInBrowser = (
       tag,
       ...box,
       ...looks,
+      ...(glyph === undefined ? {} : { glyph }),
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
-      ...(isPicture(el, tag, style) ? { picture: true } : {}),
+      ...(picture ? { picture: true } : {}),
       ...unreadOf(el, tag, style, box),
       ...meaningOf(el, tag),
     };

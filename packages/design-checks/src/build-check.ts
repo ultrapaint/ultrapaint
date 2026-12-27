@@ -12,7 +12,8 @@
  * first, or by the element of its one text when the build draws the two as one (a button holding
  * its label, its words measured where they sit; a field and the box around it, on either side); a
  * field with no words by where they would go; a box with no text by its place within its parent's
- * pair, and its size.
+ * pair, and its size; and last, by its size and its pictures (`glyph.ts`), one still lost that
+ * stands at another's place or moved far, where it can be only one.
  *
  * A group that draws nothing may be left out: the build has no element for it, and draws what it
  * holds in the box around it, or draws the box it is around alone. It is then where what it holds
@@ -42,6 +43,7 @@
 
 import { borderedBy, cellsOf, linesAround, SIDES_AROUND } from "./cells.ts";
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
+import { isSamePicture } from "./glyph.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 
@@ -1697,31 +1699,262 @@ export const checkBuild = (
   );
   /**
    * What is seen first, the outermost before what is in it, then what draws nothing and only holds
-   * some of it, then what is seen again, now that its holder may be known. All of it at its place
-   * before any that moved, so that a lost one takes no neighbour's.
+   * some of it, then what is seen again, now that its holder may be known.
    */
+  const turns = [...turnsOfSeen, ...turnsOfHolders, ...turnsOfSeen];
+  /** Pairs by place, turn by turn, what `isAsked` of what has no pair yet. */
+  const pairInTurn = (
+    further: number,
+    moved: number,
+    isAsked: (d: Node) => boolean = () => true
+  ) => {
+    for (const turn of turns) {
+      pairByPlace(
+        turn.filter((d) => !pair.has(d.i) && isAsked(d)),
+        further,
+        moved
+      );
+    }
+  };
+  /** All of it at its place before any that moved, so that a lost one takes no neighbour's. */
   const pairTextless = () => {
     const deepest = Math.max(0, ...D.map((d) => d.depth));
-    const turns = [...turnsOfSeen, ...turnsOfHolders, ...turnsOfSeen];
-    const go = (further: number, moved: number) => {
-      for (const turn of turns) {
-        pairByPlace(
-          turn.filter((d) => !pair.has(d.i)),
-          further,
-          moved
-        );
-      }
-    };
     for (let further = 0; further <= deepest; further += 1) {
-      go(further, AT_PLACE);
+      pairInTurn(further, AT_PLACE);
     }
-    go(0, MOVED);
+    pairInTurn(0, MOVED);
     // A build with fewer elements around a box may draw it outside the pair of its holder.
     for (let further = 1; further <= deepest; further += 1) {
-      go(further, MOVED);
+      pairInTurn(further, MOVED);
     }
   };
   pairTextless();
+  const picturesIn = (n: Node, side: Side) =>
+    (side === inBuild ? seenInBuild(n) : seenOf(n)).filter(isPicture);
+  /** Whether the build's `b` shows the pictures the design's `d` does, one for one. */
+  const hasPicturesOf = (b: Node, d: Node) => {
+    const theirs = picturesIn(b, inBuild);
+    const mine = picturesIn(d, inDesign);
+    return (
+      mine.length === theirs.length &&
+      mine.every((n, at) => isSamePicture(theirs[at]?.glyph, n.glyph))
+    );
+  };
+  const isSizeOf = (b: Node, d: Node) =>
+    Math.abs(b.width - d.width) <= NEAR &&
+    Math.abs(b.height - d.height) <= NEAR;
+  /**
+   * Whether the build's `b` is like the textless `d` wherever it is: of its size, of no other name,
+   * and with the same pictures, which tell it in any looks. One with no picture is told by its
+   * looks.
+   */
+  const isLike = (b: Node, d: Node) =>
+    isSizeOf(b, d) &&
+    isPicture(b) === isPicture(d) &&
+    (["alt", "label"] as const).every(
+      (key) => !(b[key] && d[key]) || b[key] === d[key]
+    ) &&
+    hasPicturesOf(b, d) &&
+    (picturesIn(d, inDesign).length > 0 || looksCost(b, d) === 0);
+  /** Whether the free `b` may be the lost `d`, wherever it is: like it, and showing something. */
+  const mayBe = (b: Node, d: Node) => {
+    const theirs = picturesIn(b, inBuild);
+    return (
+      isLike(b, d) &&
+      isFree(b, d) &&
+      seenInBuild(b).length > 0 &&
+      picturesIn(d, inDesign).every((n, at) => {
+        const own = (theirs[at] as Node).i;
+        return pair.has(n.i) ? pair.get(n.i) === own : !taken.has(own);
+      })
+    );
+  };
+  const isNested = ({ nodes }: Side, a: Node, b: Node) =>
+    ancestors(nodes, a).includes(b.i) || ancestors(nodes, b).includes(a.i);
+  /** The paired element that holds `n` on its side, with nothing between them seen: -1 for none. */
+  const pairedAround = (n: Node, { matched, nodes }: Side) => {
+    const holder = ancestors(nodes, n).find(
+      (k) => matched.has(k) || isSeen(nodes[k] as Node)
+    );
+    return holder !== undefined && matched.has(holder) ? holder : -1;
+  };
+  /** What of the design is paired by its place: it is seen, or holds what is, with no text in it. */
+  const byPlace = [...new Set([...seenBoxes, ...textless])];
+  const placed = new Set(byPlace.map((d) => d.i));
+  /**
+   * Whether the places in `holder` leave it open that `b` is `d`: `d` may have taken the place of
+   * one like it, which then moved to `b`; or a stranger of its size stands in another's place, and
+   * that one is lost as well.
+   */
+  const isUnsure = (d: Node, b: Node, holder: number) => {
+    const [P, PB] = placedBy(holder);
+    const isAtPlaceOf = (other: Node) =>
+      P !== undefined &&
+      PB !== undefined &&
+      Math.abs(other.x - PB.x - (d.x - P.x)) +
+        Math.abs(other.y - PB.y - (d.y - P.y)) <=
+        MOVED;
+    return byPlace.some((e) => {
+      const other = B[pair.get(e.i) ?? -1];
+      return (
+        other !== undefined &&
+        pairedAround(e, inDesign) === holder &&
+        ((isSizeOf(other, d) && !hasPicturesOf(other, e)) ||
+          (isLike(b, e) &&
+            isLike(other, d) &&
+            isAtPlaceOf(other) &&
+            looksCost(b, e) + looksCost(other, d) <=
+              looksCost(b, d) + looksCost(other, e)))
+      );
+    });
+  };
+  /** Pairs `d` with `b`, and what `d` holds with what is at its place in `b`. */
+  const pairWhole = (d: Node, b: Node) => {
+    take(d.i, b.i);
+    const inside = within(d.i, D);
+    pairInTurn(0, AT_PLACE, (n) => inside.has(n.i));
+    pairInTurn(0, MOVED, (n) => inside.has(n.i));
+  };
+  /**
+   * The one of `among` that `d` may be, as `isFit` says: of some around each other, the one seen as
+   * `d` is.
+   */
+  const onlyOneFor = (
+    d: Node,
+    among: readonly Node[],
+    isFit: (b: Node, d: Node) => boolean
+  ) => {
+    let one: Node | undefined;
+    for (const b of among) {
+      if (!isFit(b, d)) {
+        continue;
+      }
+      if (one && !isNested(inBuild, one, b)) {
+        return;
+      }
+      if (!one || (isSeen(one) !== isSeen(d) && isSeen(b) === isSeen(d))) {
+        one = b;
+      }
+    }
+    return one;
+  };
+  /** What of the design `b` stands for by its place alone, showing other pictures than it. */
+  const mistakenFor = (b: Node) => {
+    const e = D[taken.get(b.i) ?? -1];
+    return e && placed.has(e.i) && pair.get(e.i) === b.i && !hasPicturesOf(b, e)
+      ? e
+      : undefined;
+  };
+  /** Takes back what `d` and all it holds are paired with in `b`. */
+  const release = (d: Node, b: Node) => {
+    const theirs = within(b.i);
+    for (const n of within(d.i, D)) {
+      const own = pair.get(n);
+      if (own !== undefined && theirs.has(own)) {
+        pair.delete(n);
+        taken.delete(own);
+      }
+    }
+  };
+  /** What the lost `d` is in `PB`, where it stands for another there and can be only `d`. */
+  const mistakenIn = (PB: number, d: Node, lost: readonly Node[]) => {
+    const there = [...within(PB)]
+      .map((k) => B[k] as Node)
+      .filter((n) => pairedAround(n, inBuild) === PB);
+    const b = onlyOneFor(
+      d,
+      there,
+      (it) =>
+        isLike(it, d) &&
+        isSeen(it) === isSeen(d) &&
+        (isSpare(inBuild, it) || mistakenFor(it) !== undefined)
+    );
+    const isOthers = (e: Node) =>
+      e !== d &&
+      !pair.has(e.i) &&
+      !isNested(inDesign, d, e) &&
+      b !== undefined &&
+      isLike(b, e);
+    return lost.some(isOthers) ? undefined : b;
+  };
+  /**
+   * Gives each lost layer its own pictures back where they stand for another by their place: of a
+   * row's icon buttons the one left out is lost, and none that took its place. The one they stood
+   * for is lost then, and asked in turn.
+   */
+  const pairByPictures = () => {
+    const lost = byPlace.filter((d) => !pair.has(d.i) && layered(d));
+    for (const d of lost) {
+      const PB = pair.get(pairedAround(d, inDesign));
+      if (
+        PB === undefined ||
+        pair.has(d.i) ||
+        picturesIn(d, inDesign).length === 0
+      ) {
+        continue;
+      }
+      const b = mistakenIn(PB, d, lost);
+      const other = b && mistakenFor(b);
+      if (b && other) {
+        release(other, b);
+        pairWhole(d, b);
+        lost.push(other);
+      }
+    }
+  };
+  pairByPictures();
+  /**
+   * Pairs what of `asked`, lost in `holder` with the others of `lost`, is there by itself: the
+   * build's one there that it may be, where no other lost one may be that one, nor one like it
+   * whose place it may have taken.
+   */
+  const pairMovedIn = (
+    holder: number,
+    asked: readonly Node[],
+    lost: readonly Node[]
+  ) => {
+    const PB = pair.get(holder) as number;
+    const free = [...within(PB)]
+      .map((k) => B[k] as Node)
+      .filter((b) => isSpare(inBuild, b) && pairedAround(b, inBuild) === PB);
+    for (const d of asked) {
+      const b = onlyOneFor(d, free, mayBe);
+      if (
+        b &&
+        !lost.some(
+          (e) => e !== d && !isNested(inDesign, d, e) && mayBe(b, e)
+        ) &&
+        !isUnsure(d, b, holder)
+      ) {
+        pairWhole(d, b);
+      }
+    }
+  };
+  /**
+   * What has no pair by its place, however far it moved in what holds it, but for a part of a
+   * component.
+   */
+  const pairMoved = () => {
+    for (const turn of turns) {
+      const lost = new Map<number, Node[]>();
+      for (const d of byPlace.filter((n) => !pair.has(n.i))) {
+        const holder = pairedAround(d, inDesign);
+        const all = lost.get(holder);
+        if (all) {
+          all.push(d);
+        } else if (holder >= 0) {
+          lost.set(holder, [d]);
+        }
+      }
+      for (const [holder, all] of lost) {
+        const asked = all.filter((d) => layered(d) && turn.includes(d));
+        if (asked.length > 0) {
+          pairMovedIn(holder, asked, all);
+        }
+      }
+    }
+  };
+  pairMoved();
   /**
    * The design's layers beside a field in its box that draw nothing and that the build has no
    * element for, though it draws what they hold: a row under a text area, whose button the build

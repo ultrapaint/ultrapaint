@@ -701,7 +701,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   of children that moved, and a side-by-side picture, the differences numbered on both. A thing's
   **place** is where in its box the layout holds it, its start, middle or end, as it is seen
   (`awayBy`). An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a
-  fill (`cutOut`) or an inline drawing is painted in it. A field's **edge** is the element of the
+  fill (`cutOut`) or an inline drawing is painted in it. A picture's **glyph** is what it is
+  drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`). A field's **edge**
+  is the element of the
   build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
   draws that is no layer, told of on the layer that shows it, whether it is lost or in other looks
   or of another size; what the build **adds** is a text, a box or a picture the design has not, told

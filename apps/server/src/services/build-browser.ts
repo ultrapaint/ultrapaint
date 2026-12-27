@@ -10,6 +10,7 @@
  * profile of its own, gone with the check.
  */
 import { RecordedElement } from "@ultrapaint/contracts/screenshots";
+import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
 import { recordInBrowser } from "@ultrapaint/design-checks/record";
 import {
   Context,
@@ -476,7 +477,7 @@ export class BuildBrowser extends Context.Service<
           }
           yield* evaluate(SETTLE);
           const elements = yield* evaluate(
-            `${inPageSource(recordInBrowser)}(document.body, {})`
+            `${inPageSource(drawingsInBrowser)}(document.body).then((drawings) => ${inPageSource(recordInBrowser)}(document.body, { drawings }))`
           ).pipe(
             Effect.flatMap((value) =>
               decodeElements(value).pipe(
