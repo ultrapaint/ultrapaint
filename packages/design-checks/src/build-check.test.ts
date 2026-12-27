@@ -3017,6 +3017,397 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+describe.skipIf(CHROME === undefined)("a border drawn as a ring", () => {
+  /** The box with `css` for its border, its words where they were. */
+  const looking = (css: string) =>
+    boxed(BARE, `border:0;padding:0 12px;${css}`);
+  /** The box smaller by a line of 1 px on each side, which `css` draws around it. */
+  const inner = (css: string) =>
+    boxed(
+      BARE,
+      `border:0;width:238px;height:34px;margin:1px;border-radius:5px;${css}`
+    );
+  /** A tile a component draws, 24 px square, with `css` for its border. */
+  const tile = (css: string) =>
+    control(
+      `<span style="flex:none;box-sizing:border-box;width:24px;height:24px;border-radius:6px;background:#f4f4f5;${css}"></span>`
+    );
+  const TILE = tile("border:1px solid #e4e4e7");
+  const GREY = "0 0 0 1px #e4e4e7";
+  const RED = "0 0 0 1px #dc2626";
+  const ON_TILE =
+    "1. *Control* (control): a box in it, 24×24 at 0, 0: border 1 #e4e4e7";
+  /** A tile `size` px wide in 24 px, with a ring of 2 px drawn as the shadow `inset` or around it. */
+  const tileOf = (size: number, inset: string) =>
+    tile(
+      `width:${size}px;height:${size}px;margin:${(24 - size) / 2}px;border-radius:${(size - 12) / 2}px;box-shadow:${inset}0 0 0 2px #2563eb`
+    );
+  /** The dot on an avatar, 12 px wide with the line around it. */
+  const dot = (css: string) =>
+    avatar(
+      "position:relative;overflow:visible",
+      `<i data-ed-node="icon" style="position:absolute;box-sizing:border-box;border-radius:999px;background:#22c55e;${css}"></i>`
+    );
+  const DOTS = {
+    bordered: dot(
+      "right:0;bottom:0;width:12px;height:12px;border:2px solid #ffffff"
+    ),
+    ringed: dot(
+      "right:2px;bottom:2px;width:8px;height:8px;box-shadow:0 0 0 2px #ffffff"
+    ),
+  };
+  const said = async (drawn: string, built: string) =>
+    (await against(drawn, unnamed(built), PARTS)).slice(1);
+
+  it.each([
+    ["a shadow inside its box", looking(`box-shadow:inset ${GREY}`)],
+    ["a shadow around a smaller box", inner(`box-shadow:${GREY}`)],
+    [
+      "a shadow around a smaller box that keeps its corners",
+      inner(`border-radius:6px;box-shadow:${GREY}`),
+    ],
+    [
+      "an outline inside its box",
+      looking("outline:1px solid #e4e4e7;outline-offset:-1px"),
+    ],
+    ["an outline around a smaller box", inner("outline:1px solid #e4e4e7")],
+    [
+      "a ring beside a soft shadow",
+      looking(`box-shadow:inset ${GREY},0 1px 3px #0000001a`),
+    ],
+    [
+      "a ring among shadows that draw nothing",
+      looking(`box-shadow:0 0 #0000,inset ${GREY},0 0 #0000`),
+    ],
+    [
+      "a ring beside the one of its focus",
+      inner(`box-shadow:${GREY},0 0 0 4px #bfdbfe`),
+    ],
+    [
+      "a ring as the page is seen through it",
+      looking("box-shadow:inset 0 0 0 1px #09090b1c"),
+    ],
+  ])(
+    "is that border on a layer: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(BOXED, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["inside its box", tile(`box-shadow:inset ${GREY}`)],
+    [
+      "around a smaller box",
+      tile(`width:22px;height:22px;margin:1px;box-shadow:${GREY}`),
+    ],
+  ])(
+    "is that border on a part of a component: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(TILE, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "inside, of another colour",
+      looking(`box-shadow:inset ${RED}`),
+      "1 #dc2626",
+    ],
+    ["around it, of another colour", inner(`box-shadow:${RED}`), "1 #dc2626"],
+    [
+      "inside, of another width",
+      looking("box-shadow:inset 0 0 0 2px #e4e4e7"),
+      "2 #e4e4e7",
+    ],
+    [
+      "around it, of another width",
+      inner("box-shadow:0 0 0 3px #e4e4e7"),
+      "3 #e4e4e7",
+    ],
+  ])(
+    "is held to the border of a layer: %s",
+    async (_, built, border) => {
+      assert.deepStrictEqual(await said(BOXED, built), [
+        `1. *Box* (box): border 1 #e4e4e7 → ${border}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["of another colour", tile(`box-shadow:inset ${RED}`), "1 #dc2626"],
+    [
+      "of another width",
+      tile("box-shadow:inset 0 0 0 3px #e4e4e7"),
+      "3 #e4e4e7",
+    ],
+  ])(
+    "is held to the border of a part: %s",
+    async (_, built, border) => {
+      assert.deepStrictEqual(await said(TILE, built), [
+        `${ON_TILE} → ${border}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["inside its box", looking(`box-shadow:inset ${GREY}`)],
+    ["around a smaller box", inner(`box-shadow:${GREY}`)],
+  ])(
+    "is the build's border where the design draws the ring: %s",
+    async (_, drawn) => {
+      assert.deepStrictEqual(await said(drawn, BOXED), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["of another colour", looking(`box-shadow:inset ${RED}`), "1 #dc2626"],
+    ["that is lost", looking(""), "none"],
+  ])(
+    "is the design's ring held to one of the build %s",
+    async (_, built, border) => {
+      const [line] = await said(looking(`box-shadow:inset ${GREY}`), built);
+      assert.strictEqual(line, `1. *Box* (box): border 1 #e4e4e7 → ${border}`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["nothing at all", ""],
+    ["a soft shadow", "box-shadow:0 0 4px 1px #00000033"],
+    ["a shadow that is off to one side", "box-shadow:2px 2px 0 1px #e4e4e7"],
+    [
+      "an outline away from its box",
+      "outline:1px solid #e4e4e7;outline-offset:2px",
+    ],
+  ])(
+    "is lost where the build has no line there: %s",
+    async (_, css) => {
+      assert.deepStrictEqual(await said(BOXED, looking(css)), LOST_BORDER);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is lost on a part where the build has a soft shadow alone",
+    async () => {
+      assert.deepStrictEqual(
+        await said(TILE, tile("box-shadow:0 0 4px 1px #00000033")),
+        [`${ON_TILE} → none`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the ring of its focus", "box-shadow:0 0 0 3px #bfdbfe"],
+    ["a line inside it", "box-shadow:inset 0 0 0 1px #ffffff"],
+  ])(
+    "is not read on a box that has a border of its own: %s",
+    async (_, css) => {
+      assert.deepStrictEqual(await said(BOXED, boxed(BARE, css)), []);
+      assert.deepStrictEqual(
+        await said(BOXED, boxed(BARE, `border-color:#dc2626;${css}`)),
+        ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** The box with a fill and no border, and `css`. */
+  const filled = (css = "") => looking(`background:#f4f4f5;${css}`);
+
+  it.each([
+    ["a soft shadow", "box-shadow:0 1px 3px #0000001a"],
+    ["a soft shadow that is spread", "box-shadow:0 0 4px 1px #0000001a"],
+    ["a ring in the colour of the page", "box-shadow:0 0 0 2px #ffffff"],
+    [
+      "the hairline of a shadow",
+      "box-shadow:0 0 0 1px #0000000d,0 1px 2px #0000001a",
+    ],
+  ])(
+    "is not what a build adds with %s",
+    async (_, css) => {
+      assert.deepStrictEqual(await said(filled(), filled(css)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is what a build adds with a ring where the design has no line",
+    async () => {
+      assert.deepStrictEqual(
+        await said(filled(), filled(`box-shadow:inset ${RED}`)),
+        ["1. *Box* (box): border none → 1 #dc2626"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["of its own colour", "", []],
+    [
+      "of another colour",
+      "border-color:#dc2626",
+      ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"],
+    ],
+  ])(
+    "is that of a box %s, not the ring of what is around it",
+    async (_, css, lines) => {
+      const around = bare(
+        boxed(BARE, css),
+        "width:240px;border-radius:6px;box-shadow:0 0 0 3px #bfdbfe"
+      );
+      assert.deepStrictEqual(await said(BOXED, around), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared inside a ring that both sides draw as a gap",
+    async () => {
+      const gap = (css: string) =>
+        `<div data-ed-node="group" style="width:240px;border-radius:6px;box-shadow:0 0 0 2px #ffffff"><p data-ed-node="hint" style="box-sizing:border-box;margin:0;padding:7px;border-radius:6px;font:14px/20px sans-serif;border:1px solid #e4e4e7;${css}">Berth log</p></div>`;
+      assert.deepStrictEqual(await said(gap(""), gap("border-color:#dc2626")), [
+        "1. *Hint* (hint): border 1 #e4e4e7 → 1 #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not read from the ring that says a field in it has the focus",
+    async () => {
+      const search = (css: string, focus: string) =>
+        `<style>.search:focus-within { box-shadow: 0 0 0 2px #2563eb }</style><div data-ed-node="box" class="search" style="display:flex;align-items:center;gap:8px;width:240px;${BOX_LOOKS};border:0;padding:0 12px;background:#f4f4f5;${css}">${BARE}</div>${focus}`;
+      const FOCUS =
+        "<script>document.querySelector('.search input').focus()</script>";
+      assert.deepStrictEqual(await said(search("", ""), search("", FOCUS)), []);
+      assert.deepStrictEqual(
+        await said(search("", ""), search("background:#dbeafe", FOCUS)),
+        ["1. *Box* (box): fill #f4f4f5 → #dbeafe"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["inside", "outside", tileOf(24, "inset "), tileOf(20, "")],
+    ["outside", "inside", tileOf(20, ""), tileOf(24, "inset ")],
+  ])(
+    "is one where the design draws a part's ring %s its box and the build %s",
+    async (_, __, drawn, built) => {
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the ring", "the border", DOTS.ringed, DOTS.bordered],
+    ["the border", "the ring", DOTS.bordered, DOTS.ringed],
+  ])(
+    "tells a dot by its size with the line around it, %s in the design and %s in the build",
+    async (_, __, drawn, built) => {
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the line an element around a photo draws for its ring",
+    async () => {
+      const design = avatar(
+        `${PHOTO};background-size:cover;margin:2px;box-shadow:0 0 0 2px #2563eb`
+      );
+      const build = bare(
+        avatar(`${PHOTO};background-size:cover`),
+        "width:40px;border:2px solid #2563eb;border-radius:999px"
+      );
+      assert.deepStrictEqual(await said(design, build), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not lost where the build draws the design's ring with its styles' box",
+    async () => {
+      const styled = `<style>.lined { position:relative } .lined::after { content:""; position:absolute; inset:0; border:1px solid #e4e4e7; border-radius:6px }</style>${looking("").replace("<div", '<div class="lined"')}`;
+      assert.deepStrictEqual(
+        await said(looking(`box-shadow:inset ${GREY}`), styled),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not read where what is around the box clips it away",
+    async () => {
+      const clipped = (overflow: string) =>
+        `<div style="width:238px;height:34px;margin:1px;overflow:${overflow}">${inner(`margin:0;box-shadow:${GREY}`)}</div>`;
+      assert.deepStrictEqual(await said(BOXED, clipped("visible")), []);
+      assert.deepStrictEqual(await said(BOXED, clipped("hidden")), [
+        ...LOST_BORDER,
+        "3. *Box* (box): size 240×36 → 238×34",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("the ring a record has", () => {
+  const ringOf = async (css: string, around = "") => {
+    const records = await recordedWith(
+      `<div style="${around}"><b data-ed-node="b" style="display:block;width:100px;height:40px;${css}"></b></div>`
+    );
+    return records.find((e) => e.id === "b")?.ring;
+  };
+
+  it.each([
+    ["box-shadow:inset 0 0 0 1px #18181b", "1 #18181b", "inside"],
+    ["box-shadow:0 0 0 2px #18181b", "2 #18181b", "outside"],
+    ["outline:1px solid #18181b", "1 #18181b", "outside"],
+    ["outline:2px solid #18181b;outline-offset:-2px", "2 #18181b", "inside"],
+  ])(
+    "is a line all around its edge: %s",
+    async (css, line, side) => {
+      assert.deepStrictEqual(await ringOf(css), { line, side });
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    "box-shadow:0 0 1px 1px #18181b",
+    "box-shadow:1px 0 0 1px #18181b",
+    "box-shadow:0 0 0 0 #18181b",
+    "box-shadow:0 0 0 1px transparent",
+    "outline:1px solid #18181b;outline-offset:2px",
+    "border:1px solid #18181b;box-shadow:0 0 0 1px #18181b",
+  ])(
+    "is no other shadow, outline, nor one beside a border: %s",
+    async (css) => {
+      assert.isUndefined(await ringOf(css));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none where what is around it clips it away",
+    async () => {
+      const holder = "width:100px;height:40px;overflow:hidden";
+      assert.isUndefined(await ringOf("box-shadow:0 0 0 1px #18181b", holder));
+      assert.isDefined(
+        await ringOf("box-shadow:inset 0 0 0 1px #18181b", holder)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   const FACE = "margin:0;font:14px/20px sans-serif";
   const EDGE = "border:1px solid #e4e4e7;border-radius:8px";
@@ -3848,6 +4239,11 @@ describe.skipIf(CHROME === undefined)(
           "",
           "border:0;padding:0 12px;box-shadow:inset 0 0 0 1px #2563eb"
         ),
+      ],
+      [
+        "a frame as the box's own border",
+        picker(FRAME, "border:0;padding:0 12px"),
+        picker("", "border-color:#2563eb"),
       ],
       [
         "a frame as an outline",
@@ -4895,19 +5291,11 @@ describe.skipIf(CHROME === undefined)(
         "a wide border as a shadow of an element around it",
         plate("border:3px solid #18181b"),
         ringed(plate("width:34px;height:34px;border-radius:4px")),
-        "1. *Control* (control): inset top -8 → -5",
-        "2. *Control* (control): inset right 160 → 163",
-        "3. *Control* (control): inset bottom -8 → -5",
-        "4. *Control* (control): inset left 0 → 3",
       ],
       [
         "a wide border the design has as a shadow of an element around it",
         ringed(plate("width:34px;height:34px;border-radius:4px")),
         plate("border:3px solid #18181b"),
-        "1. *Control* (control): inset top -5 → -8",
-        "2. *Control* (control): inset right 163 → 160",
-        "3. *Control* (control): inset bottom -5 → -8",
-        "4. *Control* (control): inset left 3 → 0",
       ],
       [
         "a mark the browser draws in the design",

@@ -141,6 +141,12 @@ export const RecordedElement = Schema.Struct({
   parent: Schema.Number,
   picture: Schema.optional(Schema.Literal(true)),
   radius: Schema.Number,
+  ring: Schema.optional(
+    Schema.Struct({
+      line: Schema.String,
+      side: Schema.Literals(["inside", "outside"]),
+    })
+  ),
   role: Schema.optional(Schema.String),
   rounds: Schema.optional(Schema.Literal(true)),
   src: Schema.optional(Schema.String),

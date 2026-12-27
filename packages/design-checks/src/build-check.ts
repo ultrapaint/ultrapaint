@@ -22,8 +22,9 @@
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
- * matches. A fill or a line the cells of a row draw together is read as the row's (`cells.ts`),
- * where the other side's row draws its own. An icon's colour is read as it is seen, whether a mask
+ * matches. A ring, a line a shadow or an outline draws all around an edge, is read as the border it
+ * looks like, where it is one. A fill or a line the cells of a row draw together is read as the
+ * row's (`cells.ts`), where the other side's row draws its own. An icon's colour is read as it is seen, whether a mask
  * or a drawing gives it. Space is measured between boxes, never read from CSS: the insets between a
  * box and what it holds, and the gaps between its children. The design's layout says which sides
  * are free space the layout hands out, so a text that is wider in another face is not a spacing
@@ -33,7 +34,8 @@
  * part of a component on its instance. One that is found is held to the design's looks and size
  * there too, where both are read whole; to its looks only where nothing says the build shows the
  * component in another state. Nothing is said of a part the build may draw another way: as a control
- * the browser draws, one drawing for several, a line as a shadow, or in a way that is read nowhere.
+ * the browser draws, one drawing for several, a line as a shadow on one side, or in a way that is
+ * read nowhere.
  * What the build draws and the design has not, a box or a picture that stands for
  * nothing of the design's, is listed on the layer around it, by the same rule the other way round.
  *
@@ -41,7 +43,13 @@
  * between rows that changed places, is a knock-on, listed under the mistake that caused it.
  */
 
-import { borderedBy, cellsOf, linesAround, SIDES_AROUND } from "./cells.ts";
+import {
+  borderedBy,
+  cellsOf,
+  insideOf,
+  linesAround,
+  SIDES_AROUND,
+} from "./cells.ts";
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
 import { isSamePicture } from "./glyph.ts";
 import type { RecordedElement } from "./record.ts";
@@ -146,8 +154,59 @@ interface Node extends RecordedElement {
   text: string;
 }
 
+/** The colour of a border, `#d4d4d8` of `1 #d4d4d8`. */
+const lineColourOf = (border: string | undefined) => border?.split(" ")[1];
+
+/** The looks of one whose ring is its border: that line is then no other one at its edge. */
+const ringedAs = (n: RecordedElement): Pick<Node, "border" | "edged"> => {
+  const colour = lineColourOf(n.ring?.line);
+  const others = n.edged?.filter((line) => line !== colour) ?? [];
+  return {
+    border: n.ring?.line,
+    edged: others.length > 0 ? others : undefined,
+  };
+};
+
+/** Takes a ring for no border after all: `n` then has a line at its edge, as any other is. */
+const unring = (n: Node) =>
+  Object.assign(n, {
+    border: undefined,
+    edged: [...(n.edged ?? []), lineColourOf(n.ring?.line) ?? ""],
+    ring: undefined,
+  });
+
+/** What one side draws at a place, the outermost first. */
+interface Drawn {
+  readonly side: Side;
+  readonly stack: readonly Node[];
+}
+
+/** A border as it is written, and its colour as it is seen. */
+interface SeenLine {
+  readonly border: string | undefined;
+  readonly line: string | undefined;
+}
+
+/** The border of `n`, or the ring read as one, and the colour beside it. */
+interface DrawnLine extends SeenLine {
+  readonly beside: string | undefined;
+  readonly n: Node;
+}
+
+/** How wide a border is, `1 #d4d4d8`, 0 where there is none. */
+const lineWidthOf = (border: string | undefined) =>
+  Number.parseFloat(border ?? "0");
+
+/** Whether two borders are one line, as they are written or as they are seen. */
+const sameLine = (a: SeenLine, b: SeenLine) =>
+  sameBorder(a.border, b.border) ||
+  (Math.abs(lineWidthOf(a.border) - lineWidthOf(b.border)) <= 0.5 &&
+    sameColour(a.line, b.line));
+
 const nodesOf = (records: readonly RecordedElement[]): Node[] => {
-  const nodes = records.map((r, i): Node => ({ ...r, i, kids: [] }));
+  const nodes = records.map(
+    (r, i): Node => ({ ...r, ...(r.ring && ringedAs(r)), i, kids: [] })
+  );
   for (const n of nodes) {
     if (n.parent >= 0 && n.parent < nodes.length) {
       nodes[n.parent]?.kids.push(n.i);
@@ -171,6 +230,16 @@ const sameBox = (a: CheckBox, b: CheckBox) =>
     Math.abs(a.y - b.y) <= 1 &&
     Math.abs(a.width - b.width) <= 2 &&
     Math.abs(a.height - b.height) <= 2);
+
+/** How wide the ring outside the box of `n` is, 0 where it has none. */
+const ringAround = ({ ring }: Node) =>
+  ring?.side === "outside" ? lineWidthOf(ring.line) : 0;
+
+type Size = Pick<CheckBox, "height" | "width">;
+
+/** Whether two sizes are one, either way within `off`. */
+const isOfSize = (a: Size, b: Size, off: number) =>
+  Math.abs(a.width - b.width) <= off && Math.abs(a.height - b.height) <= off;
 
 /** Whether two boxes have a part in common. */
 const meets = (a: CheckBox, b: CheckBox) =>
@@ -317,9 +386,6 @@ const isCovering = (n: Node, box: Node) =>
   n.y <= box.y + 0.5 &&
   n.x + n.width >= box.x + box.width - 0.5 &&
   n.y + n.height >= box.y + box.height - 0.5;
-
-/** The colour of a border, `#d4d4d8` of `1 #d4d4d8`. */
-const lineColourOf = (border: string | undefined) => border?.split(" ")[1];
 
 /** Whether `line`, no wider than `LINE`, is drawn where the border of `n` has an edge. */
 const isOnEdge = (line: CheckBox, n: CheckBox) => {
@@ -1549,9 +1615,15 @@ export const checkBuild = (
     );
     return [d, placeAround(d, b, mine, theirs)];
   };
-  const isSized = (b: Node, d: Node) =>
-    Math.abs(b.width - d.width) <= Math.max(3, d.width * ALIKE) &&
-    Math.abs(b.height - d.height) <= Math.max(3, d.height * ALIKE);
+  /** Whether the two are about as large, with or without the rings around them. */
+  const isSized = (b: Node, d: Node) => {
+    const ringed = 2 * (ringAround(b) - ringAround(d));
+    return [0, ringed].some(
+      (more) =>
+        Math.abs(b.width + more - d.width) <= Math.max(3, d.width * ALIKE) &&
+        Math.abs(b.height + more - d.height) <= Math.max(3, d.height * ALIKE)
+    );
+  };
   /** Whether `b` is a control the browser draws, whose box the design's `d` is only the mark in. */
   const isWholeOf = (b: Node, d: Node) =>
     isControl(b) &&
@@ -1610,10 +1682,17 @@ export const checkBuild = (
           other?.fill === undefined ||
           sameColour(other.fill, n?.ink))
     );
+  /** Whether one is in a ring and the other has no line: what is around that one may draw it. */
+  const isLinedAround = (b: Node, d: Node) =>
+    [
+      [b, d],
+      [d, b],
+    ].some(([n, o]) => n && ringAround(n) > 0 && o?.border === undefined) &&
+    isOfSize(b, d, 0.5);
   /** What other looks cost a pair, as if it were that many px away. */
   const looksCost = (b: Node, d: Node) =>
     (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : 30) +
-    (sameBorder(b.border, d.border) ? 0 : 30) +
+    (sameBorder(b.border, d.border) || isLinedAround(b, d) ? 0 : 30) +
     (isSeen(d) && !isSeen(b) ? 30 : 0);
   /** Whether the two are of one size and one look: one of them may be the other, moved. */
   const isTwin = (b: Node, d: Node) =>
@@ -2132,6 +2211,16 @@ export const checkBuild = (
           (n.fill === undefined && isEdged(o) && !standsForOne(o, isEdged))
         );
       }
+      // A fill may be what the border of one around it leaves of its own.
+      const isFill = (e: Node) =>
+        n.fill !== undefined &&
+        n.border === undefined &&
+        sameColour(e.fill, n.fill);
+      if (o.border !== undefined && isFill(o) && !standsForOne(o, isFill)) {
+        const { bottom, left, right, top } = insideOf(o);
+        const [height, width] = [bottom - top, right - left];
+        return sameBox({ height, width, x: left, y: top }, place);
+      }
       // A line may be drawn by the edge of what it is along.
       return (
         Math.min(n.width, n.height) <= LINE &&
@@ -2380,6 +2469,199 @@ export const checkBuild = (
     });
     return built.slice(last + 1);
   };
+  /** The lines drawn at a place on one side, the outermost first. */
+  const drawnLinesOf = ({ side: { nodes }, stack }: Drawn): DrawnLine[] =>
+    stack
+      .filter((n) => n.border !== undefined)
+      .map((n) => {
+        const isOutside = n.ring?.side === "outside";
+        const beside = colourAt(nodes.slice(0, isOutside ? n.i : n.i + 1), n);
+        const line = seenOver(lineColourOf(n.border), beside ?? "");
+        return { beside, border: n.border, line, n };
+      });
+  /** Whether a line is in the colour beside it, as the gap in a row of pictures is. */
+  const isUnseenLine = ({ beside, line }: DrawnLine) =>
+    line !== undefined && sameColour(line, beside);
+  /** What stands for `n` on the other side. */
+  const partnerOf = (n: Node) =>
+    D[n.i] === n ? B[pair.get(n.i) ?? -1] : D[taken.get(n.i) ?? -1];
+  /**
+   * Counts the ring outside the box of `mine` to that box, as far as the line of `theirs` is wide:
+   * that it is wider is said of the border, once. Its corners are as round as it is seen, or as the
+   * other's where they are about that, for who writes a ring rarely says both. A box as large as
+   * the one that stands for it, in the line of another, stays as it is.
+   */
+  const growByRing = (mine: DrawnLine, theirs: DrawnLine) => {
+    const { n } = mine;
+    const other = theirs.n;
+    const partner = partnerOf(n);
+    if (
+      n.ring?.side !== "outside" ||
+      other.ring?.side === "outside" ||
+      (partner && partner !== other && isOfSize(partner, n, 0.5))
+    ) {
+      return;
+    }
+    const by = Math.min(lineWidthOf(mine.border), lineWidthOf(theirs.border));
+    const grown = (radius: number) => {
+      const seen = radius === 0 || radius === 999 ? radius : radius + by;
+      return Math.abs(seen - other.radius) <= NEAR ? other.radius : seen;
+    };
+    Object.assign(n, {
+      corners: n.corners?.map(grown),
+      height: n.height + 2 * by,
+      radius: grown(n.radius),
+      width: n.width + 2 * by,
+      x: n.x - by,
+      y: n.y - by,
+    });
+  };
+  /**
+   * Takes each ring for the line of the other side it is seen as, and gives those of both. Two
+   * rings that are alike are no borders where a border is drawn there too, or in the colour beside
+   * them: there is nothing to say of them, and what else is drawn there is compared.
+   */
+  const joinLines = (
+    mine: readonly DrawnLine[],
+    theirs: readonly DrawnLine[]
+  ) => {
+    const alike = new Set<Node>();
+    const isBordered = [...mine, ...theirs].some(({ n }) => !n.ring);
+    for (const m of mine) {
+      const t = theirs.find(
+        (o) => !alike.has(o.n) && (m.n.ring || o.n.ring) && sameLine(m, o)
+      );
+      if (!t) {
+        continue;
+      }
+      alike.add(m.n).add(t.n);
+      if (m.n.ring && t.n.ring && (isBordered || isUnseenLine(m))) {
+        unring(m.n);
+        unring(t.n);
+        continue;
+      }
+      const [ring, line] = m.n.ring ? [m, t] : [t, m];
+      Object.assign(ring.n, { border: line.border });
+      growByRing(m, t);
+      growByRing(t, m);
+    }
+    return alike;
+  };
+  /**
+   * Whether the ring `mine`, which no line at its place on the other side is like, is no border at
+   * all: it is in the colour beside it; it lies around a box that has its border, as a field's
+   * focus does; or the other side, without a border there, draws an edge that is read as none, draws
+   * the line around the box it leaves for it, or draws nothing where this one is as faint as the
+   * edge of a shadow.
+   */
+  const isNoBorder = (
+    mine: DrawnLine,
+    own: readonly DrawnLine[],
+    theirs: readonly DrawnLine[],
+    { side: { nodes }, stack }: Drawn
+  ) => {
+    if (
+      isUnseenLine(mine) ||
+      own.some(({ n }) => n !== mine.n && n.border !== undefined)
+    ) {
+      return true;
+    }
+    const isAround = (k: number) => {
+      const o = nodes[k] as Node;
+      return (
+        sameBorder(o.border, mine.border) &&
+        isOfSize(boxAt(insideOf(o)), mine.n, 0.5)
+      );
+    };
+    return (
+      theirs.length === 0 &&
+      (!isOpaque(lineColourOf(mine.border)) ||
+        stack.some((o) => o.edged !== undefined) ||
+        ancestors(nodes, stack[0] as Node).some(isAround))
+    );
+  };
+  /**
+   * Holds the rings at one place to what the other side draws there: one like a line of the other
+   * side is that line, one that is no border is an edge, and any other is the border its box has,
+   * which is compared with the other side's.
+   */
+  const holdRings = (design: Drawn, build: Drawn) => {
+    const mine = drawnLinesOf(design);
+    const theirs = drawnLinesOf(build);
+    const alike = joinLines(mine, theirs);
+    const leftOf = (
+      own: readonly DrawnLine[],
+      others: readonly DrawnLine[],
+      other: Drawn
+    ) => {
+      for (const line of own) {
+        const { n } = line;
+        if (n.ring && !alike.has(n) && isNoBorder(line, own, others, other)) {
+          unring(n);
+        }
+      }
+      return own.find(({ n }) => n.border !== undefined && !alike.has(n));
+    };
+    const m = leftOf(mine, theirs, build);
+    const t = leftOf(theirs, mine, design);
+    if (m && t) {
+      growByRing(m, t);
+      growByRing(t, m);
+    }
+  };
+  /** What draws the box of `d` on either side, where the build has it. */
+  const drawnAt = (d: Node) => {
+    const b =
+      B[pair.get(d.i) ?? -1] ??
+      (draws(d) ? aroundTextsOf(d).find(draws) : undefined);
+    if (!b) {
+      return [];
+    }
+    const stack = stackOf(D, dTexts, d);
+    const built = builtAt(b, stack);
+    return [...stack, ...built].some((n) => n.ring)
+      ? [
+          {
+            build: { side: inBuild, stack: built },
+            design: { side: inDesign, stack },
+          },
+        ]
+      : [];
+  };
+  /**
+   * Reads as a border each ring the other side has the box of, where it is one: at a place both
+   * sides draw a line first, as the same ring may lie at another too. Any other is an edge.
+   */
+  const readRings = () => {
+    if (![D, B].some((nodes) => nodes.some((n) => n.ring))) {
+      return;
+    }
+    const isLined = ({ stack }: Drawn) =>
+      stack.some((n) => n.border !== undefined);
+    const places = D.flatMap(drawnAt);
+    const isFaced = ({ build, design }: (typeof places)[number]) =>
+      isLined(design) && isLined(build);
+    const held = new Set<Node>();
+    for (const { build, design } of [
+      ...places.filter(isFaced),
+      ...places.filter((at) => !isFaced(at)),
+    ]) {
+      const rings = [...design.stack, ...build.stack].filter((n) => n.ring);
+      if (!rings.some((n) => held.has(n))) {
+        for (const n of rings) {
+          held.add(n);
+        }
+        holdRings(design, build);
+      }
+    }
+    for (const n of [...D, ...B]) {
+      if (n.ring && !held.has(n)) {
+        unring(n);
+      }
+    }
+  };
+  readRings();
+
   /**
    * Gives the row of `mine` the fill and the lines its cells draw together, and takes them from the
    * cells, where the row of `other` has them itself: both are then read on the row, once. A cell the
@@ -2564,7 +2846,8 @@ export const checkBuild = (
         return;
       }
       const isTold = ancestors(D, d).some((k) => isListed(D[k] as Node, gone));
-      if (isTold || isDrawnOtherwise(d, stoodFor)) {
+      // What its row was given of it is compared there.
+      if (isTold || !isSeen(d) || isDrawnOtherwise(d, stoodFor)) {
         return;
       }
       if (seenOf(d).every((n) => !pair.has(n.i))) {
@@ -2875,10 +3158,8 @@ export const checkBuild = (
   const isAtMiddle = (a: CheckBox, b: CheckBox, far: number) =>
     Math.abs(a.x + a.width / 2 - b.x - b.width / 2) <= far &&
     Math.abs(a.y + a.height / 2 - b.y - b.height / 2) <= far;
-  const isOfSize = (a: CheckBox, b: CheckBox, off: number) =>
-    Math.abs(a.width - b.width) <= off && Math.abs(a.height - b.height) <= off;
-  /** Whether `o` is at the middle of `n` and as large, or as much larger or smaller as a ring is. */
-  const isRingedBy = (o: CheckBox, n: CheckBox) =>
+  /** Whether `o` is at the middle of `n` and as large, or as much larger or smaller as a rim is. */
+  const isRimOf = (o: CheckBox, n: CheckBox) =>
     isAtMiddle(o, n, NEAR) && isOfSize(o, n, 2 * LINE);
   /** A part a component draws, which no layer says, with what the build has for it. */
   interface PartPair {
@@ -2994,10 +3275,10 @@ export const checkBuild = (
   type Shown = ReturnType<typeof shownBy>;
   /**
    * Whether `side` may draw the edge of `n` without a border: a shadow or an
-   * outline, a line laid on it, what is read nowhere, or a fill inside another that is its ring.
+   * outline, a line laid on it, what is read nowhere, or a fill inside another that is its rim.
    */
   const isEdgedOtherwise = (side: Side, n: Node) => {
-    const around = side.nodes.filter((o) => isRingedBy(o, n));
+    const around = side.nodes.filter((o) => isRimOf(o, n));
     const filled = around.filter((o) => o.fill !== undefined && !isPicture(o));
     return (
       around.some((o) => o.edged || o.unread) ||
@@ -3032,7 +3313,7 @@ export const checkBuild = (
         return false;
       }
       return (
-        isRingedBy(o, n) ||
+        isRimOf(o, n) ||
         (isOver(n, o) &&
           insetsOf(o, span([n])).some(
             (space, at, spaces) =>
@@ -3041,16 +3322,6 @@ export const checkBuild = (
           ))
       );
     });
-  const sameLine = (a: Shown, b: Shown) => {
-    const [mine, theirs] = [a, b].map((of) =>
-      Number.parseFloat(of.border ?? "0")
-    );
-    return (
-      sameBorder(a.border, b.border) ||
-      (Math.abs((mine ?? 0) - (theirs ?? 0)) <= 0.5 &&
-        sameColour(a.line, b.line))
-    );
-  };
   /** Whether `a` and `b` are as large as each other and side by side, or one over the other. */
   const isInLine = (a: Node, b: Node) =>
     isOfSize(a, b, NEAR) &&

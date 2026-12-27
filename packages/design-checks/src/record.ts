@@ -84,6 +84,16 @@ export interface RecordedElement {
   readonly picture?: true;
   /** Its corners' radius, the largest; 999 when the corners are fully round. */
   readonly radius: number;
+  /**
+   * The ring its shadows or its outline draw as a border would be: a line as wide all along its
+   * edge, `1 #d4d4d8`, inside its box or outside it. Of several, the thinnest that no other covers.
+   * Absent on one that has a border, where the ring is away from the edge or partly clipped off, and
+   * where the page's focus is in the element or in the field it is the frame of.
+   */
+  readonly ring?: {
+    readonly line: string;
+    readonly side: "inside" | "outside";
+  };
   /** What it is to a reader: its `role`, else what its tag is (`button`, `link`, `heading`). */
   readonly role?: string;
   /** Whether it cuts what it holds at its round corners. */
@@ -1135,34 +1145,118 @@ export const recordInBrowser = (
     return isHollow && isAround ? { line } : { place };
   };
 
-  // The lines an element's shadows and outline draw at its edge, and whether a shadow fills it.
-  const shadowsOf = (style: CSSStyleDeclaration, box: RecordedPlace) => {
-    const lines: (string | undefined)[] = [];
-    let isFilled = false;
-    // A shadow is computed as `rgb(0, 0, 0) 0px 1px 0px 0px inset`.
-    for (const shadow of style.boxShadow.split(/,(?![^(]*\))/g)) {
+  // A line as wide all along the edge of an element, on one side of it, that is not its border.
+  interface EdgeRing {
+    readonly colour: string;
+    readonly side: "inside" | "outside";
+    readonly width: number;
+  }
+  // The ring an outline draws along the edge, undefined where it is away from it or the browser's own.
+  const outlineRing = (style: CSSStyleDeclaration): EdgeRing | undefined => {
+    const width = Number.parseFloat(style.outlineWidth) || 0;
+    const colour = colourOf(style.outlineColor);
+    const far = (Number.parseFloat(style.outlineOffset) || 0) + width;
+    const isOutside = Math.abs(far - width) <= 0.25;
+    return ["auto", "none"].includes(style.outlineStyle) ||
+      width <= 0 ||
+      colour === undefined ||
+      !(isOutside || Math.abs(far) <= 0.25)
+      ? undefined
+      : { colour, side: isOutside ? "outside" : "inside", width };
+  };
+
+  // The shadows of an element that have a colour, the uppermost first. One is computed as
+  // `rgb(0, 0, 0) 0px 1px 0px 0px inset`.
+  const shadowsIn = (style: CSSStyleDeclaration) =>
+    style.boxShadow.split(/,(?![^(]*\))/g).flatMap((shadow) => {
       const sizes = shadow.match(/-?[\d.]+px/g)?.map(Number.parseFloat) ?? [];
       const [x = 0, y = 0, blur = 0, spread = 0] = sizes;
       const colour = colourOf(shadow.replace(/(-?[\d.]+px|inset)/g, "").trim());
-      if (sizes.length === 0 || colour === undefined) {
-        continue;
-      }
-      if (
-        shadow.includes("inset") &&
-        2 * (spread + blur) >= Math.min(box.width, box.height)
-      ) {
-        isFilled = true;
-      } else if (blur === 0 && (x !== 0 || y !== 0 || spread !== 0)) {
-        lines.push(colour);
-      }
-    }
-    if (
+      return sizes.length === 0 || colour === undefined
+        ? []
+        : [{ blur, colour, isInset: shadow.includes("inset"), spread, x, y }];
+    });
+
+  // The lines an element's shadows and outline draw at its edge, those of them that are rings along
+  // it, the uppermost first, and whether a shadow fills it.
+  const shadowsOf = (style: CSSStyleDeclaration, box: RecordedPlace) => {
+    const shadows = shadowsIn(style);
+    const fills = shadows.filter(
+      ({ blur, isInset, spread }) =>
+        isInset && 2 * (spread + blur) >= Math.min(box.width, box.height)
+    );
+    const drawn = shadows.filter(
+      (shadow) =>
+        !fills.includes(shadow) &&
+        shadow.blur === 0 &&
+        (shadow.x !== 0 || shadow.y !== 0 || shadow.spread !== 0)
+    );
+    const outline = outlineRing(style);
+    const hasOutline =
       style.outlineStyle !== "none" &&
-      Number.parseFloat(style.outlineWidth) > 0
-    ) {
-      lines.push(colourOf(style.outlineColor));
+      Number.parseFloat(style.outlineWidth) > 0;
+    return {
+      isFilled: fills.length > 0,
+      lines: [
+        ...drawn.map(({ colour }) => colour),
+        ...(hasOutline ? [colourOf(style.outlineColor)] : []),
+      ],
+      rings: [
+        ...(outline ? [outline] : []),
+        ...drawn
+          .filter(({ spread, x, y }) => x === 0 && y === 0 && spread > 0)
+          .map(
+            ({ colour, isInset, spread }): EdgeRing => ({
+              colour,
+              side: isInset ? "inside" : "outside",
+              width: spread,
+            })
+          ),
+      ],
+    };
+  };
+
+  // Whether the page's focus is in an element, or in the field it is the frame of.
+  const isFocused = (el: Element) => {
+    const focused = el.matches(":focus-within")
+      ? el.ownerDocument.activeElement
+      : null;
+    const [frame, field] = [el, focused].map(
+      (of) => (of?.getBoundingClientRect().height ?? 0) / scale
+    );
+    return focused !== null && (frame ?? 0) - (field ?? 0) <= 32;
+  };
+
+  // The ring that looks like the border of an element that has none: of several, the thinnest that
+  // no other covers, as a ring around that one is a field's focus. Not one that `around` clips off
+  // where the element itself is seen, nor one that says where the page's focus is.
+  const ringOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rings: readonly EdgeRing[],
+    around: Around
+  ): RecordedElement["ring"] => {
+    const [ring] = rings
+      .filter(
+        ({ side, width }, k) =>
+          !rings.slice(0, k).some((o) => o.side === side && o.width >= width)
+      )
+      .sort((a, b) => a.width - b.width);
+    if (!ring || borderOf(style) !== undefined || isFocused(el)) {
+      return;
     }
-    return { isFilled, lines };
+    const { bottom, left, right, top } = el.getBoundingClientRect();
+    const out = ring.side === "outside" ? ring.width * scale : 0;
+    const isCutOff = [around, ...(around.page ? [around.page] : [])].some(
+      (shown) =>
+        (left >= shown.left - 0.5 && left - out < shown.left - 0.5) ||
+        (top >= shown.top - 0.5 && top - out < shown.top - 0.5) ||
+        (right <= shown.right + 0.5 && right + out > shown.right + 0.5) ||
+        (bottom <= shown.bottom + 0.5 && bottom + out > shown.bottom + 0.5)
+    );
+    return isCutOff
+      ? undefined
+      : { line: `${round(ring.width)} ${ring.colour}`, side: ring.side };
   };
 
   // Whether an element's fill stops short of its box, whose size is then not what is seen of it.
@@ -1192,12 +1286,14 @@ export const recordInBrowser = (
     el: Element,
     tag: string,
     style: CSSStyleDeclaration,
-    box: RecordedPlace
-  ): Pick<RecordedElement, "edged" | "unread"> => {
+    box: RecordedPlace,
+    around: Around
+  ): Pick<RecordedElement, "edged" | "ring" | "unread"> => {
     const beside = (["::before", "::after"] as const).map((side) =>
       besideOf(el, side, box)
     );
-    const { isFilled, lines } = shadowsOf(style, box);
+    const { isFilled, lines, rings } = shadowsOf(style, box);
+    const ring = ringOf(el, style, rings, around);
     const isTinted =
       style.filter !== "none" && (tag === "img" || showsImage(el, style));
     const isAllOver =
@@ -1223,6 +1319,7 @@ export const recordInBrowser = (
     );
     return {
       ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
+      ...(ring ? { ring } : {}),
       ...(places.length > 0 ? { unread: places } : {}),
     };
   };
@@ -1747,7 +1844,8 @@ export const recordInBrowser = (
     style: CSSStyleDeclaration,
     rect: DOMRect,
     parent: number,
-    depth: number
+    depth: number,
+    around: Around
   ): Omit<RecordedElement, "text"> => {
     const box = {
       height: round(rect.height / scale),
@@ -1778,7 +1876,7 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
-      ...unreadOf(el, tag, style, box),
+      ...unreadOf(el, tag, style, box, around),
       ...meaningOf(el, tag),
     };
   };
@@ -1822,7 +1920,7 @@ export const recordInBrowser = (
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
       records.push({
-        ...recordOf(el, tag, style, rect, parent, depth),
+        ...recordOf(el, tag, style, rect, parent, depth, around),
         ...wordingOf(el, style, around, within),
         ...seenIn(rect, around, opacity),
       });
