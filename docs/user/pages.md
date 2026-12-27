@@ -13,8 +13,8 @@ the route its path names until its pages next change.
 **Play**, at the top right beside the right panel's toggle (⌃2 on a Mac, Alt+2 elsewhere), clicks
 through the canvas in the presentation, and **Close presentation** in its place takes the canvas back. Its
 left panel is **Pages**: every page of the canvas with its URL, or **No URL**; a click opens one. A
-page's URL is given, changed and taken off in its menu on the canvas (**Set URL…**, **Change URL…**,
-**Remove URL**) or in the right panel's **Presentation** tab. Any node in a page can link to another
+page's URL is given, changed and taken off in its menu on the canvas (**Give it a route…**,
+**Change route…**, **Remove route**) or in the right panel's **Presentation** tab. Any node in a page can link to another
 page (it keeps leading there when the page is renamed or its URL changes), to a URL with its
 parameters, back, or to another site: in the right panel's **Presentation** tab, its right-click menu
 or the selection's bar. While that tab is open the selected element also has a round handle at its

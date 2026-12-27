@@ -1,7 +1,7 @@
-# A chat is a thread of turn cards
+# A chat is a thread of turns
 
 A chat is the editor's view of a thread with an agent (ADR 0002): a list of chats, a transcript
-drawn as one card per turn, a composer with its queue and attachments, and the marks an agent's work
+drawn turn by turn, a composer with its queue and attachments, and the marks an agent's work
 leaves on the canvas. The editor draws the chat from its own components, not from the agent's
 output, with every step one click away.
 
@@ -20,29 +20,40 @@ agent's mark is drawn in the colour of the text beside it, and the tag names it.
 (`touchedBy`), and `focus` takes `nodes` and `action` to say what the agent is about to change. The
 canvas outlines those nodes in pink with the agent's name and action on the first one's edge, draws
 text and images announced but not yet changed as skeletons, and says "Changed" for a moment when the
-turn ends.
+turn ends, over a wash of pink that dries off what changed.
 
-Whether light passes through that outline is the person's **Agents at work** (`agentsAtWork` in
+Whether light passes through that outline, and whether the wash dries or only shows, is the person's **Agents at work** (`agentsAtWork` in
 `Preferences`, Appearance › Motion): **Animated** (the default) or **Calm**. The sweep runs only
 under Animated with motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise the outline is
 drawn alone, never a gradient stopped in place. The overlays decide in code, not in the stylesheet,
 so Calm removes the gradient and not only its animation.
 
-## A chat shows a turn as its prompt, one card and the agent's last message
+## A chat shows a turn as its prompt, one line and the agent's last message
 
-A turn is a prompt of the person's and all that came of it up to their next. Its card
-(`apps/web/src/lib/thread-turns.ts`) holds only what the turn has: the page it works on with Follow
-or Show, the run's progress, the review's line, the chats it started, the questions it asked that no
-longer wait, and the steps folded into "Worked 5m · 9 steps", opening to one line per tool call in
-words. Permissions, notices and an open question stay in the transcript; the open question sits over
-the composer. **Show every step** (`everyStep`, a preference kept in the browser) draws the
+A turn is a prompt of the person's and all that came of it up to their next
+(`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, what it named as chips
+over it; everything of the agent's stands on the chat's own ground, with no card and no avatar on
+either side. While the agent works, the turn ends in one line: a mark that moves, what it does now
+in words a light passes through, and for how long. The line opens the steps done so far, and once
+the turn is over stands above the answer as "Worked 5m", opening to one line per tool call in
+words. The run's progress, the review's line and the chats the agent started are drawn only when
+the turn has them. **Show every step** (`everyStep`, a preference kept in the browser) draws the
 transcript as the agent reported it.
 
-A turn's questions that no longer wait are one row (`TurnParts.asked`): the person's answers joined
-in a line, or how the cards ended, opening to each question and its answer. Answers that may not
-have reached the agent (`undelivered`) say so and ask the person to repeat them. When the questions
-lapse unanswered, `ask_user` tells the agent to carry on with its own choices, say each in a line,
-and not write the questions out.
+What can be done with a message is icons under it, with the time it was sent or received: under the
+latest answer always, under any other with the pointer or the focus on it (`message-actions`). Their
+room is kept, so nothing moves. The pages changed are one of those actions, not a line of text.
+
+**A question stays where it was asked.** Its card stands in the transcript, one question at a time,
+with a row for an answer in the person's own words, Skip, and Send; the composer under it stays
+free, and a message sent instead of an answer goes to the agent and lets its turn go on (ADR 0003).
+Answered or ended, the questions become a record in the same place, each with its answer. Answers
+that may not have reached the agent (`undelivered`) say so and ask the person to repeat them. When
+the questions lapse unanswered, `ask_user` tells the agent to carry on with its own choices, say
+each in a line, and not write the questions out.
+
+Rejected: the open question over the composer, which hid what it was about and held the composer
+until it was answered.
 
 ## A chat chooses its own design skills
 
@@ -61,8 +72,7 @@ A row is the title (a pen before it while the composer holds an unsent draft), t
 its right, and below, muted, the node and page it works on. The state is one word, the most urgent
 first (`rowState`): Your turn, Not responding (ADR 0002), Working or Reviewing with the time since
 the person's last prompt (`summary.since`), Stopped until opened, Done until opened, else the age.
-The scope's picture is drawn for the turn's card alone (`ScopePicture`); search still finds a chat
-by the agent's last line.
+Search still finds a chat by the agent's last line.
 
 **A settled chat is put aside and comes back when it needs the person.** `Thread.settledAt` is set
 by `threads.settle` and cleared by a prompt sent to the chat, a question or permission card, or a

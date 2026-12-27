@@ -16,6 +16,10 @@ back in the inspector, and edges do not resize), and a stack's spacing bands dra
 padding (below). A vector opened for its points drags them on the canvas, and the inspector
 edits the selected points (ADR 0027).
 
+Its header is what is selected, with the breakpoint edited when it is not the base, an eye that
+hides it and a ⋯ that opens its menu (ADR 0016). A value nothing sets is muted, and a section with
+nothing in it is its title, muted, and a +, so what a design does set is what reads first.
+
 ## The chrome names nothing on the canvas but a page
 
 `selection-chrome` draws the outline, the corner handles and the size under it ("52 Hug × 15
@@ -271,7 +275,7 @@ measurement never reads as a failure. Nothing else is drawn in it.
 
 ## A right-click lists the layers under the pointer
 
-The element's menu has Select layer beside Select parent: the hit test's chain at the point
+The element's menu has Select layer right after Select parent, in one group: the hit test's chain at the point
 through `hitUnlocked` (`layersUnder`), the deepest first, locked and hidden layers left out. A
 pick selects that layer alone in the frame right-clicked in (`selectLayerUnder`), so a view's
 breakpoint stays. Siblings drawn over each other are not both listed: that would be a change of
@@ -289,15 +293,21 @@ press on a padding band drags the spacing rather than the selection. The bands a
 Select tool alone: another tool's press beside an edge is its own, the page's in Interact mode.
 There an element has no corner and link handles either, which would be over the controls next to it.
 
-## A colour field draws its palettes as swatches
+## A colour field opens on Tokens, Palettes and Custom
+
+A colour field's popup is three tabs with one field to type in over them: **Tokens**, the design
+system's named colours; **Palettes**, a row of swatches per palette; and **Custom**, the picker
+(`color-tabs.tsx`). It opens on the tab that holds the value, a tab with nothing to offer is left
+out, and typing searches the tokens and the palettes together, so a tab never hides a match. A
+colour dragged in Custom is drawn on the canvas as it moves and saved as one edit when it is let go.
 
 A group is a palette when `isRamp` finds it (three or more shades, each at a distinct step), in
 design-document's `ramp`; groups carry no type of their own. `tokenOptions(…, "color")` marks a
-palette's option with its `shade`, so every colour field gets the grid with no caller change.
-With nothing typed the combobox draws the other colours first, then a row per palette, each shade
-at its place among the eleven `RAMP_STEPS` so a column is one step (`splitPalettes`). To the
-combobox the swatches are options one after another, so the field moves its highlight itself: the
-arrows go along a row and by a column (`style-combobox.tsx`). The picker a colour field's swatch opens
-offers the same rows under its area and sliders (`color-pick.tsx`), on ui-sdk's swatches, each drawn
-as it is in the theme on show. The cost: a role group named like a
-ramp is drawn as a palette.
+palette's option with its `shade`, so every colour field gets the tabs with no caller change. A
+shade stands at its place among the eleven `RAMP_STEPS`, so a column is one step
+(`splitPalettes`). To the combobox the swatches are options one after another, so the field moves
+its highlight itself: the arrows go along a row and by a column (`style-combobox.tsx`). The cost: a
+role group named like a ramp is drawn as a palette.
+
+An item in any field's list says its name and the value it stands for, each once. The class it
+writes, its step's other name and its description are searched and never shown.

@@ -197,10 +197,11 @@ draws; and rendering in the editor, which would need the server's style system a
 
 ## An element is copied from its menu, as code or as the PNG the canvas drew
 
-The element's menu holds **Copy as**, with a **Code** submenu (JSX or HTML with Tailwind classes)
-and **PNG 1×**, **2×**, **3×** and **4×** (`PNG_SCALES`); a page's menu holds the PNGs alone,
-wherever it opens on the canvas. Code is not on a board's generated node or an instance's layer;
-PNG is on everything drawn. The picture is the frame's own on the canvas
+The element's menu holds **Copy as**, one submenu in three groups: its code (**JSX** or **HTML**
+with Tailwind classes, **SVG** for a vector), **PNG 1×**, **2×**, **3×** and **4×** (`PNG_SCALES`),
+and its **Style**, a **Link** to it and its **Element ID**. A page's holds the PNGs and what finds
+the page. Code is not on a board's generated node or an instance's layer; PNG is on everything
+drawn. The picture is the frame's own on the canvas
 (`FrameRuntime.screenshot`) at the scale chosen, never redrawn in the frame nobody sees, which
 would rebuild what the canvas drew and could differ. Several elements are one crop of the
 smallest box holding them, inside the page; a hidden one is left out. A page's picture larger

@@ -15,6 +15,13 @@ the bottom centre with the zoom at their end. The tools are centred on the windo
 the space between the cards, so they stay put as a panel comes and goes. What fits or centres
 itself on the canvas keeps to the part the cards leave.
 
+What is one bar tall over the canvas (the tools, the Actions field, a banner, the presentation's
+and the window's bars) is **glass** (`glass` in `styles.css`): the card's colour let through a
+little and what is under it blurred. Glass is paid for by its area on every frame of a pan (ADR
+0008), so the panels, the menus and every list stay solid. The left card's frame and the settings'
+navigation carry a **grain**, a faint noise tile that never lies under a field or a row. High
+contrast, reduced transparency and forced colours draw both solid.
+
 On a Mac the desktop window draws no title bar: its buttons sit inside the left card, which with
 the other cards and the strip above the canvas drags the window; full screen gives the room back.
 The editor learns where the buttons are through `Platform.windowControls`, which a shell that
@@ -116,6 +123,23 @@ context menu item by item, the canvas's pages, the other canvases and the chats;
 menu is in the bar too. The bar offers every panel from every surface. Enter on a button, a link or a
 tab reached with the keyboard presses it, whatever the canvas's own Enter would do; after a click,
 Enter is the canvas's.
+
+## A menu is words in groups, the frequent first
+
+A context menu holds words, their keys and dividers: no icon, no heading over a group, no line
+under an item. A divider says where one kind of action ends, so a group is what a person looks for
+together. An item that never applies to the kind of thing clicked is left out; one that applies but
+not now (Paste with nothing copied, Move up on the first) is disabled in its place. An element's groups are
+the clipboard's, what is asked or said of it (a chat, variations, a comment), where it stands (its
+parent, the layers under the pointer, its code), its content, its structure, its component, its
+state, and Delete alone at the end; a page's and a canvas's begin with their most frequent and end
+with Delete too. A set of like
+choices is a submenu (Copy as, Wrap in, Arrange), one level deep. The ⋯ on a row and in the
+inspector's header opens the same menu as a right-click (`lib/menu-model.ts`), so there is one
+order to learn.
+
+What acts on the whole document rather than on what was clicked is not in its menu: the tools are
+in the tools' row, and every command is in the Actions bar.
 
 ## Search and ask are one field, in the tools' place
 

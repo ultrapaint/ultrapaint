@@ -162,8 +162,8 @@ The design is what the UI looks like and which states it has; the code is what i
 ([ADR 0017](../adr/0017-a-design-is-linked-to-its-code.md)). The editor never runs your application
 (it only reads one when asked to check it), but it keeps the link between the two:
 
-- **Status.** A page is a draft, ready (**Mark ready to implement** in the Code tab's ⋯ menu, **Mark ready to
-  implement** in its menu), implemented, or changed since: the design, the code or both. The
+- **Status.** A page is a draft, ready (**Mark ready to implement**, in the Code tab's ⋯ menu or under
+  **Code** in the page's), implemented, or changed since: the design, the code or both. The
   Pages panel shows it as a dot, and the Code tab's **Implementation** section says which files implement
   the page and lists what changed in the design.
   `implementation.json` and the designs as they were implemented (`_implemented/`) live in the
@@ -187,8 +187,8 @@ The design is what the UI looks like and which states it has; the code is what i
   inspector), and they go to the code when it is implemented.
 - **Bringing a project in.** Pages built before the project came into the editor start as
   drafts. Pick several on the canvas and their menu marks them all ready to implement, or finds
-  their code with an agent (`/implement --adopt`; a canvas's menu has **Mark every page ready to
-  implement** and **Find the pages' code with an agent**): an agent finds the files that already
+  their code with an agent (`/implement --adopt`; a canvas's menu has **Mark every page ready**
+  and **Find their code with an agent** under **Code**): an agent finds the files that already
   draw each page and links them, changing no code.
 - **States.** **Draw a state** (in a page's menu) draws the page again in a state, empty,
   loading, with an error or a dialog open (`orders@empty.page.json`; **New state…** names a new

@@ -39,7 +39,9 @@ browser the server starts on its own: your Chrome or Chromium, or a headless Chr
 once. It can also ask which layers are at a point of the
 last screenshot it took, with their tokens, so it finds the node it sees without reading the page.
 When a decision is yours it asks you on a card
-in the chat, and waits for your answers in the same turn; you can also decline. Any MCP server the
+in the chat, where it stays, and waits for your answers in the same turn: pick, or write your own
+answer in the card's last row. You can also **Skip** it, or send a message instead, and the agent
+goes on. Any MCP server the
 agent uses can ask you the same way.
 
 It saves the agent from reading the repository to find out what the editor already knows. On four
@@ -93,15 +95,20 @@ it again.
 
 While it works, what it changes shows on the canvas: the elements take the agents' pink, with its
 name and what it is doing on their edge, and the text it is rewriting turns to placeholders until
-it is done. A selection is blue, or purple when it is a component.
+it is done. When it is, a wash of the same pink dries off what it changed. A selection is blue, or
+purple when it is a component.
 
-**Agents**, on the rail, lists your chats, each with a picture of what it works on, its last
-line, and whether it is working or waiting for you; a search and a filter (**All chats**,
-**Working**, **On this page**) narrow it. The selected element keeps a tag on the canvas with its
-name and the agent's ✦ button, **Add to chat** (with ⌘ or Ctrl held, **Add to a new chat**). Its
-controls are in the bar above the tools: what your design system offers for it, a component's
-own variants, the text styles, the colour, radius, spacing and shadow tokens. Shift-click or draw
-a marquee to select several, and set what they share at once.
+In the chat, one line at the bottom says what the agent is doing and for how long; press it to see
+the steps so far. Once it is over, **Worked 5m · 9 steps** above the answer opens the same steps.
+Under a message, with the pointer on it, are when it was sent or received and **Copy**; under an
+answer that changed pages, also **Show on the canvas** and its changes.
+
+**Agents**, on the rail, lists your chats, each with where it works and whether it is working or
+waiting for you; a search and a filter (**All chats**, **Working**, **On this page**) narrow it. With
+the pointer over what is selected on the canvas, the agent's ✦ beside it asks for a change in a new
+chat; **Add to chat**, in its right-click menu, attaches it to the current chat or a new one.
+Shift-click or draw a marquee to select several, and set what they share at once in the right
+panel.
 
 The composer's **Attach** (+) attaches the selection or the page, a **Screenshot of the page**,
 and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer goes
@@ -109,10 +116,10 @@ with your next message too. What you send while an agent works is queued and goe
 ends; after a turn that was stopped or failed, the queue waits for **Send now**. **Edit** on a
 queued prompt takes it off the queue and puts its text in the composer, above what you had typed.
 
-Right-click an element or a page's name to copy a link to it (**Copy link to element**, **Copy
-link to page**; ⌘K, **Copy link to the selection**): it opens the editor on it, and an agent takes
+Right-click an element or a page's name and pick **Copy as** › **Link** (⌘K, **Copy link to the
+selection**): it opens the editor on it, and an agent takes
 it to find it, in the editor's chat or outside it, where the editor's MCP tools take it too.
-**Copy element ID** (`/orders#c_8x2k1q`) does the same in fewer characters.
+**Copy as** › **Element ID** (`/orders#c_8x2k1q`) does the same in fewer characters.
 
 ## Designs are reviewed
 

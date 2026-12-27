@@ -352,15 +352,15 @@ The file is longer than one read, so search it for a term's bold name or read it
   carry, its **warnings**. The editor's paste reads the clipboard for it in the web's
   `paste-markup`: its own nodes first, image files left to the canvas, then `text/plain` that is
   markup, then `text/html`. _Avoid_: HTML parser, converter.
-- **Copy as code**: an element's code put on the clipboard from its menu, under Copy as › Code
+- **Copy as code**: an element's code put on the clipboard from its menu, under Copy as
   (the web's `copy-code`, ADR 0010), as JSX, the Code tab's without its imports, or as **HTML**: the same
   tree with the same classes, written by design-document's `toHtml`, every app component's
   instance as its layers and every system component's as the markup its view renders **at
   rest** (closed, unhovered, in the instance's variant; system-components' `restingMarkupOf`),
   each part with its look's classes. _Avoid_: export (a format of the whole project), static
   markup alone.
-- **Copy as PNG**: an element's picture put on the clipboard from its menu, under Copy as › PNG
-  1×–4× (the web's `copy-png`, ADR 0010), or a whole page from the page's menu: its frame's own
+- **Copy as PNG**: an element's picture put on the clipboard from its menu, under Copy as ›
+  PNG 1×–4× (the web's `copy-png`, ADR 0010), or a whole page from the page's menu: its frame's own
   picture on the canvas at the scale chosen, several elements as one crop of the smallest box
   holding them, its size in pixels said and its undrawn images named. _Avoid_: screenshot (an
   agent's or the composer's picture), export (Export screens…, files of whole pages).
@@ -835,12 +835,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   first ("Keep it as it is") and the fix second (ADR 0020). One the person keeps is **decided by**
   them (contracts' `DecidedBy`, written `Declined by the user:`), on the round's finding and in
   the findings log; any other decline, a check's always, is the designer's.
-- **Turn card**: how a design chat shows a turn (ADR 0019, `apps/web/src/lib/thread-turns.ts`): the
-  prompt, one card (the page the turn works on, the run's steps while it goes or its review waits
-  for the answers, the review's line, the chats it **started**, each with its row state and Open,
-  ADR 0002, the questions it **asked** that no longer wait as one row, ADR 0019, the agent's
-  **steps** folded
-  and named in words) and the agent's last message, its **answer**.
+- **Turn**: a prompt of the person's and all that came of it, as a chat shows it (ADR 0019,
+  `apps/web/src/lib/thread-turns.ts`): the prompt, the agent's **steps** folded under one line and
+  named in words, the run's progress, the review's line, the chats it **started**, each with its
+  row state and Open (ADR 0002), its questions, each where it was asked, and the agent's last
+  message, its **answer**. While the agent works its last line is the **working row**: a mark that
+  moves, what the agent does now and for how long. _Avoid_: turn card.
   **Show every step** (the person's `everyStep`) shows the transcript as the agent reported it.
 - **Prompt token**: a name in the composer's text that is moved, copied and deleted as one piece
   (ADR 0019, `apps/web/src/lib/prompt-tokens.ts`): a place chosen with `@` or `#`, which is one of
@@ -1367,9 +1367,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   make the chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or
   the person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
   Everyone in this project, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
-  component's or the Look page's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
+  component's or the Look page's), the **contrast** (System, Standard or High, which raises a
+  preset's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
-  **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
+  **agents at work** (Animated, a light passing through what an agent changes and a wash drying off it
+  once done, or Calm, a still
   outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,
   never a design. With the theme, the send key, the grid and comments shown and the
   person's keys, they are kept in the profile (`profile.json`'s `preferences`,

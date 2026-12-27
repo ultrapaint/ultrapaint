@@ -24,7 +24,7 @@ is in `.agents/skills/up/DECISIONS.md` ("Writing an ADR").
 | [0016](0016-the-editors-surfaces-one-rail-places-and-boards.md) | The editor is one canvas under floating cards, with one rail and boards shown in its place |
 | [0017](0017-a-design-is-linked-to-its-code.md) | A design is linked to the code that implements it, and each side's changes are flagged |
 | [0018](0018-the-designs-history-is-ultrapaints-own.md) | The designs' history is Ultrapaint's own, and git stands apart |
-| [0019](0019-a-chat-is-a-thread-of-turn-cards.md) | A chat is a thread of turn cards |
+| [0019](0019-a-chat-is-a-thread-of-turns.md) | A chat is a thread of turns |
 | [0020](0020-designs-are-checked-and-reviewed-in-their-loop.md) | Designs are checked and reviewed inside their loop, and the findings go to the designer |
 | [0021](0021-anything-has-variations.md) | Anything on the canvas has variations, one in use |
 | [0022](0022-the-design-skill-is-a-core-and-its-references.md) | The design skill is a core and its references, written for any agent |

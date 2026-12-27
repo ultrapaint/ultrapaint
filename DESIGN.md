@@ -1,22 +1,24 @@
 ---
 colors:
   background: oklch(0.99 0.002 75)
-  foreground: oklch(0.277 0.002 75)
-  muted-foreground: oklch(0.483 0.002 75)
+  foreground: oklch(0.25 0.002 75)
+  base-foreground: oklch(0.368 0.002 75)
+  muted-foreground: oklch(0.492 0.002 75)
+  faint-foreground: oklch(0.616 0.002 75)
   primary: oklch(0.53 0.21 263)
   primary-foreground: oklch(1 0 0)
   brand: oklch(0.53 0.21 263)
   brand-foreground: oklch(1 0 0)
-  secondary: oklch(0.937 0.002 75)
-  secondary-foreground: oklch(0.277 0.002 75)
-  muted: oklch(0.961 0.002 75)
-  accent: oklch(0.914 0.002 75)
-  accent-foreground: oklch(0.277 0.002 75)
+  secondary: oklch(0.945 0.002 75)
+  secondary-foreground: oklch(0.25 0.002 75)
+  muted: oklch(0.965 0.002 75)
+  accent: oklch(0.925 0.002 75)
+  accent-foreground: oklch(0.25 0.002 75)
   card: oklch(1 0 0)
   popover: oklch(1 0 0)
-  border: oklch(0.873 0.002 75)
-  input: oklch(0.803 0.002 75)
-  input-hover: oklch(0.588 0.002 75)
+  border: oklch(0.89 0.002 75)
+  input: oklch(0.89 0.002 75)
+  input-hover: oklch(0.83 0.002 75)
   ring: oklch(0.53 0.21 263)
   destructive: oklch(0.55 0.21 27)
   success: oklch(0.514 0.142 150)
@@ -29,7 +31,7 @@ colors:
   specimen: oklch(0.965 0.003 80)
   specimen-dark: oklch(0.24 0.003 80)
   sidebar: oklch(1 0 0)
-  rail: oklch(0.961 0.002 75)
+  rail: oklch(0.965 0.002 75)
   selection: "#3d7bff"
   component: "#8b5cf6"
   agent: "#ec4899"
@@ -147,9 +149,14 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
 - Neutrals are warm graphite (hue 70 to 80, chroma under 0.006). In dark the panels, cards
   and popovers are lighter than the canvas under them. In light they are white over a paper-grey
   canvas.
-- Two text colours: {colors.foreground} for what is read first (names, values, titles, labels of
-  actions); {colors.muted-foreground} for what qualifies it (sizes, routes, times, hints,
-  descriptions, placeholders, idle icons), about 6:1 on a panel and 5:1 on a selected row.
+- Four levels of text, each plainly apart from the next. {colors.foreground} for what is read first
+  (titles, a page's name, the current item, a value someone set, labels of actions);
+  {colors.base-foreground} for the running text and the names under a title (a layer, an agent's
+  answer), about 10:1; {colors.muted-foreground} for what qualifies it (an inspector row's label, a
+  value nobody set, a hint, an idle icon), about 6:1; {colors.faint-foreground} for what is found
+  only when looked for (an age, a count, a shortcut, a placeholder, a layer's icon), about 3.6:1.
+- The default contrast is 30 in light and in dark; High draws every colour preset at
+  70 or more, and System follows the computer. A person's own Custom keeps the contrast they set.
 - {colors.primary} (ultramarine) is the one colour of the chrome: the one primary button of a view,
   a checked switch or checkbox, a chosen day, the filled part of a slider, a meter or a progress
   bar, the current step, the line at a navigation's open name, the active tool, the focus ring.
@@ -189,7 +196,8 @@ roundness pinned at 20 in the file; its optical size spaces it for its size, so 
 tokens are tracked 0, and a small heading is set apart from the text by weight, 600.
 
 - `font-heading-xxlarge` 32/36, `-xlarge` 28/32, `-large` 24/28, `-medium` 20/24: for a page
-  of the editor's own that needs them; its panels and dialogs use the two below.
+  of the editor's own that needs them (a settings page's title is `-medium`); its panels and
+  dialogs use the two below.
 - `font-heading-small` 16/20 at 600: a dialog's or a page's title.
 - `font-heading-xsmall` 14/20 at 600: a panel's, a section's or a card's title, a field's label.
 - `font-heading-xxsmall` 12/16 at 600.
@@ -211,7 +219,8 @@ Emphasis is a token of its own, a body at Atlassian's `font.weight.medium` or `s
 weight added to a token.
 
 A panel's section title is `font-heading-xsmall` in the foreground; the rows under it carry their
-label in `font-body-small` muted and their value in the foreground. A group's name over a list of
+label in `font-body-small` muted, their value in the foreground, or muted while nobody set it. A
+section that holds nothing yet has a muted title. A group's name over a list of
 names is `font-body-small` muted, quieter than the names it groups.
 
 ## Layout
@@ -233,7 +242,13 @@ wide by default, 20px padding. A list's last row keeps the panel's padding under
 ## Elevation & Depth
 
 The canvas is the ground. The left card, the right card, Back to canvas, Play and the tools float
-over it: {colors.sidebar}, a hairline border, `shadow-floating`. The left card has two levels: its
+over it: {colors.sidebar}, a hairline border, `shadow-floating`. The small ones (the tools, the
+Actions bar's field, a banner, Play and Present's bar) are glass: the design under them shows
+through as soft colour, pulled towards the bar's own lightness, so its words keep about 4.5:1 over a
+black page and a white one. A card that fills the window's height, a menu and a list stay solid. The
+frame of the left card and of Settings has a paper grain, still and barely there. With a high
+contrast, or a computer that asks for less transparency, the glass is solid; the grain goes at a
+high contrast too. The left card has two levels: its
 frame (the project, the canvas picker, the rail) on {colors.rail}, a step down, and the panel raised
 inside it on {colors.sidebar}, flush with the card's edges, a hairline and a 10px corner only where
 it meets the frame. A dialog with a list of its own sections takes the same two levels. The current
@@ -260,8 +275,9 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   action; `outline` beside a primary; `ghost` for toolbar and panel actions (the most common);
   `destructive` for delete, apart from the others.
 - A text field, a text area, a select and a number field are filled ({colors.muted}) with no
-  edge at rest, in every surface: the fill, the value and the chevron say it is a field. On hover
-  an edge in {colors.input-hover} (about 4:1); on focus a 2px solid edge in {colors.ring} (the
+  edge at rest, in every surface: the fill and the value say it is a field. In the inspector, a
+  field's chevron shows only under the pointer or the focus. On hover
+  a quiet edge in {colors.input-hover} (about 1.5:1); on focus a 2px solid edge in {colors.ring} (the
   border and a 1px ring). A composer's box (a chat's, the start
   screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}
   at rest, the edge of the tray under it, since its fill is barely a step off the panel and a
@@ -271,6 +287,10 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   tool, an open comment's pin) it stands 2px off, or it would be lost in the fill; a destructive
   button's is {colors.destructive}. In a menu or a list that opens, where the pointer and the keys
   move one highlight, the highlight is the row's fill.
+- A context menu is words in groups: no icons, no headings, a hairline between groups, the keys
+  faint at the end of the row, Delete last and alone. A row's ⋯ opens the same menu.
+- A list a field opens says each option once, by its name: a value beside it only where the name
+  does not tell it, never a description. A colour's has Tokens, Palettes and Custom as tabs.
 - Tabs: a segmented control (muted track, raised chip) to switch views inside a card.
 - Tooltips: a short name and the keys. One that has more to say than a name (why a control is
   off, where a value comes from, what a status means) says it in a sentence or two, the
@@ -284,15 +304,21 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   and chevron; it and a field there are 13rem wide, on the row's right edge. A path, or a list of
   paths (one field each, with its remove and an Add after them), fills the row's control column.
 - A settings dialog lists its sections under small muted labels of whose they are (You, the
-  project, This computer), a search over them; a setting changed from its default has a reset
-  arrow after its name.
+  project, This computer), a search over them; a page is one centred column under its title, its
+  rows in hairlined groups. A line under a setting's name only where the person would otherwise get
+  it wrong. A setting changed from its default has a reset arrow after its name.
+- A chat is text on the panel. A person's message is a filled bubble, without a face; an agent's
+  answer has no box. Work in progress is one line, an animated mark and a light passing through its
+  words. The time and the actions of a message show under it on hover or focus.
 - A group's title is `font-heading-xsmall` in the foreground, its note under the title, at most
   28rem wide.
 
 ## Motion
 
 Hover and press change colour in 100–150ms. Menus and popovers enter from 95% scale and transparent
-in 150ms on `--ease-enter`; dialogs in 150–200ms.
+in 150ms on `--ease-enter`; dialogs in 150–200ms. An agent's change lands as wet paint: a wash of
+{colors.agent} over the element, one light across it, and it dries in 1.4s; nothing of it under Calm
+or reduced motion.
 
 ## Content
 
@@ -309,4 +335,5 @@ exclamation marks.
 - Don't use the canvas's selection, component or agent colours on the chrome; the bar of a
   component edited in place is the one exception.
 - Don't draw a tree's guide lines across a row's fill.
+- Don't put an icon in a context menu, nor glass on anything taller than a bar.
 - Don't use the browser's `title` for a tooltip: the system Tooltip.
