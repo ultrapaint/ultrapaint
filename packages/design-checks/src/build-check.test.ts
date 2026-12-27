@@ -2474,6 +2474,350 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
+  const FACE = "margin:0;font:14px/20px sans-serif";
+  const EDGE = "border:1px solid #e4e4e7;border-radius:8px";
+  const RULES = `<p data-ed-node="rules" style="${FACE};padding:0 12px 12px">Keep a light on at night</p>`;
+  const FOOT = `<p data-ed-node="foot" style="${FACE};margin-top:16px">Quay office</p>`;
+  const MISSING =
+    '1. Text "Keep a light on at night" is missing (*Rules* (rules))';
+  const LAYERS: DesignLayers = {
+    foot: { name: "Foot", type: "text" },
+    inner: { name: "Inner", type: "column" },
+    rules: { name: "Rules", type: "text" },
+  };
+  /** A page 1440 by 900 px holding `inside` under a heading, its body drawn as `css` says. */
+  const page = (inside: string, css = "") =>
+    recorded(
+      `<body class="ed-host" style="margin:0;${css}"><div data-ed-node="root" style="position:relative;box-sizing:border-box;width:1440px;min-height:900px;padding:24px"><h1 data-ed-node="title" style="margin:0 0 16px;font:700 24px/36px sans-serif">Moorings</h1>${inside}</div></body>`,
+      undefined
+    );
+  /** What the check says of a build drawing `built`, its body as `css` says, for `drawn`. */
+  const said = async (drawn: string, built: string, css = "") =>
+    reported(await page(drawn), await page(unnamed(built), css), LAYERS);
+  const listed = async (drawn: string, built: string, css = "") =>
+    (await said(drawn, built, css)).slice(1);
+  /** A section 600 px wide drawn as `css` says: its title, and `inside` under it. */
+  const section = (inside: string, css = EDGE) =>
+    `<div data-ed-node="card" style="width:600px;${css}"><div data-ed-node="hint" style="${FACE};padding:8px 12px">Berth rules</div>${inside}</div>${FOOT}`;
+  const folded = `<div style="height:0;overflow:hidden">${RULES}</div>`;
+  const FOLDS: [string, string][] = [
+    ["a box 0 px high", folded],
+    [
+      "a grid row of 0fr",
+      `<div style="display:grid;grid-template-rows:0fr"><div style="min-height:0;overflow:hidden">${RULES}</div></div>`,
+    ],
+    [
+      "a closed details",
+      `<details style="height:0"><summary style="display:none"></summary>${RULES}</details>`,
+    ],
+  ];
+  /** A panel 300 by 200 px, placed as `css` says, holding the rules. */
+  const panel = (css: string, inside = RULES) =>
+    `<div style="box-sizing:border-box;height:200px;width:300px;padding:24px;background:#ffffff;${EDGE};${css}">${inside}</div>`;
+  /** Boxes 120 px wide in a row, in one 240 px wide drawn as `css` says. */
+  const rail = (css: string, moved = "") =>
+    `<div data-ed-node="group" style="width:240px;${css}"><div style="display:flex;width:max-content;${moved}">${[
+      "Anchor",
+      "Beacon",
+      "Cleat",
+      "Dinghy",
+    ]
+      .map(
+        (name, k) =>
+          `<span data-ed-node="day${k}" style="${FACE};flex:none;width:120px">${name}</span>`
+      )
+      .join("")}</div></div>${FOOT}`;
+
+  it.each(FOLDS)(
+    "is not one the build adds: a section closed in %s",
+    async (_, fold) => {
+      assert.deepStrictEqual(await listed(section(""), section(fold)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["on the left", "position:fixed;top:0;left:0;transform:translateX(-100%)"],
+    ["on the right", "position:fixed;top:0;right:0;transform:translateX(100%)"],
+    ["past the right, where the page scrolls", "position:absolute;left:1440px"],
+    ["above", "position:absolute;left:0;top:-200px"],
+    ["under the window", "position:fixed;left:0;top:100%"],
+    [
+      "under the window, its text in a list that scrolls",
+      "position:fixed;left:0;top:100%",
+      `<div style="height:80px;overflow-y:auto">${RULES}</div>`,
+    ],
+    [
+      "where the page scrolls to it, its text in a list that scrolls",
+      "position:absolute;left:1440px",
+      `<div style="height:80px;overflow-y:auto">${RULES}</div>`,
+    ],
+  ])(
+    "is not one the build adds: a panel waiting outside the page, %s",
+    async (_, css, inside = RULES) => {
+      assert.deepStrictEqual(await listed(FOOT, FOOT + panel(css, inside)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([...FOLDS, ["nothing at all", ""]])(
+    "is missing where the design shows it, and is the only line: closed in %s",
+    async (_, fold) => {
+      assert.deepStrictEqual(await listed(section(RULES), section(fold)), [
+        MISSING,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "waits on the left",
+      "position:absolute;left:0;top:300px",
+      "transform:translateX(-110%)",
+    ],
+    [
+      "waits under the window",
+      "position:fixed;left:0;bottom:0",
+      "transform:translateY(100%)",
+    ],
+  ])(
+    "is missing where the design shows its panel, which %s",
+    async (_, at, away) => {
+      assert.deepStrictEqual(
+        await listed(FOOT + panel(at), FOOT + panel(`${at};${away}`)),
+        [MISSING]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is missing where its section is closed and only its colour is changing",
+    async () => {
+      const glowing = `<style>@keyframes glow { from { background-color:#fff } to { background-color:#fef08a } }</style>${section(folded.replace('style="', 'style="animation:glow 99s;'))}`;
+      assert.deepStrictEqual(await listed(section(RULES), glowing), [MISSING]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is missing where its section is closed and all the page is moving",
+    async () => {
+      const moving = `<style>@keyframes rise { from { transform:none } to { transform:translateY(.1px) } }</style><div style="animation:rise 99s">${section(folded)}</div>`;
+      assert.deepStrictEqual(await listed(section(RULES), moving), [MISSING]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves the box around it compared with the design's own",
+    async () => {
+      const wide = `padding:8px;${EDGE}`;
+      const red = wide.replace("#e4e4e7", "#dc2626");
+      assert.deepStrictEqual(
+        await listed(section("", wide), section(folded, red)),
+        ["1. *Card* (card): border 1 #e4e4e7 → 1 #dc2626"]
+      );
+      assert.deepStrictEqual(
+        await listed(section(RULES), section(folded, "")),
+        [
+          MISSING,
+          "   - follows from it: *Card* (card): size 602×70 → 600×36",
+          "2. *Card* (card): border 1 #e4e4e7 → none",
+          "3. *Card* (card): radius 8 → 0",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const inner = `<div data-ed-node="inner" style="height:0;overflow:hidden">${RULES}</div>`;
+  const details = `<details data-ed-node="inner" style="height:0"><summary style="display:none"></summary>${RULES}</details>`;
+  it.each([
+    ["the build keeps it too", inner, folded],
+    ["the build has none", inner, ""],
+    ["the build has none for a closed details", details, ""],
+    ["the build shows it", inner, RULES],
+    ["the build shows it for a closed details", details, RULES],
+  ])(
+    "is found with all the design's layers, its own hidden as well: %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await said(section(drawn), section(built)), [
+        "No differences. 7 of 7 layers found in the build (100%).",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "does not make its box one that is found, where the box is seen",
+    async () => {
+      const close = `<div data-ed-node="btn" style="width:40px;height:40px;background:#dc2626;overflow:hidden;text-indent:-9999px">Close</div>`;
+      const [score, line] = await said(close + FOOT, FOOT);
+      assert.include(score, "3 of 4 layers found in the build (75%)");
+      assert.include(line, "(btn) is missing");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no text its box cuts short, which is compared as any other",
+    async () => {
+      const name = (css: string) =>
+        `<p data-ed-node="hint" style="${FACE};width:120px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${css}">Harbour master of the <b data-ed-node="rules" style="font-weight:400">northern quays</b></p>${FOOT}`;
+      assert.deepStrictEqual(
+        await listed(name(""), name("letter-spacing:.1em")),
+        await listed(
+          name("").replaceAll("hidden", "visible"),
+          name("letter-spacing:.1em").replaceAll("hidden", "visible")
+        )
+      );
+      assert.deepStrictEqual(await listed(name(""), name("color:#dc2626")), [
+        '1. Text "Harbour master of the" (hint): colour #000000 → #dc2626',
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["drawn whole", "", "overflow-x:auto"],
+    ["cut", "overflow:hidden", "overflow-x:auto"],
+    ["that scrolls", "overflow-x:auto", "overflow-x:auto"],
+  ])(
+    "is no row of a list a person scrolls, whose design is one %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await listed(rail(drawn), rail(built)), []);
+      assert.deepStrictEqual(
+        await listed(rail(drawn), rail(built).replace("Beacon", "Buoy")),
+        ['1. Text "Beacon" → "Buoy" (day1)']
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is one a slider leaves out, which the design cuts as well",
+    async () => {
+      const cut = rail("overflow:hidden");
+      const shown = cut.replace(/<span data-ed-node="day[23]".*?<\/span>/g, "");
+      assert.deepStrictEqual(await listed(cut, shown), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** The rules at `top` in a page's column, out of its flow. */
+  const placed = (top: number) =>
+    `<div style="position:absolute;left:24px;top:${top}px">${RULES}</div>`;
+  const line = (inside: string, css = "") =>
+    `<p data-ed-node="hint" style="${FACE};width:150px;overflow:hidden;${css}">${inside}</p>${FOOT}`;
+  const cut = "white-space:nowrap";
+  const wide = "letter-spacing:.3em";
+  const badge = `Harbour master <span data-ed-node="rules" style="display:inline-block">north</span>`;
+  const tag = `Harbour master <span style="display:inline-flex"><span data-ed-node="rules">north</span></span>`;
+  const clamped = (css: string) =>
+    `<div style="width:150px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;${css}"><p data-ed-node="hint" style="${FACE}">Harbour master</p><p data-ed-node="rules" style="${FACE}">South quay</p></div>`;
+  it.each([
+    [
+      "words that are moving",
+      section(RULES),
+      `<style>@keyframes open { from { height:0 } to { height:.1px } }</style>${section(folded.replace("height:0", "height:0;animation:open 99s"))}`,
+    ],
+    [
+      "words that wait to be moved into their line",
+      `<div style="overflow:hidden">${RULES}</div>${FOOT}`,
+      `<div style="overflow:hidden"><div style="transform:translateY(100%)">${RULES}</div></div>${FOOT}`,
+    ],
+    [
+      "words of a popover that is open over the box it is written in",
+      FOOT + placed(200),
+      `${FOOT}<div style="position:absolute;inset:0 0 auto;height:40px;overflow:hidden"><div popover style="position:absolute;inset:200px auto auto 24px;margin:0;border:0;padding:0">${RULES}</div></div><script>document.querySelector("[popover]").showPopover()</script>`,
+    ],
+    [
+      "words of a details its styles hold open",
+      section(RULES),
+      `<style>details::details-content { content-visibility:visible }</style>${section(`<details><summary style="display:none"></summary>${RULES}</details>`)}`,
+    ],
+    [
+      "the end of a line its box cuts, in a wider face",
+      line(badge, cut),
+      line(badge, `${cut};${wide}`),
+    ],
+    [
+      "the end of a line cut short, in a wider face",
+      line(tag, `${cut};text-overflow:ellipsis`),
+      line(tag, `${cut};text-overflow:ellipsis;${wide}`),
+    ],
+    [
+      "the last of a text cut to its first lines, in a wider face",
+      clamped(""),
+      clamped(wide),
+    ],
+  ])(
+    "is none of these: %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await listed(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "is not what they are placed in",
+      "display:flow-root;height:0",
+      "overflow:hidden",
+    ],
+    ["only cuts across", "position:relative;height:0", "overflow-x:clip"],
+    [
+      "still shows what is in its margin",
+      "position:relative;height:190px",
+      "overflow:clip;overflow-clip-margin:80px",
+    ],
+  ])(
+    "is none that stands out of a box which %s",
+    async (_, box, hiding) => {
+      const built = (css: string) =>
+        `<div style="${css}">${placed(200)}</div>${FOOT}`;
+      const drawn = FOOT + placed(200);
+      assert.deepStrictEqual(
+        await listed(drawn, built(`${box};${hiding}`)),
+        await listed(drawn, built(box))
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none under the first screen, of a page that is not scrolled for now",
+    async () => {
+      const tall = `<div style="height:1200px"></div>${FOOT}`;
+      assert.deepStrictEqual(
+        await listed(tall, tall.replace("Quay", "Pier"), "overflow:hidden"),
+        ['1. Text "Quay office" → "Pier office" (foot)']
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none past the left of a page that is read from the right, which scrolls there",
+    async () => {
+      const rtl = "<style>body { direction:rtl }</style>";
+      const inside = placed(200).replace(
+        "left:24px",
+        "direction:ltr;width:300px;left:24px"
+      );
+      const past = inside.replace("left:24px", "left:-400px");
+      assert.deepStrictEqual(
+        await listed(rtl + FOOT + inside, rtl + FOOT + past),
+        ["1. *Page* (root): inset left 24 → -400"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)(
   "a part of a component a build leaves out",
   () => {

@@ -3,6 +3,9 @@
  * paired without ids, then compared on what a person sees. Pure: the records come from wherever
  * they were read.
  *
+ * The texts nobody sees on either page are taken out first (`seen.ts`): neither side owes them to
+ * the other.
+ *
  * Pairing goes from what is surest to what is least: a text written once on both sides; a text
  * written several times, by its place beside the nearest once-written text of its box; a control
  * by its role and label, an image by its file or alt text; a box by the texts it holds, deepest
@@ -36,6 +39,7 @@
  */
 
 import type { RecordedElement } from "./record.ts";
+import { seenRecordsOf } from "./seen.ts";
 
 /** What the check reads of a design's layer: its name, and how it sizes and lays out. */
 export interface DesignLayer {
@@ -757,8 +761,9 @@ export const checkBuild = (
   buildRecords: readonly RecordedElement[],
   layers: DesignLayers
 ): BuildCheck => {
-  const D = nodesOf(designRecords);
-  const B = nodesOf(buildRecords);
+  const inSight = seenRecordsOf(designRecords, buildRecords);
+  const D = nodesOf(inSight.design);
+  const B = nodesOf(inSight.build);
   const dTexts = textsOf(D);
   const bTexts = textsOf(B);
   /** Design element → build element. */
@@ -2349,12 +2354,28 @@ export const checkBuild = (
       isPartOf(on, layerOf(on));
     return { isPart, isUnseen: isPart && isCutAway(on, b) };
   };
+  /**
+   * What the build draws at the place of `b`, without a box around it that is the build's for one
+   * of the design's that held a text too many: with that text missing the two are at one place.
+   */
+  const builtAt = (b: Node, stack: readonly Node[]) => {
+    const built = stackOf(B, bTexts, b);
+    const last = built.slice(0, built.indexOf(b)).findLastIndex((n) => {
+      const d = D[taken.get(n.i) ?? -1];
+      return (
+        d !== undefined &&
+        !stack.includes(d) &&
+        [...(dTexts[d.i] as Set<number>)].some((t) => !pair.has(t))
+      );
+    });
+    return built.slice(last + 1);
+  };
   /** The looks of a stack of the design's against the build's, once, on the layer of `on`. */
   const compareStack = (
     on: Node,
     b: Node,
     stack = stackOf(D, dTexts, on),
-    built = stackOf(B, bTexts, b)
+    built = builtAt(b, stack)
   ) => {
     for (const n of built) {
       readTogether.add(n.i);
@@ -3006,8 +3027,8 @@ export const checkBuild = (
     // What the design draws and the build lacks, each taken for one of the build's.
     const used = new Set<number>();
     /**
-     * Whether it is where a dialog's backdrop or the application's own background is, or above or
-     * beside the page. Under it, the build's page may be longer.
+     * Whether it is where a dialog's backdrop or the application's own background is, or beside the
+     * page, which may scroll sideways to it. Under it, the build's page may be longer.
      */
     const isOffPage = (b: Node) =>
       isPageSized(b) ||
@@ -3016,7 +3037,6 @@ export const checkBuild = (
         b.border === undefined &&
         overlap(b, page) >= 1 - ALIKE) ||
       b.x + b.width <= 0 ||
-      b.y + b.height <= 0 ||
       b.x >= page.width;
     /** Whether a line tells of `n`: itself, or its texts where the design has nothing of it. */
     const isToldOf = (n: Node) =>
@@ -5755,10 +5775,12 @@ export const checkBuild = (
   // alone, is not.
   const isFound = (d: Node) =>
     pair.has(d.i) && !(leftOut.has(d.i) && textless.includes(d));
+  const layersIn = (nodes: readonly Node[]) =>
+    new Set([...inSight.away, ...nodes.map((d) => d.id)]).size;
   return {
     differences,
-    layers: new Set(counted.map((d) => d.id)).size,
-    paired: new Set(counted.filter(isFound).map((d) => d.id)).size,
+    layers: layersIn(counted),
+    paired: layersIn(counted.filter(isFound)),
   };
 };
 
