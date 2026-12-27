@@ -3455,12 +3455,13 @@ export const checkBuild = (
       ? b
       : placeAround(d, b, span([wordsOf(d)]), span([seenWordsOf(d, b)]));
   /**
-   * Where the build draws the text `d` it holds in `b`: a label beside a field drawn as one with its
-   * box is as high as its words are seen, as the field is.
+   * Where the build draws the text `d` it holds in `b`. Up and down, one that draws nothing on
+   * either side is where its words are, whatever wraps them, but for words that wait outside the box
+   * they are moved into.
    */
   const ownPlaceOf = (d: Node, b: Node): Node => {
     const lines = lineBoxOf(d, b);
-    if (draws(d) || draws(lines) || !fieldBeside(d)) {
+    if (draws(d) || draws(lines) || !isOver(seenWordsOf(d, b), lines)) {
       return lines;
     }
     const { height, y } = seenAround(d, b);
