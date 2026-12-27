@@ -184,9 +184,9 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   draws it inline the difference is a `colour`, `none` for a drawing that paints nothing; two masks
   differ by their `fill` and its corners. A filled square behind the icon is a difference of its
   own. A picture whose colour is not read (a drawing in more than one colour or of shapes from
-  elsewhere, an image, what styles draw) has none compared, and an opacity is not read, an icon's or
-  another element's. Sizes are compared where the design fixes them, and order among paired
-  siblings.
+  elsewhere, an image, what styles draw) has none compared, and an opacity is read only for the
+  looks of a component's part, not a layer's. Sizes are compared where the design fixes them, and
+  order among paired siblings.
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
   (insets) and the gaps along its direction, so margins standing for a gap match. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
@@ -237,6 +237,36 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   of layers found stays. A box whose nearest layer is the page, or that is as large as the page, is
   not listed, nor a picture whose nearest layer is the page: a dialog draws its backdrop outside
   its instance. A box of a component's that holds texts is not listed either, only its picture.
+- **The looks and the size of a part.** A part the build has at its place is held to the design's
+  fill, border, corners and size, and an icon to its colour, as a layer is. What differs is told of
+  on the layer a lost part is listed on, and the line says which part it is as it is in the design:
+  `*Terms* (terms): a box in it, 16×16 at 0, 2: fill #18181b → #dc2626`. A box with a component's
+  words in it, a button's or a badge's, is a part too; where several of one layer that write their
+  words themselves are wrong alike, the one line for them all names none. One that has moved is told
+  of nowhere, and neither is one the build may draw another way (below), nor one that is hidden or
+  clipped away. Nothing is said either where another colour or size is no mistake:
+  - the two are seen alike: a colour faded by an opacity, the part's own or one of what is around
+    it; a border in the colour of its fill; a fill an element around it gives, or the corners of one
+    as round that it is in a corner of; what a photo is seen through, which may look as anything; a
+    border as a ring, as a line of its own or as that of the box it touches; a fill that stops short
+    of its element's edge;
+  - its looks may be another state of the control: what the design draws over the part (a tick, a
+    thumb) is lost or elsewhere, the build draws more there, the part has the looks the design gives
+    another one as large in line with it (the steps done, the stars given), it is only faded, as a
+    disabled control is, or its fill is lost and it is the one chosen of several alike. Its size
+    is held all the same;
+  - the part is a gradient, or a photo, whose size alone is held, where it touches no edge of its
+    layer, which may cut it; or a fill under a photo;
+  - its size follows from the words in it or in its layer, or their face, or from the room that
+    something lost, added or of another size leaves in the layer; or it says a value, as a bar in
+    its track does; and a picture is only as large as another where it keeps its shape;
+  - its size is not seen: its fill is that of what it is on, or a box alike goes on from its end,
+    as the next cell of a row does. A line drawn around its end counts as its own.
+
+  What follows from another line goes under it: a size under that of what the part is in, whose
+  growth it shares, or under the space around the part where padding left it less; and the fill of a
+  dot under the words beside it that say something else. An icon in the colour of its words changes
+  with them, which the line on the words says. The share of layers found stays.
 - **What a build adds.** A box (a fill or a border) or a picture the build draws and the design has
   not is one line, on the nearest layer the build shows it in, with its size, its place there and
   its looks: `*Row* (row): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design`. Of

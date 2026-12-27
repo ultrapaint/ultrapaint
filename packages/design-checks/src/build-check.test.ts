@@ -1355,6 +1355,7 @@ const PARTS: DesignLayers = {
   banner: { height: 200, name: "Banner", type: "instance", width: 600 },
   control: { height: 24, name: "Control", type: "instance", width: 200 },
   picker: { height: 36, name: "Picker", type: "instance", width: 240 },
+  titled: { height: "hug", name: "Titled", type: "instance", width: 200 },
 };
 /** What the check says of `built`, which has no layers of its own, against `drawn`. */
 const partsOf = async (drawn: string, built: string) =>
@@ -2966,6 +2967,1095 @@ describe.skipIf(CHROME === undefined)(
           ),
           [line]
         );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "a part of a component a build draws in other looks",
+  () => {
+    const part = (css: string, inside = "") =>
+      `<span style="flex:none;display:block;box-sizing:border-box;${css}">${inside}</span>`;
+    /** A checkbox's box, not ticked. */
+    const box = (css = "") =>
+      part(
+        `width:16px;height:16px;border:1px solid #18181b;border-radius:4px;background:#ffffff;${css}`
+      );
+    /** A switch's track, with its thumb at the end of it. */
+    const track = (css = "", thumb = "", inside = "") =>
+      part(
+        `position:relative;width:36px;height:20px;border-radius:999px;background:#18181b;${css}`,
+        part(
+          `position:absolute;left:18px;top:2px;width:16px;height:16px;border-radius:999px;background:#ffffff;${thumb}`,
+          inside
+        )
+      );
+    const BOX = "1. *Control* (control): a box in it, 16×16 at 0, 4: ";
+    const TRACK = "1. *Control* (control): a box in it, 36×20 at 0, 2: ";
+    const THUMB = "1. *Control* (control): a box in it, 16×16 at 18, 4: ";
+    const IN_PICKER =
+      "1. *Picker* (picker): a picture in it, 16×16 at 212, 10: ";
+    /** What opens a list, as wide as its instance: its words, then its icon. */
+    const field = (css = "", rest = drawing("")) =>
+      part(
+        `display:flex;align-items:center;justify-content:space-between;width:200px;height:24px;padding:0 7px;border:1px solid #e4e4e7;border-radius:6px;background:#ffffff;${css}`,
+        `<span style="font:14px/20px sans-serif">North pier</span>${rest}`
+      );
+    /** A field that fills a row up to what is `beside` it. */
+    const rowed = (beside: string) =>
+      `<div style="display:flex;align-items:center;gap:8px;width:200px">${field("flex:1;width:auto")}${beside}</div>`;
+    /** Words in a box that is in another, which has a fill of its own. */
+    const nested = (css: string) =>
+      part(
+        "padding:8px;background:#f4f4f5",
+        part(`height:24px;font:14px/20px sans-serif;${css}`, "<b>Pier</b>")
+      );
+    /** An instance with a fill of its own. */
+    const filled = (inside: string) =>
+      `<div data-ed-node="control" style="box-sizing:border-box;display:flex;width:200px;height:24px;padding:0 8px;background:#f4f4f5;font:14px/20px sans-serif">${inside}</div>`;
+    /** An instance as large as `control`, in other styles. */
+    const inPlate = (css: string, inside: string) =>
+      control(inside).replace(
+        "position:relative;",
+        `position:relative;${css};`
+      );
+    /** A checkbox's box in the corner of its instance. */
+    const cornered = (css = "") => box(`position:absolute;left:0;top:0;${css}`);
+    /** An instance that writes what it is for over its field. */
+    const titled = (inside: string) =>
+      `<div data-ed-node="titled" style="width:200px"><p style="margin:0;font:700 14px/20px sans-serif">Berth</p>${inside}</div>`;
+    const FIELD_IN = "1. *Titled* (titled): a box in it, 200×24 at 0, 20: ";
+    /** A tick over the middle of a box. */
+    const TICK = drawing("", "display:block;width:12px;height:12px;margin:1px");
+    const ticked = (css = "") =>
+      box(`background:#18181b;${css}`).replace("</span>", `${TICK}</span>`);
+
+    const option = (css: string, words: string) =>
+      part(
+        `padding:4px 8px;border-radius:4px;font:14px/20px sans-serif;${css}`,
+        `<b>${words}</b>`
+      );
+    /** Words and the icon after them, both in `colour`. */
+    const inked = (colour: string) =>
+      `<p style="display:flex;margin:0;font:14px/20px sans-serif;color:${colour}"><b>Pier</b>${drawing("").replace("#71717a", colour)}</p>`;
+    /** An instance that lays two fields out side by side. */
+    const paired = (width: number) =>
+      `<div data-ed-node="titled" style="display:flex;gap:8px;width:${width}px">${field("flex:1;width:auto").repeat(2)}</div>`;
+    /** An instance with a fill of its own and `room` around its field. */
+    const roomy = (room: number) =>
+      titled(field("width:auto")).replace(
+        "width:200px",
+        `box-sizing:border-box;width:200px;padding:${room}px;background:#f4f4f5`
+      );
+    /** A button that writes its words in its box. */
+    const pierButton = (css = "", words = "Pier") =>
+      part(
+        `display:flex;align-items:center;justify-content:center;width:120px;height:24px;border-radius:6px;background:#18181b;color:#ffffff;font:14px/20px sans-serif;${css}`,
+        words
+      );
+    /** A button in a row, before one that fills the rest of it. */
+    const before = (width: number) =>
+      titled(
+        `<div style="display:flex;gap:8px">${pierButton(`width:${width}px`)}${pierButton("flex:1;background:#71717a", "Quay")}</div>`
+      );
+    /** An instance with `room` around a box that is in another. */
+    const boxInBox = (room: number) =>
+      roomy(room).replace(
+        field("width:auto"),
+        part(
+          "padding:4px;border:1px solid #18181b;background:#ffffff",
+          part("height:24px;border:1px solid #52525b;background:#a1a1aa")
+        )
+      );
+    /** A dot in `colour`, and the state it stands for in words. */
+    const state = (colour: string, words: string) =>
+      `<p style="display:flex;align-items:center;gap:8px;margin:0;font:14px/20px sans-serif">${part(`width:8px;height:8px;border-radius:999px;background:${colour}`)}<b>${words}</b></p>`;
+    /** The styles that draw the thumb of a track that is on. */
+    const THUMB_STYLES =
+      ".track::before { content:''; position:absolute; left:18px; top:2px; width:16px; height:16px; border-radius:999px; background:#ffffff }";
+    const styled = (css: string, html: string) =>
+      `<style>${css}</style>${html}`;
+    /** A track whose thumb its styles draw. */
+    const styledTrack = (css: string) =>
+      styled(
+        THUMB_STYLES,
+        part(
+          `position:relative;width:36px;height:20px;border-radius:999px;${css}`
+        ).replace("<span", '<span class="track"')
+      );
+    /** The two compared, each in a `control` where it is no instance itself. */
+    const heldTo = (drawn: string, built: string) => {
+      const [mine, theirs] = [drawn, built].map((html) =>
+        html.startsWith("<div") ? html : control(html)
+      );
+      return partsOf(mine as string, theirs as string);
+    };
+
+    it.each<[string, string, string, ...string[]]>([
+      [
+        "a box in another fill",
+        box(),
+        box("background:#dc2626"),
+        `${BOX}fill #ffffff → #dc2626`,
+      ],
+      [
+        "a box with another border",
+        box(),
+        box("border-color:#dc2626"),
+        `${BOX}border 1 #18181b → 1 #dc2626`,
+      ],
+      [
+        "a box with a wider border",
+        box(),
+        box("border-width:3px"),
+        `${BOX}border 1 #18181b → 3 #18181b`,
+      ],
+      [
+        "a box with other corners",
+        box(),
+        box("border-radius:0"),
+        `${BOX}radius 4 → 0`,
+      ],
+      [
+        "a box over a photo, in another fill",
+        inPlate(PHOTO, box()),
+        inPlate(PHOTO, box("background:#dc2626")),
+        `${BOX}fill #ffffff → #dc2626`,
+      ],
+      [
+        "a box with other corners, at the side of a layer that is round elsewhere",
+        inPlate("border-radius:4px", box()),
+        inPlate("border-radius:4px", box("border-radius:0")),
+        `${BOX}radius 4 → 0`,
+      ],
+      [
+        "a box with other corners, in the corner of a layer that is less round",
+        inPlate("border-radius:1px;overflow:hidden", cornered()),
+        inPlate(
+          "border-radius:1px;overflow:hidden",
+          cornered("border-radius:0")
+        ),
+        "1. *Control* (control): a box in it, 16×16 at 0, 0: radius 4 → 0",
+      ],
+      [
+        "a track in another fill",
+        track(),
+        track("background:#dc2626"),
+        `${TRACK}fill #18181b → #dc2626`,
+      ],
+      [
+        "a thumb in another fill",
+        track(),
+        track("", "background:#dc2626"),
+        `${THUMB}fill #ffffff → #dc2626`,
+      ],
+      [
+        "a thumb that is smaller",
+        track(),
+        track("", "width:12px;height:12px"),
+        `${THUMB}size 16×16 → 12×12`,
+      ],
+      [
+        "a track that is larger",
+        track(),
+        track("width:44px;height:24px", "left:26px;top:4px"),
+        `${TRACK}size 36×20 → 44×24`,
+        "   - follows from it: *Control* (control): inset top 2 → 0",
+        "   - follows from it: *Control* (control): inset right 164 → 156",
+        "   - follows from it: *Control* (control): inset bottom 2 → 0",
+      ],
+      [
+        "a field with another border",
+        titled(field()),
+        titled(field("border-color:#dc2626")),
+        `${FIELD_IN}border 1 #e4e4e7 → 1 #dc2626`,
+      ],
+      [
+        "a field in another fill",
+        titled(field()),
+        titled(field("background:#dc2626")),
+        `${FIELD_IN}fill #ffffff → #dc2626`,
+      ],
+      [
+        "a track in another fill, its thumb drawn by its styles",
+        track(),
+        styledTrack("background:#dc2626"),
+        `${TRACK}fill #18181b → #dc2626`,
+      ],
+      [
+        "a ticked box in another fill, its tick drawn by its styles",
+        ticked(),
+        styled(
+          `.ticked::before { content:''; position:absolute; left:1px; top:1px; width:12px; height:12px; background:url("${SAIL}") }`,
+          box("position:relative;background:#dc2626").replace(
+            "<span",
+            '<span class="ticked"'
+          )
+        ),
+        `${BOX}fill #18181b → #dc2626`,
+      ],
+      [
+        "a fill around all the words of a layer with one of its own",
+        filled(part("height:24px;background:#dc2626", "<b>Pier</b>")),
+        filled(part("height:24px", "<b>Pier</b>")),
+        "1. *Control* (control): a box in it, 27×24 at 8, 0: fill #dc2626 → none",
+        "   - follows from it: *Control* (control): inset top 2 → 0",
+        "   - follows from it: *Control* (control): inset bottom 6 → 0",
+      ],
+      [
+        "a track and its thumb that are larger",
+        track(),
+        track("width:44px;height:24px", "left:22px;width:20px;height:20px"),
+        `${TRACK}size 36×20 → 44×24`,
+        "   - follows from it: *Control* (control): a box in it, 16×16 at 18, 4: size 16×16 → 20×20",
+        "   - follows from it: *Control* (control): inset top 2 → 0",
+        "   - follows from it: *Control* (control): inset right 164 → 156",
+        "   - follows from it: *Control* (control): inset bottom 2 → 0",
+      ],
+      [
+        "a box with a larger one beside a field that fills the row",
+        titled(rowed(box())),
+        titled(rowed(box("width:20px;height:20px"))),
+        "1. *Titled* (titled): a box in it, 16×16 at 184, 24: size 16×16 → 20×20",
+      ],
+      [
+        "a fill inside another, around the same words",
+        titled(nested("background:#dc2626")),
+        titled(nested("")),
+        "1. *Titled* (titled): a box in it, 184×24 at 8, 28: fill #dc2626 → none",
+        "   - follows from it: *Titled* (titled): inset bottom 14 → 8",
+        "   - follows from it: *Titled* (titled): gap 10 → 8",
+      ],
+      [
+        "a field as wide as its words",
+        titled(field()),
+        titled(field("width:max-content", drawing("", "margin-left:8px"))),
+        `${FIELD_IN}size 200×24 → 102×24`,
+      ],
+      [
+        "a field that is lower",
+        titled(field()),
+        titled(field("height:20px")),
+        `${FIELD_IN}size 200×24 → 200×20`,
+        "   - follows from it: *Titled* (titled): inset bottom 2 → 0",
+        "   - follows from it: *Titled* (titled): gap 2 → 0",
+      ],
+      [
+        "fields that share the width of a layer that is wider",
+        paired(200),
+        paired(300),
+        "1. *Titled* (titled): size 200×24 → 300×24",
+        "   - follows from it: *Titled* (titled): a box in it, 96×24 at 0, 0: size 96×24 → 146×24",
+        "   - follows from it: *Titled* (titled): a box in it, 96×24 at 104, 0: size 96×24 → 146×24",
+        "   - follows from it: *Titled* (titled): gap 43 → 93",
+      ],
+      [
+        "a field that more padding of its layer leaves less room",
+        roomy(8),
+        roomy(16),
+        "1. *Titled* (titled): inset top 8 → 16",
+        "2. *Titled* (titled): inset bottom 10 → 18",
+        "3. *Titled* (titled): inset left 8 → 16",
+        "   - follows from it: *Titled* (titled): a box in it, 184×24 at 8, 28: size 184×24 → 168×24",
+      ],
+      [
+        "a button in another fill",
+        titled(pierButton()),
+        titled(pierButton("background:#dc2626")),
+        "1. *Titled* (titled): a box in it, 120×24 at 0, 20: fill #18181b → #dc2626",
+      ],
+      [
+        "a button of another size",
+        titled(pierButton()),
+        titled(pierButton("width:80px;height:32px")),
+        "1. *Titled* (titled): a box in it, 120×24 at 0, 20: size 120×24 → 80×32",
+      ],
+      [
+        "one of two buttons in another fill",
+        titled(pierButton() + pierButton("margin-top:8px", "Quay")),
+        titled(
+          pierButton() + pierButton("margin-top:8px;background:#dc2626", "Quay")
+        ),
+        "1. *Titled* (titled): a box in it, 120×24 at 0, 52: fill #18181b → #dc2626",
+      ],
+      [
+        "a button that is wider, where the next one fills the rest of the row",
+        before(80),
+        before(100),
+        "1. *Titled* (titled): a box in it, 80×24 at 0, 20: size 80×24 → 100×24",
+      ],
+      [
+        "the room around a box in a box, each side of it",
+        boxInBox(8),
+        boxInBox(16),
+        "1. *Titled* (titled): inset top 8 → 16",
+        "2. *Titled* (titled): inset bottom 8 → 16",
+        "3. *Titled* (titled): inset left 8 → 16",
+        "   - follows from it: *Titled* (titled): a box in it, 184×34 at 8, 28: size 184×34 → 168×34",
+        "   - follows from it: *Titled* (titled): a box in it, 174×24 at 13, 33: size 174×24 → 158×24",
+      ],
+      [
+        "a dot beside words that say another state, under them",
+        titled(state("#16a34a", "Online")),
+        titled(state("#a1a1aa", "Offline")),
+        '1. Text "Online" → "Offline" (titled)',
+        "   - follows from it: *Titled* (titled): a box in it, 8×8 at 0, 26: fill #16a34a → #a1a1aa",
+      ],
+    ])(
+      "is listed once, on the instance, with both values: %s",
+      async (_, drawn, built, ...lines) => {
+        assert.deepStrictEqual(await heldTo(drawn, built), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, string, ...string[]]>([
+      [
+        "in another colour",
+        drawing("").replace("#71717a", "#dc2626"),
+        `${IN_PICKER}colour #71717a → #dc2626`,
+      ],
+      [
+        "that is larger",
+        drawing("", "width:20px;height:20px"),
+        `${IN_PICKER}size 16×16 → 20×20`,
+        "   - follows from it: *Picker* (picker): gap 139 → 135",
+      ],
+    ])(
+      "is listed where it is an icon %s",
+      async (_, built, ...lines) => {
+        assert.deepStrictEqual(
+          await partsOf(picker(drawing("")), picker(built)),
+          lines
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is listed with the fill the build lost under a mark it kept",
+      async () => {
+        assert.deepStrictEqual(
+          await partsOf(
+            control(ticked()),
+            control(ticked("background:none;border:0;padding:1px"))
+          ),
+          [`${BOX}fill #18181b → none`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is listed with the looks the build lost around its words",
+      async () => {
+        assert.deepStrictEqual(
+          await heldTo(
+            titled(field()),
+            titled(field("background:none;border:0;padding:0 8px"))
+          ),
+          [`${FIELD_IN}border 1 #e4e4e7 → none`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of one line for all the instances it is alike in",
+      async () => {
+        const three = (css: string) =>
+          ["control", "picker", "avatar"]
+            .map((id) => control(box(css)).replace('"control"', `"${id}"`))
+            .join("");
+        const lines = await partsOf(
+          three(""),
+          three("background:#dc2626;border-radius:0")
+        );
+        assert.deepStrictEqual(lines, [
+          `${BOX.replace("):", ") and 2 more like it (picker, avatar):")}fill #ffffff → #dc2626`,
+          `${BOX.replace("1.", "2.").replace("):", ") and 2 more like it (picker, avatar):")}radius 4 → 0`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of one line that names none where several buttons of an instance are alike",
+      async () => {
+        const two = (css = "") =>
+          titled(pierButton(css) + pierButton(`margin-top:8px;${css}`, "Quay"));
+        assert.deepStrictEqual(await heldTo(two(), two("background:#dc2626")), [
+          "1. *Titled* (titled) and 1 more like it (titled): fill #18181b → #dc2626",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of once where it is missing",
+      async () => {
+        assert.deepStrictEqual(
+          await partsOf(
+            control(box() + track()),
+            control(box() + part("width:36px;height:20px"))
+          ),
+          ["1. *Control* (control): a box in it, 36×20 at 24, 2, is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A mark in the middle of a box, which the styles of the box draw. */
+    const DOT =
+      ".marked::before { content:''; position:absolute; left:4px; top:4px; width:6px; height:6px; background:#ffffff }";
+    const MARKED = '<span class="marked"';
+    /** The box of a radio that is chosen. */
+    const dotted = (css: string) =>
+      box(css).replace(
+        "</span>",
+        '<i style="display:block;width:6px;height:6px;margin:4px;border-radius:999px;background:#2563eb"></i></span>'
+      );
+    /** What lies over the first 24 px of a control. */
+    const COVER =
+      '<i style="position:absolute;left:0;top:0;width:24px;height:24px;background:#e4e4e7"></i>';
+    /** How far something is, as a bar in its track. */
+    const rail = (css: string, bar: string) =>
+      part(
+        `width:120px;height:8px;border-radius:999px;background:#e4e4e7;${css}`,
+        part(`width:120px;height:8px;background:#18181b;${bar}`)
+      );
+    /** A tile, and what draws a line 3 px wide around a smaller one. */
+    const plate = (css: string) =>
+      part(
+        `width:40px;height:40px;border-radius:7px;background:#ffffff;${css}`
+      );
+    const ringed = (inside: string) =>
+      part(
+        "width:40px;height:40px;padding:3px;border-radius:7px;box-shadow:inset 0 0 0 3px #18181b",
+        inside
+      );
+    /** A checkbox's box as one drawing. */
+    const drawnBox =
+      '<svg viewBox="0 0 16 16" style="display:block;width:16px;height:16px"><rect x="0.5" y="0.5" width="15" height="15" rx="3.5" fill="#ffffff" stroke="#18181b"/></svg>';
+    /** A box, and a drawing that fills the rest of the row. */
+    const strip = (gap: string) =>
+      part(
+        `display:flex;gap:${gap};width:200px;height:24px`,
+        `${box()}${drawing("", "flex:1;width:auto;height:24px")}`
+      );
+    /** `html` in the one cell of a grid. */
+    const laid = (html: string) => html.replace("flex:none", "grid-area:1/1");
+    /** Words at `size`, and an icon as large as they are. */
+    const sized = (size: string) =>
+      `<p style="display:flex;align-items:center;margin:0;font:${size}/28px sans-serif"><b>Pier</b>${drawing("", "width:1em;height:1em")}</p>`;
+    /** Two boxes, one right under the other. */
+    const ruled = (upper: string, lower: string) =>
+      [upper, lower]
+        .map((css) => part(`width:200px;height:40px;background:#f4f4f5;${css}`))
+        .join("");
+    const inRow = (of: string[]) =>
+      part("display:flex;gap:8px;width:max-content", of.join(""));
+    /** Words in `face`, and the two fields that share what they leave of a row. */
+    const besideWords = (face: string) =>
+      `<div data-ed-node="titled" style="display:flex;gap:8px;width:400px;font:14px/20px ${face}"><b>The north end</b>${field("flex:1;width:auto", "").repeat(2)}</div>`;
+    /** Words in a box `width` px wide, in the colour of what is around it. */
+    const label = (width: number, colour: string) =>
+      part(
+        `width:${width}px;background:${colour};font:14px/20px sans-serif`,
+        "<b>Pier</b>"
+      );
+    /** The two cells of a row, whose words stand at its ends. */
+    const cells = (width: number, css: string) =>
+      titled(
+        `<div style="display:flex">${part(`width:${width}px;height:24px;font:14px/24px sans-serif;${css}`, "<b>Pier</b>")}${part(`flex:1;height:24px;font:14px/24px sans-serif;text-align:right;${css}`, "<b>Quay</b>")}</div>`
+      );
+    /** Two rows in one fill, whose words stay where the line between them moves. */
+    const rows = (height: number) =>
+      titled(
+        [
+          part(`height:${height}px;padding-top:10px`, "<b>Pier</b>"),
+          part(
+            `height:${80 - height}px;padding-top:${50 - height}px`,
+            "<b>Quay</b>"
+          ),
+        ]
+          .join("")
+          .replaceAll(
+            "box-sizing:border-box;",
+            "box-sizing:border-box;background:#f4f4f5;font:14px/20px sans-serif;"
+          )
+      );
+    /** How many of three steps are done. */
+    const steps = (done: number) =>
+      inRow(
+        [0, 1, 2].map((k) =>
+          part(
+            `width:40px;height:4px;background:${k < done ? "#18181b" : "#e4e4e7"}`
+          )
+        )
+      );
+    /** How many of four stars are given. */
+    const stars = (given: number) =>
+      inRow(
+        [0, 1, 2, 3].map((k) =>
+          drawing("").replace("#71717a", k < given ? "#f59e0b" : "#e4e4e7")
+        )
+      );
+    /** A button as wide as its words, which sit in its box. */
+    const badge = part(
+      "width:max-content;padding:0 8px;background:#f4f4f5;font:14px/20px sans-serif",
+      "Pier"
+    );
+    it.each<[string, string, string, ...string[]]>([
+      ["the same box in other elements", box(), box().replaceAll("span", "b")],
+      [
+        "the browser's own checkbox",
+        box(),
+        '<input type="checkbox" style="margin:0">',
+        "1. *Control* (control): inset right 184 → 187",
+      ],
+      [
+        "the browser's own checkbox, given looks it does not draw",
+        box(),
+        '<input type="checkbox" style="width:16px;height:16px;margin:0;border:1px solid #d4d4d8;background:#f4f4f5">',
+      ],
+      [
+        "a border as a shadow",
+        box(),
+        box("border:0;box-shadow:inset 0 0 0 1px #18181b"),
+      ],
+      [
+        "a border as a shadow around it",
+        box(),
+        box(
+          "border:0;width:14px;height:14px;margin:1px;box-shadow:0 0 0 1px #18181b"
+        ),
+      ],
+      [
+        "a border as an outline",
+        box(),
+        box("border:0;outline:1px solid #18181b;outline-offset:-1px"),
+      ],
+      [
+        "a border as the fill around another",
+        box(),
+        part(
+          "width:16px;height:16px;padding:1px;border-radius:4px;background:#18181b",
+          part("height:14px;border-radius:3px;background:#ffffff")
+        ),
+        "1. *Control* (control): a box in it, 16×16 at 0, 4, fill #18181b, is not in the design",
+      ],
+      ["a thumb its styles draw", track(), styledTrack("background:#18181b")],
+      [
+        "a fill an element around it has",
+        box(),
+        part("border-radius:4px;background:#ffffff", box("background:none")),
+      ],
+      [
+        "a fill on the element in it",
+        box(),
+        part("width:16px;height:16px;border-radius:4px", box("")),
+      ],
+      [
+        "a border in the colour of its fill, as a fill alone",
+        box("background:#18181b"),
+        box("background:#18181b;border:0"),
+      ],
+      [
+        "a switch that is off where the design's is on",
+        track(),
+        track("background:#e4e4e7", "left:2px"),
+      ],
+      [
+        "a box that is ticked where the design's is not",
+        box(),
+        ticked(),
+        "1. *Control* (control): a picture in it, 12×12 at 2, 6, is not in the design",
+      ],
+      [
+        "a ring around the one in focus",
+        box(),
+        box("box-shadow:0 0 0 3px #93c5fd"),
+      ],
+      [
+        "a colour faded as the design's seen over white",
+        box("background:#8c8c8e;border-color:#8c8c8e"),
+        box("background:#18181b80;border-color:transparent"),
+      ],
+      [
+        "a colour its opacity fades",
+        box("background:#8c8c8d;border:0"),
+        box("background:#18181b;border:0;opacity:.5"),
+      ],
+      [
+        "an icon as a mask",
+        drawing(""),
+        icon("", `mask:url(&quot;${SAIL}&quot;)`),
+      ],
+      [
+        "an icon its opacity fades",
+        drawing("").replace("#71717a", "#8c8c8d"),
+        drawing("", "opacity:.5").replace("#71717a", "#18181b"),
+      ],
+      [
+        "an icon of another set",
+        drawing(""),
+        '<svg viewBox="0 0 24 24" style="flex:none;width:16px;height:16px" fill="#71717a"><path d="M4 8h16l-8 8z"/></svg>',
+      ],
+      [
+        "the wrapper of an icon as large as a button",
+        drawing(""),
+        bare(drawing(""), "padding:4px;margin:-4px"),
+      ],
+      [
+        "a bar its track cuts, as one that is shorter",
+        part(
+          "width:120px;height:8px;overflow:hidden;background:#e4e4e7",
+          part("height:8px;background:#18181b;transform:translateX(-24px)")
+        ),
+        part(
+          "width:120px;height:8px;background:#e4e4e7",
+          part("width:96px;height:8px;background:#18181b")
+        ),
+      ],
+      [
+        "a part as wide as its words in another face",
+        part(
+          "padding:0 6px;background:#f4f4f5;font:14px/20px sans-serif",
+          "<b>North pier</b>"
+        ),
+        part(
+          "padding:0 6px;background:#f4f4f5;font:14px/20px monospace",
+          "<b>North pier</b>"
+        ),
+        '1. Text "North pier" (control): face sans-serif → monospace',
+      ],
+      [
+        "a field in elements of its own",
+        titled(field()),
+        titled(part("width:200px", part("", field()))),
+      ],
+      [
+        "a field the browser lays its list out for",
+        titled(field()),
+        titled(
+          `<div style="position:relative"><select style="appearance:none;width:200px;height:24px;padding:0 7px;border:1px solid #e4e4e7;border-radius:6px;background:#ffffff;font:14px/20px sans-serif"><option>North pier</option></select>${drawing("", "position:absolute;right:8px;top:4px")}</div>`
+        ),
+      ],
+      [
+        "an option of a list that is no longer the one pointed at",
+        titled(option("background:#f4f4f5", "Pier") + option("", "Quay")),
+        titled(option("", "Pier") + option("", "Quay")),
+        "1. *Titled* (titled): inset bottom 6 → 0",
+        "2. *Titled* (titled): gap 6, 12 → 0, 0",
+      ],
+      [
+        "another option of a list as the one pointed at",
+        titled(option("background:#f4f4f5", "Pier") + option("", "Quay")),
+        titled(option("", "Pier") + option("background:#f4f4f5", "Quay")),
+        "1. *Titled* (titled): a box in it, 200×28 at 0, 48, fill #f4f4f5, is not in the design",
+        "   - follows from it: *Titled* (titled): gap 6, 12 → 0, 6",
+      ],
+      [
+        "an icon in the colour of its words, which are listed",
+        titled(inked("#71717a")),
+        titled(inked("#dc2626")),
+        '1. Text "Pier" (titled): colour #71717a → #dc2626',
+      ],
+      [
+        "a field whose border is a ring",
+        titled(field()),
+        titled(
+          field("border:0;padding:0 8px;box-shadow:inset 0 0 0 1px #e4e4e7")
+        ),
+      ],
+      [
+        "a switch that is off, whose thumb is in another fill then",
+        track(),
+        track("", "left:2px;background:#a1a1aa"),
+      ],
+      [
+        "a switch that is off, its thumb drawn by its styles",
+        track(),
+        styled(
+          ".off::before { content:''; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:999px; background:#ffffff }",
+          part(
+            "position:relative;width:36px;height:20px;border-radius:999px;background:#e4e4e7"
+          ).replace("<span", '<span class="off"')
+        ),
+      ],
+      [
+        "a box that is not ticked where the design's is",
+        ticked(),
+        box(),
+        "1. *Control* (control): a picture in it, 12×12 at 2, 6, is missing",
+      ],
+      [
+        "a radio that is chosen where the design's is not",
+        box("border-radius:999px"),
+        dotted("border-radius:999px;border-color:#2563eb"),
+        "1. *Control* (control): a box in it, 6×6 at 5, 9, fill #2563eb, is not in the design",
+      ],
+      [
+        "a mark its styles draw where the design has none",
+        box(),
+        styled(
+          DOT,
+          box("position:relative;background:#18181b").replace("<span", MARKED)
+        ),
+      ],
+      [
+        "what something over it hides",
+        box() + COVER,
+        box("background:#dc2626") + COVER,
+      ],
+      [
+        "a line under it as an element of its own",
+        part(
+          "width:80px;height:24px;background:#f4f4f5;border-bottom:1px solid #18181b"
+        ),
+        part(
+          "position:relative;width:80px;height:24px;background:#f4f4f5",
+          part(
+            "position:absolute;left:0;bottom:0;width:80px;height:1px;background:#18181b"
+          )
+        ),
+      ],
+      [
+        "a line under it as an element after it",
+        part(
+          "width:80px;height:24px;background:#f4f4f5;border-bottom:1px solid #18181b"
+        ),
+        part(
+          "width:80px",
+          part("height:23px;background:#f4f4f5") +
+            part("height:1px;background:#18181b")
+        ),
+      ],
+      [
+        "a bar with the corners of the track that cuts it",
+        rail("overflow:hidden", "width:80px;border-radius:999px"),
+        rail("overflow:hidden", "width:80px"),
+      ],
+      [
+        "corners that an element around it cuts",
+        box("border:0;background:#18181b"),
+        part(
+          "border-radius:4px;overflow:hidden",
+          box("border:0;border-radius:0;background:#18181b")
+        ),
+      ],
+      [
+        "a box that its layer cuts away",
+        inPlate("overflow:hidden", box("position:absolute;left:200px")),
+        inPlate(
+          "overflow:hidden",
+          box("position:absolute;left:200px;background:#dc2626")
+        ),
+      ],
+      [
+        "words in a box that their layer cuts away",
+        inPlate("overflow:hidden", pierButton("position:absolute;left:200px")),
+        inPlate(
+          "overflow:hidden",
+          pierButton("position:absolute;left:200px;width:100px")
+        ),
+      ],
+      [
+        "the fill of a box of words that their layer cuts away",
+        inPlate("overflow:hidden", pierButton("position:absolute;left:200px")),
+        inPlate(
+          "overflow:hidden",
+          pierButton("position:absolute;left:200px;background:#dc2626")
+        ),
+      ],
+      [
+        "corners that the layer it is in the corner of cuts",
+        inPlate("border-radius:4px;overflow:hidden", cornered()),
+        inPlate(
+          "border-radius:4px;overflow:hidden",
+          cornered("border-radius:0")
+        ),
+      ],
+      [
+        "a faded fill over a photo, as another that may look the same",
+        inPlate(PHOTO, box("border:0;background:#18181b80")),
+        inPlate(PHOTO, box("border:0;background:#52525b")),
+      ],
+      [
+        "a switch that is faded, as one that is disabled is",
+        track(),
+        track("opacity:.5"),
+      ],
+      [
+        "a colour as a gradient",
+        box("background:#18181b;border:0"),
+        box("background:linear-gradient(#18181b, #18181b);border:0"),
+      ],
+      [
+        "a border faded as the design's seen over its fill",
+        box("border-color:#8c8c8d"),
+        box("border-color:#18181b80;background-clip:padding-box"),
+      ],
+      [
+        "a faded fill over another, which is listed",
+        `<div data-ed-node="control" style="width:200px;height:24px;background:#ffffff">${box("border:0;background:#18181b80")}</div>`,
+        `<div style="width:200px;height:24px;background:#dc2626">${box("border:0;background:#18181b80")}</div>`,
+        "1. *Control* (control): fill #ffffff → #dc2626",
+      ],
+      [
+        "two icons over each other in another order",
+        part(
+          "display:grid",
+          `${laid(drawing(""))}${laid(drawing("").replace("#71717a", "#dc2626"))}`
+        ),
+        part(
+          "display:grid",
+          `${laid(drawing("").replace("#71717a", "#dc2626"))}${laid(drawing(""))}`
+        ),
+      ],
+      [
+        "an icon in a gradient",
+        drawing(""),
+        `<svg viewBox="0 0 16 16" style="flex:none;width:16px;height:16px"><linearGradient id="sheen"><stop stop-color="#71717a"/><stop offset="1" stop-color="#71717a"/></linearGradient><path d="M4 6l4 4 4-4" stroke="url(#sheen)" fill="none"/></svg>`,
+      ],
+      [
+        "no fill behind a photo that hides it",
+        part("width:24px;height:24px;background:#f4f4f5", photo()),
+        part("width:24px;height:24px", photo()),
+      ],
+      [
+        "a fill its styles lay over it",
+        box("background:#f4f4f5"),
+        styled(
+          ".laid { position:relative } .laid::before { content:''; position:absolute; inset:0; background:#f4f4f5 }",
+          box().replace("<span", '<span class="laid"')
+        ),
+      ],
+      [
+        "a field whose border is drawn beside its words",
+        titled(field()),
+        titled(
+          `<div style="position:relative">${field("border:0;background:none;padding:0 8px")}<i style="position:absolute;inset:0;border:1px solid #e4e4e7;border-radius:6px"></i></div>`
+        ),
+      ],
+      [
+        "an icon as large as its words, which are listed",
+        titled(sized("14px")),
+        titled(sized("18px")),
+        '1. Text "Pier" (titled): size 14 → 18',
+      ],
+      [
+        "a photo cut to the same place",
+        avatar("", photo()),
+        avatar("", photo("width:48px;height:48px;margin:-4px")),
+      ],
+      [
+        "an icon with less room around its drawing",
+        drawing("", "width:24px;height:24px"),
+        drawing("", "width:20px;height:17px"),
+        "1. *Control* (control): inset top 0 → 4",
+        "2. *Control* (control): inset right 176 → 180",
+        "3. *Control* (control): inset bottom 0 → 4",
+      ],
+      [
+        "a wide border as a shadow of an element around it",
+        plate("border:3px solid #18181b"),
+        ringed(plate("width:34px;height:34px;border-radius:4px")),
+        "1. *Control* (control): inset top -8 → -5",
+        "2. *Control* (control): inset right 160 → 163",
+        "3. *Control* (control): inset bottom -8 → -5",
+        "4. *Control* (control): inset left 0 → 3",
+      ],
+      [
+        "a wide border the design has as a shadow of an element around it",
+        ringed(plate("width:34px;height:34px;border-radius:4px")),
+        plate("border:3px solid #18181b"),
+        "1. *Control* (control): inset top -5 → -8",
+        "2. *Control* (control): inset right 163 → 160",
+        "3. *Control* (control): inset bottom -5 → -8",
+        "4. *Control* (control): inset left 3 → 0",
+      ],
+      [
+        "a mark the browser draws in the design",
+        '<input type="checkbox" style="width:16px;height:16px;margin:0;border:1px solid #d4d4d8;background:#f4f4f5">',
+        box(),
+      ],
+      [
+        "what it is drawn over as its layer, which is listed",
+        `<div data-ed-node="control" style="display:flex;width:200px;height:24px;background:#f4f4f5">${part("width:200px;height:24px;background:#f4f4f5")}</div>`,
+        `<div style="display:flex;width:200px;height:24px;background:#dc2626">${part("width:200px;height:24px;border-radius:4px;background:#dc2626")}</div>`,
+        "1. *Control* (control): fill #f4f4f5 → #dc2626",
+        "2. *Control* (control): radius 0 → 4",
+      ],
+      ["a box as a drawing", box(), part("width:16px;height:16px", drawnBox)],
+      [
+        "a border as a drawing over its fill",
+        box(),
+        box("position:relative;border:0").replace(
+          "</span>",
+          `${drawnBox}</span>`
+        ),
+        "1. *Control* (control): a picture in it, 16×16 at 0, 4, is not in the design",
+      ],
+      [
+        "a gradient as one colour",
+        box("background:linear-gradient(#18181b, #18181b);border:0"),
+        box("background:#18181b;border:0"),
+      ],
+      [
+        "a gradient under a mark that styles draw on both",
+        styled(DOT, box("position:relative").replace("<span", MARKED)),
+        styled(
+          DOT,
+          box(
+            "position:relative;background:linear-gradient(#ffffff, #ffffff)"
+          ).replace("<span", MARKED)
+        ),
+      ],
+      [
+        "a box the design has as a drawing",
+        part("width:16px;height:16px;background:#f4f4f5", drawnBox),
+        box(),
+        "1. *Control* (control): a picture in it, 16×16 at 0, 4, is missing",
+      ],
+      [
+        "an icon as a mask over a gradient",
+        drawing(""),
+        icon(
+          "",
+          `background:linear-gradient(#71717a, #71717a);mask:url(&quot;${SAIL}&quot;)`
+        ),
+      ],
+      [
+        "an icon where the design's is not shown yet",
+        drawing("").replace("#71717a", "transparent"),
+        drawing(""),
+      ],
+      [
+        "a field whose border is a ring beside its words",
+        titled(field()),
+        titled(
+          `<div style="position:relative">${field("border:0;background:none;padding:0 8px")}<i style="position:absolute;inset:0;border-radius:6px;box-shadow:inset 0 0 0 1px #e4e4e7"></i></div>`
+        ),
+      ],
+      [
+        "a picture in the room that a wider gap leaves it",
+        strip("8px"),
+        strip("20px"),
+        "1. *Control* (control): gap 8 → 20",
+      ],
+      [
+        "a field in the room that a lost one left",
+        titled(rowed(box())),
+        titled(rowed("")),
+        "1. *Titled* (titled): a box in it, 16×16 at 184, 24, is missing",
+      ],
+      [
+        "a wide fill around another as its border",
+        box("border-width:2px"),
+        part(
+          "width:16px;height:16px;padding:2px;border-radius:4px;background:#18181b",
+          part("height:12px;border-radius:2px;background:#ffffff")
+        ),
+        "1. *Control* (control): a box in it, 16×16 at 0, 4, fill #18181b, is not in the design",
+        "   - follows from it: *Control* (control): inset top 4 → 6",
+        "   - follows from it: *Control* (control): inset right 184 → 186",
+        "   - follows from it: *Control* (control): inset bottom 4 → 6",
+        "   - follows from it: *Control* (control): inset left 0 → 2",
+      ],
+      [
+        "a line under one box as the line over the next",
+        ruled("border-bottom:1px solid #18181b", ""),
+        ruled("", "border-top:1px solid #18181b"),
+      ],
+      [
+        "a thumb with a clear edge around its fill",
+        track(),
+        track(
+          "",
+          "left:16px;top:0;box-sizing:border-box;width:20px;height:20px;border:2px solid transparent;background-clip:padding-box"
+        ),
+      ],
+      [
+        "a tile whose fill stops at its padding",
+        plate("border-radius:0;background:#18181b"),
+        part(
+          "width:48px;height:48px;margin:-4px;padding:4px;background:#18181b content-box"
+        ),
+        "1. *Control* (control): inset top -8 → -12",
+        "2. *Control* (control): inset right 160 → 156",
+        "3. *Control* (control): inset bottom -8 → -12",
+        "4. *Control* (control): inset left 0 → -4",
+      ],
+      [
+        "a faded switch in the colours that are seen",
+        track("opacity:.5", "background:#a1a1aa"),
+        track("background:#8c8c8d", "background:#d0d0d5"),
+      ],
+      [
+        "fields beside words in another face",
+        besideWords("sans-serif"),
+        besideWords("monospace"),
+        '1. Text "The north end" (titled): face sans-serif → monospace',
+        "   - follows from it: *Titled* (titled): gap 92 → 84",
+      ],
+      [
+        "a narrower box around words in the colour of the page",
+        titled(label(160, "#ffffff")),
+        titled(label(120, "#ffffff")),
+      ],
+      [
+        "a narrower box around words in the colour of its instance",
+        filled(label(160, "#f4f4f5")),
+        filled(label(120, "#f4f4f5")),
+      ],
+      [
+        "cells in one fill that share their row another way",
+        cells(140, "background:#f4f4f5"),
+        cells(100, "background:#f4f4f5"),
+      ],
+      [
+        "cells over one line that share their row another way",
+        cells(140, "border-bottom:1px solid #e4e4e7"),
+        cells(100, "border-bottom:1px solid #e4e4e7"),
+      ],
+      [
+        "rows in one fill that share their height another way",
+        rows(40),
+        rows(50),
+      ],
+      [
+        "the line around two fields as the lines of each",
+        titled(
+          part(
+            "display:flex;width:200px;height:24px;border:1px solid #e4e4e7",
+            part(
+              "width:39px;border-right:1px solid #e4e4e7;background:#f4f4f5"
+            ) + part("flex:1")
+          )
+        ),
+        titled(
+          part(
+            "display:flex;width:200px;height:24px",
+            part("width:40px;border:1px solid #e4e4e7;background:#f4f4f5") +
+              part("flex:1;border:1px solid #e4e4e7;border-left:0")
+          )
+        ),
+      ],
+      ["more of the steps as done", steps(1), steps(2)],
+      ["fewer stars as given", stars(3), stars(2)],
+      [
+        "a button as wide as its words in an element of its own",
+        titled(badge),
+        titled(part("", badge)),
+      ],
+    ])(
+      "is not listed where the build draws %s",
+      async (_, drawn, built, ...lines) => {
+        assert.deepStrictEqual(await heldTo(drawn, built), lines);
       },
       BROWSER_TIMEOUT
     );
