@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { Markdown } from "../components/markdown.tsx";
+import { holdingQuestionOf } from "../lib/answers.ts";
 import { endLine, runSteps, scoreRange } from "../lib/design-run.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
 import { reveal } from "../lib/reveal.ts";
@@ -35,7 +36,7 @@ import {
   MessageTime,
 } from "./message-actions.tsx";
 import { Fold } from "./thread-fold.tsx";
-import { QuestionCard, QuestionRecord } from "./thread-question-card.tsx";
+import { QuestionCard } from "./thread-question-card.tsx";
 import { Rounds, RunContextValue, StepRow } from "./thread-review.tsx";
 import { Item } from "./thread-transcript.tsx";
 import { WorkingRow } from "./thread-work.tsx";
@@ -302,7 +303,7 @@ const Working = ({
   thread: Thread;
   turn: Turn;
 }) => {
-  const waiting = parts.open.length > 0;
+  const waiting = holdingQuestionOf(turn.items) !== null;
   const label =
     thread.status === "reviewing" && !waiting ? "Reviewing" : nowDoing(turn);
   const build = steps.find((s) => s.title === "Build");
@@ -387,8 +388,8 @@ export const TurnView = ({
         <RunSteps steps={steps} />
       ) : null}
       <StartedChats chats={started} />
-      {parts.asked.map((item) => (
-        <QuestionRecord item={item} key={item.id} />
+      {parts.askedBefore.map((item) => (
+        <QuestionCard item={item} key={item.id} last={last} thread={thread} />
       ))}
       {parts.inline.map((item) => (
         <Item
@@ -410,7 +411,7 @@ export const TurnView = ({
           {working ? null : <AnswerActions atRest={last} parts={parts} />}
         </div>
       ) : null}
-      {parts.open.map((item) => (
+      {parts.askedAfter.map((item) => (
         <QuestionCard item={item} key={item.id} last={last} thread={thread} />
       ))}
       {working ? (

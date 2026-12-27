@@ -347,7 +347,7 @@ export type FollowUp = typeof FollowUp.Type;
 
 /**
  * What a thread works on, from its first prompt: the node attached to it, or the page when no node
- * was. The chat shows a picture of it, so the thread is found by sight.
+ * was: what the chats' list finds a page's threads by.
  */
 export const ThreadScope = Schema.Struct({
   /** Whether the node is an instance of a component, which gives it the component colour. */
@@ -883,7 +883,7 @@ export const ThreadItem = Schema.Union([
   }),
   Schema.Struct({
     /**
-     * The call is the editor's `set_frame` moving a frame, read from its input: the turn card
+     * The call is the editor's `set_frame` moving a frame, read from its input: the chat
      * says it arranges the canvas, not that it sizes a page. Absent or false for any other call.
      */
     arranges: Schema.optional(Schema.Boolean),

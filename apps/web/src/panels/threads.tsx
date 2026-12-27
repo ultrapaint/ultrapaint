@@ -105,7 +105,7 @@ export const Threads = () => {
 
 /**
  * Back to the list, the thread's name, and its menu (ADR 0019). Who works on it is the composer's
- * model picker's; following and showing its page are its turn's card's, where they apply.
+ * model picker's; following and showing its page are its turn's, where they apply.
  */
 const ThreadHeader = ({ thread }: { thread: Thread }) => {
   const everyStep = usePreferences((s) => s.everyStep);

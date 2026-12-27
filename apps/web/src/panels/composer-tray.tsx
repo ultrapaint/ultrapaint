@@ -103,7 +103,7 @@ const SkillItem = ({
           ) : null}
         </span>
         {summary ? (
-          <span className="line-clamp-2 font-body-small text-muted-foreground">
+          <span className="line-clamp-1 font-body-small text-muted-foreground">
             {skill.summary}
           </span>
         ) : null}

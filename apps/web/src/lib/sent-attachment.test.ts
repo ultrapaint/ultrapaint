@@ -14,6 +14,7 @@ describe("what a sent prompt had attached", () => {
     ["sketch.PNG", "image", "sketch.PNG"],
     ["Home screenshot", "image", "Home screenshot"],
     ["notes/brief.md", "file", "brief.md"],
+    ["notes @ home.txt", "file", "notes @ home.txt"],
     ["Radius 12 px", "pick", "Radius 12 px"],
   ] as const)("%s is a %s named %s", (label, kind, name) => {
     expect(sentAttachment(label)).toEqual({ kind, name });

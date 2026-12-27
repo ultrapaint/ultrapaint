@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { fullMessageTime, messageTime } from "../lib/message-time.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
+import { reportError } from "../state/project.ts";
 
 /** Copies a message's text, and says it did for a moment. */
 export const CopyMessage = ({ text }: { text: string }) => {
@@ -23,9 +24,13 @@ export const CopyMessage = ({ text }: { text: string }) => {
       className="text-muted-foreground"
       label="Copy message"
       onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1500);
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch (error) {
+          reportError(error);
+        }
       }}
       size="icon-sm"
       tooltip={copied ? "Copied" : "Copy"}

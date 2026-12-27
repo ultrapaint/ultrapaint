@@ -28,7 +28,7 @@ const HANDLES = [
  * A layer held by its four handles: the handles turn a quarter at a time around it, and it draws
  * in and out as they go. Only transforms move, and it stands still under reduced motion.
  */
-export const WorkingMark = ({ className }: { className?: string }) => (
+const WorkingMark = ({ className }: { className?: string }) => (
   <svg
     aria-hidden="true"
     className={cn("size-4 shrink-0 text-muted-foreground", className)}
@@ -60,14 +60,29 @@ const useElapsed = (since: number | undefined) => {
   return since === undefined ? null : formatDuration(now - since);
 };
 
-/** How long the work has gone on: its own component, so the second's tick draws nothing else. */
-const Elapsed = ({ since }: { since: number | undefined }) => {
+/**
+ * What the agent does and for how long, the light passing over both: its own component, so the
+ * second's tick draws nothing else.
+ */
+const WorkingText = ({
+  label,
+  since,
+  waiting,
+}: {
+  label: string;
+  since: number | undefined;
+  waiting: boolean;
+}) => {
   const elapsed = useElapsed(since);
-  return elapsed ? (
-    <span className="shrink-0 font-body-small text-faint-foreground tabular-nums">
-      {elapsed}
-    </span>
-  ) : null;
+  const line = elapsed ? `${label} · ${elapsed}` : label;
+  return (
+    <ShimmerText
+      className="min-w-0 truncate font-body tabular-nums"
+      on={!waiting}
+    >
+      {line}
+    </ShimmerText>
+  );
 };
 
 /**
@@ -101,10 +116,7 @@ export const WorkingRow = ({
       ) : (
         <WorkingMark />
       )}
-      <ShimmerText className="min-w-0 truncate font-body" on={!waiting}>
-        {label}
-      </ShimmerText>
-      <Elapsed since={since} />
+      <WorkingText label={label} since={since} waiting={waiting} />
     </>
   );
   return (

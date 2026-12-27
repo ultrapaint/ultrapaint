@@ -57,6 +57,7 @@ import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import { facesDeclared } from "../lib/fonts.ts";
 import { chordLabel } from "../lib/keys.ts";
+import { pickByNumber } from "../lib/pick-by-number.ts";
 import { pastQuestion } from "../lib/thread-actions.ts";
 import { threadView } from "../lib/thread-view.ts";
 import { useAgents } from "../state/agents.ts";
@@ -319,7 +320,10 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       return;
     }
     const empty = text.trim() === "" && chips.length === 0;
-    if (onQueueKey(e, thread, editing, empty)) {
+    if (
+      onQueueKey(e, thread, editing, empty) ||
+      (empty && !editing && pickByNumber(e, thread.id))
+    ) {
       e.preventDefault();
       return;
     }

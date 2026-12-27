@@ -35,18 +35,19 @@ A turn is a prompt of the person's and all that came of it up to their next
 over it; everything of the agent's stands on the chat's own ground, with no card and no avatar on
 either side. While the agent works, the turn ends in one line: a mark that moves, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
-the turn is over stands above the answer as "Worked 5m", opening to one line per tool call in
+the turn is over stands above the answer as "Worked 5m · 9 steps", opening to one line per tool call in
 words. The run's progress, the review's line and the chats the agent started are drawn only when
 the turn has them. **Show every step** (`everyStep`, a preference kept in the browser) draws the
 transcript as the agent reported it.
 
 What can be done with a message is icons under it, with the time it was sent or received: under the
 latest answer always, under any other with the pointer or the focus on it (`message-actions`). Their
-room is kept, so nothing moves. The pages changed are one of those actions, not a line of text.
+room is kept, so nothing moves. They are the same with every step shown. The pages changed are one of those actions, not a line of text.
 
-**A question stays where it was asked.** Its card stands in the transcript, one question at a time,
-with a row for an answer in the person's own words, Skip, and Send; the composer under it stays
-free, and a message sent instead of an answer goes to the agent and lets its turn go on (ADR 0003).
+**A question stays where it was asked.** Its card stands in the transcript where the agent
+asked, what it did before above and what it does after below, one question at a time, with a row for an answer in the person's own words, Skip, and Send; the composer under it stays
+free, and a message sent instead of an answer goes to the agent and lets its turn go on (ADR 0003), but for a
+number alone, which names a row of the card, as it does in the card (`pick-by-number`).
 Answered or ended, the questions become a record in the same place, each with its answer. Answers
 that may not have reached the agent (`undelivered`) say so and ask the person to repeat them. When
 the questions lapse unanswered, `ask_user` tells the agent to carry on with its own choices, say

@@ -7,7 +7,7 @@ import { pageNameOf } from "@ultrapaint/shared/route";
 
 export type SentKind = "file" | "image" | "layer" | "page" | "pick";
 
-export interface SentAttachment {
+interface SentAttachment {
   readonly kind: SentKind;
   readonly name: string;
 }
@@ -15,15 +15,15 @@ export interface SentAttachment {
 const PAGE_FILE = ".page.json";
 const IMAGE = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i;
 const FILE = /\.[a-z0-9]{1,8}$/i;
-/** Between a layer's name and the file it is in; a name may hold one of its own. */
-const ON_PAGE = " @ ";
+/** A layer's name, then the document it is in; a name may hold an @ of its own. */
+const LAYER = /^(.+) @ [^@]*\.json$/;
 
 const baseOf = (path: string) => path.split("/").at(-1) ?? path;
 
 export const sentAttachment = (label: string): SentAttachment => {
-  const at = label.lastIndexOf(ON_PAGE);
-  if (at > 0) {
-    return { kind: "layer", name: label.slice(0, at) };
+  const layer: RegExpExecArray | null = LAYER.exec(label);
+  if (layer) {
+    return { kind: "layer", name: layer[1] ?? label };
   }
   if (label.endsWith(PAGE_FILE)) {
     return { kind: "page", name: pageNameOf(label) };

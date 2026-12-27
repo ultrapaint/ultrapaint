@@ -144,20 +144,33 @@ describe("the questions a turn asked (ADR 0019)", () => {
     ...rest,
   });
 
-  it("keeps those no longer waiting apart from the open ones, and permissions and notices from both", () => {
-    const parts = turnParts(
-      onlyTurn([
-        user("u1"),
-        question("answered", { answers: { q: "Pro" } }),
-        question("lapsed", { outcome: "cancelled" }),
-        question("open"),
-        { at: 0, id: "note", kind: "status", text: "Session restarted" },
-      ]),
-      false
+  it("keep the place they were asked in once they are answered, apart from permissions and notices", () => {
+    const placed = (last: ThreadItem) => {
+      const parts = turnParts(
+        onlyTurn([
+          user("u1"),
+          question("first", { answers: { q: "Pro" } }),
+          agent("a1", "One more thing."),
+          last,
+          { at: 0, id: "note", kind: "status", text: "Session restarted" },
+        ]),
+        false
+      );
+      return [parts.askedBefore, parts.askedAfter, parts.inline].map((all) =>
+        all.map((i) => i.id)
+      );
+    };
+    const where = [["first"], ["second"], ["note"]];
+    expect(placed(question("second"))).toEqual(where);
+    expect(placed(question("second", { answers: { q: "Free" } }))).toEqual(
+      where
     );
-    expect(parts.asked.map((i) => i.id)).toEqual(["answered", "lapsed"]);
-    expect(parts.open.map((i) => i.id)).toEqual(["open"]);
-    expect(parts.inline.map((i) => i.id)).toEqual(["note"]);
+  });
+
+  it("make the agent wait only where it holds its turn for the answer", () => {
+    expect(nowDoing(onlyTurn([user("u1"), question("later")]))).toBe(
+      "Starting"
+    );
   });
 });
 
@@ -208,6 +221,7 @@ describe("a step in words", () => {
       {
         answers: null,
         at: 1,
+        elicitation: { message: "Where?" },
         id: "q1",
         kind: "question",
         questions: [{ id: "q", options: [], question: "Where?" }],

@@ -1,6 +1,6 @@
 /**
  * The questions an agent asks, answered where they stand in the transcript (ADR 0019): one at a
- * time in a card, its options lettered, the last row for an answer in the person's own words, and
+ * time in a card, its options numbered, the last row for an answer in the person's own words, and
  * Skip, Previous and Next or Send at its foot. The composer stays free under it. What was answered
  * stays in the card's place.
  */
@@ -23,12 +23,14 @@ import {
   answeredWell,
   answerText,
   endOf,
+  isOpenQuestion,
   notANumber,
   type QuestionItem,
   type QuestionOf,
   takesTyping,
 } from "../lib/answers.ts";
 import { focusComposer } from "../lib/focus-composer.ts";
+import { rowOfKey } from "../lib/pick-by-number.ts";
 import {
   declineQuestions,
   draftOf,
@@ -41,12 +43,8 @@ import {
 import { isComposing, isSendKey, useSendKey } from "../state/send-key.ts";
 import { SendKeyHint } from "./thread-questions.tsx";
 
-/** The letter a choice is named and picked by; none past the alphabet. */
-const letterOf = (index: number) =>
-  index < 26 ? String.fromCharCode(65 + index) : "";
-
-/** A choice's letter in its circle, a rounded square where several may be picked; filled once picked. */
-const Letter = ({
+/** A choice's number, the key that picks it up to nine, in its circle, a rounded square where several may be picked; filled once picked. */
+const Mark = ({
   index,
   multiple,
   on,
@@ -65,25 +63,12 @@ const Letter = ({
         : "text-muted-foreground"
     )}
   >
-    {letterOf(index)}
+    {index + 1}
   </span>
 );
 
 const choiceRow =
   "flex w-full min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 text-left";
-
-/** Which option a key names: its letter, or its number. */
-const optionOfKey = (key: string, count: number) => {
-  if (key.length !== 1) {
-    return -1;
-  }
-  const digit = Number(key);
-  const at =
-    Number.isInteger(digit) && digit >= 1
-      ? digit - 1
-      : key.toUpperCase().charCodeAt(0) - 65;
-  return at >= 0 && at < count ? at : -1;
-};
 
 /** Goes on from anywhere in the card, whatever the send key is. */
 const isModEnter = (e: KeyboardEvent) =>
@@ -97,8 +82,8 @@ const STEPS: Partial<Record<string, number>> = {
 };
 
 /**
- * The options, one Tab stop: the arrows move between them, a letter or a number picks one, and
- * Enter on one already picked goes on. An answer typed in the row under them stands instead, so
+ * The options, one Tab stop: the arrows move between them, a number picks one (the last
+ * row's puts the caret in it), and Enter on one already picked goes on. An answer typed in the row under them stands instead, so
  * while there is one none shows as picked.
  */
 const Choices = ({
@@ -128,7 +113,7 @@ const Choices = ({
     setAt(index);
     buttons.current[index]?.focus();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (isModEnter(e)) {
       e.preventDefault();
       onAdvance();
@@ -149,7 +134,15 @@ const Choices = ({
       onAdvance();
       return;
     }
-    const named = optionOfKey(e.key, count);
+    const named = rowOfKey(e.key);
+    if (named === count && takesTyping(question)) {
+      e.preventDefault();
+      e.currentTarget
+        .closest("section")
+        ?.querySelector<HTMLElement>("textarea")
+        ?.focus();
+      return;
+    }
     const option = question.options[named];
     if (option) {
       e.preventDefault();
@@ -176,17 +169,15 @@ const Choices = ({
               "outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             )}
             key={o.id}
-            onClick={() => {
-              setAt(i);
-              pick(itemId, question, o.id);
-            }}
+            onClick={() => pick(itemId, question, o.id)}
+            onFocus={() => setAt(i)}
             ref={(el) => {
               buttons.current[i] = el;
             }}
             tabIndex={i === at ? 0 : -1}
             type="button"
           >
-            <Letter index={i} multiple={question.multiple === true} on={on} />
+            <Mark index={i} multiple={question.multiple === true} on={on} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span
                 className={cn(
@@ -211,7 +202,7 @@ const Choices = ({
   );
 };
 
-/** An answer in the person's own words: the last lettered row, or a field where there are no options. */
+/** An answer in the person's own words: the last numbered row, or a field where there are no options. */
 const OwnAnswer = ({
   draft,
   itemId,
@@ -265,7 +256,7 @@ const OwnAnswer = ({
       )}
       htmlFor={id}
     >
-      <Letter
+      <Mark
         index={question.options.length}
         multiple={question.multiple === true}
         on={typed.trim() !== ""}
@@ -343,6 +334,7 @@ const OpenCard = ({ item, thread }: { item: QuestionItem; thread: Thread }) => {
     <section
       aria-label="The agent asks"
       className="flex flex-col gap-3 rounded-lg border p-3 font-body"
+      data-question={item.id}
       ref={card}
     >
       <div className="flex flex-col gap-0.5">
@@ -429,8 +421,9 @@ const OpenCard = ({ item, thread }: { item: QuestionItem; thread: Thread }) => {
 };
 
 /**
- * Questions that wait. The person may have gone on without answering: then they are a line with
- * Answer, which opens the card again.
+ * An agent's questions, in the place they were asked from the asking on: the card that takes the
+ * answers while they wait, then what came of them. The person may have gone on without answering:
+ * then they are a line with Answer, which opens the card again.
  */
 export const QuestionCard = ({
   item,
@@ -446,6 +439,9 @@ export const QuestionCard = ({
   const [first] = item.questions;
   if (!first) {
     return null;
+  }
+  if (!isOpenQuestion(item)) {
+    return <QuestionRecord item={item} />;
   }
   if (last || open || answeredInTurn(item)) {
     return <OpenCard item={item} thread={thread} />;

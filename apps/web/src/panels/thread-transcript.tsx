@@ -43,7 +43,6 @@ import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
 import { ShimmerText } from "../components/shimmer-text.tsx";
-import { isOpenQuestion } from "../lib/answers.ts";
 import { isRunPlan } from "../lib/design-run.ts";
 import {
   type DiffRow,
@@ -68,7 +67,7 @@ import {
   MessageActions,
   MessageTime,
 } from "./message-actions.tsx";
-import { QuestionCard, QuestionRecord } from "./thread-question-card.tsx";
+import { QuestionCard } from "./thread-question-card.tsx";
 import { Permission } from "./thread-questions.tsx";
 import {
   inRunCard,
@@ -116,7 +115,7 @@ export const Entry = ({
       return <TurnEnd item={entry.item} since={entry.since} />;
     default:
       return (
-        <Item
+        <EntryItem
           item={entry.item}
           streaming={running && entry.item === last}
           threadId={threadId}
@@ -169,6 +168,30 @@ const WorkGroup = ({
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+};
+
+/** An item on its own: a message of the agent's has its actions and its time under it once it is whole. */
+const EntryItem = ({
+  item,
+  streaming,
+  threadId,
+}: {
+  item: ThreadItem;
+  streaming: boolean;
+  threadId: string;
+}) => {
+  const shown = <Item item={item} streaming={streaming} threadId={threadId} />;
+  return item.kind === "agent" && !streaming ? (
+    <div className="group/message flex flex-col gap-1.5">
+      {shown}
+      <MessageActions className="-ml-1.5">
+        <CopyMessage text={item.text} />
+        <MessageTime at={item.at} />
+      </MessageActions>
+    </div>
+  ) : (
+    shown
   );
 };
 
@@ -615,9 +638,6 @@ const Question = ({
         (i) => i.id === item.id || (i.kind === "user" && i.steer !== true)
       )?.id === item.id
   );
-  if (!isOpenQuestion(item)) {
-    return <QuestionRecord item={item} />;
-  }
   return thread ? (
     <QuestionCard item={item} last={last} thread={thread} />
   ) : null;

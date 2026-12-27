@@ -10,7 +10,7 @@ import {
   type Thread,
   type ThreadItem,
 } from "@ultrapaint/contracts/threads";
-import { isOpenQuestion, type QuestionItem } from "./answers.ts";
+import { holdingQuestionOf, type QuestionItem } from "./answers.ts";
 import { isRunPlan, type ReviewItem } from "./design-run.ts";
 
 type ToolItem = Extract<ThreadItem, { kind: "tool" }>;
@@ -107,16 +107,18 @@ export const stepTitle = (tool: ToolItem, active: boolean): string => {
 export interface TurnParts {
   /** The agent's latest message: its answer once the turn is over, how it goes until then. */
   readonly answer: AgentItem | undefined;
-  /** The questions no longer waiting, each kept as its record (ADR 0019). */
-  readonly asked: readonly QuestionItem[];
+  /**
+   * The questions asked before the answer, and after it: open or no longer waiting, each keeps the
+   * place it was asked in (ADR 0019).
+   */
+  readonly askedAfter: readonly QuestionItem[];
+  readonly askedBefore: readonly QuestionItem[];
   /** Files the turn's agent changed, each once. */
   readonly changed: readonly string[];
   /** When the turn's last part ended, once it is over. */
   readonly endedAt: number | undefined;
   /** Shown in the transcript as they are: a permission, a notice. */
   readonly inline: readonly ThreadItem[];
-  /** The questions that wait for the person, answered where they stand. */
-  readonly open: readonly QuestionItem[];
   /** The run's plan (Outline, Build), when the agent kept one. */
   readonly plan: PlanItem | undefined;
   readonly rounds: readonly ReviewItem[];
@@ -133,9 +135,9 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
     (i): i is AgentItem => i.kind === "agent" && i.text.trim() !== ""
   );
   const answer = agents.at(-1);
-  const questions = turn.items.filter(
-    (i): i is QuestionItem => i.kind === "question"
-  );
+  const answeredAt = answer ? turn.items.indexOf(answer) : turn.items.length;
+  const questionsIn = (items: readonly ThreadItem[]) =>
+    items.filter((i): i is QuestionItem => i.kind === "question");
   const ends = turn.items.filter(
     (i): i is TurnEndItem => i.kind === "turn_end"
   );
@@ -146,13 +148,13 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
   );
   return {
     answer,
-    asked: questions.filter((i) => !isOpenQuestion(i)),
+    askedAfter: questionsIn(turn.items.slice(answeredAt)),
+    askedBefore: questionsIn(turn.items.slice(0, answeredAt)),
     changed,
     endedAt: over ? (turn.items.at(-1)?.at ?? lastEnd?.at) : undefined,
     inline: turn.items.filter(
       (i) => i.kind === "permission" || i.kind === "status"
     ),
-    open: questions.filter(isOpenQuestion),
     plan: plans.at(-1),
     rounds: turn.items.filter((i): i is ReviewItem => i.kind === "review"),
     steers: turn.items.filter(
@@ -168,7 +170,7 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
 
 /** What the agent is doing now, in a few words, from the last thing it did. */
 export const nowDoing = (turn: Turn): string => {
-  if (turn.items.some((i) => i.kind === "question" && isOpenQuestion(i))) {
+  if (holdingQuestionOf(turn.items)) {
     return "Waiting for your answer";
   }
   const last = turn.items.findLast(

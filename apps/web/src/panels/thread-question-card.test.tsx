@@ -5,6 +5,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { QuestionItem } from "../lib/answers.ts";
+import { pickByNumber } from "../lib/pick-by-number.ts";
+import { useAgents } from "../state/agents.ts";
 import { useAnswers } from "../state/answers.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { QuestionCard, QuestionRecord } from "./thread-question-card.tsx";
@@ -69,6 +71,7 @@ afterEach(() => {
   act(() => mounted.unmount());
   container.remove();
   useAnswers.setState({ drafts: {} });
+  useAgents.setState({ items: {} });
 });
 
 const show = (item: QuestionItem, last = true, shown = thread) =>
@@ -117,12 +120,40 @@ const answersSent = () =>
   fakeApi.calls.find((c) => c.method === "threads.answer")?.input;
 
 describe("an agent's questions, answered where they were asked (ADR 0019)", () => {
-  it("picks an option by its letter or its number, and Enter on it sends", async () => {
+  it("takes a number pressed in the empty composer as the option, with the focus", () => {
+    useAgents.setState({ items: { t1: [PLAN] } });
     show(PLAN);
-    press(button("Free"), "b");
-    expect(picked()).toEqual(["BPro"]);
+    const key = { altKey: false, ctrlKey: false, metaKey: false };
+    act(() => {
+      expect(pickByNumber({ ...key, key: "2" }, "t1")).toBe(true);
+    });
+    expect(picked()).toEqual(["2Pro"]);
+    expect(document.activeElement).toBe(button("Pro"));
+    // No such option, or not a number alone: it is typed.
+    expect(pickByNumber({ ...key, key: "7" }, "t1")).toBe(false);
+    expect(pickByNumber({ ...key, key: "b" }, "t1")).toBe(false);
+    expect(pickByNumber({ ...key, key: "2", metaKey: true }, "t1")).toBe(false);
+  });
+
+  it("puts the caret in the last row by its number, from the card and from the composer", () => {
+    show(PLAN);
+    press(button("Free"), "3");
+    expect(document.activeElement).toBe(field());
+    act(() => field()?.blur());
+    useAgents.setState({ items: { t1: [PLAN] } });
+    const key = { altKey: false, ctrlKey: false, key: "3", metaKey: false };
+    act(() => {
+      expect(pickByNumber(key, "t1")).toBe(true);
+    });
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("picks an option by its number, and Enter on it sends", async () => {
+    show(PLAN);
+    press(button("Free"), "2");
+    expect(picked()).toEqual(["2Pro"]);
     press(button("Pro"), "1");
-    expect(picked()).toEqual(["AFree"]);
+    expect(picked()).toEqual(["1Free"]);
     await act(async () => {
       button("Free")?.dispatchEvent(
         new KeyboardEvent("keydown", { bubbles: true, key: "Enter" })
@@ -170,7 +201,7 @@ describe("an agent's questions, answered where they were asked (ADR 0019)", () =
     expect(container.textContent).toContain("Why that one? (optional)");
     expect(button("Send")?.disabled).toBe(false);
     act(() => button("Previous")?.click());
-    expect(picked()).toEqual(["BPro"]);
+    expect(picked()).toEqual(["2Pro"]);
   });
 
   it("goes on with ⌘Enter from the field too", async () => {

@@ -225,7 +225,7 @@ describe("chats a chat started (ADR 0002)", () => {
     expect(button("Pricing page")).toBeUndefined();
   });
 
-  it("lists in a turn's card the chats that turn started, where each stands, and opens one", async () => {
+  it("lists under a turn the chats that turn started, where each stands, and opens one", async () => {
     const child = (id: string, title: string, at: number): Thread => ({
       ...thread,
       createdAt: at,
