@@ -1098,6 +1098,7 @@ const EVERY_ACTION = {
   },
   page: {
     adopt: true,
+    ask: true,
     comment: true,
     copyLink: true,
     copyPng: true,

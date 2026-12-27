@@ -4,7 +4,6 @@ import {
   MenuCheckboxItem as CheckboxItemPrimitive,
   MenuContent as ContentPrimitive,
   MenuContextTrigger as ContextTriggerPrimitive,
-  MenuGroupLabel as GroupLabelPrimitive,
   MenuGroup as GroupPrimitive,
   MenuItemIndicator as ItemIndicatorPrimitive,
   MenuItem as ItemPrimitive,
@@ -69,27 +68,6 @@ function MenuContent({
   );
 }
 
-function MenuGroupLabel({
-  className,
-  inset,
-  ...props
-}: Styled<typeof GroupLabelPrimitive> & { inset?: boolean }) {
-  return (
-    <GroupLabelPrimitive
-      className={cn(
-        "px-2 pt-2 pb-1 font-body-small text-muted-foreground data-inset:pl-8",
-        className
-      )}
-      data-inset={inset}
-      {...props}
-    />
-  );
-}
-
-/**
- * What `onSelect` returns is not waited on: the menu closes as the item is chosen, and what it
- * started says how it goes in its own place.
- */
 function MenuItem({
   className,
   inset,
@@ -103,7 +81,7 @@ function MenuItem({
   return (
     <ItemPrimitive
       className={cn(
-        "group/menu-item relative flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-control outline-hidden focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
+        "group/menu-item relative flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-control outline-hidden focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-[color-mix(in_oklab,var(--destructive)_80%,var(--foreground))] dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
         className
       )}
       data-inset={inset}
@@ -247,7 +225,6 @@ export {
   MenuContent,
   MenuContextTrigger,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,

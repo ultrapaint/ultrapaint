@@ -301,7 +301,7 @@ const ListItem = ({
   >
     <button
       aria-current={lit ? "page" : undefined}
-      className="flex h-full min-w-0 flex-1 items-center pl-2 text-left font-body-medium outline-none"
+      className="flex h-full min-w-0 flex-1 items-center pl-2 text-left font-body-medium text-base-foreground outline-none group-hover/item:text-foreground aria-[current]:text-foreground"
       data-row
       tabIndex={tabIndex}
       type="button"

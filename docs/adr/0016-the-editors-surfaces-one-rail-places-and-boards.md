@@ -20,7 +20,7 @@ and the window's bars) is **glass** (`glass` in `styles.css`): the card's colour
 little and what is under it blurred. Glass is paid for by its area on every frame of a pan (ADR
 0008), so the panels, the menus and every list stay solid. The left card's frame and the settings'
 navigation carry a **grain**, a faint noise tile that never lies under a field or a row. High
-contrast, reduced transparency and forced colours draw both solid.
+contrast draws both solid; reduced transparency and forced colours draw the glass solid.
 
 On a Mac the desktop window draws no title bar: its buttons sit inside the left card, which with
 the other cards and the strip above the canvas drags the window; full screen gives the room back.
@@ -129,17 +129,19 @@ Enter is the canvas's.
 A context menu holds words, their keys and dividers: no icon, no heading over a group, no line
 under an item. A divider says where one kind of action ends, so a group is what a person looks for
 together. An item that never applies to the kind of thing clicked is left out; one that applies but
-not now (Paste with nothing copied, Move up on the first) is disabled in its place. An element's groups are
-the clipboard's, what is asked or said of it (a chat, variations, a comment), where it stands (its
-parent, the layers under the pointer, its code), its content, its structure, its component, its
-state, and Delete alone at the end; a page's and a canvas's begin with their most frequent and end
-with Delete too. A set of like
-choices is a submenu (Copy as, Wrap in, Arrange), one level deep. The ⋯ on a row and in the
-inspector's header opens the same menu as a right-click (`lib/menu-model.ts`), so there is one
-order to learn.
+not now (Paste with nothing copied, Move up on the first) is disabled in its place, but for Paste
+style, there only once a style is copied. An element's groups are the clipboard's, what is asked or
+said of it (a chat, variations, a comment), where it stands (its parent, the layers under the
+pointer, its code), its structure, its component, what is its own kind's, and Delete alone at the
+end; a page's begin with its most frequent and end with Delete too. With several pages picked, only
+what acts on all of them is there. A set of like choices is a submenu (Copy as, Wrap in, Arrange),
+one level deep; a submenu left with one choice is that choice. The ⋯ on a row and in the inspector's
+header opens the same menu as a right-click (`lib/menu-model.ts`), so there is one order to learn.
 
 What acts on the whole document rather than on what was clicked is not in its menu: the tools are
-in the tools' row, and every command is in the Actions bar.
+in the tools' row, and every command is in the Actions bar. The empty canvas's own menu holds what
+is the canvas's: pasting and commenting there, a new page, how much of it is in view, and whether
+its comments and its grid show.
 
 ## Search and ask are one field, in the tools' place
 

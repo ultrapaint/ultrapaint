@@ -312,6 +312,12 @@ describe("Copy as", () => {
     expect(pngsGreyed(several)).toEqual([false, false, false, false]);
   });
 
+  it("belongs to an instance's layer without a comment or its code, which are its main component's", () => {
+    const got = kinds(nodeEntries(layer));
+    expect(got).not.toContain("comment");
+    expect(got).not.toContain("viewCode");
+  });
+
   it("holds no code for a board's node, which has none, nor for an instance's layer, whose code is its main component's", () => {
     expect(inside(find(nodeEntries(board), "copyAs"))).toEqual([
       ...PNGS,
@@ -468,12 +474,33 @@ describe("the page menu", () => {
     expect(got).toContain("copyLink");
   });
 
-  it("greys Copy as › PNG out for several pages, which are several frames", () => {
-    expect(pngsGreyed(pageEntries({ ...base, count: 2 }))).toEqual([
-      true,
-      true,
-      true,
-      true,
+  it("offers for several pages only what acts on all of them, and counts what it changes", () => {
+    const menu = pageEntries({ ...base, count: 3 });
+    expect(menu.map((e) => (e.kind === "separator" ? "—" : e.label))).toEqual([
+      "Export screens…",
+      "Code",
+      "—",
+      "Copy 3 pages to canvas",
+      "Move 3 pages to canvas",
+      "—",
+      "Delete 3 pages",
+    ]);
+  });
+
+  it("asks at once where a submenu would hold one item", () => {
+    const menu = pageEntries({ ...base, canvases: [] });
+    expect(
+      find(menu, { canvas: null, kind: "copyTo", move: false })
+    ).toMatchObject({ label: "Copy to a new canvas…" });
+    expect(find(menu, { kind: "state", state: null })).toMatchObject({
+      label: "Draw a state…",
+    });
+    expect(
+      inside(find(pageEntries({ ...base, statesFree: ["empty"] }), "state"))
+    ).toEqual([
+      { kind: "state", state: "empty" },
+      "separator",
+      { kind: "state", state: null },
     ]);
   });
 
@@ -512,7 +539,7 @@ describe("the page menu", () => {
       move: true,
     });
     expect(find(pageEntries({ ...base, count: 3 }), "moveTo")).toMatchObject({
-      label: "Move to canvas",
+      label: "Move 3 pages to canvas",
     });
   });
 
@@ -656,7 +683,7 @@ describe("the canvas menu", () => {
         }),
         "comment"
       )
-    ).toMatchObject({ label: "Add a comment" });
+    ).toMatchObject({ label: "Comment" });
   });
 
   it("names the grid toggle after what it does", () => {
@@ -773,7 +800,7 @@ describe("the Library's menu", () => {
       ownLook: false,
     });
     expect(find(defaultLook, "takeOver")).toMatchObject({
-      label: "Take the look over",
+      label: "Edit its look",
     });
     expect(find(defaultLook, "resetLook")).toBeUndefined();
   });
@@ -850,15 +877,52 @@ describe("a menu's groups (ADR 0016)", () => {
       ["Copy", "Paste", "Duplicate", "Copy as"],
       ["Add to chat", "Make variations…", "Comment"],
       ["Select parent", "View code"],
-      ["Edit text", "Rename…", "Link to"],
-      ["Wrap in", "Arrange"],
-      ["Make an app component…"],
-      ["Hide", "Lock"],
+      ["Wrap in", "Arrange", "Make an app component…"],
+      ["Edit text", "Rename…", "Link to", "Hide", "Lock"],
       ["Delete"],
     ]);
   });
 
-  it("hold five entries at most", () => {
+  it("are a page's in the same order, then its address and its canvas", () => {
+    expect(
+      groups(
+        pageEntries({
+          canPaste: true,
+          canvases: [],
+          count: 1,
+          implementation: "draft",
+          onCanvas: true,
+          preset: null,
+          route: "/",
+          statesFree: [],
+        })
+      )
+    ).toEqual([
+      ["Paste", "Duplicate", "Copy as", "Export screens…"],
+      [
+        "Add to chat",
+        "Make variations…",
+        "New variation",
+        "Draw a state…",
+        "Comment",
+      ],
+      ["Go to /", "Zoom to page", "Viewport"],
+      ["Rename…", "Change route…", "Remove route"],
+      ["Code", "Copy to a new canvas…", "Move to a new canvas…"],
+      ["Delete"],
+    ]);
+  });
+
+  it("hold five entries at most, six for a vector, which is saved as a file too", () => {
+    const [clipboard] = groups(
+      nodeEntries(
+        facts({
+          canPasteStyle: true,
+          node: { ...text, type: "vector" } as unknown as DesignNode,
+        })
+      )
+    );
+    expect(clipboard).toHaveLength(6);
     const menus: readonly Entry[][] = [
       nodeEntries(facts({ canPaste: true, canPasteStyle: true })),
       nodeEntries(facts({ count: 3 })),

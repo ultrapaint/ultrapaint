@@ -130,7 +130,9 @@ export const SendToAgent = ({
               current && sendComment(sent, { threadId: current.id }, reply)
             }
           >
-            <span className="flex-1">Current chat</span>
+            <span className="min-w-0 flex-1 truncate">
+              {current ? `Current chat · ${current.title}` : "Current chat"}
+            </span>
             {busy ? (
               <span className="font-body-small">Still working</span>
             ) : null}

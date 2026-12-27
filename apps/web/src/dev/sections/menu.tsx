@@ -5,7 +5,6 @@ import {
   MenuContent,
   MenuContextTrigger,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -50,8 +49,7 @@ export default () => (
           <MenuCheckboxItem defaultChecked>Grid</MenuCheckboxItem>
           <MenuCheckboxItem>Rulers</MenuCheckboxItem>
           <MenuSeparator />
-          <MenuGroup>
-            <MenuGroupLabel inset>Zoom</MenuGroupLabel>
+          <MenuGroup aria-label="Zoom">
             <MenuRadioGroup defaultValue="fit">
               <MenuRadioItem value="fit">Fit</MenuRadioItem>
               <MenuRadioItem value="100">100%</MenuRadioItem>

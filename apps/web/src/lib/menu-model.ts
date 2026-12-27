@@ -44,7 +44,7 @@ export interface Item<A> {
 }
 
 /** The submenus, by what they gather. */
-export type SubmenuId =
+type SubmenuId =
   | "arrange"
   /** An element put in the chat in use, or in a new one. */
   | "chat"
@@ -435,25 +435,31 @@ const clipboardEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   ];
 };
 
+/** Attaches it to the chat in use, or to a new one. */
+const addToChat: Entry<{ kind: "ask"; newChat: boolean }> = {
+  entries: [
+    item({ kind: "ask", newChat: false }, "Current chat"),
+    item({ kind: "ask", newChat: true }, "New chat"),
+  ],
+  id: "chat",
+  kind: "submenu",
+  label: "Add to chat",
+};
+
 /** What is asked or said about it: a prompt, variations of it (ADR 0021), a comment. */
 const talkEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const one = f.count === 1;
   return [
-    {
-      entries: [
-        item({ kind: "ask", newChat: false }, "Current chat"),
-        item({ kind: "ask", newChat: true }, "New chat"),
-      ],
-      id: "chat",
-      kind: "submenu",
-      label: "Add to chat",
-    },
+    addToChat,
     one && f.layer !== true && item({ kind: "variations" }, "Make variations…"),
-    one && takesComments(f.frame) && item({ kind: "comment" }, "Comment"),
+    one &&
+      f.layer !== true &&
+      takesComments(f.frame) &&
+      item({ kind: "comment" }, "Comment"),
   ];
 };
 
-/** The way from it to what is around it, and to its code, which a board's has none of. */
+/** The way from it to what is around it, and to its code, which a board's and a layer have none of. */
 const reachEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const one = f.count === 1;
   return [
@@ -461,24 +467,39 @@ const reachEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
       f.parentSelectable &&
       item({ kind: "selectParent" }, "Select parent", { command: "escape" }),
     layerEntries(f),
-    one && f.frame.kind !== "board" && item({ kind: "viewCode" }, "View code"),
+    one &&
+      f.frame.kind !== "board" &&
+      f.layer !== true &&
+      item({ kind: "viewCode" }, "View code"),
   ];
 };
 
-/** What it says, what it is called and where it leads. */
-const contentEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] =>
-  f.count > 1
-    ? []
-    : [
-        f.node.type === "text" &&
-          item({ kind: "editText" }, "Edit text", { command: "editText" }),
-        f.layer !== true && item({ kind: "rename" }, "Rename…"),
-        linkEntries(f),
-      ];
+/**
+ * The element itself: what it says, what it is called, where it leads, whether it shows and
+ * whether the canvas can pick it up.
+ */
+const ownEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
+  const one = f.count === 1;
+  const layer = f.layer === true;
+  return [
+    one &&
+      f.node.type === "text" &&
+      item({ kind: "editText" }, "Edit text", { command: "editText" }),
+    one && !layer && item({ kind: "rename" }, "Rename…"),
+    one && linkEntries(f),
+    item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
+    !(isPageRoot(f.node) || layer) &&
+      item(
+        { kind: "lock", locked: !f.node.locked },
+        f.node.locked ? "Unlock" : "Lock"
+      ),
+  ];
+};
 
 /**
- * Its place among the others. A page's root, and a layer of an instance (ADR 0015), stay where
- * they are: the layer is moved in its main component.
+ * Its place among the others, and the part of a page made a component of the project's own. A
+ * page's root, and a layer of an instance (ADR 0015), stay where they are: the layer is moved in
+ * its main component.
  */
 const structureEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   if (isPageRoot(f.node) || f.layer === true) {
@@ -520,13 +541,16 @@ const structureEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
       kind: "submenu",
       label: "Arrange",
     },
+    pageOfRef(f.frame) !== null &&
+      item({ kind: "makeApp" }, "Make an app component…", {
+        disabled: !f.wrappable,
+      }),
   ];
 };
 
 /**
- * The component it is or could be (ADR 0015): an app component's instance edited or detached, any
- * instance swapped for another, one at a time and on a page; and part of a page, siblings, made
- * one of the project's own.
+ * The component it is (ADR 0015): an app component's instance edited or detached, any instance
+ * swapped for another, one at a time and on a page.
  */
 const partEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const { node } = f;
@@ -540,25 +564,8 @@ const partEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
       item({ kind: "swap" }, "Swap component…"),
     // A nested instance is detached in its main component, never on the page (ADR 0015).
     app && f.layer !== true && item({ kind: "detach" }, "Detach"),
-    pageOfRef(f.frame) !== null &&
-      f.layer !== true &&
-      !isPageRoot(node) &&
-      item({ kind: "makeApp" }, "Make an app component…", {
-        disabled: !f.wrappable,
-      }),
   ];
 };
-
-/** Whether it shows, and whether the canvas can pick it up. */
-const visibilityEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => [
-  item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
-  !isPageRoot(f.node) &&
-    f.layer !== true &&
-    item(
-      { kind: "lock", locked: !f.node.locked },
-      f.node.locked ? "Unlock" : "Lock"
-    ),
-];
 
 export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] =>
   tidy<NodeAction>([
@@ -568,13 +575,11 @@ export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] =>
     separator,
     ...reachEntries(f),
     separator,
-    ...contentEntries(f),
-    separator,
     ...structureEntries(f),
     separator,
     ...partEntries(f),
     separator,
-    ...visibilityEntries(f),
+    ...ownEntries(f),
     separator,
     // A layer of an instance is hidden there by Delete (ADR 0015).
     !isPageRoot(f.node) &&
@@ -596,6 +601,8 @@ export type PageAction =
   | { kind: "setUrl" }
   | { kind: "removeUrl" }
   | { kind: "duplicate" }
+  /** Attaches the page to a chat: the one in use, or a new one. */
+  | { kind: "ask"; newChat: boolean }
   /** Ask an agent's popover on the page, set to make variations of it (ADR 0021). */
   | { kind: "variations" }
   /** The page as it is copied as a new variation, put in use to be edited (ADR 0021). */
@@ -648,40 +655,60 @@ interface PageFacts {
   statesFree: readonly string[];
 }
 
-/** Into another canvas, or a new one. */
-const canvasTargets = (move: boolean, f: PageFacts): Entry<PageAction>[] =>
-  tidy<PageAction>([
-    ...f.canvases.map((c) =>
-      item<PageAction>({ canvas: c.id, kind: "copyTo", move }, c.name)
-    ),
-    f.canvases.length > 0 && separator,
-    item<PageAction>({ canvas: null, kind: "copyTo", move }, "New canvas…"),
-  ]);
+/** Into another canvas or a new one; with no other, into a new one at once. */
+const canvasTargets = (move: boolean, f: PageFacts): Entry<PageAction> => {
+  const verb = move ? "Move" : "Copy";
+  const what = f.count > 1 ? `${verb} ${f.count} pages` : verb;
+  const fresh: PageAction = { canvas: null, kind: "copyTo", move };
+  return f.canvases.length === 0
+    ? item(fresh, `${what} to a new canvas…`)
+    : {
+        entries: [
+          ...f.canvases.map((c) =>
+            item<PageAction>({ canvas: c.id, kind: "copyTo", move }, c.name)
+          ),
+          separator,
+          item(fresh, "New canvas…"),
+        ],
+        id: move ? "moveTo" : "copyTo",
+        kind: "submenu",
+        label: `${what} to canvas`,
+      };
+};
 
 /** Whether the page is a base page, not a state's drawing of one. */
 const isBasePage = (f: PageFacts) => f.state === undefined;
 
-/** A base page drawn again: another way, as a variation (ADR 0021), or in a state (ADR 0017). */
-const drawingEntries = (f: PageFacts): Entry<PageAction>[] =>
-  isBasePage(f)
-    ? [
-        ...(f.count === 1
-          ? [item<PageAction>({ kind: "newVariation" }, "New variation")]
-          : []),
-        {
-          entries: tidy<PageAction>([
-            ...f.statesFree.map((v) =>
-              item<PageAction>({ kind: "state", state: v }, v)
-            ),
-            f.statesFree.length > 0 && separator,
-            item<PageAction>({ kind: "state", state: null }, "New state…"),
-          ]),
-          id: "state",
-          kind: "submenu",
-          label: "Draw a state",
-        },
-      ]
-    : [];
+/** The page in a state of the canvas's or a new one (ADR 0017); with none left, a new one at once. */
+const stateEntry = (f: PageFacts): Entry<PageAction> => {
+  const fresh: PageAction = { kind: "state", state: null };
+  return f.statesFree.length === 0
+    ? item(fresh, "Draw a state…")
+    : {
+        entries: [
+          ...f.statesFree.map((v) =>
+            item<PageAction>({ kind: "state", state: v }, v)
+          ),
+          separator,
+          item(fresh, "New state…"),
+        ],
+        id: "state",
+        kind: "submenu",
+        label: "Draw a state",
+      };
+};
+
+/**
+ * What is asked or said about the page, as an element's (`talkEntries`), and a base page drawn
+ * again: another way, as a variation (ADR 0021), or in a state (ADR 0017).
+ */
+const pageTalkEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
+  f.onCanvas && addToChat,
+  f.onCanvas && item({ kind: "variations" }, "Make variations…"),
+  isBasePage(f) && item({ kind: "newVariation" }, "New variation"),
+  isBasePage(f) && stateEntry(f),
+  f.onCanvas && item({ kind: "comment" }, "Comment"),
+];
 
 /**
  * The page and the code that implements it (ADR 0017); several pages picked, all of them at once:
@@ -720,28 +747,51 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
 
 /** The page put elsewhere: on the clipboard, beside itself or in a file. */
 const pageCopyEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
-  item({ kind: "duplicate" }, "Duplicate"),
   f.onCanvas &&
     item({ kind: "paste" }, "Paste", {
       command: "paste",
       disabled: !f.canPaste,
     }),
+  item({ kind: "duplicate" }, "Duplicate", { command: "duplicate" }),
   // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in the
   // element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
-  // keyboard); its code has its own items. One frame makes one picture.
+  // keyboard); its code has its own items.
   f.onCanvas
     ? copyAsOf<PageAction>({
         parts: [item({ kind: "copyLink" }, "Link")],
         pictured: f.pictured,
-        pngDisabled: f.count > 1,
+        pngDisabled: false,
       })
     : item({ kind: "copyLink" }, "Copy link"),
   item({ kind: "exportScreens" }, "Export screens…"),
 ];
 
-export const pageEntries = (f: PageFacts): Entry<PageAction>[] =>
+/** The page's code, in a submenu of its own. */
+const pageCodeEntry = (f: PageFacts): Entry<PageAction> => ({
+  entries: tidy(codeEntries(f)),
+  id: "code",
+  kind: "submenu",
+  label: "Code",
+});
+
+/** Several pages picked: what acts on all of them, and says how many where it changes them. */
+const pagesEntries = (f: PageFacts): Entry<PageAction>[] =>
+  tidy<PageAction>([
+    item({ kind: "exportScreens" }, "Export screens…"),
+    pageCodeEntry(f),
+    separator,
+    canvasTargets(false, f),
+    canvasTargets(true, f),
+    separator,
+    item({ kind: "delete" }, `Delete ${f.count} pages`, { destructive: true }),
+  ]);
+
+/** One page: an element's groups in an element's order, then its address, its code and its canvas. */
+const onePageEntries = (f: PageFacts): Entry<PageAction>[] =>
   tidy<PageAction>([
     ...pageCopyEntries(f),
+    separator,
+    ...pageTalkEntries(f),
     separator,
     item({ kind: "goTo" }, f.route ? `Go to ${f.route}` : "Go to page"),
     f.onCanvas && item({ kind: "zoomTo" }, "Zoom to page"),
@@ -756,41 +806,22 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] =>
       label: "Viewport",
     },
     separator,
-    f.onCanvas &&
-      f.count === 1 &&
-      item({ kind: "variations" }, "Make variations…"),
-    ...drawingEntries(f),
-    f.onCanvas && item({ kind: "comment" }, "Comment"),
-    {
-      entries: tidy(codeEntries(f)),
-      id: "code",
-      kind: "submenu",
-      label: "Code",
-    },
-    separator,
     isBasePage(f) && item({ kind: "rename" }, "Rename…"),
     item({ kind: "setUrl" }, f.route ? "Change route…" : "Give it a route…"),
     f.route !== undefined && item({ kind: "removeUrl" }, "Remove route"),
     separator,
-    {
-      entries: canvasTargets(false, f),
-      id: "copyTo",
-      kind: "submenu",
-      label: "Copy to canvas",
-    },
-    {
-      entries: canvasTargets(true, f),
-      id: "moveTo",
-      kind: "submenu",
-      label: "Move to canvas",
-    },
+    pageCodeEntry(f),
+    canvasTargets(false, f),
+    canvasTargets(true, f),
     separator,
-    item(
-      { kind: "delete" },
-      f.count > 1 ? `Delete ${f.count} pages` : "Delete",
-      { destructive: true }
-    ),
+    item({ kind: "delete" }, "Delete", {
+      command: "delete",
+      destructive: true,
+    }),
   ]);
+
+export const pageEntries = (f: PageFacts): Entry<PageAction>[] =>
+  f.count > 1 ? pagesEntries(f) : onePageEntries(f);
 
 // ---- Canvases ----
 
@@ -868,7 +899,7 @@ export const canvasEntries = (f: CanvasFacts): Entry<CanvasAction>[] =>
       command: "paste",
       disabled: !f.canPaste,
     }),
-    item({ kind: "comment" }, "Add a comment"),
+    item({ kind: "comment" }, "Comment"),
     separator,
     commandItem("newPage", "New page…"),
     commandItem("importFigma", "Import a Figma file…"),
@@ -998,7 +1029,7 @@ interface ComponentFacts {
 /**
  * A component's menu, the same from its row in the Library (a right-click) and from its board's
  * "…" (ADR 0017): insert it, open its board, implement it or update it from its code (ADR 0017),
- * copy its name, and take its look over, reset it or delete it.
+ * edit the look of one that still draws its default, copy its name, and reset it or delete it.
  */
 export const componentEntries = (f: ComponentFacts): Entry<ComponentAction>[] =>
   tidy<ComponentAction>([
@@ -1008,6 +1039,7 @@ export const componentEntries = (f: ComponentFacts): Entry<ComponentAction>[] =>
     f.onCanvas && item({ kind: "insertCanvas" }, "Insert on the canvas"),
     separator,
     item({ kind: "openBoard" }, "Open board"),
+    !(f.app || f.ownLook) && item({ kind: "takeOver" }, "Edit its look"),
     item({ kind: "copyName" }, "Copy name"),
     separator,
     item({ kind: "implement" }, "Implement"),
@@ -1016,16 +1048,15 @@ export const componentEntries = (f: ComponentFacts): Entry<ComponentAction>[] =>
     lastEntry(f),
   ]);
 
-/** What a component's menu ends on: an app component deleted, a system component's look reset or taken over. */
-const lastEntry = (f: ComponentFacts): Entry<ComponentAction> => {
+/** What a component's menu ends on: an app component deleted, a system component's own look reset. */
+const lastEntry = (f: ComponentFacts): Entry<ComponentAction> | false => {
   if (f.app) {
     return item({ kind: "delete" }, "Delete component", { destructive: true });
   }
-  return f.ownLook
-    ? item({ kind: "resetLook" }, "Reset to default look", {
-        destructive: true,
-      })
-    : item({ kind: "takeOver" }, "Take the look over");
+  return (
+    f.ownLook &&
+    item({ kind: "resetLook" }, "Reset to default look", { destructive: true })
+  );
 };
 
 // ---- Threads ----

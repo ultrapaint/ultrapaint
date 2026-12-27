@@ -84,7 +84,7 @@ in its own frame.
 **A system component's look is yours.** Its board in Components draws it in every variant and every
 state at full size (hover, focus, disabled, open, checked, highlighted…), the members and the states
 named, and a board for each further axis (Button's sizes); the interact tool makes hover and press
-live there. It is in its **default look** (over your tokens) until you **Take the look over** (in
+live there. It is in its **default look** (over your tokens) until you **Edit its look** (in
 the inspector, or its **…**), which starts its file from the default's values. Click a cell to pick
 its place, or pick a **Variant** and a **State** in the inspector: both together set that state in
 that variant alone (an outline button's hover), over the state's own values, and a field left empty

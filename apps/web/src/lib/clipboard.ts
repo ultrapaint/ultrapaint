@@ -82,15 +82,6 @@ export const copyNode = (target?: Selection, write = true) => {
   return nodes;
 };
 
-export const cutNode = (target?: Selection, write = true) => {
-  const { nodes, targets } = copyable(target);
-  if (nodes.length > 0) {
-    keep(nodes, write);
-    deleteNodes(targets);
-  }
-  return nodes;
-};
-
 /** Pastes into the node, or after it when it holds nothing: where the Library inserts. */
 export const pasteInto = (
   target?: Selection,
@@ -123,16 +114,15 @@ export const pasteAt = async (
 
 /** A copy event: the selected nodes go onto the clipboard. True when they were taken. */
 export const onCopyEvent = (e: ClipboardEvent, cut: boolean) => {
-  const { nodes } = copyable();
+  const { nodes, targets } = copyable();
   if (!(nodes.length > 0 && e.clipboardData)) {
     return false;
   }
   e.preventDefault();
   e.clipboardData.setData("text/plain", textOfNodes(nodes));
+  keep(nodes, false);
   if (cut) {
-    cutNode(undefined, false);
-  } else {
-    keep(nodes, false);
+    deleteNodes(targets);
   }
   return true;
 };

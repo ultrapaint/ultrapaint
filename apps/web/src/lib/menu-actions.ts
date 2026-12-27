@@ -703,6 +703,15 @@ const runPage = (target: TargetOf<"page">, act: PageAction): unknown => {
       return setPageUrl(page, "");
     case "duplicate":
       return duplicatePage(page);
+    case "ask": {
+      const root = useDocuments.getState().docs[page.id]?.root;
+      return (
+        root &&
+        addToChat([{ frame: page.id, nodeId: root.id }], {
+          newThread: act.newChat,
+        })
+      );
+    }
     case "variations": {
       const root = useDocuments.getState().docs[page.id]?.root;
       if (root) {
