@@ -2489,7 +2489,7 @@ describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   /** A page 1440 by 900 px holding `inside` under a heading, its body drawn as `css` says. */
   const page = (inside: string, css = "") =>
     recorded(
-      `<body class="ed-host" style="margin:0;${css}"><div data-ed-node="root" style="position:relative;box-sizing:border-box;width:1440px;min-height:900px;padding:24px"><h1 data-ed-node="title" style="margin:0 0 16px;font:700 24px/36px sans-serif">Moorings</h1>${inside}</div></body>`,
+      `<!doctype html><body class="ed-host" style="margin:0;${css}"><div data-ed-node="root" style="position:relative;box-sizing:border-box;width:1440px;min-height:900px;padding:24px"><h1 data-ed-node="title" style="margin:0 0 16px;font:700 24px/36px sans-serif">Moorings</h1>${inside}</div></body>`,
       undefined
     );
   /** What the check says of a build drawing `built`, its body as `css` says, for `drawn`. */
@@ -2497,6 +2497,8 @@ describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
     reported(await page(drawn), await page(unnamed(built), css), LAYERS);
   const listed = async (drawn: string, built: string, css = "") =>
     (await said(drawn, built, css)).slice(1);
+  const missedIn = async (drawn: string, built: string, css = "") =>
+    (await listed(drawn, built, css)).filter((x) => x.includes("is missing"));
   /** A section 600 px wide drawn as `css` says: its title, and `inside` under it. */
   const section = (inside: string, css = EDGE) =>
     `<div data-ed-node="card" style="width:600px;${css}"><div data-ed-node="hint" style="${FACE};padding:8px 12px">Berth rules</div>${inside}</div>${FOOT}`;
@@ -2795,6 +2797,155 @@ describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
       assert.deepStrictEqual(
         await listed(tall, tall.replace("Quay", "Pier"), "overflow:hidden"),
         ['1. Text "Quay office" → "Pier office" (foot)']
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none past the right of a page whose body is what scrolls",
+    async () => {
+      const own = "<style>html { overflow:hidden }</style>";
+      const past = placed(200).replace("left:24px", "left:1600px");
+      assert.deepStrictEqual(
+        await listed(
+          own + FOOT + placed(200),
+          own + FOOT + past,
+          "height:100vh;overflow:auto"
+        ),
+        ["1. *Page* (root): inset left 36 → 1612"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A list 80 px high that scrolls both ways, as `css` says, and what is `aside` in it. */
+  const scroller = (aside: string, css = "") =>
+    `<div style="position:relative;width:300px;height:80px;overflow:auto;${css}"><div style="width:900px;height:400px"></div><div style="position:absolute;width:200px;${aside}">${RULES}</div></div>${FOOT}`;
+  it.each([
+    ["left of its start", scroller("top:0;left:-400px")],
+    ["above its start", scroller("top:-200px;left:0")],
+    [
+      "right of its start, read from the right",
+      scroller("top:0;right:-400px", "direction:rtl"),
+    ],
+  ])(
+    "is not one the build adds: where no list that scrolls gets to, %s",
+    async (_, built) => {
+      const empty = built.replace(RULES, "");
+      assert.deepStrictEqual(await listed(empty, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const back = (left: number, top: number) =>
+    `<script>document.querySelector(".list").scrollTo(${left}, ${top})</script>`;
+  const list = (aside: string, css = "") =>
+    scroller(aside, css).replace("<div", '<div class="list"');
+  it.each([
+    ["scrolled past it across", list("top:0;left:0") + back(500, 0)],
+    ["scrolled past it down", list("top:0;left:0") + back(0, 300)],
+    [
+      "read from the right and scrolled past it",
+      list("top:0;right:0", "direction:rtl") + back(-500, 0),
+    ],
+    [
+      "that starts at its end",
+      `<div style="display:flex;flex-direction:column-reverse;width:300px;height:80px;overflow:auto"><div style="flex:none;height:400px"></div>${RULES}</div>${FOOT}`,
+    ],
+  ])(
+    "is one the build adds, in a list %s",
+    async (_, built) => {
+      assert.include(
+        (await listed(FOOT, built)).join("\n"),
+        "is not in the design"
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const upside = "scale:1 -1";
+  it.each([
+    ["drawn upside down", `<div style="${upside}">${RULES}</div>`],
+    [
+      "drawn upside down, in a box of its own that scrolls",
+      `<div style="${upside}"><div style="overflow:auto">${RULES}</div></div>`,
+    ],
+  ])(
+    "is none a person scrolls up to in a list %s",
+    async (_, last) => {
+      const css = "width:300px;height:80px;overflow:auto";
+      const drawn = `<div style="display:flex;flex-direction:column-reverse;${css}"><div style="flex:none;height:200px"></div>${RULES}</div>${FOOT}`;
+      const built = `<div style="${upside};${css}"><div style="height:200px"></div>${last}</div>${FOOT}`;
+      assert.deepStrictEqual(await missedIn(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none a person scrolls back to in a list drawn larger",
+    async () => {
+      const drawn = `<div style="zoom:1.5">${list("top:0;left:0")}</div>`;
+      assert.deepStrictEqual(await missedIn(drawn, drawn + back(0, 300)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "is laid out from its end",
+      "display:flex;flex-direction:row-reverse",
+      placed(200).replace("left:24px", "left:-400px"),
+    ],
+    [
+      "is narrower than the window",
+      "width:600px;margin:0 auto",
+      placed(200).replace("left:24px", "left:1100px"),
+    ],
+  ])(
+    "is none of a page whose body is what scrolls, and %s",
+    async (_, css, past) => {
+      const own = "<style>html { overflow:hidden }</style>";
+      assert.deepStrictEqual(
+        await missedIn(
+          FOOT + placed(200),
+          own + FOOT + past,
+          `height:100vh;overflow:auto;${css}`
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A field that says the rules, placed as `css` says. */
+  const field = (css: string) =>
+    `<input data-ed-node="rules" value="Berth 4" style="${FACE};box-sizing:border-box;width:200px;height:36px;padding:0;border:0;${css}">`;
+  it.each([
+    ["itself", field("position:fixed;left:24px;top:100vh")],
+    [
+      "in a panel",
+      `<div style="position:fixed;left:24px;top:100vh">${field("")}</div>`,
+    ],
+  ])(
+    "is missing where a field that says it waits under the window, %s",
+    async (_, built) => {
+      const at = "position:absolute;left:24px;top:200px";
+      assert.include(
+        (await listed(FOOT + field(at), FOOT + built)).join("\n"),
+        "is missing"
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none a field says under the first screen, where the page scrolls to it",
+    async () => {
+      const at = "position:absolute;left:24px;top:1600px";
+      assert.deepStrictEqual(
+        await listed(FOOT + field(at), FOOT + field(at)),
+        []
       );
     },
     BROWSER_TIMEOUT

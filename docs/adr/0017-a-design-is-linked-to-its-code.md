@@ -170,7 +170,8 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   build hides may be seen after all (`unseen: "maybe"`) it is compared as any other when the design
   shows it, so a slow drawer or a long name is not told its text is missing: it is moving, or moved
   inside the box that hides it as a slider's is, it is cut from a line or a text that is seen, less
-  than half a letter of it shows, the page scrolls sideways to it, or it runs on under the window in
+  than half a letter of it shows, the page scrolls sideways to it, it is before the start of a box
+  that scrolls (a list drawn upside down scrolls that way), or it runs on under the window in
   something fixed that is seen. A text the design hides and the build shows is compared with it, and
   is not one the build adds.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
