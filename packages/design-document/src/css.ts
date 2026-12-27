@@ -27,6 +27,7 @@ import type {
 import type { PageDefaults } from "@ultrapaint/contracts/pages";
 import { lineHeightName } from "@ultrapaint/contracts/token-table";
 import { CSS_SIDE, isBorderSides } from "./border.ts";
+import { splitTop } from "./css-split.ts";
 import { textStyleAt } from "./text-styles.ts";
 import {
   isToken,
@@ -290,13 +291,23 @@ const marginsAlong = (
   if (margin === undefined) {
     return [];
   }
-  if (typeof margin === "number" || typeof margin === "string") {
+  if (typeof margin === "number") {
     return [margin, margin];
   }
-  const sides =
-    axis === "width"
-      ? [margin.left, margin.right]
-      : [margin.top, margin.bottom];
+  let sides: readonly (DeclaredValue | undefined)[];
+  if (typeof margin === "string") {
+    // As CSS reads one value to four: top, right, bottom, left.
+    const [top, right = top, bottom = top, left = right] = splitTop(
+      margin,
+      " "
+    );
+    sides = axis === "width" ? [left, right] : [top, bottom];
+  } else {
+    sides =
+      axis === "width"
+        ? [margin.left, margin.right]
+        : [margin.top, margin.bottom];
+  }
   return sides.filter((side) => side !== undefined);
 };
 
@@ -308,9 +319,15 @@ const wholeBut = (
   const pixels = margins
     .filter((m) => typeof m === "number")
     .reduce((sum, m) => sum + m, 0);
+  // A zero without a unit, or a token's, takes nothing off, and no sum of lengths may hold one.
+  const isZero = (m: string) =>
+    Number(isToken(m) ? resolver.valueOf(tokenName(m)) : m) === 0;
   const off = [
     ...(pixels === 0 ? [] : [`${pixels}px`]),
-    ...margins.filter((m) => typeof m === "string").map(resolver.css),
+    ...margins
+      .filter((m) => typeof m === "string")
+      .filter((m) => !isZero(m))
+      .map(resolver.css),
   ];
   return off.length === 0 ? "100%" : `calc(${["100%", ...off].join(" - ")})`;
 };
@@ -322,7 +339,8 @@ const wholeBut = (
  * stops it short: under a parent that centres it or aligns it to the end it is the parent's
  * whole width instead, bounded by that maximum, which leaves its place to the parent. It
  * stretches there too where the whole is not the room it has: in a row whose height follows its
- * content, in a parent that wraps, and beside a margin that takes the free room.
+ * content, in a parent that wraps, and beside a margin that takes the free room, or one above or
+ * below that is a share of the parent's width, which no share of its height can take off.
  */
 const acrossDeclared = (
   axis: "width" | "height",
@@ -341,11 +359,14 @@ const acrossDeclared = (
   const isBounded =
     (axis === "width" ? node.maxWidth : node.maxHeight) !== undefined;
   const margins = marginsAlong(axis, node.margin);
+  const isOfWidth = (margin: DeclaredValue) =>
+    typeof margin === "string" && ctx.resolver.css(margin).includes("%");
   return isBounded &&
     (across === "center" || across === "end") &&
     (parent === "column" || tall) &&
     !wraps &&
-    !margins.includes("auto")
+    !margins.includes("auto") &&
+    !(axis === "height" && margins.some(isOfWidth))
     ? { [axis]: wholeBut(margins, ctx.resolver) }
     : { alignSelf: "stretch" };
 };

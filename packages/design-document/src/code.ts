@@ -68,7 +68,7 @@ import {
   type PlaceByBreakpoint,
   type PlaceSources,
   placeAt,
-  placeInInstance,
+  placesInInstance,
 } from "./parent-place.ts";
 import { fillSlots, slotPlaceOf } from "./slots.ts";
 import { hasRuns, runsOf } from "./text-runs.ts";
@@ -233,9 +233,10 @@ const asApplicationCode = (node: DesignNode, w: Written): DesignNode => {
         } as DesignNode)
       : node;
   }
+  const placeIn = placesInInstance(node, w);
   for (const child of node.children ?? []) {
     w.inSlots.set(child.id, (own, level) =>
-      placeInInstance(node, child, own, w, w.levels[level] ?? null)
+      placeIn(child, own, w.levels[level] ?? null)
     );
   }
   const children = (node.children ?? []).map((c) => asApplicationCode(c, w));
@@ -1105,9 +1106,11 @@ export const toCode = (
   options: CodeOptions = {}
 ): string => {
   const breakpoints = options.breakpoints ?? [];
+  const fileOf = options.fileOf ?? (() => undefined);
   const styles = makeStyleContext(options.designSystem);
+  // A breakpoint only a component's layers set moves what fills its slots too.
   const levels = levelsOf(
-    [given],
+    [given, expandApps(given, fileOf)],
     breakpoints,
     styles.textStyles,
     options.place
@@ -1118,7 +1121,7 @@ export const toCode = (
     base: options.componentsFrom ?? DEFAULT_COMPONENTS_FROM,
     breakpoints,
     catalogue: options.catalogue ?? [],
-    fileOf: options.fileOf ?? (() => undefined),
+    fileOf,
     inSlots,
     levels,
     modules,
@@ -1228,11 +1231,13 @@ export interface HtmlOptions
 /**
  * A tree with every app component's instance as its layers as the instance draws them (ADR
  * 0114), where the instance stands, as a detached one is (ADR 0015). One drawn inside itself, or
- * whose component is not known, stays an instance.
+ * whose component is not known, stays an instance. `drawnAt` gives each instance's tree as a
+ * breakpoint has it, before the instance's own size goes over it, as the canvas draws it.
  */
 const expandApps = (
   node: DesignNode,
   fileOf: AppFileOf,
+  drawnAt: (tree: DesignNode) => DesignNode = (tree) => tree,
   drawing: readonly string[] = []
 ): DesignNode => {
   if (node.type === "instance" && node.from === APP_FROM) {
@@ -1241,15 +1246,17 @@ const expandApps = (
       return node;
     }
     const tree = {
-      ...treeInPlaceOf(instanceLayers(file, node), node),
+      ...treeInPlaceOf(drawnAt(instanceLayers(file, node)), node),
       id: node.id,
     } as DesignNode;
-    return expandApps(tree, fileOf, [...drawing, node.component]);
+    return expandApps(tree, fileOf, drawnAt, [...drawing, node.component]);
   }
   return isParent(node)
     ? ({
         ...node,
-        children: node.children.map((c) => expandApps(c, fileOf, drawing)),
+        children: node.children.map((c) =>
+          expandApps(c, fileOf, drawnAt, drawing)
+        ),
       } as DesignNode)
     : node;
 };
@@ -1451,13 +1458,11 @@ export const toHtml = (
     options.place
   );
   // Each level's tree: its instances drawn as they are at that breakpoint, then their layers.
-  const trees = levels.map((name) =>
-    resolveAtBreakpoint(
-      expandApps(resolveAtBreakpoint(given, breakpoints, name), fileOf),
-      breakpoints,
-      name
-    )
-  );
+  const trees = levels.map((name) => {
+    const drawnAt = (tree: DesignNode) =>
+      resolveAtBreakpoint(tree, breakpoints, name);
+    return expandApps(drawnAt(given), fileOf, drawnAt);
+  });
   const at = byIdAt(trees);
   const base = at[0]?.get(given.id) ?? given;
   const { hidden, lines } = writeTree(

@@ -302,12 +302,13 @@ const runsDrawn = (node: TextNode, scope: Scope): ReactNode[] =>
   });
 
 /**
- * What an app component's instance gives the root of its tree: its id, its link, its box, and
- * where the tree's children sit in it, which turns on where the instance does.
+ * What an app component's instance gives the root of its tree: its id, its link and its box
+ * (`attributes`, `style`), and what the root's children are placed by (`placed`): the root in
+ * the instance's size, and where the instance sits.
  */
 interface RootOverride {
   readonly attributes: Readonly<Record<string, unknown>>;
-  readonly inside: ParentPlace;
+  readonly placed: { readonly node: DesignNode; readonly place: ParentPlace };
   readonly style: Style;
 }
 
@@ -390,12 +391,13 @@ const NodeView = memo(function NodeDrawn({
         onClick: onLink(scope, node.link),
         style,
       };
+  const placed = own?.placed ?? { node, place };
   if (node.type === "instance") {
     // A node that becomes another component starts over.
     return createElement(InstanceView, {
       key: `${node.from}#${node.component}`,
       node,
-      place,
+      placed,
       style,
     });
   }
@@ -429,7 +431,7 @@ const NodeView = memo(function NodeDrawn({
       src: scope.assetUrl(node.src),
     });
   }
-  const inside = own?.inside ?? placeOf(node, place);
+  const inside = placeOf(placed.node, placed.place);
   return createElement(
     scope.frames?.includes(node.id) ? OwnFrame : "div",
     common,
@@ -529,11 +531,11 @@ const systemMarksOf = (scope: Scope, node: InstanceNode) => ({
  */
 const AppView = ({
   node,
-  place,
+  placed,
   style,
 }: {
   node: InstanceNode;
-  place: ParentPlace;
+  placed: RootOverride["placed"];
   style: Style;
 }): ReactNode => {
   const scope = useContext(ScopeContext) as Scope;
@@ -581,9 +583,18 @@ const AppView = ({
       );
   const { filled } = expanded;
   const tree = resolveAtBreakpoint(expanded.tree, scope.breakpoints, scope.at);
-  const inside = placeOf(treeInPlaceOf(tree, node), place);
+  const root = {
+    node: treeInPlaceOf(tree, placed.node),
+    place: placed.place,
+  };
   if (editing) {
-    return createElement(IsolatedView, { file, filled, inside, style, tree });
+    return createElement(IsolatedView, {
+      file,
+      filled,
+      placed: root,
+      style,
+      tree,
+    });
   }
   return createElement(
     ScopeContext.Provider,
@@ -601,7 +612,7 @@ const AppView = ({
           ...marks,
           ...(node.link && { onClickCapture: onLink(scope, node.link) }),
         },
-        inside,
+        placed: root,
         style: Object.fromEntries(
           Object.entries(style).filter(([key]) => key !== "boxSizing")
         ),
@@ -619,13 +630,13 @@ const AppView = ({
 const IsolatedView = ({
   file,
   filled,
-  inside,
+  placed,
   style,
   tree,
 }: {
   file: AppComponentFile;
   filled: ReadonlySet<string>;
-  inside: ParentPlace;
+  placed: RootOverride["placed"];
   style: Style;
   tree: DesignNode;
 }): ReactNode => {
@@ -649,7 +660,7 @@ const IsolatedView = ({
         attributes: {
           [NODE_ATTRIBUTE]: tree.id,
         },
-        inside,
+        placed,
         style: {
           ...own,
           outline: `100vmax solid ${DIMMED}`,
@@ -776,16 +787,16 @@ const itemDrawer =
 
 const InstanceView = ({
   node,
-  place,
+  placed,
   style,
 }: {
   node: InstanceNode;
-  /** Where the instance sits. */
-  place: ParentPlace;
+  /** The instance in its size, and where it sits; as a component's root, the outer instance's. */
+  placed: RootOverride["placed"];
   style: Style;
 }): ReactNode => {
   if (node.from === APP_FROM) {
-    return createElement(AppView, { node, place, style });
+    return createElement(AppView, { node, placed, style });
   }
   return createElement(SystemView, { node, style });
 };

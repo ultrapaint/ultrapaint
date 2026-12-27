@@ -174,8 +174,9 @@ has instead from each breakpoint that changes it (`parentPlaceOf`). A filling ch
 leaves its place to the parent; every other one stretches.
 
 The cost: `100%` is the room a child has only where its parent has a size of its own. In a row
-whose height follows its content, in a parent that wraps and beside an `auto` margin, a child that
-fills up to a maximum still stretches, and starts at the start. No field gives a child an
+whose height follows its content, in a parent that wraps, beside an `auto` margin, and in a row
+beside a margin above or below in `%`, which is of the parent's width, a child that fills up to a
+maximum still stretches, and starts at the start. No field gives a child an
 alignment of its own.
 
 ## A box can be turned, scaled and clipped

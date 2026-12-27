@@ -238,28 +238,28 @@ export default function HomePage() {
     expect(toHtml(card, writer, { breakpoints, place })).toContain(both);
   });
 
+  /** A component whose root, a row, is its slot. */
+  const boardOf = (row: object = {}): AppComponentFile => ({
+    name: "Board",
+    origin: "app",
+    properties: [],
+    slots: [{ default: true, name: "lanes", node: "lanes" }],
+    tree: { children: [], id: "lanes", type: "row", ...row } as DesignNode,
+    version: 1,
+  });
+  const boardWith = (children: DesignNode[], fields: object = {}) =>
+    ({
+      children,
+      component: "Board",
+      from: "#app",
+      id: "board",
+      type: "instance",
+      ...fields,
+    }) as DesignNode;
+
   it("writes a child in an app component's slot as the instance draws the slot", () => {
-    const board: AppComponentFile = {
-      name: "Board",
-      origin: "app",
-      properties: [],
-      slots: [{ default: true, name: "lanes", node: "lanes" }],
-      tree: { children: [], id: "lanes", type: "row" },
-      version: 1,
-    };
     const placed = (fields: object) =>
-      toCode(
-        {
-          children: [card],
-          component: "Board",
-          from: "#app",
-          id: "board",
-          type: "instance",
-          ...fields,
-        } as DesignNode,
-        writer,
-        { fileOf: () => board }
-      );
+      toCode(boardWith([card], fields), writer, { fileOf: () => boardOf() });
     const overrides = { lanes: { crossAlign: "center" } };
     expect(placed({ height: 400, overrides })).toContain(
       `"${CARD} height:100% maxHeight:200"`
@@ -267,6 +267,50 @@ export default function HomePage() {
     const stretched = `"${CARD} alignSelf:stretch maxHeight:200"`;
     expect(placed({ height: 400 })).toContain(stretched);
     expect(placed({ overrides })).toContain(stretched);
+  });
+
+  it("writes it again from a breakpoint only the component's file sets", () => {
+    const board = boardOf({
+      at: { md: { crossAlign: "baseline" } },
+      crossAlign: "center",
+      height: 400,
+    });
+    expect(
+      toCode(boardWith([card]), writer, {
+        breakpoints: [{ min: 768, name: "md" }],
+        fileOf: () => board,
+      })
+    ).toContain("md/alignSelf:stretch");
+  });
+
+  it("writes an instance as large as it is set, whatever its component sets at a breakpoint", () => {
+    const board = boardOf({ at: { md: { height: "hug" } } });
+    const html = toHtml(boardWith([card], { height: 300 }), writer, {
+      breakpoints: [{ min: 768, name: "md" }],
+      fileOf: () => board,
+    });
+    expect(html).toContain("height:300");
+    expect(html).not.toContain("fit-content");
+  });
+
+  // A slot of many children is written at every breakpoint: the cost of each is its own alone.
+  it("reads an instance's component as often for many children as for a few", () => {
+    const board = boardOf();
+    const readsWith = (count: number) => {
+      let reads = 0;
+      const children = Array.from({ length: count }, (_, i) => ({
+        ...card,
+        id: `card${i}`,
+      }));
+      toCode(boardWith(children), writer, {
+        fileOf: () => {
+          reads += 1;
+          return board;
+        },
+      });
+      return reads;
+    };
+    expect(readsWith(20)).toBe(readsWith(2));
   });
 });
 

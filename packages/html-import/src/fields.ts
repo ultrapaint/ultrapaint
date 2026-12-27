@@ -63,6 +63,8 @@ const WHOLE_BUT_RE = /^calc\(100% - (.+)\)$/;
 const TAKEN_OFF_RE = / - (?![^(]*\))/;
 /** A step of the spacing scale as a length: Tailwind has no variable for each. */
 const STEP_RE = /^calc\(var\(--spacing(?:, ?[^)]*)?\) \* (-?[\d.]+)\)$/;
+/** A token by its variable, its value beside it or not: `var(--spacing-gutter, 18px)`. */
+const VAR_RE = /^var\(--([\w-]+)(?:, ?.*)?\)$/;
 const HUGS = new Set(["fit-content", "max-content", "min-content"]);
 export const URL_RE = /url\(/i;
 const LAYER_SPLIT_RE = /,(?![^(]*\))/;
@@ -121,6 +123,21 @@ export const makeFields = (
     return css === undefined ? null : toPx(css);
   };
 
+  /** Whether two lists of lengths add up to the same, one with no pixels of its own by its name. */
+  const isSameLength = (
+    some: readonly DeclaredValue[],
+    others: readonly DeclaredValue[]
+  ): boolean => {
+    const [a, b] = [some, others].map((lengths) => ({
+      px: lengths.reduce<number>((sum, length) => sum + (pxOf(length) ?? 0), 0),
+      unknown: lengths
+        .filter((length) => pxOf(length) === null)
+        .map(String)
+        .sort(),
+    }));
+    return a?.px === b?.px && a?.unknown.join("\n") === b?.unknown.join("\n");
+  };
+
   /** Whether a size is the whole of its parent but for the box's own margins, as stretching is. */
   const isWholeButMargins = (
     value: DeclaredValue,
@@ -130,16 +147,20 @@ export const makeFields = (
     if (off === undefined) {
       return false;
     }
-    const taken = off.split(TAKEN_OFF_RE).map((length) => {
-      const step = length.match(STEP_RE)?.[1];
-      return step === undefined ? toPx(length) : Number(step) * values.stepPx;
-    });
-    const own = margins.map((margin) =>
-      margin === undefined ? 0 : pxOf(margin)
+    /** A length written as CSS as the token it is, or a step's pixels. */
+    const asWritten = (length: DeclaredValue): DeclaredValue => {
+      const css = String(length);
+      const step = css.match(STEP_RE)?.[1];
+      if (step !== undefined) {
+        return Number(step) * values.stepPx;
+      }
+      const name = css.match(VAR_RE)?.[1];
+      return name === undefined ? length : `$${name}`;
+    };
+    return isSameLength(
+      off.split(TAKEN_OFF_RE).map(asWritten),
+      margins.filter((margin) => margin !== undefined).map(asWritten)
     );
-    const sum = (lengths: readonly (number | null)[]) =>
-      lengths.reduce<number>((all, length) => all + (length ?? Number.NaN), 0);
-    return sum(taken) === sum(own);
   };
 
   /** One axis of a box: pixels, the room it fills, or its content's; else warned. */

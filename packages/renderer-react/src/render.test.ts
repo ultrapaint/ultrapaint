@@ -236,20 +236,21 @@ describe("a system component", () => {
     expect(placed.at("body")?.style.width).toBe("100%");
   });
 
+  const lane: AppComponentFile = {
+    name: "Lane",
+    origin: "app",
+    properties: [],
+    slots: [{ default: true, name: "lane", node: "lane" }],
+    tree: {
+      children: [text("own", { height: "fill", maxHeight: 200 })],
+      crossAlign: "center",
+      id: "lane",
+      type: "row",
+    },
+    version: 1,
+  };
+
   it("places what an app component's row holds by the height its instance gives it (ADR 0015)", async () => {
-    const lane: AppComponentFile = {
-      name: "Lane",
-      origin: "app",
-      properties: [],
-      slots: [{ default: true, name: "lane", node: "lane" }],
-      tree: {
-        children: [text("own", { height: "fill", maxHeight: 200 })],
-        crossAlign: "center",
-        id: "lane",
-        type: "row",
-      },
-      version: 1,
-    };
     const drawn = async (fields: { height?: number }) => {
       const { at, canvas } = await draw(
         column([instance("one", "Lane", { from: APP_FROM, ...fields })]),
@@ -265,6 +266,19 @@ describe("a system component", () => {
     });
     // Its height follows what it holds: there is no room to be the whole of.
     expect((await drawn({})).alignSelf).toBe("stretch");
+  });
+
+  it("places it by that height too where the component is the root of another", async () => {
+    const around: AppComponentFile = {
+      ...lane,
+      name: "Around",
+      tree: instance("in", "Lane", { from: APP_FROM }),
+    };
+    const { at } = await draw(
+      column([instance("one", "Around", { from: APP_FROM, height: 400 })]),
+      { components: [around, lane] }
+    );
+    expect(at("one/in/own")?.style.height).toBe("100%");
   });
 
   it("loads the picture its props name from the canvas's files", async () => {
