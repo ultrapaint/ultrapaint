@@ -1,3 +1,4 @@
+import { APP_ORIGIN } from "@ultrapaint/contracts/app-link";
 import type { View } from "./shell.ts";
 
 /**
@@ -5,12 +6,6 @@ import type { View } from "./shell.ts";
  * scheme, the same origin for every project, so its code is cached and its browser storage kept
  * from one open to the next. A project's server serves it data only, and allows this origin.
  */
-
-/** The scheme the app serves its own pages under: the start page and the editor. */
-export const APP_SCHEME = "ultrapaint";
-
-/** Their origin, which every server the app starts allows (`--allowed-origin`). */
-export const APP_ORIGIN = `${APP_SCHEME}://app`;
 
 /** Where the app's editor is loaded from; it reaches its server at the bridge's `editorServer`. */
 export const APP_EDITOR_URL = `${APP_ORIGIN}/`;

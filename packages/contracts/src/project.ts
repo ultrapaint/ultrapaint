@@ -62,6 +62,11 @@ export const ProjectInfo = Schema.Struct({
   gitUser: Schema.optional(GitUser),
   /** The project's icon as it is shown, its default included (ADR 0005). */
   icon: Schema.optional(ShownProjectIcon),
+  /**
+   * The name of the machine the server runs on, which an app link tells the desktop app
+   * (ADR 0005); absent from older servers.
+   */
+  machine: Schema.optional(Schema.String),
   /** The name the project was given in its settings, else its folder's (ADR 0005). */
   name: Schema.optional(Schema.String),
   repoPath: Schema.optional(Schema.String),

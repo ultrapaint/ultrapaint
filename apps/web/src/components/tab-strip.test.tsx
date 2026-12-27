@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
-import type { ShellTab } from "@ultrapaint/contracts/shell-bridge";
+import type {
+  LinkedRemote,
+  ShellTab,
+} from "@ultrapaint/contracts/shell-bridge";
 import { pressKey } from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,6 +72,13 @@ const LISTED: PlatformProject[] = [
   },
 ];
 
+const ADDS_OR_OPENS = /^(add|connect|open)/;
+/** What an app link asks for: a folder on a machine no project is on. */
+const ACME: LinkedRemote = {
+  host: "devbox.lan",
+  path: "/home/u/Code/acme",
+  place: "/?route=%2Fvibe",
+};
 const PICK_OR_EDIT = /^(pick|edit)/;
 
 /** What the next edits answer, in order; saved when none is left. */
@@ -82,11 +92,16 @@ let picks: string[] = [];
  */
 const draw = async (
   open: readonly ShellTab[] = [SHOP, DOCS],
-  { dev = false }: { readonly dev?: boolean } = {}
+  {
+    dev = false,
+    remote = null,
+  }: { readonly dev?: boolean; readonly remote?: LinkedRemote | null } = {}
 ) => {
   const asked: string[] = [];
   let current = open;
   const listeners = new Set<(value: readonly ShellTab[]) => void>();
+  let asks = remote;
+  const asking = new Set<() => void>();
   const call =
     (name: string) =>
     (...args: unknown[]) => {
@@ -96,6 +111,10 @@ const draw = async (
   setPlatform({
     projects: {
       add: call("add"),
+      addRemote: (to: { host: string; path: string }, place?: string) => {
+        asked.push(`connect ${to.host}:${to.path} at ${place}`);
+        return Promise.resolve({});
+      },
       close: call("close"),
       coverWindow: call("cover"),
       edit: (id: string, place: unknown) => {
@@ -123,6 +142,18 @@ const draw = async (
           },
         }
       : {}),
+    link: {
+      place: { current: () => null, subscribe: () => () => undefined },
+      // A fresh copy at each read, as across the bridge.
+      remote: {
+        current: () => (asks ? { ...asks } : null),
+        subscribe: (listener: () => void) => {
+          asking.add(listener);
+          return () => asking.delete(listener);
+        },
+      },
+      taken: call("taken"),
+    },
     pickFolder: (picker?: { defaultPath?: string; title?: string }) => {
       asked.push(`pick ${picker?.defaultPath} ${picker?.title}`);
       return Promise.resolve(picks.shift() ?? null);
@@ -145,6 +176,14 @@ const draw = async (
   });
   return {
     asked,
+    /** An app link asks for a folder on another machine, as the shell tells the strip. */
+    link: (next: LinkedRemote) =>
+      act(() => {
+        asks = next;
+        for (const listener of asking) {
+          listener();
+        }
+      }),
     press: (element: Element | null | undefined) =>
       act(() => (element as HTMLElement | null | undefined)?.click()),
     /** Lets what a click set off (the shell's answer) land. */
@@ -374,6 +413,68 @@ describe("the tab strip", () => {
     expect(dialog()).toBeNull();
     // Nothing opened: a project in Recent is only kept.
     expect(asked.some((a) => a.startsWith("open"))).toBe(false);
+  });
+
+  it("opens the SSH dialog filled with the folder an app link asked for, and opens nothing itself (ADR 0005)", async () => {
+    const { asked, settled } = await draw([SHOP], { remote: ACME });
+    await settled();
+    expect(fields()).toEqual({
+      Command: "",
+      Folder: "/home/u/Code/acme",
+      Host: "devbox.lan",
+    });
+    expect(asked).toContain("taken");
+    expect(asked.filter((a) => ADDS_OR_OPENS.test(a))).toEqual([]);
+  });
+
+  it("opens the folder where the app link leads, the host corrected (ADR 0005)", async () => {
+    const { asked, press, settled } = await draw([SHOP], { remote: ACME });
+    await settled();
+    await typeInto("Host", "devbox");
+    press(dialogButton("Open"));
+    await settled();
+    expect(asked).toContain(
+      "connect devbox:/home/u/Code/acme at /?route=%2Fvibe"
+    );
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  it("opens a folder added after a link's was cancelled where any project opens (ADR 0005)", async () => {
+    const { asked, press, settled } = await draw([SHOP], { remote: ACME });
+    await settled();
+    press(dialogButton("Cancel"));
+    press(byLabel("Open a project"));
+    await settled();
+    press(item("Open over SSH…"));
+    await settled();
+    await typeInto("Host", "devbox.lan");
+    await typeInto("Folder", "/home/u/Code/acme");
+    press(dialogButton("Open"));
+    await settled();
+    expect(asked).toContain(
+      "connect devbox.lan:/home/u/Code/acme at undefined"
+    );
+  });
+
+  it("leaves the SSH dialog the person opened as they filled it when an app link asks for a folder (ADR 0005)", async () => {
+    const { link, press, settled } = await draw([SHOP]);
+    press(byLabel("Open a project"));
+    await settled();
+    press(item("Open over SSH…"));
+    await settled();
+    await typeInto("Host", "mine");
+    await link(ACME);
+    expect(fields()).toEqual({ Command: "", Folder: "", Host: "mine" });
+  });
+
+  it("fills the SSH dialog a link opened with the next link's folder (ADR 0005)", async () => {
+    const { link } = await draw([SHOP], { remote: ACME });
+    await link({ host: "studio", path: "/srv/site", place: "/" });
+    expect(fields()).toEqual({
+      Command: "",
+      Folder: "/srv/site",
+      Host: "studio",
+    });
   });
 
   it("changes nothing when the edit is cancelled", async () => {

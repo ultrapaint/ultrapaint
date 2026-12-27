@@ -343,6 +343,7 @@ const serve = Command.make(
           )
         ),
         home: userHome,
+        name: hostname(),
         path: process.env.PATH ?? "",
         platform: process.platform,
         tmpdir: tmpdir(),

@@ -116,7 +116,27 @@ tells it its server (`editorServer`); every server the app starts allows that or
 than refusing). Only a server of the app's version, read from `/api/health`, opens in it; any other
 opens in the editor it serves, so an editor and a server of different versions never talk. What the
 editor keeps in storage per project is keyed by project. A link copied there names
-`ultrapaint://app/`, which an agent reads but a browser cannot open.
+`ultrapaint://app/`, which an agent reads and the system opens the app for (below).
+
+## A project open in a browser is handed to the app by a link the system opens it for
+
+The release registers the `ultrapaint` scheme (Ultrapaint Dev does not, so one app answers it), and
+the editor in a browser on a Mac or Linux computer offers to open its project there: a line over
+the canvas at each load, until the person closes it for good in that browser, and an item of the
+project menu. A page cannot know whether the app is installed or opened; it sees only that the
+window lost the focus. So it never says that the app opened or did not: when nothing took the focus
+it asks, with where to get the app, as some desktops open an app without giving it the focus.
+
+The **app link** (contracts' `app-link.ts`) is the editor's address under `ultrapaint://app/`: the
+place in the project, its folder, the name of its server's machine, and the host the browser
+reached that machine at when it is not its own. The app (`link-target.ts`) looks for the project in
+its list, by folder and machine, and shows it at that place; a project open already goes there
+without loading again. A folder of this machine that is not in the list opens after a question, and
+a folder on a machine no project names fills **Open over SSH**, which says that a link asked for it
+and opens the folder at the link's place; one the person opened themselves stays as they filled it.
+
+Any web page can open such a link, so it only ever names things: what the person did not add
+themselves neither opens nor connects before they say so, and no command is read from it.
 
 ## Open projects stay open in tabs, each with its server and agents
 

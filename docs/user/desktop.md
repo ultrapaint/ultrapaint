@@ -51,6 +51,24 @@ or in the project menu of the project open, points the project at its folder aft
 app keeps the project, its tab and its session, and opens it again from there. A project whose folder is not
 there any more offers **Choose folder…** on the screen that says it didn't open.
 
+## Opening a project from the browser
+
+An Ultrapaint link opens in your browser. On a Mac or Linux computer the editor there asks **Open
+in the desktop app?** at the top of the canvas: **Open app** hands the project over, and the app
+shows the same page, with the node selected if one was. The browser may ask first whether to
+open Ultrapaint. The **×** stops the question in that browser; **Open in the desktop app**, in the
+project menu, is always there.
+
+- A project already in the app opens at once, in the tab it has if it is open.
+- A folder on this computer that the app does not have yet opens once you say so.
+- For a project on another machine that the app does not have yet, **Open over SSH** comes up
+  filled with the host and the folder.
+
+A browser does not tell a page which apps you have, so it asks without the app installed too, and
+offers the download when nothing opened. The project must be saved in its folder. The `.dmg` and
+the `.deb` set the link up; the AppImage does only once it is added to your applications menu
+(with a tool such as AppImageLauncher). An app from before this version does not answer the link.
+
 ## Projects you leave open
 
 A tab can stay open as long as you like. When nothing has used a project for a while, the app

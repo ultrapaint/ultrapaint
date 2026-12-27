@@ -18,7 +18,7 @@ export const Banner = ({
   children: ReactNode;
   /** The card's own look besides the floating one's. */
   className?: string;
-  /** Before the text, in its colour when it is a status. */
+  /** Before the text, in its colour when it is a status; null for a question, which is none. */
   icon: ReactNode;
   /** What a screen reader says of it. */
   label: string;

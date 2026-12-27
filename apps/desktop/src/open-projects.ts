@@ -30,6 +30,8 @@
  * line the start printed. Cancel closes its tab; a step that fails stays on the splash with why,
  * and Try again opens it again.
  */
+import { hostname } from "node:os";
+import { readAppLink } from "@ultrapaint/contracts/app-link";
 import {
   estimateFrom,
   failOpening,
@@ -79,6 +81,7 @@ import {
   type UnknownProject,
 } from "./errors.ts";
 import { Folders } from "./folders.ts";
+import { linkTarget } from "./link-target.ts";
 import { LoginShell } from "./login-shell.ts";
 import { notifyPreference } from "./notify-preference.ts";
 import { OpeningReport } from "./opening-report.ts";
@@ -314,10 +317,11 @@ export class OpenProjects extends Context.Service<
     >;
     /**
      * Adds a folder on another machine (or finds it in the list) and opens it, as `openFolder`
-     * does a folder here.
+     * does a folder here: at `place`, where the app link that asked for it leads.
      */
     readonly addRemote: (
-      input: RemoteProjectInput
+      input: RemoteProjectInput,
+      place?: string
     ) => Effect.Effect<
       { readonly opened: boolean; readonly project: Project },
       StoreError | UnknownProject | ServerStartError
@@ -381,6 +385,16 @@ export class OpenProjects extends Context.Service<
       StoreError | UnknownProject | ServerStartError
     >;
     /**
+     * Opens what an app link leads to (ADR 0005): a project of the list, at the link's place; a
+     * folder of this machine the list does not have, once the person says so; or, on another
+     * machine, Open over SSH filled with it, the project it then adds opening at that place.
+     * Whether a project was opened. Nothing for an address that is no app link, or for one that
+     * comes while the person is asked about another.
+     */
+    readonly openLink: (
+      address: string
+    ) => Effect.Effect<boolean, StoreError | UnknownProject | ServerStartError>;
+    /**
      * A project view could not load the editor of its server (the server stopped answering since
      * it said it was ready): its splash says why, with Try again, which loads it again.
      */
@@ -427,9 +441,13 @@ export class OpenProjects extends Context.Service<
     readonly showAt: (n: number) => Effect.Effect<void>;
     /**
      * At start: the tabs open when the app last ran, each back and only the shown one started,
-     * or Home; with `folder` (named on the command line), that folder opened in a tab of its own.
+     * or Home; with `folder` (named on the command line), that folder opened in a tab of its own;
+     * with `link`, an app link the app was opened for, what it leads to (`openLink`).
      */
-    readonly start: (folder?: string) => Effect.Effect<void, StoreError>;
+    readonly start: (asked?: {
+      readonly folder?: string | undefined;
+      readonly link?: string | undefined;
+    }) => Effect.Effect<void, StoreError>;
     /**
      * Stops a project opening, or gives up one that failed: its tab closes, asking first only
      * when an agent works there already.
@@ -477,9 +495,14 @@ export class OpenProjects extends Context.Service<
   /**
    * `dataDir` is the app's data directory, where unsaved sessions are kept. `appEditor` is the
    * app's own editor (ADR 0005): a server of its version is shown in it, any other in the editor
-   * it serves itself. Without, every server serves its own.
+   * it serves itself. Without, every server serves its own. `machine` is this machine's name,
+   * which an app link names it by.
    */
-  static readonly layer = (dataDir: string, appEditor?: AppEditor) =>
+  static readonly layer = (
+    dataDir: string,
+    appEditor?: AppEditor,
+    machine = hostname()
+  ) =>
     Layer.effect(
       OpenProjects,
       Effect.gen(function* () {
@@ -555,6 +578,9 @@ export class OpenProjects extends Context.Service<
          * closing tab's view counts as remote until it is let go.
          */
         const remoteIds = new Set<string>();
+
+        /** Whether the person is asked about a link's folder: another link's is not asked too. */
+        let askingLink = false;
 
         /** While the tabs of the last run come back, an open waits for them (`start`). */
         let restoring: Deferred.Deferred<void> | null = null;
@@ -1187,12 +1213,16 @@ export class OpenProjects extends Context.Service<
 
         /**
          * Opens a project in a tab of its own, after the others, or shows its tab when it has one;
-         * the prompt given goes to its editor, loaded again to take it when it is on screen.
+         * the prompt given goes to its editor, loaded again to take it when it is on screen, and
+         * so does the place (an app link's), which the editor goes to from the page it has.
          * Whether its server runs.
          */
         const openProject = Effect.fnUntraced(function* (
           project: Project,
-          start?: FirstPrompt
+          {
+            place,
+            start,
+          }: { readonly place?: string; readonly start?: FirstPrompt } = {}
         ) {
           // Opened as the app starts (a second launch naming a folder): after the tabs are back.
           if (restoring) {
@@ -1219,6 +1249,14 @@ export class OpenProjects extends Context.Service<
               return { known: was !== undefined, tab: opened };
             })
           );
+          if (place !== undefined) {
+            const loaded = views.includes(tab.id);
+            if (!loaded || tab.opening) {
+              tab.at = place;
+            }
+            // Loaded, its editor goes there; else none it was told before is left to go to.
+            yield* shell.linkPlace(tab.id, loaded ? place : null);
+          }
           if (known && start && tab.running) {
             yield* loadEditor(tab, tab.running);
           }
@@ -1232,7 +1270,63 @@ export class OpenProjects extends Context.Service<
           start?: FirstPrompt
         ) {
           const project = yield* store.add(folder, name);
-          return { opened: yield* openProject(project, start), project };
+          return {
+            opened: yield* openProject(project, start ? { start } : {}),
+            project,
+          };
+        });
+
+        /** Whether the person lets a link open a folder of this machine they never added. */
+        const agreeToLink = (folder: string) =>
+          Effect.suspend(() => {
+            askingLink = true;
+            return Effect.ensuring(
+              confirm({
+                action: "Open",
+                detail: `A link in your browser asks for ${folder}, which isn’t in your projects yet.`,
+                message: `Open ${path.basename(folder)}?`,
+              }),
+              Effect.sync(() => {
+                askingLink = false;
+              })
+            );
+          });
+
+        const openLink = Effect.fn("OpenProjects.openLink")(function* (
+          address: string
+        ) {
+          const read = readAppLink(address);
+          if (!read) {
+            return false;
+          }
+          // As the list keeps it, whatever way the link writes it.
+          const link = { ...read, project: path.resolve(read.project) };
+          const target = linkTarget(link, {
+            folderHere: yield* fs.stat(link.project).pipe(
+              Effect.map((info) => info.type === "Directory"),
+              Effect.orElseSucceed(() => false)
+            ),
+            machine,
+            projects: yield* store.list,
+          });
+          switch (target._tag) {
+            case "Project":
+              return yield* openProject(target.project, { place: link.place });
+            case "Folder": {
+              if (askingLink || !(yield* agreeToLink(target.folder))) {
+                return false;
+              }
+              const project = yield* store.add(target.folder);
+              return yield* openProject(project, { place: link.place });
+            }
+            default:
+              yield* shell.linkRemote({
+                host: target.host,
+                path: target.path,
+                place: link.place,
+              });
+              return false;
+          }
         });
 
         /**
@@ -1358,6 +1452,8 @@ export class OpenProjects extends Context.Service<
             yield* Effect.ignore(showTab(seen[0] ?? null));
           }
           if (hadView) {
+            // Where a link asked its editor to go goes with it: opened again, it starts anew.
+            yield* shell.linkPlace(id, null);
             yield* shell.drop(id);
           }
           // Its view let go, nothing of it calls the bridge any more.
@@ -1744,10 +1840,17 @@ export class OpenProjects extends Context.Service<
               : Option.some((yield* openFolder(folder.value)).project);
           }),
           addRemote: Effect.fn("OpenProjects.addRemote")(function* (
-            input: RemoteProjectInput
+            input: RemoteProjectInput,
+            place?: string
           ) {
             const project = yield* store.addRemote(input);
-            return { opened: yield* openProject(project), project };
+            return {
+              opened: yield* openProject(
+                project,
+                place === undefined ? {} : { place }
+              ),
+              project,
+            };
           }),
           close,
           current: Effect.sync(() =>
@@ -1834,6 +1937,7 @@ export class OpenProjects extends Context.Service<
               store.timed(id, { ...stepTimes(underway.state), ...times })
             );
           }),
+          openLink,
           prefer: (preference) =>
             Effect.sync(() => {
               preferred = preference;
@@ -1922,7 +2026,13 @@ export class OpenProjects extends Context.Service<
               const tab = n === 9 ? tabs.at(-1) : tabs[n - 1];
               return tab ? Effect.ignore(showTab(tab.id)) : Effect.void;
             }),
-          start: Effect.fn("OpenProjects.start")(function* (folder?: string) {
+          start: Effect.fn("OpenProjects.start")(function* ({
+            folder,
+            link,
+          }: {
+            readonly folder?: string | undefined;
+            readonly link?: string | undefined;
+          } = {}) {
             // An open meanwhile (a second launch naming a folder) waits for the tabs to be back.
             const restored = Deferred.makeUnsafe<void>();
             restoring = restored;
@@ -1952,6 +2062,14 @@ export class OpenProjects extends Context.Service<
               // A project that cannot start leaves its splash saying why, with Try again.
               yield* Effect.ignore(openFolder(folder));
               return;
+            }
+            if (link !== undefined) {
+              const before = shown;
+              yield* Effect.ignore(openLink(link));
+              // Its project's tab shows, whether its server started or its splash says why not.
+              if (shown !== before) {
+                return;
+              }
             }
             // A project that cannot start leaves its splash saying why, with Try again.
             yield* Effect.ignore(showTab(kept.shown));

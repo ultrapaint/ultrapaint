@@ -22,7 +22,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, hostname, tmpdir } from "node:os";
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { UltrapaintRpcs } from "@ultrapaint/contracts/rpc";
@@ -288,6 +288,7 @@ const program = Effect.gen(function* () {
             )
           ),
           home: homedir(),
+          name: hostname(),
           path: process.env.PATH ?? "",
           platform: process.platform,
           tmpdir: tmpdir(),

@@ -13,6 +13,7 @@
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { APP_SCHEME } from "@ultrapaint/contracts/app-link";
 import { NAME, shippedLauncherScript } from "../src/launcher.ts";
 import { appDir, desktopDir, electronVersion, version } from "./parts.ts";
 
@@ -105,6 +106,9 @@ const config = {
   // `stage.ts` installs nothing beside the app's parts: there is nothing to rebuild.
   npmRebuild: false,
   productName,
+  // The app link a browser opens the app with (ADR 0005): the release's alone, so that one app
+  // answers it whatever checkout runs beside it.
+  protocols: [{ name: "Ultrapaint project", schemes: [APP_SCHEME] }],
   // Where the update feed points; the workflow uploads, so electron-builder never publishes.
   publish: { owner: "ultrapaint", provider: "github", repo: "ultrapaint" },
 };

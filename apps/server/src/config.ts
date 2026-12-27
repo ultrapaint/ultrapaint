@@ -159,6 +159,8 @@ export class ServerConfig extends Context.Service<
        */
       readonly env: Readonly<Record<string, string>>;
       readonly home: string;
+      /** The machine's own name, as `os.hostname()` says. */
+      readonly name: string;
       readonly path: string;
       /** The operating system, as Node names it (`linux`, `darwin`, `win32`). */
       readonly platform: string;
@@ -282,6 +284,7 @@ export class ServerConfig extends Context.Service<
           arch: process.arch,
           env: {},
           home: tmpdir(),
+          name: "test-machine",
           path: "",
           platform: process.platform,
           tmpdir: tmpdir(),

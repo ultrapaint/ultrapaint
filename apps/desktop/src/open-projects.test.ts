@@ -10,6 +10,7 @@ import {
   FileSystem,
   Layer,
   Option,
+  type Path,
 } from "effect";
 import { TestClock } from "effect/testing";
 import { Agents, makeRuntime } from "./agents.ts";
@@ -34,15 +35,21 @@ const withApp = <A, E>(
     recorded: Recorded,
     /** The app's data directory, and the person's home folder. */
     dir: string
-  ) => Effect.Effect<A, E, OpenProjects | ProjectStore | FileSystem.FileSystem>,
+  ) => Effect.Effect<
+    A,
+    E,
+    FileSystem.FileSystem | OpenProjects | Path.Path | ProjectStore
+  >,
   /** The app's own editor (ADR 0005); without, every server serves its own. */
-  appEditor?: AppEditor
+  appEditor?: AppEditor,
+  /** This machine's name, which an app link names it by. */
+  machine = "laptop"
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
     const recorded = makeRecorded();
-    const app = OpenProjects.layer(dir, appEditor).pipe(
+    const app = OpenProjects.layer(dir, appEditor, machine).pipe(
       Layer.provideMerge(ProjectStore.layer(dir)),
       // The person's home is the data directory: their folder, and its profile, are in it.
       Layer.provideMerge(Folders.layer({ dataDir: dir, home: dir })),
@@ -72,7 +79,7 @@ const startedAgain = <A, E>(
 ) =>
   Effect.gen(function* () {
     const recorded = makeRecorded();
-    const app = OpenProjects.layer(dir).pipe(
+    const app = OpenProjects.layer(dir, undefined, "laptop").pipe(
       Layer.provideMerge(ProjectStore.layer(dir)),
       // The person's home is the data directory: their folder, and its profile, are in it.
       Layer.provideMerge(Folders.layer({ dataDir: dir, home: dir })),
@@ -562,7 +569,7 @@ describe("OpenProjects", () => {
         );
         yield* startedAgain(dir, (recorded) =>
           Effect.gen(function* () {
-            yield* (yield* OpenProjects).start("/work/b");
+            yield* (yield* OpenProjects).start({ folder: "/work/b" });
             assert.deepStrictEqual(recorded.events, ["start b"]);
             assert.deepStrictEqual(tabsTold(recorded), [
               "a idle",
@@ -2432,30 +2439,30 @@ describe("OpenProjects' news of the agents (ADR 0005)", () => {
   );
 });
 
+/** Two projects opened, `b` on screen, `a`'s page out of sight and holding nothing unsent. */
+const twoOpen = Effect.fnUntraced(function* (folder = "/work/a") {
+  const store = yield* ProjectStore;
+  const open = yield* OpenProjects;
+  const a = yield* store.add(folder);
+  const b = yield* store.add("/work/b");
+  yield* open.open(a.id);
+  yield* open.openingDone(a.id, {});
+  yield* open.open(b.id);
+  yield* open.openingDone(b.id, {});
+  yield* open.holdsUnsent(a.id, false);
+  return { a, b, open, store };
+});
+
+/** A third project opened over the two, on screen: `a` is not among the last two shown. */
+const threeOpen = Effect.fnUntraced(function* (folder?: string) {
+  const two = yield* twoOpen(folder);
+  const c = yield* two.store.add("/work/c");
+  yield* two.open.open(c.id);
+  yield* two.open.openingDone(c.id, {});
+  return { ...two, c };
+});
+
 describe("a project nobody uses (ADR 0005)", () => {
-  /** Two projects opened, `b` on screen, `a`'s page out of sight and holding nothing unsent. */
-  const twoOpen = Effect.fnUntraced(function* (folder = "/work/a") {
-    const store = yield* ProjectStore;
-    const open = yield* OpenProjects;
-    const a = yield* store.add(folder);
-    const b = yield* store.add("/work/b");
-    yield* open.open(a.id);
-    yield* open.openingDone(a.id, {});
-    yield* open.open(b.id);
-    yield* open.openingDone(b.id, {});
-    yield* open.holdsUnsent(a.id, false);
-    return { a, b, open, store };
-  });
-
-  /** A third project opened over the two, on screen: `a` is not among the last two shown. */
-  const threeOpen = Effect.fnUntraced(function* (folder?: string) {
-    const two = yield* twoOpen(folder);
-    const c = yield* two.store.add("/work/c");
-    yield* two.open.open(c.id);
-    yield* two.open.openingDone(c.id, {});
-    return { ...two, c };
-  });
-
   it.effect(
     "lets its page go, then stops its server, its tab staying, and starts it where it was when it is shown again",
     () =>
@@ -2688,5 +2695,229 @@ describe("a project nobody uses (ADR 0005)", () => {
           });
         })
       )
+  );
+});
+
+describe("an app link", () => {
+  const link = (params: Record<string, string>) =>
+    `ultrapaint://app/?${new URLSearchParams(params)}`;
+  const HERE = { machine: "laptop", node: "c_1", route: "/vibe" };
+
+  it.effect("opens its project at its place", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const shop = yield* (yield* ProjectStore).add("/work/shop");
+        const open = yield* OpenProjects;
+        assert.isTrue(
+          yield* open.openLink(link({ ...HERE, project: "/work/shop" }))
+        );
+        assert.deepStrictEqual(recorded.views.at(-1), {
+          _tag: "Editor",
+          at: "/?route=%2Fvibe&node=c_1",
+          url: "http://127.0.0.1/shop",
+        });
+        assert.strictEqual(recorded.shown.at(-1), shop.id);
+        assert.deepStrictEqual(recorded.questions, []);
+      })
+    )
+  );
+
+  it.effect(
+    "takes the editor of an open project to its place without loading it again",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const shop = yield* store.add("/work/shop");
+          const docs = yield* store.add("/work/docs");
+          yield* open.open(shop.id);
+          yield* open.openingDone(shop.id, {});
+          yield* open.open(docs.id);
+          const loaded = recorded.views.length;
+          yield* open.openLink(link({ ...HERE, project: "/work/shop" }));
+          assert.strictEqual(recorded.views.length, loaded);
+          assert.strictEqual(recorded.shown.at(-1), shop.id);
+          assert.deepStrictEqual(recorded.linkPlaces, [
+            { place: "/?route=%2Fvibe&node=c_1", project: shop.id },
+          ]);
+        })
+      )
+  );
+
+  it.effect("loads a project at rest at its place, not where it was", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const { a, open } = yield* threeOpen();
+        recorded.places[a.id] = "/?canvas=main&route=/";
+        yield* TestClock.adjust("6 minutes");
+        assert.deepStrictEqual(recorded.drops, [a.id]);
+        yield* open.openLink(link({ ...HERE, project: "/work/a" }));
+        assert.strictEqual(recorded.shown.at(-1), a.id);
+        assert.strictEqual(
+          recorded.views.at(-1)?.at,
+          "/?route=%2Fvibe&node=c_1"
+        );
+      })
+    )
+  );
+
+  it.effect("is forgotten with the tab it was for", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const open = yield* OpenProjects;
+        const shop = yield* (yield* ProjectStore).add("/work/shop");
+        yield* open.open(shop.id);
+        yield* open.openingDone(shop.id, {});
+        yield* open.openLink(link({ ...HERE, project: "/work/shop" }));
+        yield* open.close(shop.id);
+        assert.deepStrictEqual(recorded.linkPlaces.at(-1), {
+          place: null,
+          project: shop.id,
+        });
+      })
+    )
+  );
+
+  it.effect(
+    "asks before it opens a folder the person never added, and adds nothing when they say no",
+    () =>
+      withApp((recorded, dir) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const open = yield* OpenProjects;
+          const folder = path.join(dir, "shop");
+          yield* (yield* FileSystem.FileSystem).makeDirectory(folder);
+          recorded.answers.push(false);
+          const address = link({ ...HERE, project: folder });
+          assert.isFalse(yield* open.openLink(address));
+          assert.deepStrictEqual(recorded.questions, ["Open shop?"]);
+          assert.include(recorded.details[0], folder);
+          assert.deepStrictEqual(yield* store.list, []);
+          assert.isTrue(yield* open.openLink(address));
+          assert.deepStrictEqual((yield* store.list).map(projectDetail), [
+            folder,
+          ]);
+        })
+      )
+  );
+
+  it.effect("asks about one link at a time", () =>
+    withApp((recorded, dir) =>
+      Effect.gen(function* () {
+        const open = yield* OpenProjects;
+        recorded.answers.push(Effect.never);
+        const address = link({ ...HERE, project: dir });
+        const first = yield* Effect.forkChild(open.openLink(address), {
+          startImmediately: true,
+        });
+        yield* asked(recorded);
+        assert.isFalse(yield* open.openLink(address));
+        assert.strictEqual(recorded.questions.length, 1);
+        yield* Fiber.interrupt(first);
+      })
+    )
+  );
+
+  it.effect("opens a project of the list while another link's is asked", () =>
+    withApp((recorded, dir) =>
+      Effect.gen(function* () {
+        const shop = yield* (yield* ProjectStore).add("/work/shop");
+        const open = yield* OpenProjects;
+        recorded.answers.push(Effect.never);
+        const first = yield* Effect.forkChild(
+          open.openLink(link({ ...HERE, project: dir })),
+          { startImmediately: true }
+        );
+        yield* asked(recorded);
+        assert.isTrue(
+          yield* open.openLink(link({ ...HERE, project: "/work/shop" }))
+        );
+        assert.strictEqual(recorded.shown.at(-1), shop.id);
+        yield* Fiber.interrupt(first);
+      })
+    )
+  );
+
+  it.effect(
+    "offers to connect to a machine no project is on, opening nothing itself",
+    () =>
+      withApp((recorded) =>
+        Effect.gen(function* () {
+          const open = yield* OpenProjects;
+          assert.isFalse(
+            yield* open.openLink(
+              link({
+                ...HERE,
+                host: "devbox.lan",
+                machine: "devbox",
+                project: "/home/me/shop",
+              })
+            )
+          );
+          assert.deepStrictEqual(recorded.linkRemotes, [
+            {
+              host: "devbox.lan",
+              path: "/home/me/shop",
+              place: "/?route=%2Fvibe&node=c_1",
+            },
+          ]);
+          assert.deepStrictEqual(recorded.events, []);
+          // One the person adds without it (they left the dialog) opens where any project does.
+          yield* open.addRemote({ host: "devbox", path: "/home/me/shop" });
+          assert.isUndefined(recorded.views.at(-1)?.at);
+        })
+      )
+  );
+
+  it.effect("does nothing when it names no project", () =>
+    withApp((recorded) =>
+      Effect.gen(function* () {
+        const open = yield* OpenProjects;
+        assert.isFalse(yield* open.openLink(link({ route: "/vibe" })));
+        assert.deepStrictEqual(recorded.shown, []);
+        assert.deepStrictEqual(recorded.linkRemotes, []);
+      })
+    )
+  );
+
+  it.effect(
+    "opens the app on its project, the last one shown not started",
+    () =>
+      withApp((_recorded, dir) =>
+        Effect.gen(function* () {
+          const store = yield* ProjectStore;
+          const shop = yield* store.add("/work/shop");
+          const docs = yield* store.add("/work/docs");
+          yield* (yield* OpenProjects).open(docs.id);
+          yield* startedAgain(dir, (recorded) =>
+            Effect.gen(function* () {
+              yield* (yield* OpenProjects).start({
+                link: link({ ...HERE, project: "/work/shop" }),
+              });
+              assert.deepStrictEqual(recorded.events, ["start shop"]);
+              assert.strictEqual(recorded.shown.at(-1), shop.id);
+            })
+          );
+        })
+      )
+  );
+
+  it.effect("leaves the app on its last project when it opens none", () =>
+    withApp((_recorded, dir) =>
+      Effect.gen(function* () {
+        const docs = yield* (yield* ProjectStore).add("/work/docs");
+        yield* (yield* OpenProjects).open(docs.id);
+        yield* startedAgain(dir, (recorded) =>
+          Effect.gen(function* () {
+            yield* (yield* OpenProjects).start({
+              link: link({ host: "devbox", project: "/work/shop" }),
+            });
+            assert.strictEqual(recorded.shown.at(-1), docs.id);
+            assert.strictEqual(recorded.linkRemotes.length, 1);
+          })
+        );
+      })
+    )
   );
 });

@@ -299,6 +299,12 @@ export const bridgeHandlers = (
       return picked.value;
     }),
   installUpdate: () => options.installUpdate ?? Effect.void,
+  "link.taken": () =>
+    Effect.flatMap(Caller, ({ project }) =>
+      Shell.use((s) =>
+        project === null ? s.linkRemote(null) : s.linkPlace(project, null)
+      )
+    ),
   "newDesign.create": (input, report) =>
     NewDesigns.use((n) => n.create(input, report)),
   "newDesign.folderFor": (name) => NewDesigns.use((n) => n.folderFor(name)),
@@ -321,13 +327,15 @@ export const bridgeHandlers = (
    * What is wrong with the fields comes back to the dialog; a project that does not open shows
    * why on its splash, as any project does.
    */
-  "projects.addRemote": (request) => {
+  "projects.addRemote": (request, place) => {
     const checked = remoteInputOf(request);
     return "problem" in checked
       ? Effect.succeed({ problem: checked.problem })
       : Effect.as(
           // Failed, its splash says why.
-          Effect.ignore(OpenProjects.use((o) => o.addRemote(checked.input))),
+          Effect.ignore(
+            OpenProjects.use((o) => o.addRemote(checked.input, place))
+          ),
           {}
         );
   },

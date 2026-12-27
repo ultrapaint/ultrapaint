@@ -30,6 +30,7 @@ import { editConnection, editLabel, editName } from "../lib/edit-connection.ts";
 import { removeFromList } from "../lib/remove-project.ts";
 import { devCheckout } from "../lib/ultrapaint-dev.ts";
 import { type PlatformProject, platform } from "../platform.ts";
+import { useLinkedRemote } from "../state/shell-link.ts";
 import { useShellTabs } from "../state/shell-tabs.ts";
 import { useWindowChrome } from "../state/window-controls.ts";
 import { CutPath } from "./cut-path.tsx";
@@ -37,6 +38,7 @@ import { DevBlueprint, DevBlueprintDrawing } from "./dev-blueprint.tsx";
 import { DialogHost, useDialogOpen } from "./dialogs.tsx";
 import { ProjectIcon } from "./project-icon.tsx";
 import {
+  connectLinked,
   openRemoteProject,
   RemoteProjectDialog,
   useRemoteProjectShown,
@@ -323,6 +325,7 @@ export const TabStrip = () => {
   const tabs = useShellTabs();
   const { inset } = useWindowChrome();
   const [menu, setMenu] = useState(false);
+  useLinkedRemote(connectLinked);
   const remote = useRemoteProjectShown();
   const dialog = useDialogOpen();
   // While a menu or a dialog of the strip's is open, it covers the window to draw over the page.

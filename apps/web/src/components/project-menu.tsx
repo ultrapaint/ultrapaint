@@ -4,8 +4,8 @@
  * the project as a header (icon, name, path), then Project settings (Settings › Name and icon),
  * in the desktop app Edit connection… (Change folder… for a folder on this machine, ADR 0005),
  * which opens the project again from where it is now, Show in Finder where the folder is on this
- * machine, and Copy path. It opens no project and closes none: the desktop app does that from its
- * tabs and start page.
+ * machine, Copy path and, in a browser, Open in the desktop app. It opens no other project and
+ * closes none: the desktop app does that from its tabs and start page.
  */
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
+import { openInApp, useOpensInApp } from "../lib/desktop-app.ts";
 import { editOwnConnection } from "../lib/edit-connection.ts";
 import { isMac } from "../lib/keys.ts";
 import { platform } from "../platform.ts";
@@ -45,6 +46,7 @@ export const ProjectMenu = () => {
   const name = useProject((s) => s.info.name) ?? "";
   const icon = useProject((s) => s.info.icon);
   const repoPath = useProject((s) => s.info.repoPath) ?? "";
+  const opensInApp = useOpensInApp();
   // The folder shows in the file manager only where it is on this machine: the desktop app hides
   // this machine's capabilities from a project over SSH.
   const show = platform().folders?.open;
@@ -115,6 +117,9 @@ export const ProjectMenu = () => {
             </MenuItem>
           ) : null}
           <MenuItem onSelect={() => copyPath(repoPath)}>Copy path</MenuItem>
+          {opensInApp ? (
+            <MenuItem onSelect={openInApp}>Open in the desktop app</MenuItem>
+          ) : null}
         </MenuGroup>
       </MenuContent>
     </Menu>

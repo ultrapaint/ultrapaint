@@ -4,6 +4,7 @@ import {
   dataDirsOf,
   editionOf,
   folderArgument,
+  linkArgument,
   RUNNER_ENV,
 } from "./edition.ts";
 
@@ -13,6 +14,10 @@ const devRun = {
   commit: "3f2a1c9",
   version: "0.4.0",
 };
+
+const LINK = "ultrapaint://app/?project=/work/a";
+/** The command line Linux opens the installed app with for a link. */
+const OPENED_FOR_LINK = ["/opt/Ultrapaint/ultrapaint", "--no-sandbox", LINK];
 
 describe("editionOf", () => {
   it("is the release where nothing says the app runs from a checkout", () => {
@@ -108,5 +113,21 @@ describe("folderArgument", () => {
         runner: true,
       })
     ).toBeUndefined();
+  });
+
+  it("is no link the app is opened for", () => {
+    expect(
+      folderArgument(OPENED_FOR_LINK, { _tag: "Release" })
+    ).toBeUndefined();
+  });
+});
+
+describe("linkArgument", () => {
+  it("is the app link the system opened the app for", () => {
+    expect(linkArgument(OPENED_FOR_LINK, { _tag: "Release" })).toBe(LINK);
+  });
+
+  it("is no folder", () => {
+    expect(linkArgument(["x", "/work/a"], { _tag: "Release" })).toBeUndefined();
   });
 });

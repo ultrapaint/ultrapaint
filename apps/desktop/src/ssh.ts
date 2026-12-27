@@ -11,8 +11,8 @@
  * relies on is set on the command line, which takes precedence over the configuration.
  */
 
+import { APP_ORIGIN } from "@ultrapaint/contracts/app-link";
 import { Schema } from "effect";
-import { APP_ORIGIN } from "./app-editor.ts";
 
 /** Where a project's server runs: a host as `ssh` takes it, and its configuration. */
 export interface SshTarget {

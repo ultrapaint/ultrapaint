@@ -1,6 +1,7 @@
 /** Fakes of what the app's services ask of Electron and of the server, for tests. */
 import type { Opening } from "@ultrapaint/contracts/opening";
 import type {
+  LinkedRemote,
   ProjectNotice,
   ShellStatus,
   ShellTab,
@@ -36,6 +37,10 @@ export interface Recorded {
   finished: Record<string, number>;
   /** Whether the window is in front; it is unless a test says otherwise. */
   focused: boolean;
+  /** Where each project view was told a link leads, in order: `null` once it went there. */
+  linkPlaces: { readonly place: string | null; readonly project: string }[];
+  /** The folders on other machines the strip was told to offer, in order: `null` once it did. */
+  linkRemotes: (LinkedRemote | null)[];
   /** What the views were told of other projects' agents, in order: `null` once none is. */
   notices: (ProjectNotice | null)[];
   /** What each project view was told of its opening, in order: `null` once none is. */
@@ -105,6 +110,8 @@ export const makeRecorded = (): Recorded => ({
   failed: {},
   finished: {},
   focused: true,
+  linkPlaces: [],
+  linkRemotes: [],
   notices: [],
   openings: [],
   pickers: [],
@@ -202,6 +209,14 @@ export const fakeShell = (recorded: Recorded) =>
           Effect.sync(() => recorded.focused)
         )
       ),
+      linkPlace: (project, place) =>
+        Effect.sync(() => {
+          recorded.linkPlaces.push({ place, project });
+        }),
+      linkRemote: (remote) =>
+        Effect.sync(() => {
+          recorded.linkRemotes.push(remote);
+        }),
       load: (project, view) =>
         Effect.sync(() => {
           recorded.views.push(view);

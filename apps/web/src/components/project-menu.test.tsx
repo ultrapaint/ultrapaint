@@ -252,10 +252,22 @@ describe("the project menu (ADR 0005)", () => {
     expect(asked).toEqual(['edit shop {"folder":"/work/moved/shop-admin"}']);
   });
 
-  it("in a browser offers nothing that opens or closes a project", () => {
+  it("in a browser opens the project in the desktop app, once it is saved in its folder (ADR 0005)", () => {
     setPlatform(null);
     draw();
-    expect(menuItems()).toEqual(["Project settings", "Copy path"]);
+    expect(menuItems()).toEqual([
+      "Project settings",
+      "Copy path",
+      "Open in the desktop app",
+    ]);
+    act(() =>
+      useProject.setState({ info: { ...INFO, storage: { mode: "ephemeral" } } })
+    );
+    expect(
+      [...document.body.querySelectorAll("[role=menuitem]")].map(
+        (i) => i.textContent
+      )
+    ).toEqual(["Project settings", "Copy path"]);
   });
 
   it("heads its items with the project's name and path", () => {
