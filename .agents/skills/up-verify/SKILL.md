@@ -3,7 +3,7 @@ name: up-verify
 description: Proves a change by using the running app, on a disposable copy, and keeps one file per app that says how to run it, where its features are and which rules must always hold. Use to verify a change by using the app, to explore an app for broken screens, or when an app's harness is missing or out of date.
 metadata:
   pack: epicparty/skills
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Verify
@@ -37,8 +37,8 @@ Once per app. In a monorepo, build the one the user named, or the one the change
 Read it from the repository first: the agent files, the package scripts, the CI workflow, the end-to-end setup. For each app, find:
 
 - **Surface** — what its user touches: pages, a terminal, an API, a phone screen.
-- **Build and run** — the command that builds what ships, and the one that serves it. Prefer the built app over the dev server: dev overlays and reloads hide faults and invent others.
-- **Data** — where state lives, and how to fill a fresh copy: a seed, a fixture, a local backend that keeps what is written to it. A mock that forgets every write cannot show that saving works.
+- **Build and run** — the command that builds what ships, and the one that serves it. Where a tool of the project owns this, such as one that gives each checkout its ports, that tool runs the app here too. Prefer the built app over the dev server: dev overlays and reloads hide faults and invent others.
+- **Data** — where state lives, the user's home folder included, and how to fill a fresh copy: a seed, a fixture, a local backend that keeps what is written to it. A mock that forgets every write cannot show that saving works.
 - **Outside services** — everything the app can reach that is real: mail, payments, push, third-party APIs, a shared database. Each needs a local stand-in, or to be switched off.
 - **Sign-in** — a test user that exists only in the local data.
 - **Shared code** — the packages it takes from this repository, and which other apps take them too.
@@ -51,7 +51,7 @@ Done when each of the six has an answer from a named file or from the user.
 
 Create the app's file from the template in [`HARNESS.md`](./HARNESS.md) `## The project's file`, and write its run block to `## The run block`. Read both before the first line.
 
-Done when, on this checkout: `start` prints a working address; `doctor` passes, then fails once the copy is stopped; two copies run side by side, each on its own data; and no outside service answers either of them.
+Done when, on this checkout: `start` prints a working address; `doctor` passes, then fails once the copy is stopped; two copies run side by side, each on its own data — or, where the project's tool runs one per checkout, a second `start` is refused; and no outside service answers a copy, or the app's option is **Walk** and its file names each one that does.
 
 ### 3. Map the features
 
@@ -63,7 +63,7 @@ Done when every row was driven in this session, or is marked **not driven** with
 
 Two kinds, kept apart:
 
-- **General rules** hold in any app: no screen stays blank, loading ends, there is always a way on, every control has a name, no raw `undefined` or `NaN` is shown. For a web app this skill brings them, per [`WEB.md`](./WEB.md), and the file does not repeat them.
+- **General rules** hold in any app: no screen stays blank, loading ends, there is always a way on, every control has a name, no raw `undefined` or `NaN` is shown. For a web app this skill brings them, per [`WEB.md`](./WEB.md), for an exploration and for a walk, and the file does not repeat them.
 - **The app's own rules** come from something the project has written: a doc, a glossary entry, a story, an ADR. Write each as one sentence, with its source and how it shows on the page. A rule you only infer from the code, or would expect of such an app, is an **open question** for the user ([Vocabulary](../up/VOCABULARY.md)): written down as a rule, it would turn your guess into the product's behaviour.
 
 State what the user sees, never how the code gets there. Three rules that matter beat twenty that restate the code.
@@ -78,7 +78,9 @@ Under **Walk and explore**, let the explorer use the app: [`WEB.md`](./WEB.md) f
 2. **The run did something.** It pressed and typed, and the app answered. An exploration whose actions never land ends as clean as a perfect app.
 3. **You know where it looked.** The run lists the screens it reached. One it did not reach is unchecked, however long the run was.
 
-Done when all three are shown, and every screen in the map was reached or is named as not explored.
+Under **Walk**, the first still holds: see each of the app's own rules fail by hand. For a web app, look at every screen in the map for the general ones, per `WEB.md` [Walk](./WEB.md#walk).
+
+Done when all three are shown, or under **Walk** the first, and every screen in the map was reached or is named as not explored.
 
 ### 6. Sort what it found, and record the harness
 
@@ -93,8 +95,8 @@ Done when the commit holds only documentation, and `start` works from a fresh ch
 1. **Name the apps it reaches.** Every app whose own folder changed, and **every app that takes a shared package or an API the change touched** — follow the imports and the calls, not the diff's folders. A change that is right for one app can break another that reads the same function differently. Prove it in each one where it can show; name each one you leave out with the reason: no harness, no device here, or the changed part is not used there.
 
    Then, for each of those apps, steps 2 to 6:
-2. **Start and check.** Run `start`, then `doctor`. A failing `doctor` is fixed first, per [Keep it true](#keep-it-true): evidence from a sick app, or from another branch's build, is worth nothing.
-3. **Walk each numbered story** in the running app, by the map's route to the feature, as its user would. Include the way in from the screen before and the way back out. An app reached only through shared code is walked on the screens that use it. Keep the **evidence** in the folder `start` printed: a screenshot, the command with its output, the request with its response — and look at each screenshot before counting it.
+2. **Start and check.** Run `start`, then `doctor`. When `start` says that the app already runs and you did not start it, ask whose it is rather than stopping it. A failing `doctor` is fixed first, per [Keep it true](#keep-it-true): evidence from a sick app, or from another branch's build, is worth nothing.
+3. **Walk each numbered story** in the running app, by the map's route to the feature, as its user would. Include the way in from the screen before and the way back out. An app reached only through shared code is walked on the screens that use it. Keep the **evidence** in the folder `start` printed: a screenshot, the command with its output, the request with its response — and look at each screenshot before counting it. On a web app, look at each screen you walk for the general rules, per `WEB.md` [Walk](./WEB.md#walk).
 4. **Explore what changed**, under **Walk and explore**: one run of about a minute, started on each screen the change touches, with the app's own rules that concern those screens. The random part is an extra pair of eyes, and never the only check of a story.
 5. **Update the map** where the change added, moved or removed a feature, in the same branch.
 6. **Stop** the copy you started. The evidence stays.
