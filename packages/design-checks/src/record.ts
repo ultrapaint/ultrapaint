@@ -60,6 +60,8 @@ export interface RecordedElement {
   readonly ink?: string;
   /** What a reader is told it is: its `aria-label`. */
   readonly label?: string;
+  /** How much of it is seen where it or what is around it is faded, below 1; no colour has it in. */
+  readonly opacity?: number;
   /** The nearest recorded element holding it, by its place in the list; -1 for none. */
   readonly parent: number;
   /**
@@ -551,7 +553,7 @@ export const recordInBrowser = (
     return {
       ...(fill === undefined ? {} : { fill }),
       ...(border === undefined ? {} : { border }),
-      // An element's own opacity fades all of it, and is not read; a placeholder's, its words alone.
+      // An element's own opacity fades all of it, and is `opacity`; a placeholder's, its words alone.
       color:
         colourOf(
           wordsStyle.color,
@@ -856,6 +858,28 @@ export const recordInBrowser = (
     return { isFilled, lines };
   };
 
+  // Whether an element's fill stops short of its box, whose size is then not what is seen of it.
+  const isFilledShort = (style: CSSStyleDeclaration) => {
+    const clip = style.backgroundClip;
+    if (
+      !["content-box", "padding-box"].includes(clip) ||
+      colourOf(style.backgroundColor) === undefined
+    ) {
+      return false;
+    }
+    return (["Top", "Right", "Bottom", "Left"] as const).some((side) => {
+      const isClear = colourOf(style[`border${side}Color`]) === undefined;
+      const edge = isClear
+        ? Number.parseFloat(style[`border${side}Width`]) || 0
+        : 0;
+      const padding =
+        clip === "content-box"
+          ? Number.parseFloat(style[`padding${side}`]) || 0
+          : 0;
+      return edge + padding > 1.5;
+    });
+  };
+
   // What is drawn of an element that no element here is: where, and the colours of its lines.
   const unreadOf = (
     el: Element,
@@ -872,6 +896,7 @@ export const recordInBrowser = (
     const isAllOver =
       el.shadowRoot !== null ||
       isFilled ||
+      isFilledShort(style) ||
       isTinted ||
       style.backgroundImage.includes("gradient");
     const places = [
@@ -979,7 +1004,8 @@ export const recordInBrowser = (
   };
 
   // The colours something in a drawing is painted in, itself or the shapes it groups; undefined
-  // when one of them is not read.
+  // when one of them is not read. An opacity in the drawing is not in the colour: it only leaves out
+  // what is too faint to see.
   const paintsAt = (el: Element, faded: number): string[] | undefined => {
     const tag = el.tagName.toLowerCase();
     const style = getComputedStyle(el);
@@ -1012,7 +1038,7 @@ export const recordInBrowser = (
   };
 
   // The one colour a drawing is in, `none` when nothing in it is painted. The same colour with
-  // less alpha is a shade of it. An opacity is not read, in the drawing as on any element.
+  // less alpha is a shade of it. An opacity in the drawing is not read.
   const inkOf = (svg: Element, style: CSSStyleDeclaration) => {
     const paints = paintsIn(svg, 1);
     if (paints === undefined || style.backgroundImage !== "none") {
@@ -1132,23 +1158,39 @@ export const recordInBrowser = (
     Math.min(rect.right, shown.right) <= Math.max(rect.left, shown.left) ||
     Math.min(rect.bottom, shown.bottom) <= Math.max(rect.top, shown.top);
 
+  // Whether what is around an element clips it away, and how much is seen of one that is faded.
+  const seenIn = (
+    rect: DOMRect,
+    shown: Shown,
+    opacity: number
+  ): Pick<RecordedElement, "clipped" | "opacity"> => ({
+    ...(opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}),
+    ...(rect.width > 0 && rect.height > 0 && isClipped(rect, shown)
+      ? { clipped: true }
+      : {}),
+  });
+
   const records: RecordedElement[] = [];
-  const visit = (el: Element, parent: number, depth: number, clips: Clips) => {
+  const visit = (
+    el: Element,
+    parent: number,
+    depth: number,
+    clips: Clips,
+    around: number
+  ) => {
     const tag = el.tagName.toLowerCase();
     const style = getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     if (records.length >= limit || hidden(tag, style, rect)) {
       return;
     }
+    const opacity = around * Number(style.opacity);
     let here = parent;
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
-      const isEmpty = rect.width === 0 || rect.height === 0;
       records.push({
         ...recordOf(el, tag, style, rect, parent, depth),
-        ...(!isEmpty && isClipped(rect, clipOf(style, clips))
-          ? { clipped: true }
-          : {}),
+        ...seenIn(rect, clipOf(style, clips), opacity),
       });
       here = records.length - 1;
     }
@@ -1159,16 +1201,16 @@ export const recordInBrowser = (
     const within =
       style.display === "contents" ? clips : clipsIn(el, style, rect, clips);
     for (const child of el.children) {
-      visit(child, here, inner, within);
+      visit(child, here, inner, within, opacity);
     }
   };
   const unclipped: Clips = { fixed: ALL, flow: ALL, placed: ALL };
   if (root instanceof ShadowRoot) {
     for (const child of root.children) {
-      visit(child, -1, 0, unclipped);
+      visit(child, -1, 0, unclipped, 1);
     }
   } else {
-    visit(root, -1, 0, unclipped);
+    visit(root, -1, 0, unclipped, 1);
   }
   return records;
 };

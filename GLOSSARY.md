@@ -703,8 +703,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`awayBy`). An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a
   fill (`cutOut`) or an inline drawing is painted in it. A field's **edge** is the element of the
   build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
-  draws that is no layer, told of on the layer that shows it; what the build **adds** is a text, a
-  box or a picture the design has not, told of on the layer around it, or, a layer's own picture,
+  draws that is no layer, told of on the layer that shows it, whether it is lost or in other looks
+  or of another size; what the build **adds** is a text, a box or a picture the design has not, told
+  of on the layer around it, or, a layer's own picture,
   on that layer. What the build has nothing for is **missing**; a group of the design's that draws
   nothing is **left out** where the build has no element for it but draws what it holds
   (`leftOut`), which is no difference. A row is **full** where something in it fills

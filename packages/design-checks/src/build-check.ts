@@ -24,9 +24,11 @@
  * out, so a text that is wider in another face is not a spacing mistake.
  *
  * What the design shows and the build has no element for is listed on the layer that shows it, a
- * part of a component on its instance. Nothing is said of a part the build may draw another way: as
- * a control the browser draws, one drawing for several, a line as a shadow, or in a way that is
- * read nowhere. What the build draws and the design has not, a box or a picture that stands for
+ * part of a component on its instance. One that is found is held to the design's looks and size
+ * there too, where both are read whole; to its looks only where nothing says the build shows the
+ * component in another state. Nothing is said of a part the build may draw another way: as a control
+ * the browser draws, one drawing for several, a line as a shadow, or in a way that is read nowhere.
+ * What the build draws and the design has not, a box or a picture that stands for
  * nothing of the design's, is listed on the layer around it, by the same rule the other way round.
  *
  * A difference that follows from another, a gap that grew around an element taken out or a line
@@ -88,6 +90,11 @@ export interface Difference {
   readonly knockOns: readonly Difference[];
   /** The design's layer it is on: for what the build adds, the one the build shows it in. */
   readonly layer?: { readonly id: string; readonly name: string };
+  /**
+   * Of the looks or the size of a part its component draws, which is no layer: the part, by what it
+   * is, its size and its place in the layer, `a box in it, 16×16 at 18, 2`.
+   */
+  readonly part?: string;
   /** For an order that lists only the stretch that moved: how many children it lists, of how many. */
   readonly stretch?: Stretch;
   /** The text it is about, for a text's difference. */
@@ -279,6 +286,13 @@ const showsPhoto = (n: Node) =>
   n.tag !== "canvas" &&
   (PICTURES.has(n.tag) || (n.unread === undefined && n.edged === undefined));
 
+/** Whether it is a box, if one its styles draw a mark in, which is recorded as its picture. */
+const isBox = (n: Node) =>
+  !isPicture(n) || (n.unread !== undefined && draws(n));
+
+/** How much of what it is in a box takes that fills it but for a padding. */
+const MOST = 0.75;
+
 /** The width up to which a box is a line, which another element's edge may draw, in px. */
 const LINE = 4;
 
@@ -322,6 +336,16 @@ const isOnEdge = (line: CheckBox, n: CheckBox) => {
   return line.width <= LINE
     ? across(x, nx) && along(y, ny)
     : across(y, ny) && along(x, nx);
+};
+
+type Length = "height" | "width";
+
+/** Whether `a` and `b` are edge to edge on the way of `len`: beside each other for the width. */
+const isNextTo = (a: CheckBox, b: CheckBox, len: Length) => {
+  const across = Math.max(a.x - b.x - b.width, b.x - a.x - a.width);
+  const down = Math.max(a.y - b.y - b.height, b.y - a.y - a.height);
+  const [gap, beside] = len === "width" ? [across, down] : [down, across];
+  return Math.abs(gap) <= NEAR && beside < 0;
 };
 
 /** Whether a side of `a` runs along the same side of `b`, or the one across from it. */
@@ -420,6 +444,19 @@ const seenOver = (fill: string | undefined, under: string) => {
     .slice(0, 3)
     .map((v, k) => (v * alpha + (below[k] ?? 0) * (255 - alpha)) / 255);
   return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** Whether nothing is seen through `colour`. */
+const isOpaque = (colour: string | undefined) =>
+  colour?.startsWith("#") === true && channels(colour)[3] === 255;
+
+/** `colour` as one drawn at `opacity` is, which fades it. */
+const fadedTo = (colour: string | undefined, opacity = 1) => {
+  if (opacity >= 1 || !colour?.startsWith("#")) {
+    return colour;
+  }
+  const alpha = Math.round((channels(colour)[3] ?? 255) * opacity);
+  return `${colour.slice(0, 7)}${alpha.toString(16).padStart(2, "0")}`;
 };
 
 /**
@@ -678,6 +715,8 @@ interface Found {
   readonly kind: DifferenceKind;
   /** Of the space beside one thing in the box, that has moved by itself: its design element. */
   readonly of?: number;
+  /** Of the looks or the size of a part of a component: the part, as a line names it. */
+  readonly part?: string;
   /** Of an inset, its side: 0 the top, then clockwise. */
   readonly side?: number;
   /** Of a gap, where the build leaves each space that is not the design's. */
@@ -1562,7 +1601,7 @@ export const checkBuild = (
     }
     if (builds.length === 0) {
       // An empty element is a box that lost its fill, or a button left without its icon. It is no
-      // picture, and a part that is no layer has its looks compared nowhere: it is listed as lost.
+      // picture, and a part that is no layer is listed as lost, not as one in other looks.
       return isSeen(d)
         ? draws(d) && layered(d)
         : held.length === 0 || held.some(layered);
@@ -2290,6 +2329,26 @@ export const checkBuild = (
       ? boxes
       : { ...boxes, ink: { build, design, what: "colour" } };
   };
+  /** How a line names the part `d` of a component, and what it is listed with. */
+  const partOf = (d: Node, b: Node) => {
+    const { place, what } = describedIn(d, D[layerOf(d)] as Node);
+    return { at: d.i, buildAt: b.i, part: `${what}, ${place}` };
+  };
+  /** Whether one of the two is seen nowhere: what is around it clips it away. */
+  const isCutAway = (d: Node, b: Node) =>
+    d.clipped === true || b.clipped === true;
+  /**
+   * Whether `on` is words a component draws in a box of their own, which are one part of several,
+   * and whether they are such a part that is cut away.
+   */
+  const boxedWordsOf = (on: Node, b: Node, stack: readonly Node[]) => {
+    const isPart =
+      on.text !== "" &&
+      on.id === undefined &&
+      stack.length > 0 &&
+      isPartOf(on, layerOf(on));
+    return { isPart, isUnseen: isPart && isCutAway(on, b) };
+  };
   /** The looks of a stack of the design's against the build's, once, on the layer of `on`. */
   const compareStack = (
     on: Node,
@@ -2305,12 +2364,22 @@ export const checkBuild = (
     }
     const { corners, ink, mine, theirs } = heldLooks(stack, built);
     const at = on.text === "" ? layerOf(on) : on.i;
+    const { isPart, isUnseen } = boxedWordsOf(on, b, stack);
     const looks: Looks = { mine, theirs };
     for (const n of stack) {
       looked.set(n.i, looks);
     }
+    if (isUnseen) {
+      return;
+    }
     const differs = (what: string, design = "none", build = "none"): Found => {
-      const f: Found = { at, build, buildAt: b.i, design, kind: "look", what };
+      const f: Found = {
+        ...(isPart ? partOf(on, b) : { at, buildAt: b.i }),
+        build,
+        design,
+        kind: "look",
+        what,
+      };
       found.push(f);
       return f;
     };
@@ -2414,6 +2483,464 @@ export const checkBuild = (
     }
   };
   linkFills();
+
+  /** Whether the middles of two boxes are no further apart than `far`, either way. */
+  const isAtMiddle = (a: CheckBox, b: CheckBox, far: number) =>
+    Math.abs(a.x + a.width / 2 - b.x - b.width / 2) <= far &&
+    Math.abs(a.y + a.height / 2 - b.y - b.height / 2) <= far;
+  const isOfSize = (a: CheckBox, b: CheckBox, off: number) =>
+    Math.abs(a.width - b.width) <= off && Math.abs(a.height - b.height) <= off;
+  /** Whether `o` is at the middle of `n` and as large, or as much larger or smaller as a ring is. */
+  const isRingedBy = (o: CheckBox, n: CheckBox) =>
+    isAtMiddle(o, n, NEAR) && isOfSize(o, n, 2 * LINE);
+  /** A part a component draws, which no layer says, with what the build has for it. */
+  interface PartPair {
+    readonly b: Node;
+    /** What the build draws it with, outermost first. */
+    readonly built: Node[];
+    readonly d: Node;
+    /** What the design draws it with, outermost first. */
+    readonly stack: Node[];
+  }
+  /**
+   * What `side` draws a part `n` with, outermost first: each element that is as large at its
+   * place, wherever it is in the page.
+   */
+  const drawnAs = (side: Side, n: Node) =>
+    side.nodes.filter(
+      (o) =>
+        o === n ||
+        (o.text === "" &&
+          o.clipped !== true &&
+          isAtMiddle(o, n, NEAR) &&
+          isOfSize(o, n, NEAR))
+    );
+  /** Whether the build has the part `d` as `b` where the design's is, from any end of its box. */
+  const isAtOwnPlace = (d: Node, b: CheckBox) => {
+    const larger = Math.max(
+      Math.abs(d.width - b.width),
+      Math.abs(d.height - b.height)
+    );
+    return drawnByBuild
+      .placesOf(d)
+      .some((place) => isAtMiddle(place, b, AT_PLACE + larger / 2));
+  };
+  /** Whether something drawn after `n` that is none of `group` hides it. */
+  const isHidden = (nodes: readonly Node[], n: Node, group: readonly Node[]) =>
+    nodes.some((o) => o.i > n.i && !group.includes(o) && isCovering(o, n));
+  /** What is seen over `n` that is none of `group`: the mark in a checkbox, a switch's thumb. */
+  const heldOver = (nodes: readonly Node[], n: Node, group: readonly Node[]) =>
+    nodes.filter(
+      (o) =>
+        o.i > n.i &&
+        !group.includes(o) &&
+        (isSeen(o) || o.text !== "") &&
+        isOver(o, n) &&
+        o.width <= n.width + NEAR &&
+        o.height <= n.height + NEAR
+    );
+  /**
+   * Whether the two may show one control in two states, checked and not, whose looks are then no
+   * mistake: what the design has over the part is lost or elsewhere, or the build has more there.
+   */
+  const isOtherState = ({ b, built, d, stack }: PartPair) => {
+    const held = heldOver(D, d, stack);
+    const isLost = (n: Node) =>
+      found.some((f) => f.kind === "missing" && f.at === n.i);
+    // The build may have it as an element, or drawn by the styles of the part.
+    const isElsewhere = (n: Node) => {
+      const mine = B[pair.get(n.i) ?? -1];
+      const places = mine ? [mine] : built.flatMap((o) => o.unread ?? []);
+      return (
+        places.length > 0 && !places.some((place) => isAtOwnPlace(n, place))
+      );
+    };
+    if (held.some((n) => isLost(n) || isElsewhere(n))) {
+      return true;
+    }
+    const isUnread =
+      built.some((n) => n.unread) && !stack.some((n) => n.unread);
+    const isMore = heldOver(B, b, built).some((n) => !taken.has(n.i));
+    return (isMore || isUnread) && held.every((n) => pair.has(n.i));
+  };
+  /**
+   * What is seen of `colour`, which `n` draws, over the colour `beneath`: that, where it has none.
+   * What is faded as one with what is around it lets through what is behind them all. Undefined
+   * where a photo is seen through it.
+   */
+  const seenFrom = (
+    nodes: readonly Node[],
+    n: Node,
+    colour?: string,
+    beneath?: string
+  ) => {
+    if (colour === undefined) {
+      return beneath;
+    }
+    const faded = ancestors(nodes, n)
+      .map((k) => nodes[k] as Node)
+      .findLast((o) => o.opacity !== undefined);
+    const behind = faded ? colourAt(nodes.slice(0, faded.i), faded) : beneath;
+    const drawn = fadedTo(colour, n.opacity);
+    if (behind !== undefined) {
+      return seenOver(drawn, behind);
+    }
+    return isOpaque(drawn) ? drawn : undefined;
+  };
+  /** What a part shows, drawn with `stack` over what is behind it. */
+  const shownBy = (nodes: readonly Node[], stack: readonly Node[]) => {
+    const [outer] = stack as [Node, ...Node[]];
+    const behind = colourAt(nodes.slice(0, outer.i), outer);
+    const boxes = stack.filter((n) => !n.cutOut);
+    const seen = boxes.reduce(
+      (beneath, n) => seenFrom(nodes, n, n.fill, beneath),
+      behind
+    );
+    const { border, fill, radius } = lookOf(boxes);
+    const edge = boxes.find((n) => n.border !== undefined);
+    const line = edge && seenFrom(nodes, edge, lineColourOf(border), seen);
+    // A border in the colour of the fill inside it is seen as more of that fill.
+    const isLined = edge !== undefined && !sameColour(line, seen);
+    const isDrawn = isLined || !sameColour(seen, behind);
+    return { border, fill, isDrawn, isLined, line, radius, seen };
+  };
+  type Shown = ReturnType<typeof shownBy>;
+  /**
+   * Whether `side` may draw the edge of `n` without a border: a shadow or an
+   * outline, a line laid on it, what is read nowhere, or a fill inside another that is its ring.
+   */
+  const isEdgedOtherwise = (side: Side, n: Node) => {
+    const around = side.nodes.filter((o) => isRingedBy(o, n));
+    const filled = around.filter((o) => o.fill !== undefined && !isPicture(o));
+    return (
+      around.some((o) => o.edged || o.unread) ||
+      side.nodes.some(
+        (o) => draws(o) && Math.min(o.width, o.height) <= LINE && isOnEdge(o, n)
+      ) ||
+      filled.some((o) =>
+        filled.some(
+          (inner) =>
+            !(isOfSize(o, inner, 0.5) || sameColour(o.fill, inner.fill))
+        )
+      )
+    );
+  };
+  /**
+   * Whether what `side` has beside `n`, edge to edge, draws the `border` between them, which the
+   * other side does not give it.
+   */
+  const isEdgedByNext = (side: Side, n: Node, border?: string) => {
+    const other = side === inBuild ? D : B;
+    return side.nodes.some(
+      (o) =>
+        (isNextTo(o, n, "width") || isNextTo(o, n, "height")) &&
+        sameBorder(o.border, border) &&
+        !sameBorder(other[side.matched.get(o.i) ?? -1]?.border, border)
+    );
+  };
+  /** Whether something as round gives `n` its corners: at its place, or with `n` in one of its own. */
+  const isRoundedOtherwise = (side: Side, n: Node, radius: number) =>
+    side.nodes.some((o) => {
+      if (o.radius === 0 || o === n || Math.abs(o.radius - radius) > NEAR) {
+        return false;
+      }
+      return (
+        isRingedBy(o, n) ||
+        (isOver(n, o) &&
+          insetsOf(o, span([n])).some(
+            (space, at, spaces) =>
+              Math.abs(space) <= NEAR &&
+              Math.abs(spaces[(at + 1) % 4] as number) <= NEAR
+          ))
+      );
+    });
+  const sameLine = (a: Shown, b: Shown) => {
+    const [mine, theirs] = [a, b].map((of) =>
+      Number.parseFloat(of.border ?? "0")
+    );
+    return (
+      sameBorder(a.border, b.border) ||
+      (Math.abs((mine ?? 0) - (theirs ?? 0)) <= 0.5 &&
+        sameColour(a.line, b.line))
+    );
+  };
+  /** Whether `a` and `b` are as large as each other and side by side, or one over the other. */
+  const isInLine = (a: Node, b: Node) =>
+    isOfSize(a, b, NEAR) &&
+    (Math.abs(a.x - b.x) <= NEAR || Math.abs(a.y - b.y) <= NEAR);
+  /**
+   * Whether the build gives the part the looks the design has on another one alike in line with it:
+   * which of the steps, the stars or the items of a menu are on is a state the page shows.
+   */
+  const isAsAnother = ({ b, built, d }: PartPair) => {
+    const theirs = shownBy(B, built);
+    return D.some((n) => {
+      if (
+        n === d ||
+        n.tag !== d.tag ||
+        n.text !== "" ||
+        isPicture(n) !== isPicture(d) ||
+        layerOf(n) !== layerOf(d) ||
+        !isInLine(n, d)
+      ) {
+        return false;
+      }
+      if (isPicture(d)) {
+        return sameColour(inkOf([n]), inkOf([b]));
+      }
+      const mine = shownBy(D, drawnAs(inDesign, n));
+      return (
+        sameColour(mine.seen, theirs.seen) &&
+        sameLine(mine, theirs) &&
+        Math.abs(mine.radius - theirs.radius) <= 0.5
+      );
+    });
+  };
+  /** The line that says the words beside the part `d` are others: a dot has the colour they mean. */
+  const otherWordsBy = (d: Node) => {
+    const beside = ancestors(D, d)
+      .map((k) => dTexts[k] as Set<number>)
+      .find((texts) => texts.size > 0);
+    return found.find((f) => f.kind === "text" && beside?.has(f.at));
+  };
+  /** Whether a border is seen on a side, and nothing else may draw it where it is not one. */
+  const isLineRead = ({ b, d }: PartPair, mine: Shown, theirs: Shown) => {
+    const isMineEdged = isEdgedOtherwise(inDesign, d);
+    const isTheirsEdged = isEdgedOtherwise(inBuild, b);
+    if (mine.isLined && theirs.isLined) {
+      return isMineEdged === isTheirsEdged;
+    }
+    return mine.isLined
+      ? !(isTheirsEdged || isEdgedByNext(inBuild, b, mine.border))
+      : theirs.isLined &&
+          !(isMineEdged || isEdgedByNext(inDesign, d, theirs.border));
+  };
+  /** Lists what the box `d` of a component shows that the build's `b` does not. */
+  const comparePartBox = (part: PartPair) => {
+    const { b, built, d, stack } = part;
+    const differs = (
+      what: string,
+      design = "none",
+      build = "none",
+      cause?: Found
+    ) => {
+      const line = { ...partOf(d, b), build, design, what };
+      found.push({ ...line, kind: "look", ...(cause && { cause }) });
+    };
+    const mine = shownBy(D, stack);
+    const theirs = shownBy(B, built);
+    // What a photo is seen through may look as anything does.
+    const isRead = [mine, theirs].every(
+      ({ fill, seen }) => fill === undefined || seen !== undefined
+    );
+    if (
+      isRead &&
+      !(
+        sameColour(mine.fill, theirs.fill) || sameColour(mine.seen, theirs.seen)
+      )
+    ) {
+      differs("fill", mine.fill, theirs.fill, otherWordsBy(d));
+    }
+    if (isLineRead(part, mine, theirs) && !sameLine(mine, theirs)) {
+      differs("border", mine.border, theirs.border);
+    }
+    const isSharper = mine.radius < theirs.radius;
+    if (
+      mine.isDrawn &&
+      theirs.isDrawn &&
+      Math.abs(mine.radius - theirs.radius) > 0.5 &&
+      !(isSharper
+        ? isRoundedOtherwise(inDesign, d, theirs.radius)
+        : isRoundedOtherwise(inBuild, b, mine.radius))
+    ) {
+      differs("radius", round(mine.radius), round(theirs.radius));
+    }
+  };
+  /** Lists the colour of the icon `d` of a component where the build's `b` is in another. */
+  const comparePartIcon = (d: Node, b: Node) => {
+    const [design, build] = [inkOf([d]), inkOf([b])];
+    const sides = [
+      { ink: design, n: d, nodes: D },
+      { ink: build, n: b, nodes: B },
+    ];
+    const isStacked = sides.some(({ n, nodes }) =>
+      nodes.some((o) => o !== n && isPicture(o) && sameBox(o, n))
+    );
+    if (
+      isStacked ||
+      design === undefined ||
+      build === undefined ||
+      [design, build].includes("gradient") ||
+      design === "none"
+    ) {
+      return;
+    }
+    const seen = sides.map(({ ink, n, nodes }) =>
+      seenFrom(nodes, n, ink, colourAt(nodes.slice(0, n.i), n))
+    );
+    const isSame = seen[0] !== undefined && sameColour(seen[0], seen[1]);
+    // An icon in the colour of its words changes with them, which a line says.
+    const isAsWords = found.some(
+      (f) =>
+        f.text !== undefined &&
+        f.what === "colour" &&
+        under(f.at, layerOf(d)) &&
+        sameColour(f.design, design) &&
+        sameColour(f.build, build)
+    );
+    if (!(sameColour(design, build) || isSame || isAsWords)) {
+      const what = d.cutOut && b.cutOut ? "fill" : "colour";
+      const cause = otherWordsBy(d);
+      const line = { ...partOf(d, b), build, design, what };
+      found.push({ ...line, kind: "look", ...(cause && { cause }) });
+    }
+  };
+  /**
+   * The looks of the parts components draw, each on its instance: what a page's layers do not say
+   * is said nowhere else. Each is held to what the build has at its place, and only where that is
+   * read whole.
+   */
+  const comparePart = (part: PartPair) => {
+    const { b, built, d, stack } = part;
+    if (isHidden(B, b, built) || isAsAnother(part)) {
+      return;
+    }
+    if (!(isBox(d) && isBox(b))) {
+      if (isDrawing(d) && isDrawing(b)) {
+        comparePartIcon(d, b);
+      }
+      return;
+    }
+    const isPictured =
+      [...stack, ...built].some((n) => isPhoto(n) && !isBox(n)) ||
+      stack.some((n) => isPicture(n) && !pair.has(n.i)) ||
+      built.some((n) => isPicture(n) && !taken.has(n.i));
+    const isDrawnOver = [...stack, ...built].some((n) =>
+      n.unread?.some((at) => overlap(at, n) >= 1 - ALIKE)
+    );
+    if (!(isPictured || isDrawnOver || isOtherState(part))) {
+      comparePartBox(part);
+    }
+  };
+  /** Whether `d` is drawn by a component around words, which no line about what is missing says. */
+  const isWordedPart = (d: Node) =>
+    d.id === undefined &&
+    d.text === "" &&
+    draws(d) &&
+    (dTexts[d.i]?.size ?? 0) > 0 &&
+    !(pair.has(d.i) || joined.has(d.i) || isOfField(d.i)) &&
+    isPartOf(d, layerOf(d));
+  /**
+   * The box the build draws around the words that the part `d` holds, all of them and no others:
+   * the one nearest its size that is no other of the design's. Where none is drawn, the part lost
+   * its looks, unless they say which of several alike is chosen.
+   */
+  const aroundWordsOf = (d: Node): Node | undefined => {
+    const texts = [...(dTexts[d.i] as Set<number>)];
+    const [first] = texts.flatMap((t) => B[pair.get(t) ?? -1] ?? []);
+    if (!(first && texts.every((t) => pair.has(t)))) {
+      return;
+    }
+    const around = [first.i, ...ancestors(B, first)]
+      .map((k) => B[k] as Node)
+      .filter((b) =>
+        sameSet(
+          bTexts[b.i] as Set<number>,
+          new Set(texts.map((t) => pair.get(t) as number))
+        )
+      )
+      .sort((a, b) => apart(d, a) - apart(d, b));
+    const isOfAnother = (b: Node) => {
+      const mine = D[taken.get(b.i) ?? -1];
+      return (
+        (mine !== undefined && draws(mine)) ||
+        // One nearer the size of another part around the same words stands for that.
+        D.some(
+          (n) =>
+            n !== d &&
+            isWordedPart(n) &&
+            sameSet(dTexts[n.i] as Set<number>, dTexts[d.i] as Set<number>) &&
+            apart(n, b) < apart(d, b)
+        )
+      );
+    };
+    const drawn = around.find((b) => draws(b) && !isOfAnother(b));
+    if (drawn) {
+      return drawn;
+    }
+    // The one of others alike that is drawn is the one chosen or pointed at, which is a state.
+    const isChosen = D.some(
+      (n) =>
+        n !== d &&
+        n.parent === d.parent &&
+        n.tag === d.tag &&
+        !draws(n) &&
+        isOfSize(n, { ...d, width: n.width }, NEAR)
+    );
+    return isChosen ? undefined : around[0];
+  };
+  /** What the build has for the part `d` of a component: around its words, the box drawn there. */
+  const builtFor = (d: Node): Node | undefined => {
+    if (isWordedPart(d)) {
+      return aroundWordsOf(d);
+    }
+    const isPart =
+      d.id === undefined && d.text === "" && isPartOf(d, layerOf(d));
+    return isPart ? B[pair.get(d.i) ?? -1] : undefined;
+  };
+  /** The parts of the components that both have, each once, whatever number of elements draw it. */
+  const partsOfBoth = (): PartPair[] => {
+    const read = new Set<number>();
+    return D.flatMap((d) => {
+      const b = read.has(d.i) ? undefined : builtFor(d);
+      if (!b) {
+        return [];
+      }
+      const stack = isPicture(d) ? [d] : drawnAs(inDesign, d);
+      const built = isPicture(b) ? [b] : drawnAs(inBuild, b);
+      for (const n of stack.filter((o) => !isPicture(o))) {
+        read.add(n.i);
+      }
+      const isLayers = stack.some((n) => looked.has(n.i) && draws(n));
+      return isLayers || isCutAway(d, b) || !isAtOwnPlace(d, b)
+        ? []
+        : [{ b, built, d, stack }];
+    });
+  };
+  const parts = partsOfBoth();
+  /**
+   * The words a component draws in a box of their own, a button's or a badge's, with the box the
+   * build draws them in: its looks are compared as a text's are, its size as a part's is.
+   */
+  const boxedWords = D.flatMap((d): PartPair[] => {
+    const isBoxed =
+      d.text !== "" &&
+      d.id === undefined &&
+      draws(d) &&
+      !isOfField(d.i) &&
+      isPartOf(d, layerOf(d));
+    const b = isBoxed ? B[pair.get(d.i) ?? -1] : undefined;
+    const drawn = (b ? [b.i, ...ancestors(B, b)] : [])
+      .map((k) => B[k] as Node)
+      .filter((o) => draws(o) && bTexts[o.i]?.size === 1)
+      .sort((o, other) => apart(d, o) - apart(d, other));
+    const [box] = drawn;
+    // Whether a field and what is around it are one box is said where its looks are compared.
+    const isJoined = d.words !== undefined && (box !== b || drawn.length > 1);
+    return box && !isJoined && !isCutAway(d, box) && isAtOwnPlace(d, box)
+      ? [
+          {
+            b: box,
+            built: drawnAs(inBuild, box),
+            d,
+            stack: drawnAs(inDesign, d),
+          },
+        ]
+      : [];
+  });
+  for (const part of parts) {
+    comparePart(part);
+  }
 
   /** What the design draws where the build has an element of its own. */
   const drawnInDesign = drawnOn(inDesign, inBuild);
@@ -3039,6 +3566,222 @@ export const checkBuild = (
     // One stretched alone in a layer is as large as that has room for.
     return !isStretched || (outer.kids.length === 1 && isHugging(outer, len));
   };
+  /** How much larger the build's `b` is than the design's `d`. */
+  const growthOf = (d: CheckBox, b: CheckBox, len: Length) => b[len] - d[len];
+  const isScaled = (d: CheckBox, b: CheckBox, len: Length, times: number) =>
+    Math.abs(d[len] * times - b[len]) <= NEAR;
+  /** Whether the words in the layer of `d` say how much larger it is, by their size or their face. */
+  const isSizedByWordsIn = ({ b, d }: PartPair, len: Length) => {
+    const texts = [...(dTexts[layerOf(d)] ?? [])].flatMap((t) => {
+      const [mine, theirs] = [D[t], B[pair.get(t) ?? -1]];
+      return mine && theirs ? [[mine, theirs] as const] : [];
+    });
+    const grown = texts.map(([mine, theirs]) =>
+      Math.abs(growthOf(wordsOf(mine), wordsOf(theirs), len))
+    );
+    const most = grown.reduce((sum, by) => sum + by, 0);
+    return (
+      (most > 0.5 && Math.abs(growthOf(d, b, len)) <= most + NEAR) ||
+      texts.some(
+        ([mine, theirs]) =>
+          !sameFace("size", String(mine.fontSize), String(theirs.fontSize)) &&
+          isScaled(d, b, len, theirs.fontSize / mine.fontSize)
+      )
+    );
+  };
+  /** Whether `d` fills its holder from side to side, and as far along it as a value says. */
+  const isBarIn = ({ b, d }: PartPair, len: Length) => {
+    const across = len === "width" ? "height" : "width";
+    const holder = ancestors(D, d)
+      .map((k) => D[k] as Node)
+      .find(isSeen);
+    return (
+      holder !== undefined &&
+      (dTexts[d.i]?.size ?? 0) === 0 &&
+      Math.abs(growthOf(d, b, across)) <= NEAR &&
+      Math.abs(growthOf(d, holder, across)) <= NEAR &&
+      Math.max(d[len], b[len]) >= d[across]
+    );
+  };
+  /** Whether another element of `side` is there, as large as `n`, that may be what shows it. */
+  const isShownAsLarge = (side: Side, at: Node, n: Node) =>
+    side.nodes.some(
+      (o) =>
+        (draws(o) || o.edged || o.unread) &&
+        !side.matched.has(o.i) &&
+        isAtMiddle(o, at, AT_PLACE) &&
+        isOfSize(o, n, NEAR)
+    );
+  /** Whether what is recorded of the part is as large as what is seen of it, on both sides. */
+  const isSizeRead = ({ b, built, d, stack }: PartPair) => {
+    if (isControl(d) || isControl(b) || isPicture(d) !== isPicture(b)) {
+      return false;
+    }
+    if (isPicture(d)) {
+      // One of another shape is another picture, and a photo may be cut to what is around it.
+      const box = D[layerOf(d)] as Node;
+      const isCut =
+        isPhoto(d) && insetsOf(box, span([d])).some((o) => o < NEAR);
+      const [wide, high] = [b.width / d.width, b.height / d.height];
+      return (
+        !(
+          isCut ||
+          isOfSize(d, { ...b, height: d.height }, NEAR) ||
+          isOfSize(d, { ...b, width: d.width }, NEAR)
+        ) &&
+        d.cutOut === b.cutOut &&
+        isPhoto(d) === isPhoto(b) &&
+        Math.abs(wide / high - 1) <= 0.1
+      );
+    }
+    return !(
+      [...stack, ...built].some((n) => n.edged || n.unread) ||
+      !(shownBy(D, stack).isDrawn && shownBy(B, built).isDrawn) ||
+      isShownAsLarge(inBuild, b, d) ||
+      isShownAsLarge(inDesign, d, b)
+    );
+  };
+  /**
+   * Whether something alike goes on where the part `n`, drawn with `stack`, ends on the way of
+   * `len`, so where that is cannot be seen: the filled cells of a row, whatever share each has.
+   */
+  const isCarriedOn = (
+    { nodes }: Side,
+    n: Node,
+    stack: readonly Node[],
+    len: Length
+  ) => {
+    const shown = shownBy(nodes, stack);
+    return nodes.some(
+      (o) =>
+        draws(o) &&
+        !stack.includes(o) &&
+        isNextTo(o, n, len) &&
+        (o.border === undefined
+          ? sameColour(shownBy(nodes, [o]).seen, shown.seen)
+          : sameBorder(o.border, shown.border))
+    );
+  };
+  /** How long `n` is with the lines that what is around it draws along its two ends. */
+  const lengthWithLines = (nodes: readonly Node[], n: Node, len: Length) => {
+    const ends = len === "width" ? [1, 3] : [0, 2];
+    const lines = ends.map((side) =>
+      Math.max(
+        0,
+        ...nodes
+          .filter((o) => o !== n && o.border !== undefined && isOver(n, o))
+          .map((o) => {
+            const wide = Number.parseFloat(o.border ?? "0");
+            const space = insetsOf(o, span([n]))[side] as number;
+            return Math.abs(space - wide) <= 0.5 ? wide : 0;
+          })
+      )
+    );
+    return lines.reduce((sum, wide) => sum + wide, n[len]);
+  };
+  /** Whether the part is seen to be another length: where it ends shows, and is not its line's. */
+  const isLengthSeen = ({ b, built, d, stack }: PartPair, len: Length) =>
+    isPicture(d) ||
+    !(
+      isCarriedOn(inDesign, d, stack, len) ||
+      isCarriedOn(inBuild, b, built, len) ||
+      Math.abs(lengthWithLines(D, d, len) - lengthWithLines(B, b, len)) <= NEAR
+    );
+  /** The parts whose size is another one, each with the line that says so where there is one. */
+  const resized = new Map<number, Found | undefined>();
+  /** Whether what is lost or added in the layer of `d`, or of another size, leaves it other room. */
+  const isRoomLeft = ({ b, d }: PartPair, len: Length) => {
+    const layer = layerOf(d);
+    return (
+      found.some(
+        (f) =>
+          (f.kind === "missing" || f.kind === "extra") &&
+          under(f.at, layer) &&
+          !under(f.at, d.i)
+      ) ||
+      [...parts, ...boxedWords].some(
+        (o) =>
+          layerOf(o.d) === layer &&
+          o.d[len] < d[len] &&
+          Math.abs(growthOf(o.d, o.b, len) + growthOf(d, b, len)) <= NEAR
+      )
+    );
+  };
+  /**
+   * Whether what is around a part, `n` in the design, grew by as much as it did, or as many times, or
+   * by as much as gives one of several this share.
+   */
+  const isGrownWith = ({ b, d }: PartPair, n: Node, len: Length) => {
+    const m =
+      parts.find((o) => o.d === n)?.b ?? (B[pair.get(n.i) ?? -1] as Node);
+    const around = m === undefined ? 0 : growthOf(n, m, len);
+    const own = growthOf(d, b, len);
+    // One of several that share the room has more of what is added than of the room: the gaps stay.
+    const share = around * Math.min(1, (d[len] / n[len]) * 1.5);
+    return (
+      Math.abs(around) > NEAR &&
+      (Math.abs(around - own) <= NEAR ||
+        isScaled(d, b, len, m[len] / n[len]) ||
+        (around > 0 === own > 0 && Math.abs(own) <= Math.abs(share) + NEAR))
+    );
+  };
+  /**
+   * What says already that a part is larger or smaller along `len`: the line about what it is in,
+   * or nothing for what follows from a size no line is about. Undefined where nothing does.
+   */
+  const sizedWith = (
+    part: PartPair,
+    len: Length
+  ): { readonly line?: Found } | undefined => {
+    const { b, d } = part;
+    if (
+      Math.abs(growthOf(d, b, len)) <= NEAR ||
+      !isLengthSeen(part, len) ||
+      isSizedByWordsIn(part, len) ||
+      isBarIn(part, len) ||
+      isRoomLeft(part, len)
+    ) {
+      return {};
+    }
+    const layer = layerOf(d);
+    const around = ancestors(D, d);
+    for (const k of around.slice(0, around.indexOf(layer) + 1)) {
+      const n = D[k] as Node;
+      const line =
+        resized.get(k) ?? found.find((f) => f.at === k && f.kind === "size");
+      const isItsOwn = k === layer ? !isHugging(n, len) : resized.has(k);
+      if ((line || isItsOwn) && isGrownWith(part, n, len)) {
+        return line ? { line } : {};
+      }
+    }
+  };
+  /** Lists the parts of components that are larger or smaller, but for what says so already. */
+  const comparePartSizes = () => {
+    for (const part of [...parts, ...boxedWords]) {
+      const { b, d } = part;
+      const isSame = isOfSize(d, b, NEAR);
+      if (isSame || !isSizeRead(part) || isHidden(B, b, part.built)) {
+        continue;
+      }
+      const causes = [sizedWith(part, "width"), sizedWith(part, "height")];
+      const cause = causes.find((c) => c?.line)?.line;
+      if (causes.every((c) => c !== undefined) && !cause) {
+        resized.set(d.i, undefined);
+        continue;
+      }
+      const line: Found = {
+        ...partOf(d, b),
+        build: sizeOf(b),
+        design: sizeOf(d),
+        kind: "size",
+        what: "size",
+        ...(causes.every((c) => c !== undefined) && { cause }),
+      };
+      found.push(line);
+      resized.set(d.i, line);
+    }
+  };
+  comparePartSizes();
   /**
    * The free sides of a group the build leaves out, `dIn` the space around what it holds: one
    * that is as large as what it holds, but for its padding, hands out no space.
@@ -4779,13 +5522,23 @@ export const checkBuild = (
     ];
     return meets(strips[g.side] as CheckBox, b);
   };
+  /**
+   * Whether the space `g` is measured to the part around words that `f` is about: to where it is
+   * drawn, so its size changes the space, and to the words where the build draws none.
+   */
+  const isMeasuredToPart = (f: Found, g: Found) =>
+    (f.kind === "size" || f.build === "none") &&
+    f.at !== g.at &&
+    (g.of === undefined ? pairedKids(D[g.at] as Node) : [g.of]).some((k) =>
+      under(k, f.at)
+    );
   /** Whether `f` may be what the space `g` follows from; `moved` are the children that changed. */
   const mayMove = (f: Found, g: Found, moved: readonly number[]) => {
-    if (f === g || f.at < 0) {
-      return false;
-    }
     if (f.kind === "missing") {
       return f.at !== g.at && under(f.at, g.at);
+    }
+    if (f.part !== undefined && !pair.has(f.at)) {
+      return isMeasuredToPart(f, g);
     }
     // What the build adds to the box of a group it leaves out may be drawn in the group's space.
     if (f.kind === "extra" && leftOut.has(g.at)) {
@@ -4802,6 +5555,51 @@ export const checkBuild = (
       ? isMovedBy(g, B[f.buildAt ?? -1] as Node)
       : moved.some((k) => under(f.at, k));
   };
+  /**
+   * The space on the way of `len` that the part `f` is about follows from: that of the box it is in,
+   * which it fills but for as much at either end as the space is another by.
+   */
+  const insetBehind = (f: Found, len: Length) => {
+    const d = D[f.at] as Node;
+    const layer = D[layerOf(d)] as Node;
+    const [mine, theirs] = [
+      insetsOf(layer, span([d])),
+      insetsOf(placeOf(layer.i), span([B[f.buildAt ?? -1] as Node])),
+    ];
+    const ends = len === "width" ? [1, 3] : [0, 2];
+    const [one, two] = ends.map(
+      (side) => (theirs[side] as number) - (mine[side] as number)
+    ) as [number, number];
+    return d[len] >= layer[len] * MOST && Math.abs(one - two) <= NEAR
+      ? found.find(
+          (g) =>
+            g.kind === "inset" &&
+            g.at === layer.i &&
+            ends.includes(g.side ?? -1) &&
+            Math.abs(one) > NEAR
+        )
+      : undefined;
+  };
+  /** Puts the size of a part under the padding around it that made it larger or smaller. */
+  const linkToPadding = () => {
+    for (const f of found) {
+      const b = B[f.buildAt ?? -1];
+      if (!(f.kind === "size" && f.part !== undefined && !f.cause && b)) {
+        continue;
+      }
+      const d = D[f.at] as Node;
+      const causes = (["width", "height"] as const)
+        .filter((len) => Math.abs(growthOf(d, b, len)) > NEAR)
+        .map((len) => insetBehind(f, len));
+      if (causes.every((g) => g !== undefined)) {
+        f.cause = causes[0];
+      }
+    }
+  };
+  linkToPadding();
+  /** Whether `f`, or what it follows from, is about `at`. */
+  const isCausedAt = (f: Found | undefined, at: number): boolean =>
+    f !== undefined && (f.at === at || isCausedAt(f.cause, at));
   const linkKnockOns = () => {
     for (const g of byDepth) {
       if (!geometric.has(g.kind) || g.at < 0) {
@@ -4812,7 +5610,13 @@ export const checkBuild = (
       const moved = (g.of === undefined ? pairedKids(at) : [g.of]).filter(
         (k) => grew.get(k) === true
       );
-      const inside = found.filter((f) => mayMove(f, g, moved));
+      const inside = found.filter(
+        (f) =>
+          f !== g &&
+          f.at >= 0 &&
+          !(f.part !== undefined && isCausedAt(f.cause, g.at)) &&
+          mayMove(f, g, moved)
+      );
       const sameLayerSize = found.find(
         (f) =>
           f !== g && f.at === g.at && f.kind === "size" && g.kind !== "size"
@@ -4905,6 +5709,7 @@ export const checkBuild = (
       knockOns,
       what: f.what,
       ...(layer && { layer }),
+      ...(f.part !== undefined && { part: f.part }),
       ...(f.stretch && { stretch: f.stretch }),
       ...(f.text !== undefined && { text: f.text }),
       ...(d && f.kind !== "extra" && { designBox: boxOf(d) }),
@@ -4914,18 +5719,27 @@ export const checkBuild = (
   const roots = found.filter((f) => !f.cause);
   const differences: Difference[] = [];
   const alikeKey = new Map<string, Difference>();
+  /** What is the same of the differences that one line tells of, for those that may share one. */
+  const alikeBy = (r: Found, knockOns: readonly Difference[]) => {
+    if (r.kind !== "look" || knockOns.length > 0) {
+      return;
+    }
+    // Words in boxes of their own that are wrong alike are told of in one line, which names none.
+    const isWords = r.part !== undefined && D[r.at]?.text !== "";
+    return `${isWords ? "" : (r.part ?? "")} ${r.what} ${r.design} ${r.build} ${r.text === undefined}`;
+  };
   const collect = () => {
     for (const r of roots) {
       const knockOns = found
         .filter((f) => f.cause && rootOf(f) === r)
         .map((f) => toDifference(f, []));
       const difference = toDifference(r, knockOns);
-      const key =
-        r.kind === "look" && knockOns.length === 0
-          ? `${r.what} ${r.design} ${r.build} ${r.text === undefined}`
-          : undefined;
+      const key = alikeBy(r, knockOns);
       const first = key === undefined ? undefined : alikeKey.get(key);
       if (first && difference.layer) {
+        if (first.part !== difference.part) {
+          Reflect.deleteProperty(first, "part");
+        }
         (first.alike as string[]).push(difference.layer.id);
         continue;
       }
@@ -4958,6 +5772,7 @@ export const differenceText = (d: Difference): string => {
     d.alike.length > 0
       ? ` and ${d.alike.length} more like it (${d.alike.join(", ")})`
       : "";
+  const what = d.part === undefined ? d.what : `${d.part}: ${d.what}`;
   switch (d.kind) {
     case "missing":
       return d.text === undefined
@@ -4971,12 +5786,12 @@ export const differenceText = (d: Difference): string => {
       return `Text ${JSON.stringify(d.design)} → ${JSON.stringify(d.build)} (${d.layer?.id ?? "no id"})`;
     case "look":
       return d.text === undefined
-        ? `${layerText(d.layer)}${alike}: ${d.what} ${d.design} → ${d.build}`
+        ? `${layerText(d.layer)}${alike}: ${what} ${d.design} → ${d.build}`
         : `Text ${JSON.stringify(d.text)} (${d.layer?.id ?? "no id"})${alike}: ${d.what} ${d.design} → ${d.build}`;
     case "order":
       return `${layerText(d.layer)}: order ${d.design} → ${d.build}${d.stretch ? ` (the stretch that moved, ${d.stretch.moved} of ${d.stretch.children} children)` : ""}`;
     default:
-      return `${layerText(d.layer)}: ${d.what} ${d.design} → ${d.build}`;
+      return `${layerText(d.layer)}: ${what} ${d.design} → ${d.build}`;
   }
 };
 
