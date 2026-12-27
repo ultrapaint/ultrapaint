@@ -570,6 +570,8 @@ const START = 0;
 const MIDDLE = 0.5;
 const END = 1;
 const ANYWHERE = [START, MIDDLE, END];
+/** What of a text its words are held by, by the side they are set at. */
+const POINTS = { center: MIDDLE, right: END } as const;
 
 /** How far along `way` the build has `thing` from its place in `box`, by the nearest of `points`. */
 const movedIn = (
@@ -3734,9 +3736,13 @@ export const checkBuild = (
       readonly isOwnAlike: boolean;
     }
   ): number => {
-    // Nothing before the words that follow an icon in a row set at its start is as wide as a face
-    // makes it.
-    if (isSetAtStart(d) && !hasWordsAt(p, END) && isWordsFromStart(k)) {
+    // The start of the words of `k` in a row set at its start is where what is before them leaves it:
+    // no face moves it after an icon, nor after a text that is as wide as its words.
+    if (
+      isSetAtStart(d) &&
+      isWordsFromStart(k) &&
+      !(hasWordsAt(p, END) && of.hasRoom)
+    ) {
       return 0;
     }
     const isFaces = of.isOwnAlike
@@ -4430,11 +4436,12 @@ export const checkBuild = (
   ): readonly Moved[] => {
     const last = ordered.at(-1) as number;
     const off = awayBy(d, [last], main, [END]);
-    // What it sets apart up to its ends has the last at its end, whatever the face.
-    const isLastAway =
-      layers[d.id ?? ""]?.align === "between"
-        ? off !== 0
-        : isAway(d, last, ordered, main);
+    // What it sets apart up to its ends has the last at its end, whatever the face. The words of a
+    // field that fills the row say where it starts, not where it ends.
+    const isStrict =
+      layers[d.id ?? ""]?.align === "between" &&
+      !(isFilling(last) && isOpenField(D[last] as Node));
+    const isLastAway = isStrict ? off !== 0 : isAway(d, last, ordered, main);
     if (isLastAway) {
       return [{ isAtEnd: true, k: last, off }];
     }
@@ -4477,19 +4484,38 @@ export const checkBuild = (
         runs.at(-1)?.push(k);
       }
     }
-    // How far the start or the end of `k` is from its place in the box, or in one around it.
-    const offAt = (k: number, point: number) =>
+    // How far `thing` is from its place at `point` of the box, or of one around it.
+    const offAt = (thing: Places, point: number) =>
       offAmong(
         seenAroundOf(d).map((around) =>
-          movedIn(placesOf(around), seenPlacesOf(k), HORIZONTAL, [point])
+          movedIn(placesOf(around), thing, HORIZONTAL, [point])
         )
       );
-    // Words first in a row that is set at its start are held there by their start.
-    const isHeldByStart = (k: number) =>
-      k === ordered[0] && isSetAtStart(d) && isWordsOnly(D[k] as Node);
+    // Words first in a row that is set at its start are held to that start, those set at the right
+    // or in the middle only where nothing fills the row.
+    const isHeldByStart = (k: number) => {
+      const n = D[k] as Node;
+      const isFirst = k === ordered[0] && isSetAtStart(d) && isWordsOnly(n);
+      return isFirst && (n.words?.side === undefined || isRowHugging(d));
+    };
+    // Where the words of `k` are set, which no face moves: in an element as wide as they are, that is
+    // where it starts.
+    const setAt = (k: number): Places => {
+      const n = D[k] as Node;
+      const hasRoom = boxOf(n).width - wordsOf(n).width > NEAR;
+      const side = hasRoom ? n.words?.side : undefined;
+      const from = side === undefined ? START : POINTS[side];
+      const pointOf = (at: CheckBox) => ({
+        ...at,
+        width: 0,
+        x: at.x + from * at.width,
+      });
+      const { mine, theirs } = seenPlacesOf(k);
+      return { mine: pointOf(mine), theirs: pointOf(theirs) };
+    };
     const offOf = (k: number) => {
       if (isHeldByStart(k)) {
-        return offAt(k, START);
+        return offAt(setAt(k), START);
       }
       return isAway(d, k, ordered, HORIZONTAL)
         ? awayBy(d, [k], HORIZONTAL, ANYWHERE)
@@ -4507,7 +4533,9 @@ export const checkBuild = (
       // words: wider ones beside it reach back into that space, and hide no move of it.
       const isHeldByEnd =
         isFull && isAtEnd(i) && !hasWordsAt(run.at(-1) as number, END);
-      return run.map((k) => (isHeldByEnd ? offAt(k, END) : offOf(k)));
+      return run.map((k) =>
+        isHeldByEnd ? offAt(seenPlacesOf(k), END) : offOf(k)
+      );
     });
     return runs.flatMap((run, i) => {
       const [first, last] = [run[0], run.at(-1)] as [number, number];
