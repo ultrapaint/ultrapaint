@@ -3644,8 +3644,11 @@ export const checkBuild = (
     }
     if (isOpenField(D[p] as Node)) {
       // A field has the room for its words on both sides, and says how far from it the next thing
-      // is, but for one that moved as a whole.
-      return worded.has(p) && (pOff === 0 || Math.abs(own + pOff) > NEAR);
+      // is, but for one that moved as a whole. One with an edge of its own shows where it ends, and
+      // so does a row as wide as what it holds.
+      const isSeenToEnd =
+        worded.has(p) || draws(D[p] as Node) || isAsWideAsItsGaps(d);
+      return isSeenToEnd && (pOff === 0 || Math.abs(own + pOff) > NEAR);
     }
     const kids = pairedKids(d);
     const isAsWide = [p, k].every((n) => Math.abs(widerBy(n)) <= NEAR);
@@ -4513,9 +4516,30 @@ export const checkBuild = (
       const { mine, theirs } = seenPlacesOf(k);
       return { mine: pointOf(mine), theirs: pointOf(theirs) };
     };
+    // Words last in the row, set at the right and nearer that side, are held there: narrower ones
+    // that moved from it may still start where they did. Words that reach out of their box, in the
+    // design or in a wider face, are held nowhere.
+    const isHeldByRight = (k: number) => {
+      const n = D[k] as Node;
+      const words = span([wordsOf(n)]);
+      const spaces = insetsOf(d, words);
+      return (
+        k === ordered.at(-1) &&
+        isWordsOnly(n) &&
+        isAtRight(n) &&
+        words.right <= n.x + n.width + NEAR &&
+        (spaces[1] as number) < (spaces[3] as number)
+      );
+    };
     const offOf = (k: number) => {
       if (isHeldByStart(k)) {
         return offAt(setAt(k), START);
+      }
+      const others = ordered.filter((o) => o !== k);
+      const isHeld = !isSpaceTold && isHeldByRight(k);
+      const offRight = isHeld ? offAt(seenPlacesOf(k), END) : 0;
+      if (offRight < -NEAR - faceIn(others)) {
+        return offRight;
       }
       return isAway(d, k, ordered, HORIZONTAL)
         ? awayBy(d, [k], HORIZONTAL, ANYWHERE)

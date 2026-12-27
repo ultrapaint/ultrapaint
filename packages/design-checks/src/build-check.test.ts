@@ -7435,6 +7435,22 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
         boxed(text(`${FILLS};${NARROWER}`) + glyph()),
         TOO_FAR_IN,
       ],
+      [
+        "in an input",
+        FILLING,
+        boxed(
+          input(`${FILLS};padding-left:9px;letter-spacing:-1.5px`) + glyph()
+        ),
+        TOO_FAR_IN,
+      ],
+      [
+        "in a select",
+        FILLING,
+        boxed(
+          select(`${FILLS};padding-left:9px;letter-spacing:-1.5px`) + glyph()
+        ),
+        TOO_FAR_IN,
+      ],
     ]);
   });
 
@@ -7801,6 +7817,86 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
       box: { align: "start", crossAlign: "center", name: "Box", type: "row" },
     };
     const RIGHT_IN_HUG = boxed(text(IN_120), HUG);
+    // Words that just fit, set at the right, reach out of their element in a wider face.
+    const IN_JUST = `${FILLS};text-align:right;white-space:nowrap`;
+    lists([
+      [
+        "is no difference in words set at the right that a wider face has no room for",
+        boxed(updated(IN_JUST), "width:143px"),
+        boxed(updated(`${IN_JUST};${WIDER}`), "width:143px"),
+      ],
+      [
+        "is no difference in words set at the right that only a narrower face has room for",
+        boxed(updated(IN_JUST), "width:138px"),
+        boxed(updated(`${IN_JUST};letter-spacing:-0.3px`), "width:138px"),
+      ],
+    ]);
+    // A field with an edge of its own, which is a layer itself, and its unit after it.
+    const edged = (field: (css?: string) => string, css: string) =>
+      field(
+        `box-sizing:border-box;height:28px;padding:0 11px;border:1px solid #e4e4e7;${css}`
+      );
+    const layered = (field: string) =>
+      field.replace(OPENING, '$& data-ed-node="hint"');
+    const unit = text("flex:none", "note", "kg");
+    for (const [what, field] of FIELDS.slice(1)) {
+      const own = field("flex:none;width:157px");
+      lists(
+        [
+          [
+            `is listed once with a gap of 14 px between ${what} without an edge in a row as wide as both and its unit`,
+            boxed(layered(own) + unit, HUG),
+            boxed(own + unit, `${HUG};gap:14px`),
+            "1. *Box* (box): gap 8 → 14",
+          ],
+        ],
+        {
+          ...NOTE,
+          box: { ...BOX, width: "hug" },
+          hint: { name: "Hint", type: "text", width: 157 },
+        }
+      );
+    }
+    for (const [what, field] of FIELDS) {
+      for (const [where, css, row, layer] of [
+        ["that fills the row", FILLS, "", BOX],
+        [
+          "in a row as wide as both",
+          "flex:none;width:157px",
+          HUG,
+          { ...BOX, width: "hug" },
+        ],
+        ["in a row set at its start", "flex:none;width:157px", "", BOX],
+      ] as const) {
+        const own = edged(field, css);
+        lists(
+          [
+            [
+              `is no difference between ${what} with an edge ${where} and its unit`,
+              boxed(layered(own) + unit, row),
+              boxed(own + unit, row),
+            ],
+            ...[4, 14].map(
+              (gap): Case => [
+                `is listed once with a gap of ${gap} px between ${what} with an edge ${where} and its unit`,
+                boxed(layered(own) + unit, row),
+                boxed(own + unit, `${row};gap:${gap}px`),
+                `1. *Box* (box): gap 8 → ${gap}`,
+              ]
+            ),
+          ],
+          {
+            ...NOTE,
+            box: layer,
+            hint: {
+              name: "Hint",
+              type: "text",
+              width: css === FILLS ? "fill" : 157,
+            },
+          }
+        );
+      }
+    }
     lists([
       [
         "is listed once with words 3 px too far in, and narrower by twice as much",
@@ -8200,6 +8296,24 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
         "is listed once with words a little narrower too far from the right",
         FILLED,
         rtl(text("margin-right:9px;letter-spacing:-0.5px")),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with words too far from the right and narrower by as much",
+        FILLED,
+        rtl(text("margin-right:9px;letter-spacing:-1.5px")),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with the words of an input too far from the right and narrower by as much",
+        HUGGED,
+        rtl(input(`${FILLS};padding-right:9px;letter-spacing:-1.5px`)),
+        OFF_RIGHT,
+      ],
+      [
+        "is listed once with the words of a select too far from the right and narrower by as much",
+        HUGGED,
+        rtl(select(`${FILLS};padding-right:9px;letter-spacing:-1.5px`)),
         OFF_RIGHT,
       ],
       [
