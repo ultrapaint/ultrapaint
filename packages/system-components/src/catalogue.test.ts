@@ -272,6 +272,55 @@ describe("the catalogue", () => {
     ]);
   });
 
+  it("says how an app component's slot places what it holds across, and where that turns", () => {
+    const placing: AppComponentFile = {
+      ...PLAN,
+      tree: {
+        children: [
+          {
+            at: { md: { crossAlign: "end" }, "tone=primary": { gap: 8 } },
+            children: [],
+            crossAlign: "center",
+            id: "s",
+            type: "column",
+          },
+        ],
+        id: "root",
+        type: "column",
+      },
+    };
+    const entry = catalogueOf([placing]).find((e) => e.name === "Plan");
+    expect(entry?.slots).toEqual([
+      {
+        across: "center",
+        acrossIn: { md: "end" },
+        holds: "default",
+        label: "body",
+        layout: "column",
+        name: "body",
+      },
+    ]);
+  });
+
+  it("says how a look places what a system component's slot holds across, in a variant too", () => {
+    const look: SystemComponentFile = {
+      base: { "card-content": { crossAlign: "center" } },
+      name: "Card",
+      origin: "system",
+      states: {},
+      variants: { size: { sm: { "card-content": { crossAlign: "end" } } } },
+      version: 1,
+    };
+    const slots = metaOf(catalogueOf([look]), {
+      component: "Card",
+      from: SYSTEM_FROM,
+    })?.slots;
+    expect(slots?.find((s) => s.name === "card-content")).toMatchObject({
+      across: "center",
+      acrossIn: { "size=sm": "end" },
+    });
+  });
+
   describe("a system component's members as the project's look makes them (ADR 0015)", () => {
     const badge = (
       members: SystemComponentFile["members"]

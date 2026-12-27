@@ -723,7 +723,7 @@ export class DesignSystemService extends Context.Service<
               return markup
                 ? toHtml(node, classes, {
                     ...written,
-                    parent: options.parent,
+                    place: options.place,
                     systemDrawing: markup.systemDrawingOf(
                       systemComponentsIn(files)
                     ),

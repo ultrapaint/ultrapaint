@@ -99,7 +99,7 @@ describe("Copy as code", () => {
           format: "tsx",
           imports: false,
           node: title,
-          parent: "column",
+          place: { parent: "column" },
         },
         method: "code.write",
       },
@@ -113,9 +113,28 @@ describe("Copy as code", () => {
     await copyCode(at("lede"), "html");
     expect(clipboard).toBe("<html title>\n\n<html price>\n\n<html lede>");
     expect(
-      fakeApi.calls.map((c) => (c.input as { parent: string }).parent)
+      fakeApi.calls.map(
+        (c) => (c.input as { place: { parent: string } }).place.parent
+      )
     ).toEqual(["column", "row", "column"]);
     expect(toasts).toEqual(["HTML copied"]);
+  });
+
+  it("says how its parent aligns it, at the breakpoints where that changes too (ADR 0009)", async () => {
+    const root = {
+      ...home.root,
+      at: { md: { crossAlign: "stretch" } },
+      crossAlign: "center",
+    } as DesignNode;
+    useDocuments.setState({ docs: { [HOME]: { ...home, root } } });
+    await copyCode(at("title"), "html");
+    expect(fakeApi.calls[0]?.input).toMatchObject({
+      place: {
+        across: "center",
+        at: { md: { across: "stretch", parent: "column" } },
+        parent: "column",
+      },
+    });
   });
 
   it("writes an element selected with one inside it once, with what is inside it", async () => {

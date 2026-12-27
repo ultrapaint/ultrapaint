@@ -12,7 +12,6 @@ import {
   reanimatedCode,
 } from "@ultrapaint/design-document/animation-code";
 import { pageComponentName } from "@ultrapaint/design-document/code";
-import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
 import {
   changeOfNode,
@@ -22,7 +21,10 @@ import {
   reanimatedChangeCode,
   viewTransitionCode,
 } from "@ultrapaint/design-document/page-change-code";
-import { parentLayoutOf } from "@ultrapaint/design-document/slots";
+import {
+  type PlaceByBreakpoint,
+  parentPlaceOf,
+} from "@ultrapaint/design-document/parent-place";
 import {
   findNode,
   nodeKind,
@@ -37,7 +39,7 @@ import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
-import { useDesignSystem } from "../state/design-system.ts";
+import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import { appFileOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { ownFrameOf } from "../state/frame-ref.ts";
@@ -191,8 +193,7 @@ const useSubject = () => {
   if (!node) {
     return null;
   }
-  const parent = path?.at(-2);
-  return { canvas, frame, node, page, parent, route } as const;
+  return { canvas, frame, node, page, path, route } as const;
 };
 
 /**
@@ -204,9 +205,12 @@ const useWritten = (request: {
   readonly canvas: string | null;
   readonly component: string | undefined;
   readonly node: DesignNode | undefined;
-  readonly parent: ParentLayout;
+  /** Where the node sits, which its `fill` and `hug` are written against. */
+  readonly place: PlaceByBreakpoint;
 }) => {
-  const { canvas, component, node, parent } = request;
+  const { canvas, component, node, place } = request;
+  // Read off the tree at every draw: the same place is asked about once.
+  const placeKey = JSON.stringify(place);
   // A token's value changed: its class may be another; a component's file, its slots' layout;
   // a page's URL, the link to it.
   const designSystem = useDesignSystem((s) => s.designSystem);
@@ -225,7 +229,7 @@ const useWritten = (request: {
         ...(canvas !== null && { canvas }),
         ...(component !== undefined && { component }),
         node,
-        parent,
+        place,
       })
       .then((written) => {
         if (live) {
@@ -243,29 +247,30 @@ const useWritten = (request: {
     return () => {
       live = false;
     };
-  }, [canvas, component, node, parent, designSystem, components, pages]);
+  }, [canvas, component, node, placeKey, designSystem, components, pages]);
   return { code, failed };
 };
 
 export const CodePanel = () => {
   const subject = useSubject();
   const catalogue = useComponents((s) => s.catalogue);
+  const breakpoints = useBreakpoints();
   const node = subject?.node;
-  const parent = subject?.parent;
   const route = subject?.route;
   const component =
     node?.type === "page" && route !== undefined
       ? pageComponentName(route)
       : undefined;
-  // Inside an instance, a node is sized against the layout of the slot it fills.
-  const parentLayout: ParentLayout = node
-    ? parentLayoutOf(node, parent, catalogue)
-    : "free";
   const { code, failed } = useWritten({
     canvas: subject?.canvas ?? null,
     component,
     node,
-    parent: parentLayout,
+    // Inside an instance, a node is sized against the slot it fills.
+    place: parentPlaceOf(subject?.path ?? [], {
+      breakpoints,
+      catalogue,
+      fileOf: appFileOf,
+    }),
   });
   if (!node) {
     return (

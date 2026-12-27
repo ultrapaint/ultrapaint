@@ -1,6 +1,7 @@
 import type {
   Catalogue,
   ComponentMeta,
+  ComponentSlot,
   PropMeta,
 } from "@ultrapaint/contracts/catalogue";
 import {
@@ -16,7 +17,11 @@ import {
   type SystemComponentFile,
   systemComponentsIn,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
+import type {
+  CrossAlign,
+  DesignNode,
+  InstanceNode,
+} from "@ultrapaint/contracts/document";
 import { componentSlotOf } from "@ultrapaint/design-document/app-components";
 import { findNode } from "@ultrapaint/design-document/tree";
 import { BASICS } from "./families/basics/catalogue.ts";
@@ -226,25 +231,39 @@ export const systemMetaIn = (
   };
 };
 
-/** How each variant of a look lays a part out, where it says (`direction`), by `<axis>=<member>`. */
-const layoutsIn = (
+/** What each variant of a look says of a part, where it says it, by `<axis>=<member>`. */
+const saidIn = <K extends "crossAlign" | "direction">(
   look: SystemComponentFile | undefined,
-  part: string
-): Record<string, "row" | "column"> =>
+  part: string,
+  field: K
+) =>
   Object.fromEntries(
     Object.entries(look?.variants ?? {}).flatMap(([axis, members]) =>
       Object.entries(members).flatMap(([member, styles]) => {
-        const direction = styles[part]?.direction;
-        return direction
-          ? [[variantKey(axis, member), direction] as const]
-          : [];
+        const value = styles[part]?.[field];
+        return value === undefined
+          ? []
+          : [[variantKey(axis, member), value] as const];
       })
     )
   );
 
+/** How a slot lays out and places what it holds, as the catalogue keeps it. */
+const slotPlace = ({
+  across,
+  acrossIn,
+  layout,
+  layoutIn,
+}: Pick<ComponentSlot, "across" | "acrossIn" | "layout" | "layoutIn">) => ({
+  ...(layout && { layout }),
+  ...(layoutIn && Object.keys(layoutIn).length > 0 && { layoutIn }),
+  ...(across && { across }),
+  ...(acrossIn && Object.keys(acrossIn).length > 0 && { acrossIn }),
+});
+
 /**
  * A system component as the catalogue lists a component, its slots laid out as the project's look
- * says (`direction`, at its base and in each variant) over the catalogue's own layout, its
+ * says (`direction` and `crossAlign`, at its base and in each variant) over the catalogue's own layout, its
  * members the look's (`systemMetaIn`).
  */
 const systemEntryOf = (
@@ -258,14 +277,17 @@ const systemEntryOf = (
   name: meta.name,
   props: meta.props,
   slots: meta.slots.map((s) => {
-    const layout = look?.base[s.name]?.direction ?? s.layout;
-    const layoutIn = s.holds ? layoutsIn(look, s.name) : {};
+    const base = look?.base[s.name];
     return {
       label: s.label,
       name: s.name,
       ...(s.holds && { holds: s.holds }),
-      ...(layout && { layout }),
-      ...(Object.keys(layoutIn).length > 0 && { layoutIn }),
+      ...slotPlace({
+        across: s.holds && base?.crossAlign,
+        acrossIn: s.holds && saidIn(look, s.name, "crossAlign"),
+        layout: base?.direction ?? s.layout,
+        layoutIn: s.holds && saidIn(look, s.name, "direction"),
+      }),
     };
   }),
   ...(meta.text !== undefined && { text: meta.text }),
@@ -293,21 +315,32 @@ const layoutOfType = (type: string | undefined): "row" | "column" | "block" => {
 };
 
 /**
- * How a slot's container lays out what it holds: at its base, and where its type turns, in a
- * choice's member (`size=lg`) or at a breakpoint (`md`), as its `at` keeps it.
+ * How a slot's container lays out and places what it holds: at its base, and where its type or
+ * its `crossAlign` turns, in a choice's member (`size=lg`) or at a breakpoint (`md`), as its `at`
+ * keeps it.
  */
-const slotLayoutsOf = (tree: DesignNode, id: string) => {
+const slotPlaceIn = (tree: DesignNode, id: string) => {
   const node = findNode(tree, id);
-  const at = (node?.at ?? {}) as Record<string, { type?: string }>;
-  const layoutIn = Object.fromEntries(
-    Object.entries(at).flatMap(([key, over]) =>
-      over.type === undefined ? [] : [[key, layoutOfType(over.type)] as const]
-    )
+  const at = Object.entries(
+    (node?.at ?? {}) as Record<
+      string,
+      { crossAlign?: CrossAlign; type?: string }
+    >
   );
-  return {
+  return slotPlace({
+    across: node && "crossAlign" in node ? node.crossAlign : undefined,
+    acrossIn: Object.fromEntries(
+      at.flatMap(([key, { crossAlign }]) =>
+        crossAlign === undefined ? [] : [[key, crossAlign] as const]
+      )
+    ),
     layout: layoutOfType(node?.type),
-    ...(Object.keys(layoutIn).length > 0 && { layoutIn }),
-  };
+    layoutIn: Object.fromEntries(
+      at.flatMap(([key, { type }]) =>
+        type === undefined ? [] : [[key, layoutOfType(type)] as const]
+      )
+    ),
+  });
 };
 
 /**
@@ -322,7 +355,7 @@ const appEntryOf = (file: AppComponentFile): ComponentMeta => ({
   props: file.properties.map(propOf),
   slots: file.slots.map((s) => ({
     ...componentSlotOf(s),
-    ...slotLayoutsOf(file.tree, s.node),
+    ...slotPlaceIn(file.tree, s.node),
   })),
   variants: Object.fromEntries(
     file.properties.flatMap((p) =>

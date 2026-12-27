@@ -157,6 +157,27 @@ In the editor whatever lands in a group is placed where it is let go, the group 
 it was drawn at (`placingIn`, `keepsDrawnHeight`). Rejected: reordering with a drop line unless
 the group already holds a placed child, which makes one gesture do two things.
 
+## A child's place across its parent is the parent's
+
+A row or a column places its children across it by its `crossAlign`: at the start, in the middle,
+at the end, on one baseline, or stretched, which is what it does left out. A child's own size says
+how large it is, never where it is. One that hugs goes where its parent puts it, and starts at the
+start of one that stretches. One that fills takes the whole room, and where its maximum
+(`maxWidth`, `maxHeight`) stops it short, a parent that centres or aligns to the end places it as
+it does any other. So a column that fills a page up to 768 px is centred by the page.
+
+One place turns a size into declarations (design-document's `sizeDeclared`), given where the node
+sits (`ParentPlace`: its parent's layout and `crossAlign`, whether its height is its own, whether
+it wraps). The canvas, the screenshots, the presentation, the Code tab and the classes all take it
+from there. A node whose code is written on its own is given its place with it, and the place it
+has instead from each breakpoint that changes it (`parentPlaceOf`). A filling child with a maximum is the parent's `100%` less its own margins, which
+leaves its place to the parent; every other one stretches.
+
+The cost: `100%` is the room a child has only where its parent has a size of its own. In a row
+whose height follows its content, in a parent that wraps and beside an `auto` margin, a child that
+fills up to a maximum still stretches, and starts at the start. No field gives a child an
+alignment of its own.
+
 ## A box can be turned, scaled and clipped
 
 Every box takes `rotate` (degrees clockwise), `scale`, `origin` (`center`, a side or a corner) and

@@ -55,6 +55,9 @@ const toolText = (response: Response) =>
 
 /** A button whose classes hold its default look's radius, as Tailwind writes the token. */
 const BUTTON_ROUNDED_RE = /<button\s+class="[^"]*\brounded-md\b/;
+/** A row whole in a parent that centres it, below `md`, and stretched from `md` where the parent says nothing. */
+const WHOLE_THEN_STRETCHED_RE =
+  /[=]"flex gap-4 max-md:w-full [^"]*\bmd:self-stretch\b/;
 
 /** The project set up with a stylesheet, a cva Button and a design system read from them. */
 const setUp = Effect.gen(function* () {
@@ -549,7 +552,7 @@ describe("bringing the code up to the design, and existing projects in (ADR 0013
             id: "row",
             type: "row",
           },
-          parent: "column",
+          place: { parent: "column" },
         });
         assert.strictEqual(language, "tsx");
         assert.include(code, '<div className="flex gap-4 bg-brand">');
@@ -585,7 +588,7 @@ describe("bringing the code up to the design, and existing projects in (ADR 0013
         const { code, language } = yield* client["code.write"]({
           format: "html",
           node: ROW,
-          parent: "column",
+          place: { parent: "column" },
         });
         assert.strictEqual(language, "html");
         assert.include(code, '<div class="flex gap-4 bg-brand">');
@@ -597,6 +600,27 @@ describe("bringing the code up to the design, and existing projects in (ADR 0013
   );
 
   inProject.effect(
+    "writes a node in either format where it sits, and from the breakpoint where that changes",
+    () =>
+      Effect.gen(function* () {
+        const { client } = yield* TestEnv;
+        yield* setUp;
+        for (const format of ["html", "tsx"] as const) {
+          const { code } = yield* client["code.write"]({
+            format,
+            node: { ...ROW, maxWidth: 768, width: "fill" },
+            place: {
+              across: "center",
+              at: { md: { parent: "column" } },
+              parent: "column",
+            },
+          });
+          assert.match(code, WHOLE_THEN_STRETCHED_RE);
+        }
+      })
+  );
+
+  inProject.effect(
     "writes JSX when no format is given, its imports left out on request",
     () =>
       Effect.gen(function* () {
@@ -604,14 +628,14 @@ describe("bringing the code up to the design, and existing projects in (ADR 0013
         yield* setUp;
         const jsx = yield* client["code.write"]({
           node: ROW,
-          parent: "column",
+          place: { parent: "column" },
         });
         assert.strictEqual(jsx.language, "tsx");
         assert.include(jsx.code, "import { Button } from");
         const bare = yield* client["code.write"]({
           imports: false,
           node: ROW,
-          parent: "column",
+          place: { parent: "column" },
         });
         assert.notInclude(bare.code, "import");
         assert.include(bare.code, '<Button variant="outline">Go</Button>');

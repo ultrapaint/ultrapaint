@@ -22,7 +22,10 @@ import type {
   TextNode,
   VectorNode,
 } from "@ultrapaint/contracts/document";
-import { expandAppInstance } from "@ultrapaint/design-document/app-components";
+import {
+  expandAppInstance,
+  treeInPlaceOf,
+} from "@ultrapaint/design-document/app-components";
 import {
   type Breakpoint,
   breakpointsOf,
@@ -35,18 +38,18 @@ import {
   variantAttributeOf,
 } from "@ultrapaint/design-document/component-look";
 import {
-  layoutOf,
   makeStyleContext,
   maskOf,
   nodeStyle,
-  type ParentLayout,
+  type ParentPlace,
+  placeOf,
   type Style,
   type StyleContext,
   tagOf,
 } from "@ultrapaint/design-document/css";
 import { resolveFillUrls } from "@ultrapaint/design-document/fill";
 import { layerIdOf } from "@ultrapaint/design-document/instance-layers";
-import { fillSlots, slotLayoutOf } from "@ultrapaint/design-document/slots";
+import { fillSlots, slotPlaceOf } from "@ultrapaint/design-document/slots";
 import { hasRuns, runsOf } from "@ultrapaint/design-document/text-runs";
 import { childrenOf } from "@ultrapaint/design-document/tree";
 import { operandBoxes } from "@ultrapaint/design-document/vector-draw";
@@ -298,9 +301,13 @@ const runsDrawn = (node: TextNode, scope: Scope): ReactNode[] =>
       : run.text;
   });
 
-/** What an app component's instance gives the root of its tree: its id, its link, its box. */
+/**
+ * What an app component's instance gives the root of its tree: its id, its link, its box, and
+ * where the tree's children sit in it, which turns on where the instance does.
+ */
 interface RootOverride {
   readonly attributes: Readonly<Record<string, unknown>>;
+  readonly inside: ParentPlace;
   readonly style: Style;
 }
 
@@ -349,12 +356,11 @@ const OwnFrame = ({
 const NodeView = memo(function NodeDrawn({
   node,
   own,
-  parent,
-}: {
+  ...place
+}: ParentPlace & {
   node: DesignNode;
   /** Set on an app component's root, which stands for the instance on the page. */
   own?: RootOverride | undefined;
-  parent: ParentLayout;
 }): ReactNode {
   const scope = useContext(ScopeContext) as Scope;
   if (scope.filled?.has(node.id)) {
@@ -368,12 +374,12 @@ const NodeView = memo(function NodeDrawn({
           nodeAttribute: scope.pageAttribute,
         },
       },
-      createElement(NodeView, { node, parent })
+      createElement(NodeView, { node, ...place })
     );
   }
   const drawn = withFiles(
     // A text style's steps at the frame's breakpoint (ADR 0013).
-    nodeStyle(node, { ...scope.styles, holding: scope.holding, parent }),
+    nodeStyle(node, { ...scope.styles, ...place, holding: scope.holding }),
     scope.assetUrl
   );
   const style = own ? { ...drawn, ...own.style } : drawn;
@@ -389,6 +395,7 @@ const NodeView = memo(function NodeDrawn({
     return createElement(InstanceView, {
       key: `${node.from}#${node.component}`,
       node,
+      place,
       style,
     });
   }
@@ -422,12 +429,12 @@ const NodeView = memo(function NodeDrawn({
       src: scope.assetUrl(node.src),
     });
   }
-  const layout = layoutOf(node);
+  const inside = own?.inside ?? placeOf(node, place);
   return createElement(
     scope.frames?.includes(node.id) ? OwnFrame : "div",
     common,
     childrenOf(node).map((child) =>
-      createElement(NodeView, { key: child.id, node: child, parent: layout })
+      createElement(NodeView, { key: child.id, node: child, ...inside })
     )
   );
 });
@@ -522,9 +529,11 @@ const systemMarksOf = (scope: Scope, node: InstanceNode) => ({
  */
 const AppView = ({
   node,
+  place,
   style,
 }: {
   node: InstanceNode;
+  place: ParentPlace;
   style: Style;
 }): ReactNode => {
   const scope = useContext(ScopeContext) as Scope;
@@ -572,8 +581,9 @@ const AppView = ({
       );
   const { filled } = expanded;
   const tree = resolveAtBreakpoint(expanded.tree, scope.breakpoints, scope.at);
+  const inside = placeOf(treeInPlaceOf(tree, node), place);
   if (editing) {
-    return createElement(IsolatedView, { file, filled, style, tree });
+    return createElement(IsolatedView, { file, filled, inside, style, tree });
   }
   return createElement(
     ScopeContext.Provider,
@@ -591,6 +601,7 @@ const AppView = ({
           ...marks,
           ...(node.link && { onClickCapture: onLink(scope, node.link) }),
         },
+        inside,
         style: Object.fromEntries(
           Object.entries(style).filter(([key]) => key !== "boxSizing")
         ),
@@ -608,11 +619,13 @@ const AppView = ({
 const IsolatedView = ({
   file,
   filled,
+  inside,
   style,
   tree,
 }: {
   file: AppComponentFile;
   filled: ReadonlySet<string>;
+  inside: ParentPlace;
   style: Style;
   tree: DesignNode;
 }): ReactNode => {
@@ -636,6 +649,7 @@ const IsolatedView = ({
         attributes: {
           [NODE_ATTRIBUTE]: tree.id,
         },
+        inside,
         style: {
           ...own,
           outline: `100vmax solid ${DIMMED}`,
@@ -657,7 +671,7 @@ const systemPropsOf = (scope: Scope, { props = {} }: InstanceNode) =>
 /**
  * One of the editor's own system components (ADR 0015). It takes its instance's props, and its children
  * by the slot each names: the ones that name none are its children, the others go in `slots`,
- * each laid out as its slot lays out (`slotLayoutOf`). The node's id, marks and box go on the
+ * each laid out as its slot lays out (`slotPlaceOf`). The node's id, marks and box go on the
  * element the system component draws as the instance.
  */
 const SystemView = ({
@@ -687,8 +701,7 @@ const SystemView = ({
       ? node.text
       : undefined;
   for (const [name, fill] of fillSlots(node, entry.slots, look?.content)) {
-    const parent =
-      slotLayoutOf(node, name, scope.catalogue, scope.holding) ?? "block";
+    const inside = slotPlaceOf(node, name, scope.catalogue, scope.holding);
     const lookScope = { ...scope, nodeAttribute: APP_NODE_ATTRIBUTE };
     const slot = meta.slots.find((known) => known.name === name);
     // A node hidden in this frame has no part of its own: it would be an empty slide.
@@ -700,7 +713,7 @@ const SystemView = ({
       const drawn = createElement(NodeView, {
         key: child.id,
         node: child,
-        parent,
+        ...inside,
       });
       return fill.given
         ? drawn
@@ -763,13 +776,16 @@ const itemDrawer =
 
 const InstanceView = ({
   node,
+  place,
   style,
 }: {
   node: InstanceNode;
+  /** Where the instance sits. */
+  place: ParentPlace;
   style: Style;
 }): ReactNode => {
   if (node.from === APP_FROM) {
-    return createElement(AppView, { node, style });
+    return createElement(AppView, { node, place, style });
   }
   return createElement(SystemView, { node, style });
 };

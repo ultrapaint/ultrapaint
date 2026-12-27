@@ -106,6 +106,35 @@ describe("pasting HTML as layers", () => {
     });
   });
 
+  it("reads the whole of a parent that centres, but for the child's own margins, as filling it", () => {
+    const kid = (classes: string) =>
+      paste(
+        `<div class="flex flex-col items-center"><div class="flex max-w-192 ${classes}"><p>Hi</p></div></div>`
+      );
+    expect(kid("w-full")).toMatchObject({
+      nodes: [
+        {
+          children: [{ maxWidth: "$spacing-192", width: "fill" }],
+          crossAlign: "center",
+        },
+      ],
+      warnings: [],
+    });
+    for (const classes of [
+      "mx-4 w-[calc(100%_-_32px)]",
+      "mr-2 ml-4 w-[calc(100%_-_8px_-_calc(var(--spacing,_0.25rem)_*_4))]",
+    ]) {
+      expect(kid(classes)).toMatchObject({
+        nodes: [{ children: [{ width: "fill" }] }],
+        warnings: [],
+      });
+    }
+    // Less than the room its margins leave is not filling it.
+    expect(kid("mx-4 w-[calc(100%_-_80px)]").warnings).toEqual([
+      expect.objectContaining({ kind: "size" }),
+    ]);
+  });
+
   it("makes each child of a flex an item of its own, with its own look", () => {
     expect(
       paste(

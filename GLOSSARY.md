@@ -234,6 +234,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   `class-reader`): a class naming a token of the design system as that token, a default of
   Tailwind's theme the design system does not declare as its value (`default-theme`), and the
   classes with a variant or a utility it does not know named and left unread.
+- **Parent place**: where a node sits, as much of its parent as its size and place turn on
+  (design-document's `ParentPlace`): the parent's layout and `crossAlign`, whether its height is its
+  own, whether it wraps. `placeOf` gives it for a node's children, `slotPlaceOf` for what fills a
+  system component's slot, `placeInInstance` for a layer of an app component or what fills its
+  slot, as the instance draws them, and `parentPlaceOf` for a node on its own, at the base and at
+  each breakpoint that changes it. The parent places a child across it, whatever way the child's size is given (ADR 0009).
 - **Style fields**: the fields of a node that are its look, per type (design-document's
   `style-fields`): a box's fill, border, radius, shadow, opacity, padding and backdrop blur; a
   row's or column's gap, alignment, alignment across and wrap; a text's text style and its own
@@ -1020,8 +1026,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   is in the default one, and a slot given nothing holds the component's own **content**. A slot's
   **layout** is how it lays out what it holds, the catalogue's with a look's `direction`, or an
   app component's container turned in a member or at a breakpoint, over it in the instance's
-  variant and at the breakpoints that hold where it is drawn (`slotLayoutOf`): what `fill` and `hug` are relative to on the canvas,
-  in the Code tab and in the fill warnings. A node inserted or dropped into an instance fills its
+  variant and at the breakpoints that hold where it is drawn (`slotLayoutOf`): what `fill` and `hug` are relative to on the canvas
+  (with how the slot aligns, the **parent place**), in the Code tab and in the fill warnings. A node inserted or dropped into an instance fills its
   default slot; a component whose slots are all named is filled from the inspector.
 - **Element**: a layout, text or image node, what is not a component, which the tools' **Insert**
   menu offers (`ElementId`, `newElement`, `INSERTED_ELEMENTS`); the Library offers the components.

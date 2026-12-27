@@ -31,6 +31,7 @@ import {
 import {
   AppliedChanges,
   ApplyInput,
+  CrossAlign,
   DesignNode,
   DocumentChange,
   DocumentState,
@@ -189,6 +190,14 @@ const ThreadRef = { threadId: FileId };
  * once.
  */
 const Command = { commandId: Schema.optional(Schema.String) };
+
+/** Where a node sits, as design-document's `ParentPlace` says it. */
+const ParentPlace = Schema.Struct({
+  across: Schema.optional(CrossAlign),
+  parent: Schema.Literals(["row", "column", "group", "block", "free"]),
+  tall: Schema.optional(Schema.Boolean),
+  wraps: Schema.optional(Schema.Boolean),
+});
 
 /**
  * What a node's code is written as (`code.write`): JSX with the application's components, or
@@ -1044,8 +1053,9 @@ const requestRpcs = [
    * `format` is what it is written as: JSX with the repository's components (`tsx`, when left
    * out), the imports they need above it unless `imports` is false; or HTML on its own (`html`,
    * ADR 0010), each component's instance as the markup the canvas draws for it. `language` is the
-   * format written. `parent` is how its parent lays it out; `component` names a page's function
-   * in JSX. An instance's children are laid out as the catalogue's slots say (ADR 0001).
+   * format written. `place` is where the node sits, and where it sits instead from a breakpoint up
+   * (design-document's `parentPlaceOf`); `component` names a page's function in JSX. An
+   * instance's children are laid out as the slots they fill say (ADR 0001).
    * `canvas` is the one the node is in: a link to one of its pages is written as the URL the page
    * serves, and as the page's file when it serves none. Left out, a link is written as it is.
    */
@@ -1057,8 +1067,11 @@ const requestRpcs = [
       format: Schema.optional(CodeFormat),
       imports: Schema.optional(Schema.Boolean),
       node: DesignNode,
-      parent: Schema.optional(
-        Schema.Literals(["row", "column", "group", "block", "free"])
+      place: Schema.optional(
+        Schema.Struct({
+          ...ParentPlace.fields,
+          at: Schema.optional(Schema.Record(Schema.String, ParentPlace)),
+        })
       ),
     },
     success: Schema.Struct({ code: Schema.String, language: CodeFormat }),

@@ -6,7 +6,9 @@ import {
   declarationsOf,
   makeStyleContext,
   nodeStyle,
+  type ParentPlace,
   pageDefaultsStyle,
+  placeOf,
   runsInRow,
   tagOf,
 } from "./css.ts";
@@ -785,5 +787,190 @@ describe("a group's placed children (ADR 0009)", () => {
         declarationsOf(badge, makeStyleContext(ds, parent))
       ).not.toHaveProperty("position");
     }
+  });
+});
+
+describe("where a parent places a child across it", () => {
+  const LIMIT = { height: "maxHeight", width: "maxWidth" } as const;
+  /** What says the child's size across its parent, and its place there. */
+  const across = (
+    child: Record<string, unknown>,
+    place: ParentPlace,
+    axis: "width" | "height" = place.parent === "row" ? "height" : "width"
+  ) => {
+    const node = { children: [], id: "c", type: "column", ...child };
+    const said = declarationsOf(node as unknown as DesignNode, {
+      ...makeStyleContext(ds),
+      ...place,
+    });
+    return [said[axis], said.alignSelf, said[LIMIT[axis]]];
+  };
+
+  it.each([
+    [undefined, "flex-start"],
+    ["stretch", "flex-start"],
+    ["start", undefined],
+    ["center", undefined],
+    ["end", undefined],
+    ["baseline", undefined],
+  ] as const)(
+    "leaves a hugging child to a parent whose alignment is %s",
+    (set, self) => {
+      const column = { across: set, parent: "column" } as const;
+      const row = { across: set, parent: "row" } as const;
+      expect(across({ width: "hug" }, column)).toEqual([
+        "fit-content",
+        self,
+        undefined,
+      ]);
+      expect(across({ height: "hug" }, row)).toEqual([
+        "fit-content",
+        self,
+        undefined,
+      ]);
+    }
+  );
+
+  it.each([
+    undefined,
+    "stretch",
+    "start",
+    "center",
+    "end",
+    "baseline",
+  ] as const)("stretches a filling child without a maximum under %s", (set) => {
+    expect(
+      across({ width: "fill" }, { across: set, parent: "column" })
+    ).toEqual([undefined, "stretch", undefined]);
+    expect(
+      across({ height: "fill" }, { across: set, parent: "row", tall: true })
+    ).toEqual([undefined, "stretch", undefined]);
+    // A maximum along the other axis is not one across the parent.
+    expect(
+      across(
+        { maxHeight: 80, width: "fill" },
+        { across: set, parent: "column" }
+      )
+    ).toEqual([undefined, "stretch", undefined]);
+  });
+
+  it.each([
+    [undefined, undefined, "stretch"],
+    ["stretch", undefined, "stretch"],
+    ["start", undefined, "stretch"],
+    ["baseline", undefined, "stretch"],
+    ["center", "100%", undefined],
+    ["end", "100%", undefined],
+  ] as const)(
+    "has a filling child with a maximum placed by a parent whose alignment is %s",
+    (set, size, self) => {
+      expect(
+        across(
+          { maxWidth: 768, width: "fill" },
+          { across: set, parent: "column" }
+        )
+      ).toEqual([size, self, 768]);
+      expect(
+        across(
+          { height: "fill", maxHeight: 80 },
+          { across: set, parent: "row", tall: true }
+        )
+      ).toEqual([size, self, 80]);
+    }
+  );
+
+  it("takes a filling child's margins off the width its maximum bounds", () => {
+    const parent = { across: "center", parent: "column" } as const;
+    const width = (margin: unknown) =>
+      across({ margin, maxWidth: 768, width: "fill" }, parent)[0];
+    expect(width(16)).toBe("calc(100% - 32px)");
+    expect(width({ left: 16, right: 8, top: 40 })).toBe("calc(100% - 24px)");
+    expect(width({ top: 40 })).toBe("100%");
+    expect(width({ left: "$spacing-4", right: 8 })).toBe(
+      "calc(100% - 8px - calc(var(--spacing, 0.25rem) * 4))"
+    );
+    // One that takes the free room places the child itself.
+    expect(width({ left: "auto" })).toBeUndefined();
+  });
+
+  it("stretches a filling child with a maximum where a share of the parent is not the room it has", () => {
+    const child = {
+      height: "fill",
+      maxHeight: 80,
+      maxWidth: 80,
+      width: "fill",
+    };
+    // A row whose height follows its content, and the lines of a parent that wraps.
+    expect(across(child, { across: "center", parent: "row" })).toEqual([
+      undefined,
+      "stretch",
+      80,
+    ]);
+    for (const parent of ["row", "column"] as const) {
+      expect(
+        across(child, { across: "center", parent, tall: true, wraps: true })
+      ).toEqual([undefined, "stretch", 80]);
+    }
+  });
+});
+
+describe("placeOf", () => {
+  const stack = (fields: Record<string, unknown>) =>
+    ({
+      children: [],
+      id: "p",
+      type: "row",
+      ...fields,
+    }) as unknown as DesignNode;
+  const free: ParentPlace = { parent: "free" };
+  const tall = (fields: Record<string, unknown>, own: ParentPlace) =>
+    placeOf(stack(fields), own).tall === true;
+
+  it("says how a parent lays out, aligns and wraps its children", () => {
+    expect(
+      placeOf(stack({ crossAlign: "center", height: 80, wrap: true }), free)
+    ).toEqual({ across: "center", parent: "row", tall: true, wraps: true });
+    expect(placeOf(stack({ type: "column" }), free)).toEqual({
+      parent: "column",
+    });
+  });
+
+  it("knows a height set, a page's that fills its screen, and one a parent gives", () => {
+    expect(tall({ height: 80 }, free)).toBe(true);
+    expect(tall({ height: "fill", type: "page" }, free)).toBe(true);
+    // Stretched across a row, set to or not; grown in a column, or whole in a group, of a
+    // height of its own.
+    expect(tall({ height: "fill" }, { parent: "row" })).toBe(true);
+    expect(tall({}, { parent: "row" })).toBe(true);
+    expect(tall({}, { across: "stretch", parent: "row" })).toBe(true);
+    expect(tall({ height: "fill" }, { parent: "column", tall: true })).toBe(
+      true
+    );
+    expect(tall({ height: "fill" }, { parent: "group", tall: true })).toBe(
+      true
+    );
+  });
+
+  it("knows none where the height follows the content", () => {
+    expect(tall({ height: "hug" }, { parent: "row", tall: true })).toBe(false);
+    expect(tall({ minHeight: 80, type: "page" }, free)).toBe(false);
+    expect(tall({}, { parent: "column", tall: true })).toBe(false);
+    expect(tall({}, { across: "center", parent: "row", tall: true })).toBe(
+      false
+    );
+    expect(tall({}, { parent: "row", wraps: true })).toBe(false);
+    expect(tall({ height: "fill" }, { parent: "row", wraps: true })).toBe(
+      false
+    );
+    expect(tall({ height: "fill" }, { parent: "column" })).toBe(false);
+    expect(tall({ height: "fill" }, { parent: "group" })).toBe(false);
+    expect(tall({ height: "fill" }, { parent: "block" })).toBe(false);
+  });
+
+  it("knows none in a row where a margin above or below takes the room", () => {
+    expect(tall({ margin: { top: "auto" } }, { parent: "row" })).toBe(false);
+    expect(tall({ margin: { left: "auto", top: 8 } }, { parent: "row" })).toBe(
+      true
+    );
   });
 });

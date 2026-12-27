@@ -280,8 +280,8 @@ same way on both sides.
   element as wide as the design's or as much wider than its words, the one after a field on both
   sides whose words are at the left, and the one beside a text on several lines where that
   changed. Each thing in a box is held to its own place in it too, as an inset of the box. Across
-  the way the box lays them out, that is the start, the middle or the end, where the layout or the
-  thing's own size sets it, and the far side as well for one that is stretched to it. Along it,
+  the way the box lays them out, that is the start, the middle or the end, where the layout sets
+  it, and both sides for one that fills the box or is stretched to it. Along it,
   but in a full row, the last is held to the end where the layout sets things there and all of
   them together to the middle where it centres them, and each is held to its own place where it
   sets them apart. The place is the one seen: the words of a text, what a group that draws nothing

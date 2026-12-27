@@ -1,8 +1,7 @@
 import type { Catalogue, ComponentSlot } from "@ultrapaint/contracts/catalogue";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
-import { fillSlots, parentLayoutOf, slotLayoutOf } from "./slots.ts";
-import { canvasRoot } from "./tree.ts";
+import { fillSlots, slotLayoutOf, slotPlaceOf } from "./slots.ts";
 
 const SLOTS: readonly ComponentSlot[] = [
   { label: "Dialog", name: "root" },
@@ -158,12 +157,49 @@ describe("slotLayoutOf", () => {
   });
 });
 
-describe("parentLayoutOf", () => {
-  it("places a group's child, and lays out a node on the canvas's top level free, though the canvas holds its nodes in a group (ADR 0009)", () => {
-    const dot = { ...text("dot"), x: 10, y: 20 } as DesignNode;
-    const group: DesignNode = { children: [dot], id: "g", type: "group" };
-    expect(parentLayoutOf(dot, group, [])).toBe("group");
-    expect(parentLayoutOf(dot, canvasRoot([dot]), [])).toBe("free");
-    expect(parentLayoutOf(dot, undefined, [])).toBe("free");
+describe("slotPlaceOf", () => {
+  it("places a child across its slot as the slot does in the instance's variant, then at the breakpoints that hold", () => {
+    const plan: Catalogue = [
+      {
+        category: "App",
+        importFrom: "#app",
+        name: "Plan",
+        props: [],
+        slots: [
+          {
+            across: "center",
+            acrossIn: { md: "start", "tone=loud": "end" },
+            holds: "default",
+            label: "Body",
+            layout: "column",
+            layoutIn: { md: "row" },
+            name: "body",
+          },
+          { holds: "nodes", label: "Foot", name: "foot" },
+        ],
+        variants: { tone: ["plain", "loud"] },
+      },
+    ];
+    const place = (tone: string, slot?: string, holding?: string[]) =>
+      slotPlaceOf(
+        {
+          component: "Plan",
+          from: "#app",
+          id: "p",
+          props: { tone },
+          type: "instance",
+        },
+        slot,
+        plan,
+        holding
+      );
+    expect(place("plain")).toEqual({ across: "center", parent: "column" });
+    expect(place("loud")).toEqual({ across: "end", parent: "column" });
+    expect(place("loud", undefined, ["md"])).toEqual({
+      across: "start",
+      parent: "row",
+    });
+    expect(place("plain", "foot")).toEqual({ parent: "block" });
+    expect(slotPlaceOf(dialog(), undefined, [])).toEqual({ parent: "block" });
   });
 });
