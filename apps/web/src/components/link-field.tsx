@@ -239,7 +239,7 @@ export const LinkField = ({
         <InputGroup className="w-full min-w-0">
           <ComboboxInput
             aria-label="Goes to"
-            className="h-full min-w-0 flex-1 cursor-default truncate bg-transparent px-2 font-field outline-none placeholder:text-faint-foreground focus:cursor-text"
+            className="min-w-0 flex-1 cursor-default truncate bg-transparent px-2 font-field outline-none placeholder:text-faint-foreground focus:cursor-text"
             data-name="input-group-control"
             onFocus={(e) => e.target.select()}
             placeholder={shown}

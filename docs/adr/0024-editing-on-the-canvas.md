@@ -17,8 +17,15 @@ padding (below). A vector opened for its points drags them on the canvas, and th
 edits the selected points (ADR 0027).
 
 Its header is what is selected, with the breakpoint edited when it is not the base, an eye that
-hides it and a ⋯ that opens its menu (ADR 0016). A value nothing sets is muted, and a section with
-nothing in it is its title, muted, and a +, so what a design does set is what reads first.
+hides it and a ⋯ that opens its menu (ADR 0016).
+
+A field shows what is in effect, never that it is unset. A value the design sets is in the
+foreground. One it does not is a step under it: the default (`0`, `100%`), the size the canvas
+measured, with Auto, Hug or Fill at the field's end, or the type the text is drawn in, its
+inherited face, size, weight, line height and tracking (`drawn-type.ts`). Only a word for nothing
+(None, Mixed) is muted, as is the title of a section with nothing in it, beside its +. The values
+of a column line up: an icon, a letter or a swatch before one is centred in a square of the
+field's height.
 
 ## The chrome names nothing on the canvas but a page
 

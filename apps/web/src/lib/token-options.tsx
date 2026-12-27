@@ -152,6 +152,10 @@ const USUAL: Partial<Record<FieldTokenKind, readonly StyleOption[]>> = {
   })),
 };
 
+/** What a value of a kind is usually called: a weight of 600 is Semibold. */
+export const usualName = (kind: FieldTokenKind, value: string) =>
+  USUAL[kind]?.find((option) => option.value === value)?.label ?? value;
+
 const QUOTES = /["']/g;
 const LENGTH = /^(-?[\d.]+)(px|rem|em|%)?$/;
 

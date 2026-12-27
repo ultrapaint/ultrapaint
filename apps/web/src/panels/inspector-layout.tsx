@@ -38,7 +38,12 @@ import {
   updateSelection,
 } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
-import { MIXED, type Shared, shownAs } from "../lib/shared-value.ts";
+import {
+  MIXED,
+  type Shared,
+  sharedValue,
+  shownAs,
+} from "../lib/shared-value.ts";
 import { axesSplit, type Side, sharedSide } from "../lib/sides.ts";
 import { type FieldTokenKind, useTokenOptions } from "../lib/token-options.tsx";
 import { useComponents } from "../state/components.ts";
@@ -214,24 +219,50 @@ const SIZE_OPTIONS: StyleOption[] = [
 
 /** The letter a size field leads with: which of the two it is. */
 const Axis = ({ children }: { children: string }) => (
-  <span className="w-3 text-center text-muted-foreground">{children}</span>
+  <span className="text-muted-foreground">{children}</span>
 );
 
+/** What a size is called where its number is what it comes to: Fill, Hug, or left to the layout. */
+const sizeWord = (value: Shared<JsonValue>) =>
+  value === undefined
+    ? "Auto"
+    : SIZE_OPTIONS.find((option) => option.value === value)?.label;
+
+/** A size as set, or as measured on the canvas with the word for where it comes from beside it. */
 const SizeField = ({
   field,
-  value,
+  frame,
+  nodes,
 }: {
   field: "width" | "height";
-  value: Shared<JsonValue>;
-}) => (
-  <ValueField
-    leading={<Axis>{field === "width" ? "W" : "H"}</Axis>}
-    onChange={(v) => set(field, v)}
-    options={SIZE_OPTIONS}
-    title={field === "width" ? "Width" : "Height"}
-    {...shownAs(value, "Auto")}
-  />
-);
+  frame: string;
+  nodes: readonly DesignNode[];
+}) => {
+  const value = sharedOf(nodes, (n) => n[field]);
+  const measured = useEditor((s) =>
+    sharedValue(
+      nodes.map((n) => {
+        const size = s.rects[frame]?.[n.id]?.[field];
+        return size === undefined ? undefined : Math.round(size);
+      })
+    )
+  );
+  const word = sizeWord(value);
+  return (
+    <ValueField
+      leading={<Axis>{field === "width" ? "W" : "H"}</Axis>}
+      onChange={(v) => set(field, v)}
+      options={SIZE_OPTIONS}
+      rest={
+        word && typeof measured === "number"
+          ? { hint: word, shown: String(measured) }
+          : undefined
+      }
+      title={field === "width" ? "Width" : "Height"}
+      {...shownAs(value, "Auto")}
+    />
+  );
+};
 
 const LengthField = ({
   field,
@@ -287,7 +318,7 @@ export const SizeSection = ({
   const [only] = nodes;
   const containers = useTokenOptions("container");
   const [revealed, reveal] = useReveal();
-  const of = (field: "width" | "height" | (typeof BOUNDS)[number]) =>
+  const of = (field: (typeof BOUNDS)[number]) =>
     sharedOf(nodes, (n) => n[field]);
   const bounded = BOUNDS.some((field) => of(field) !== undefined);
   const removeBounds = () => {
@@ -315,8 +346,8 @@ export const SizeSection = ({
       title="Size"
     >
       <Row fields={["width", "height"]} label="">
-        <SizeField field="width" value={of("width")} />
-        <SizeField field="height" value={of("height")} />
+        <SizeField field="width" frame={frame} nodes={nodes} />
+        <SizeField field="height" frame={frame} nodes={nodes} />
       </Row>
       {nodes.length === 1 && only && <FillWarnings frame={frame} node={only} />}
       {bounded || revealed ? (

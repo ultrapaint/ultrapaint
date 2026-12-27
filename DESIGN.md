@@ -218,15 +218,17 @@ tokens are tracked 0, and a small heading is set apart from the text by weight, 
 Emphasis is a token of its own, a body at Atlassian's `font.weight.medium` or `semibold`, never a
 weight added to a token.
 
-A panel's section title is `font-heading-xsmall` in the foreground; the rows under it carry their
-label in `font-body-small` muted, their value in the foreground, or muted while nobody set it. A
-section that holds nothing yet has a muted title. A group's name over a list of
+An inspector's section title is `font-heading-xxsmall` in the foreground; the rows under it carry
+their label in `font-body-small` muted and their value at the same size in the foreground, a step
+under it (`text-base-foreground`) while it is only what is in effect, and muted for a word for
+nothing (None, Mixed). A section that holds nothing yet has a muted title. A group's name over a list of
 names is `font-body-small` muted, quieter than the names it groups.
 
 ## Layout
 
 A 4px scale. Controls 32px (24 small, 36 large: `h-control`, `h-control-sm`, `h-control-lg`), a
-list's and a menu's rows 28px (`h-row`), panel headers 44px.
+list's and a menu's rows 28px (`h-row`), panel headers 44px. An inspector and what opens from it are
+`dense`: controls and rows 24px, their text 12px, 8px between rows.
 At a side panel's narrowest, its controls keep their size: their gaps and padding give first, then a
 label is cut, with the whole of it in its tooltip. An agent's permission card is the exception: its
 answers are read whole before one is picked, so a long one wraps and its button grows.
@@ -276,7 +278,8 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   `destructive` for delete, apart from the others.
 - A text field, a text area, a select and a number field are filled ({colors.muted}) with no
   edge at rest, in every surface: the fill and the value say it is a field. In the inspector, a
-  field's chevron shows only under the pointer or the focus. On hover
+  field typed into shows its chevron only under the pointer or the focus; one picked by name (a
+  font, a weight, a select) shows it always. On hover
   a quiet edge in {colors.input-hover} (about 1.5:1); on focus a 2px solid edge in {colors.ring} (the
   border and a 1px ring). A composer's box (a chat's, the start
   screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}

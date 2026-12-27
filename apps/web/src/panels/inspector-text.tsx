@@ -2,6 +2,7 @@
  * The inspector's text section: the style a text is set in, its type, colour and alignment, and
  * its less frequent settings (its role, case, text wrap and lines) in a Formatting popover.
  */
+
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
   TEXT_STYLE_GROUPS,
@@ -78,6 +79,7 @@ import {
 import type { FieldTokenKind } from "../lib/token-options.tsx";
 import { useBreakpoints, useDesignSystem } from "../state/design-system.ts";
 import { useFrameBreakpoint } from "../state/selection.ts";
+import { useDrawnType } from "./drawn-type.ts";
 import {
   ColorField,
   nullIfMixed,
@@ -343,7 +345,7 @@ const Formatting = ({ children }: { children: ReactNode }) => {
         sideOffset={12}
       >
         <PopoverHeader className="flex-row items-center justify-between gap-2">
-          <PopoverTitle className="font-heading-xsmall">
+          <PopoverTitle className="font-heading-xxsmall">
             Formatting
           </PopoverTitle>
           <PopoverClose
@@ -358,7 +360,7 @@ const Formatting = ({ children }: { children: ReactNode }) => {
             <X />
           </PopoverClose>
         </PopoverHeader>
-        <fieldset className="flex min-w-0 flex-col gap-1" disabled={readOnly}>
+        <fieldset className="flex min-w-0 flex-col gap-2" disabled={readOnly}>
           {children}
         </fieldset>
       </PopoverContent>
@@ -387,6 +389,10 @@ export const TextSection = ({
     const own = styleOf(styles, n);
     return own && textStyleAt(own, holding);
   };
+  const inEffect = useDrawnType(
+    frame,
+    nodes.map((n) => n.id)
+  );
   const named = sharedField(TEXT_STYLE, nodes);
   const style =
     typeof named === "string"
@@ -439,14 +445,15 @@ export const TextSection = ({
     icon?: ReactNode
   ) => (
     <TokenField
-      className={style && !overrides(key) ? "text-muted-foreground" : undefined}
+      byName={key === "font" || key === "weight"}
+      className={style && !overrides(key) ? "text-base-foreground" : undefined}
       kind={kind}
       leading={icon}
       name={name}
       numeric={key !== "font"}
       onChange={onSetting(key)}
       title={titleOf(key, name)}
-      {...shownAs(settingOf(key))}
+      {...shownAs(settingOf(key), inEffect[key])}
     />
   );
   return (
@@ -470,19 +477,17 @@ export const TextSection = ({
       }
       title="Text"
     >
-      <div className="pb-1">
-        <TextInput
-          label="Text"
-          multiline
-          // A text whose words link or are underlined keeps them on its words (ADR 0009).
-          onChange={(v) =>
-            setEach("Change text", (node) =>
-              node.type === "text" ? asSet(reworded(node, v)) : { text: v }
-            )
-          }
-          {...shownAs(sharedOf(nodes, (n) => n.text))}
-        />
-      </div>
+      <TextInput
+        label="Text"
+        multiline
+        // A text whose words link or are underlined keeps them on its words (ADR 0009).
+        onChange={(v) =>
+          setEach("Change text", (node) =>
+            node.type === "text" ? asSet(reworded(node, v)) : { text: v }
+          )
+        }
+        {...shownAs(sharedOf(nodes, (n) => n.text))}
+      />
       <TextStyleRow
         detaching={detaching}
         named={named}
@@ -503,6 +508,7 @@ export const TextSection = ({
       </Row>
       <Row fields={["color"]} label="Colour">
         <ColorField
+          drawn={inEffect.color}
           field={TOKEN_FIELDS.color}
           nodes={nodes}
           placeholder="Inherited"

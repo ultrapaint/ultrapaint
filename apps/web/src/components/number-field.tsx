@@ -6,6 +6,7 @@
  * when let go. Empty, it shows what it is when unset (`placeholder`), and an emptied field unsets
  * it when `optional`.
  */
+
 import type * as React from "react";
 import { type ComponentProps, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -17,6 +18,7 @@ import {
   NumberInputScrubAreaCursor,
 } from "@/components/ui/number-input";
 import { cn } from "@/lib/cn";
+import { isNothing } from "../lib/shared-value.ts";
 
 type Handler<Name extends "onValueChange" | "onValueCommit"> = NonNullable<
   ComponentProps<typeof NumberInput>[Name]
@@ -214,14 +216,22 @@ export const NumberField = ({
       <NumberInputGroup title={title}>
         {/* A drag on the label scrubs; the keyboard steps from the field itself. */}
         {label ? (
-          <NumberInputScrubArea aria-hidden className="pr-1" pixelsPerStep={1}>
+          <NumberInputScrubArea
+            aria-hidden
+            className="min-w-control justify-center [[data-slot=number-input-group]>&]:pl-0"
+            pixelsPerStep={1}
+          >
             {label}
             <NumberInputScrubAreaCursor />
           </NumberInputScrubArea>
         ) : null}
         <NumberInputControl
           aria-label={name ?? title}
-          className={label ? "pr-1 pl-0" : undefined}
+          className={cn(
+            // A number there is what holds while nothing is typed: read as a value.
+            !isNothing(placeholder ?? "") && "placeholder:text-base-foreground",
+            label && "pr-1 pl-0"
+          )}
           onBlur={() => setLive(undefined)}
           onChange={(e) => {
             // A comma is the decimal point, whatever the language of the page.

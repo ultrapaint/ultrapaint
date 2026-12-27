@@ -17,9 +17,12 @@ so a control's text is set in one place. A small control's text, and a line that
 is 12/16: `font-body-small-medium`, `font-body-small`.
 
 A control's height is a spacing step, `h-control` (32px), with `h-control-sm` (24) and
-`h-control-lg` (36), so a button, a field and a tab list on one line read one height. A row of a
-menu, a select or a list has its own, `h-row` (28px): under a control's, so a list shows as many at
-once as its text allows. `cn` knows the steps too.
+`h-control-lg` (36), so a button, a field and a tab list on one line read one height. An inspector
+is denser, since it is worked in all day and shows thirty values at once: the `dense` utility, on
+the panel, makes its controls and rows 24px and their text 12/16 at weight 450, labels and values
+in one size, and what opens from a field takes it with it (`components/ui/density.ts`). A dialog is
+a place of its own and does not. A row of a menu, a select or a list has its own, `h-row` (28px):
+under a control's, so a list shows as many at once as its text allows. `cn` knows the steps too.
 
 The theme clears Tailwind's own type (`--text-*`, `--font-*`, `--font-weight-*`, `--leading-*`,
 `--tracking-*` are `initial`), so `text-sm` or `font-medium` draw nothing; what it cannot clear

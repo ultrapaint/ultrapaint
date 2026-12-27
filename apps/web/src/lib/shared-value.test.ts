@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MIXED, sameValue, sharedValue, shownAs } from "./shared-value.ts";
+import {
+  isNothing,
+  MIXED,
+  sameValue,
+  sharedValue,
+  shownAs,
+} from "./shared-value.ts";
 
 describe("sharedValue", () => {
   it("is the value every node has", () => {
@@ -54,5 +60,12 @@ describe("shownAs", () => {
       placeholder: "Mixed",
       value: undefined,
     });
+  });
+});
+
+describe("isNothing", () => {
+  it("tells the words for nothing from the values in effect", () => {
+    const shown = ["None", "Mixed", "–", "", "Auto", "100%", "0"];
+    expect(shown.filter(isNothing)).toEqual(["None", "Mixed", "–", ""]);
   });
 });

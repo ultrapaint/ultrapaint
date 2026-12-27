@@ -16,9 +16,11 @@ import {
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { isNothing } from "@/lib/shared-value";
 import { quietTrigger, trayTrigger } from "../composer-style.ts";
 import { CutText } from "../cut-text.tsx";
 import { buttonVariants } from "./button.tsx";
+import { useDense } from "./density.ts";
 import { overlayContainer, WINDOW_EDGE } from "./overlay-container.ts";
 import type { Styled } from "./styled.ts";
 
@@ -100,11 +102,13 @@ function SelectContent({
   alignItemWithTrigger = true,
   ...props
 }: Styled<typeof ContentPrimitive>) {
+  const dense = useDense();
   return (
     <ContentPrimitive
       align={align}
       alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
+        dense,
         "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative flex max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-overlay ring-1 ring-border transition-none duration-150 ease-enter data-[align-trigger=true]:animate-none data-closed:animate-out data-open:animate-in",
         className
       )}
@@ -322,7 +326,9 @@ function OptionSelect<T extends string = string>({
             look === "tray" && "text-foreground",
             overField &&
               (option === undefined || option.unset) &&
-              "text-muted-foreground"
+              (isNothing(chosen ?? placeholder)
+                ? "text-muted-foreground"
+                : "text-base-foreground")
           )}
         >
           {chosen ?? placeholder}

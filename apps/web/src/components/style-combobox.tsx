@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { isNothing } from "../lib/shared-value.ts";
 import { splitPalettes } from "../lib/token-options.tsx";
 import {
   ColorTabs,
@@ -115,7 +116,7 @@ export const ArbitraryDot = ({ className }: { className?: string }) => (
       render={
         <span
           aria-label="Outside the design system"
-          className={cn("size-1.5 shrink-0 rounded-full bg-warning", className)}
+          className={cn("size-1 shrink-0 rounded-full bg-warning", className)}
           role="img"
         />
       }
@@ -192,6 +193,8 @@ export const itemsFor = (
 interface StyleComboboxProps {
   /** Opens the list as soon as it is drawn: the field was just added, to be given a value. */
   autoOpen?: boolean;
+  /** Its value is picked by name, not typed, a font: its chevron shows at rest. */
+  byName?: boolean;
   className?: string;
   /** The value currently set, if any. */
   current: string | undefined;
@@ -233,13 +236,21 @@ interface StyleComboboxProps {
   /** A colour field's own picker, which its list has a tab for (ADR 0024). */
   picker?: (() => React.ReactNode) | undefined;
   /**
+   * What it shows while it is not typed in, where that says more than its value's name: the size a
+   * Hug comes to, with the word at the field's end.
+   */
+  rest?: { readonly hint: string; readonly shown: string } | undefined;
+  /**
    * How the field writes a value, where it is not shown as it is saved (`40%` for `0.4`): what is
    * typed is then offered so.
    */
   textOf?: ((value: string) => string) | undefined;
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
-  /** What it displays is not a value anyone set (`Default`, `Mixed`): a step quieter than one. */
+  /**
+   * What it displays is not a value anyone set: a value in effect (`Auto`) is a step quieter than
+   * one set, and a word for nothing (`None`, `Mixed`) one more.
+   */
   unset?: boolean;
 }
 
@@ -269,17 +280,22 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
 };
 
 const INPUT_CLASS =
-  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed data-set:placeholder:text-foreground data-unset:text-muted-foreground";
+  "min-w-0 flex-1 cursor-default bg-transparent px-2 font-field outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed data-set:placeholder:text-foreground data-[unset=nothing]:text-muted-foreground data-[unset=value]:text-base-foreground";
 const TRIGGER_CLASS =
   "flex size-5 @max-[11rem]/fields:-mx-0.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
 /** The whole field opens its list, so its chevron shows only while it is pointed at or in use. */
 const CHEVRON_CLASS =
-  "size-3 opacity-0 transition-opacity duration-100 group-focus-within/input-group:opacity-100 group-hover/input-group:opacity-100 pointer-coarse:opacity-100";
+  "opacity-0 transition-opacity duration-100 group-focus-within/input-group:opacity-100 group-hover/input-group:opacity-100 pointer-coarse:opacity-100";
+/** A hint takes the chevron's place at rest, so a short field keeps its room for the value. */
+const HINT_CLASS =
+  "-mr-6 pr-1 transition-opacity duration-100 group-focus-within/input-group:opacity-0 group-hover/input-group:opacity-0 pointer-coarse:mr-0 pointer-coarse:opacity-100";
 
 /** In a narrow row of the inspector, what stands around the value gives its room to it. */
 const GROUP_CLASS =
-  "min-w-0 flex-1 @max-[11rem]/fields:has-[>[data-align=inline-start]]:[&>input]:pl-1 @max-[11rem]/fields:has-[>[data-align=inline-end]]:[&>input]:pr-0";
-const LEADING_CLASS = "py-0 pr-0 pl-2 font-field @max-[11rem]/fields:pl-1";
+  "min-w-0 flex-1 has-[>[data-align=inline-start]]:[&>input]:pl-0 @max-[11rem]/fields:has-[>[data-align=inline-end]]:[&>input]:pr-0";
+/** What leads a field is centred in a square as high as it, so the values of a column line up. */
+const LEADING_CLASS =
+  "w-control shrink-0 justify-center gap-0 p-0 font-field has-[>button]:ml-0 @max-[11rem]/fields:w-5";
 const TRAILING_CLASS =
   "min-w-0 gap-1 py-0 pr-1 @max-[11rem]/fields:gap-0.5 @max-[11rem]/fields:pr-0.5";
 
@@ -299,10 +315,13 @@ const IdleCombobox = ({
   onActivate,
   options,
   outside,
+  byName,
+  rest,
   title,
   unset,
 }: StyleComboboxProps & { onActivate: (how: Activation) => void }) => {
   const selected = options.find((o) => o.value === current) ?? null;
+  const closed = closedAs(selected, { display, hint, rest });
   const open = (e: React.PointerEvent) => {
     if (!disabled && e.button === 0) {
       e.preventDefault();
@@ -321,17 +340,17 @@ const IdleCombobox = ({
           aria-label={name}
           className={INPUT_CLASS}
           data-name="input-group-control"
-          data-unset={unsetMark(unset)}
+          data-unset={unsetMark(unset, closed.shown)}
           disabled={disabled}
           onFocus={() => onActivate("focus")}
           onPointerDown={open}
-          placeholder={selected?.label ?? display}
+          placeholder={closed.shown}
           readOnly
           role="combobox"
-          value={selected?.label ?? display}
+          value={closed.shown}
         />
         <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-          <FieldHint hint={selected ? null : hint} />
+          <FieldHint hint={closed.hint} yields={!byName} />
           <button
             aria-label={openLabel(name)}
             className={TRIGGER_CLASS}
@@ -342,6 +361,7 @@ const IdleCombobox = ({
           >
             <FieldEnd
               arbitrary={current ? (outside?.(current) ?? false) : false}
+              byName={byName}
             />
           </button>
         </InputGroupAddon>
@@ -355,24 +375,72 @@ const focusFieldIn = (group: HTMLElement | null) =>
     ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
     ?.focus();
 
-/** What an inherited value resolves to, before the button that opens the list. */
-const FieldHint = ({ hint }: { hint: string | null | undefined }) =>
+/**
+ * The muted word at a field's end: what an inherited value resolves to, or that a measured size is
+ * the content's. `yields`: it stands where the chevron shows, and gives way to it.
+ */
+const FieldHint = ({
+  hint,
+  yields,
+}: {
+  hint: string | null | undefined;
+  yields: boolean;
+}) =>
   hint ? (
-    <CutText className="min-w-0 max-w-24 truncate font-body-small">
+    <CutText
+      className={cn(
+        "min-w-0 max-w-24 truncate font-body-small",
+        yields && HINT_CLASS
+      )}
+    >
       {hint}
     </CutText>
   ) : null;
 
-/** `data-unset`, there or not: a field being typed in is read as any other. */
-const unsetMark = (unset: boolean | undefined, typing = false) =>
-  (unset && !typing) || undefined;
+/**
+ * `data-unset`: whether what a field nobody set shows is a value in effect or a word for nothing;
+ * a field being typed in is read as any other.
+ */
+const unsetMark = (
+  unset: boolean | undefined,
+  shown: string,
+  typing = false
+) => {
+  if (!unset || typing) {
+    return;
+  }
+  return isNothing(shown) ? "nothing" : "value";
+};
 
 /** `data-set`: a set value stays plain while the open field shows it behind what is typed. */
 const setMark = (unset: boolean | undefined) => !unset || undefined;
 
 /** At the field's end: the dot of a value of its own, else the chevron. */
-const FieldEnd = ({ arbitrary }: { arbitrary: boolean }) =>
-  arbitrary ? <ArbitraryDot /> : <ChevronDownIcon className={CHEVRON_CLASS} />;
+const FieldEnd = ({
+  arbitrary,
+  byName,
+}: {
+  arbitrary: boolean;
+  byName: boolean | undefined;
+}) =>
+  arbitrary ? (
+    <ArbitraryDot />
+  ) : (
+    <ChevronDownIcon className={cn("size-3", !byName && CHEVRON_CLASS)} />
+  );
+
+/** What a field shows closed, and the muted word at its end. */
+const closedAs = (
+  selected: StyleOption | null,
+  { display, hint, rest }: Pick<StyleComboboxProps, "display" | "hint" | "rest">
+) => {
+  if (rest) {
+    return rest;
+  }
+  return selected
+    ? { hint: null, shown: selected.label }
+    : { hint, shown: display };
+};
 
 /** The combobox itself, once the field is in use: focused, and open when it was clicked. */
 const ActiveCombobox = ({
@@ -391,7 +459,9 @@ const ActiveCombobox = ({
   onPreview,
   options,
   outside,
+  byName,
   picker,
+  rest,
   textOf,
   title,
   unset,
@@ -407,6 +477,7 @@ const ActiveCombobox = ({
   }, []);
   const [query, setQuery] = useState("");
   const selected = options.find((o) => o.value === current) ?? null;
+  const closed = closedAs(selected, { display, hint, rest });
   const arbitrary = current ? (outside?.(current) ?? false) : false;
 
   const typing = query.trim() !== "";
@@ -498,7 +569,7 @@ const ActiveCombobox = ({
       onQueryChange={onQueryChange}
       onValueChange={onValueChange}
       open={open}
-      query={open ? query : (selected?.label ?? display)}
+      query={open ? query : closed.shown}
       value={selected?.value ?? null}
     >
       <NamedGroup title={title}>
@@ -517,19 +588,19 @@ const ActiveCombobox = ({
             className={INPUT_CLASS}
             data-name="input-group-control"
             data-set={setMark(unset)}
-            data-unset={unsetMark(unset, open)}
+            data-unset={unsetMark(unset, closed.shown, open)}
             onFocus={selectAll}
             onKeyDown={onKeyDown}
-            placeholder={selected?.label ?? display}
+            placeholder={closed.shown}
           />
           <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-            <FieldHint hint={selected ? null : hint} />
+            <FieldHint hint={closed.hint} yields={!byName} />
             <ComboboxTrigger
               aria-label={openLabel(name)}
               className={TRIGGER_CLASS}
               disabled={disabled}
             >
-              <FieldEnd arbitrary={arbitrary} />
+              <FieldEnd arbitrary={arbitrary} byName={byName} />
             </ComboboxTrigger>
           </InputGroupAddon>
         </InputGroup>

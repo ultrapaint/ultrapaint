@@ -271,9 +271,9 @@
    control's is body-small-medium. */
 @utility font-control {
   font-family: var(--face-text);
-  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-size: calc(var(--control-text, 0.875rem) * var(--text-scale, 1));
   font-weight: 500;
-  line-height: calc(1.25rem * var(--text-scale, 1));
+  line-height: calc(var(--control-line, 1.25rem) * var(--text-scale, 1));
   letter-spacing: 0;
 }
 
@@ -281,10 +281,27 @@
    body-small. */
 @utility font-field {
   font-family: var(--face-text);
-  font-size: calc(0.875rem * var(--text-scale, 1));
-  font-weight: 400;
-  line-height: calc(1.25rem * var(--text-scale, 1));
+  font-size: calc(var(--control-text, 0.875rem) * var(--text-scale, 1));
+  font-weight: var(--field-weight, 400);
+  line-height: calc(var(--control-line, 1.25rem) * var(--text-scale, 1));
   letter-spacing: 0;
+
+  /* The face stands taller than a line of 1rem, so an input draws it 1px low; on a line of the
+     field's own height it stands level with its label. */
+  &:is(input) {
+    line-height: calc(var(--spacing-control) - 2px);
+  }
+}
+
+/* An inspector and what opens from it (`components/ui/density.ts`): every control and row 24px
+   high, all its text 12px, and a value half a step heavier, which keeps its colour at that size. */
+@utility dense {
+  --spacing-control: 1.5rem;
+  --spacing-row: 1.5rem;
+  --radius-md: 0.3125rem;
+  --control-text: 0.75rem;
+  --control-line: 1rem;
+  --field-weight: 450;
 }
 
 /* Bold in running text, a table's header. */

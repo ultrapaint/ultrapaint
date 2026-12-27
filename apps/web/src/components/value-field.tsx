@@ -172,6 +172,8 @@ export const ValueField = ({
   accept,
   className,
   name,
+  byName,
+  rest,
   title,
   writing,
 }: {
@@ -214,6 +216,10 @@ export const ValueField = ({
   className?: string;
   /** What a screen reader calls it, where the title says more than its name. */
   name?: string;
+  /** Its value is picked by name, not typed: its chevron shows at rest. */
+  byName?: boolean;
+  /** What it shows while it is not typed in: the size a Hug comes to, and the word beside it. */
+  rest?: React.ComponentProps<typeof StyleCombobox>["rest"];
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
   /** How it writes and reads its values, where they are not shown as they are saved. */
@@ -269,6 +275,7 @@ export const ValueField = ({
     <>
       <StyleCombobox
         autoOpen={autoOpen}
+        byName={byName}
         className={className}
         current={current}
         custom={custom}
@@ -310,6 +317,7 @@ export const ValueField = ({
               )
             : undefined
         }
+        rest={rest}
         textOf={writing && ((option) => writing.text(parseValue(option)))}
         title={title}
         unset={!shown}

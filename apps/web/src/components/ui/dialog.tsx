@@ -13,6 +13,7 @@ import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { DenseContext } from "./density.ts";
 import { overlayContainer } from "./overlay-container.ts";
 import type { Styled } from "./styled.ts";
 
@@ -47,7 +48,7 @@ function DialogContent({
   showCloseButton?: boolean;
 }) {
   return (
-    <>
+    <DenseContext value={false}>
       <DialogBackdrop />
       <ContentPrimitive
         className={cn(
@@ -72,7 +73,7 @@ function DialogContent({
           </ClosePrimitive>
         ) : null}
       </ContentPrimitive>
-    </>
+    </DenseContext>
   );
 }
 

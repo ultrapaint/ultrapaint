@@ -60,6 +60,23 @@ export const shownAs = <T>(
     ? { placeholder: "Mixed", value: undefined }
     : { placeholder, value: shared };
 
+/** The words a field shows while there is nothing to show. */
+const NOTHING = new Set([
+  "",
+  "–",
+  "—",
+  "Default",
+  "Mixed",
+  "No text styles",
+  "None",
+]);
+
+/**
+ * Whether what a field nobody set shows says that there is nothing (`None`, `Mixed`), and not a
+ * value in effect (`100%`, `Auto`), which is read as one, a step under a value set.
+ */
+export const isNothing = (shown: string) => NOTHING.has(shown);
+
 /** What a select shows in place of a value the nodes do not agree on. */
 export const MIXED_LABEL = "mixed";
 

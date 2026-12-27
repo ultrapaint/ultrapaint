@@ -13,6 +13,7 @@ import {
 } from "@ui-sdk/react/combobox";
 import { CheckIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useDense } from "./density.ts";
 import { groupLabelClass } from "./looks.ts";
 import { overlayContainer, WINDOW_EDGE } from "./overlay-container.ts";
 import type { Styled } from "./styled.ts";
@@ -38,10 +39,12 @@ function ComboboxContent({
   align = "start",
   ...props
 }: Styled<typeof ContentPrimitive>) {
+  const dense = useDense();
   return (
     <ContentPrimitive
       align={align}
       className={cn(
+        dense,
         // The room there is does not inherit: the list reads it from here.
         "[--list-available-height:var(--available-height,100vh)]",
         "group/combobox-content data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative max-h-(--available-height) w-(--anchor-width) min-w-[calc(var(--anchor-width)+--spacing(7))] max-w-(--available-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-overlay ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in",

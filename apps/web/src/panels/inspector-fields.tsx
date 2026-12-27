@@ -80,13 +80,13 @@ export const Section = ({
 }) => (
   <section
     className={cn(
-      "flex flex-col gap-1 border-b px-3 py-2 last:border-b-0",
+      "flex flex-col gap-2 border-b px-3 pt-2 pb-3 last:border-b-0 has-[>:only-child]:pb-2",
       className
     )}
   >
     {/* A section that holds nothing yet is a step quieter than one with something set. */}
-    <div className="flex h-7 items-center justify-between gap-2 only:text-muted-foreground">
-      <h3 className="min-w-0 truncate font-heading-xsmall">{title}</h3>
+    <div className="flex h-control items-center justify-between gap-2 only:text-muted-foreground">
+      <h3 className="min-w-0 truncate font-heading-xxsmall">{title}</h3>
       {action ? (
         <div className="-mr-1 flex shrink-0 items-center gap-0.5">{action}</div>
       ) : null}
@@ -452,6 +452,7 @@ export const TokenField = ({
   className,
   leading,
   name,
+  byName,
   title,
 }: {
   kind: FieldTokenKind;
@@ -464,6 +465,8 @@ export const TokenField = ({
   leading?: ReactNode;
   /** What a screen reader calls it, where the title says more than its name. */
   name?: string;
+  /** Its value is picked by name, not typed: its chevron shows at rest. */
+  byName?: boolean;
   /** Its tooltip, and what a screen reader calls it unless `name` says it. */
   title?: string;
 }) => {
@@ -471,6 +474,7 @@ export const TokenField = ({
   return (
     <ValueField
       accept={(q) => !numeric || CSS.supports("width", q)}
+      byName={byName}
       className={className}
       kind={kind}
       leading={leading}
@@ -518,23 +522,27 @@ export const NodeValueField = ({
 
 export const ColorField = ({
   autoOpen,
+  drawn,
   field,
   nodes,
   placeholder,
 }: {
   autoOpen?: boolean;
+  /** The colour in effect while none is set, which the swatch shows. */
+  drawn?: string | undefined;
   field: TokenValueField;
   nodes: readonly DesignNode[];
   placeholder?: string;
 }) => {
   const shared = sharedField(field, nodes);
   const color = useColorOf(shared === MIXED ? undefined : shared);
+  const shown = shared === undefined ? drawn : color;
   return (
     <NodeValueField
       accept={(q) => CSS.supports("color", q)}
       autoOpen={autoOpen}
       field={field}
-      leading={<Swatch color={color} />}
+      leading={<Swatch color={shown} />}
       nodes={nodes}
       placeholder={placeholder ?? "None"}
     />
