@@ -140,6 +140,7 @@ export const RecordedElement = Schema.Struct({
   opacity: Schema.optional(Schema.Number),
   parent: Schema.Number,
   picture: Schema.optional(Schema.Literal(true)),
+  placed: Schema.optional(Schema.Literal(true)),
   radius: Schema.Number,
   ring: Schema.optional(
     Schema.Struct({

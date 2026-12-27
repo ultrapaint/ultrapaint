@@ -11,7 +11,10 @@
  */
 import { RecordedElement } from "@ultrapaint/contracts/screenshots";
 import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
-import { recordInBrowser } from "@ultrapaint/design-checks/record";
+import {
+  type RecordedElement as Recorded,
+  recordInBrowser,
+} from "@ultrapaint/design-checks/record";
 import {
   Context,
   Deferred,
@@ -127,9 +130,11 @@ const Evaluated = Schema.Struct({
   result: Schema.Struct({ value: Schema.optional(Schema.Unknown) }),
 });
 const decodeEvaluated = Schema.decodeUnknownEffect(Evaluated);
-const decodeElements = Schema.decodeUnknownEffect(
-  Schema.Array(RecordedElement)
-);
+/** Holds the schema to every field the page records: it would drop one it does not name. */
+const EveryField = RecordedElement satisfies {
+  readonly fields: Record<keyof Recorded, unknown>;
+};
+const decodeElements = Schema.decodeUnknownEffect(Schema.Array(EveryField));
 
 /** Waits for the page's faces, then for its document to stop changing, then for two frames. */
 const SETTLE = `(async () => {

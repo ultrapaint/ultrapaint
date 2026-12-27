@@ -13949,3 +13949,457 @@ describe.skipIf(CHROME === undefined)("the colour of an icon", () => {
     BROWSER_TIMEOUT
   );
 });
+
+describe.skipIf(CHROME === undefined)("a page with something over it", () => {
+  const PLAIN = "margin:0;font:400 16px/24px sans-serif";
+  const COLUMN = "display:flex;flex-direction:column;gap:16px";
+  const WHITE = "background:#ffffff";
+  const FILLS = "min-height:100vh;box-sizing:border-box";
+  /** What the page says, its layers named on the design's side. */
+  const words = (ids: boolean) => {
+    const id = (name: string) => (ids ? `data-ed-node="${name}"` : "");
+    return `<h1 ${id("title")} style="margin:0;font:700 24px/32px sans-serif">Moorings</h1><p ${id("hint")} style="${PLAIN}">Boats in and out.</p><div ${id("card")} style="border:1px solid #d4d4d8;padding:16px"><p ${id("berth")} style="${PLAIN}">Berth 4 is free</p></div>`;
+  };
+  const layers: DesignLayers = {
+    berth: { name: "Berth", type: "text" },
+    card: { name: "Card", type: "column", width: "fill" },
+    column: { name: "Column", type: "column", width: 890 },
+  };
+  const drawnPage = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="box-sizing:border-box;width:1440px;height:900px;padding:24px 275px;${WHITE}"><div data-ed-node="column" style="${COLUMN}">${words(true)}</div></div></body>`;
+  const fixed = (css: string, text: string) =>
+    `<div style="position:fixed;padding:12px;background:#111111;color:#ffffff;${css}"><p style="${PLAIN}">${text}</p></div>`;
+  const BAR = fixed("left:0;right:0;bottom:0", "We use cookies");
+  const CHAT = fixed("right:24px;bottom:24px", "Chat with us");
+  const PANEL = fixed(
+    "right:24px;bottom:24px;height:500px;width:336px",
+    "How can we help?"
+  );
+  const DRAWER = fixed("right:0;top:0;bottom:0;width:376px", "Your basket");
+  interface Styles {
+    readonly app?: string;
+    readonly body?: string;
+    readonly html?: string;
+    readonly main?: string;
+  }
+  /** The page built as an application draws it, read from its body, with `added` after its root. */
+  const page = (
+    added: string,
+    { app = "padding:24px 0", body = "", html = "", main = "" }: Styles
+  ) =>
+    `<!doctype html><html style="${html}"><body class="ed-host" style="margin:0;${body}"><div style="${app}"><main style="max-width:890px;margin:0 auto;${COLUMN};${main}">${words(false)}</main></div>${added}</body></html>`;
+  /** The differences listed of `built`, without their numbers and where an added text is. */
+  const listed = async (built: string, drawn = drawnPage) =>
+    reported(
+      await recorded(drawn, undefined),
+      await recorded(built, undefined),
+      layers
+    )
+      .slice(1)
+      .map((line) => line.slice(line.indexOf(" ") + 1).split(" (in ")[0] ?? "");
+  const notDrawn = (text: string) => `Text "${text}" is not in the design`;
+  const OVER = [
+    ["We use cookies", BAR],
+    ["Chat with us", CHAT],
+    ["How can we help?", PANEL],
+    ["Your basket", DRAWER],
+  ] as const;
+  /** What is listed of `built`, alone and with each of what may lie over it. */
+  const listedUnder = (
+    built: (added: string) => string,
+    drawn: string = drawnPage
+  ) =>
+    Promise.all(
+      ["", ...OVER.map(([, added]) => added)].map((added) =>
+        listed(built(added), drawn)
+      )
+    );
+  /** `lines` listed alone and, after the one text that is added, with each. */
+  const under = (lines: readonly string[]) => [
+    lines,
+    ...OVER.map(([text]) => [notDrawn(text), ...lines]),
+  ];
+
+  const RIGHT: readonly (readonly [string, Styles])[] = [
+    ["its fill on html", { html: WHITE }],
+    ["its fill on body", { body: WHITE }],
+    [
+      "its fill and its padding on body",
+      { app: "", body: `${WHITE};padding:24px 0` },
+    ],
+    [
+      "its fill on an element that fills the window",
+      { app: `${WHITE};${FILLS};padding:24px 0` },
+    ],
+    [
+      "its top inset a margin",
+      { app: "", body: WHITE, main: "margin-top:24px" },
+    ],
+    [
+      "its top inset the body's margin, its fill on html and on body",
+      { app: "", body: `${WHITE};margin:24px 0`, html: WHITE },
+    ],
+    [
+      "its fill on a body longer than the window and than what it holds",
+      { body: `${WHITE};min-height:2000px` },
+    ],
+    [
+      "its fill on such a body, around an element that fills the window",
+      {
+        app: `${FILLS};padding:24px 0`,
+        body: `${WHITE};min-height:2000px`,
+      },
+    ],
+  ];
+  it.each(RIGHT)(
+    "has nothing listed but what was added, %s",
+    async (_, styles) => {
+      const said = await listedUnder((added) => page(added, styles));
+      assert.deepStrictEqual(said, under([]));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in an empty element at the end of the page",
+      "Chat with us",
+      `<div><div>${CHAT}</div></div>`,
+    ],
+    [
+      "an open dialog after the page",
+      "Subscribe",
+      `<dialog open><p style="${PLAIN}">Subscribe</p></dialog>`,
+    ],
+    [
+      "a menu that hangs under the page",
+      "Rename",
+      `<div style="position:absolute;width:200px"><p style="${PLAIN}">Rename</p></div>`,
+    ],
+  ])(
+    "has nothing listed but what was added, %s",
+    async (_, text, added) => {
+      const said = await listed(page(added, { body: WHITE }));
+      assert.deepStrictEqual(said, [notDrawn(text)]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each<[string, string, Styles]>([
+    ["none", "", {}],
+    ["#f4f4f5", "", { body: "background:#f4f4f5" }],
+    [
+      "#f4f4f5",
+      ", longer than the window",
+      { body: "background:#f4f4f5;min-height:2000px" },
+    ],
+  ])(
+    "has its fill listed once where the build's is %s%s",
+    async (built, _, styles) => {
+      const said = await listedUnder((added) => page(added, styles));
+      const lines = [`*Page* (root): fill #ffffff → ${built}`];
+      assert.deepStrictEqual(said, under(lines));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a short element at the top of a longer page, painted as the design's",
+    async () => {
+      const styles = {
+        app: `${WHITE};padding:24px 0`,
+        body: "background:#f4f4f5;min-height:2000px",
+      };
+      assert.deepStrictEqual(await listed(page("", styles)), [
+        "*Page* (root): fill #ffffff → #f4f4f5",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has each of its insets that moved listed once, with both values",
+    async () => {
+      const styles = {
+        app: "padding:40px 0",
+        body: WHITE,
+        main: "margin-left:300px",
+      };
+      const said = await listedUnder((added) => page(added, styles));
+      const lines = [
+        "*Page* (root): inset top 24 → 40",
+        "*Page* (root): inset left 275 → 300",
+      ];
+      assert.deepStrictEqual(said, under(lines));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has no space listed that is as the design's",
+    async () => {
+      // The column at the left of the page: the space at its right is the page's own.
+      const styles = { body: WHITE, main: "margin-left:24px;max-width:890px" };
+      const said = await listedUnder(
+        (added) => page(added, styles),
+        drawnPage.replace("24px 275px", "24px 526px 24px 24px")
+      );
+      assert.deepStrictEqual(said, under([]));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has a space listed as its own, whatever is over it",
+    async () => {
+      // Longer than the window, and without the space at its top.
+      const long = (html: string) =>
+        html.replace("padding:16px", "padding:16px;height:1400px");
+      const said = await listedUnder(
+        (added) => long(page(added, { app: "", body: WHITE })),
+        long(drawnPage.replace("height:900px", "min-height:900px"))
+      );
+      assert.deepStrictEqual(said, under(["*Page* (root): inset top 24 → 0"]));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const SHELL = "background:#18181b;color:#ffffff";
+  const quay = (tag: string, css: string) =>
+    `<${tag} style="box-sizing:border-box;${SHELL};${css}"><p style="${PLAIN}">Quay</p></${tag}>`;
+  const RAIL = quay("nav", "flex:none;width:240px");
+  const FIXED_RAIL = "position:fixed;left:0;top:0;bottom:0;width:256px";
+  const ROW = "display:flex;min-height:100vh";
+  // What an application draws around its page, what holds both, the page's own box in it, and
+  // the lines of the page itself: its column is centred in what is left of the window.
+  const AROUND: readonly (readonly [
+    string,
+    { around: string; before: string; box: string; lines: string[] },
+  ])[] = [
+    [
+      "a bar on top",
+      { around: "", before: quay("header", "height:72px"), box: "", lines: [] },
+    ],
+    [
+      "a fixed bar",
+      {
+        around: "",
+        before: quay(
+          "header",
+          "position:fixed;left:0;right:0;top:0;height:72px"
+        ),
+        box: "position:relative;top:72px",
+        lines: [],
+      },
+    ],
+    [
+      "a sidebar",
+      {
+        around: ROW,
+        before: RAIL,
+        box: "",
+        lines: ["*Page* (root): inset left 275 → 155"],
+      },
+    ],
+    [
+      "a sidebar and a margin",
+      {
+        around: ROW,
+        before: RAIL,
+        box: "margin:8px 8px 8px 0;border-radius:12px",
+        lines: [
+          "*Page* (root): radius 0 → 12",
+          "*Page* (root): inset left 275 → 151",
+        ],
+      },
+    ],
+    [
+      "a fixed sidebar and a margin",
+      {
+        around: "display:flow-root",
+        before: quay("nav", FIXED_RAIL),
+        box: "margin:8px 8px 8px 256px;border-radius:12px",
+        lines: [
+          "*Page* (root): radius 0 → 12",
+          "*Page* (root): inset left 275 → 143",
+        ],
+      },
+    ],
+    [
+      "a floating sidebar and a gutter",
+      {
+        around: "display:flow-root",
+        before: quay(
+          "nav",
+          "position:fixed;left:16px;top:16px;bottom:16px;width:240px"
+        ),
+        box: "margin-left:288px",
+        lines: ["*Page* (root): inset left 275 → 131"],
+      },
+    ],
+    [
+      "short links beside it",
+      {
+        around: "display:flow-root",
+        before: quay(
+          "nav",
+          "position:fixed;left:0;top:0;height:120px;width:240px"
+        ),
+        box: "margin-left:240px",
+        lines: ["*Page* (root): inset left 275 → 155"],
+      },
+    ],
+    [
+      "a footer held at the bottom",
+      {
+        around:
+          "position:relative;box-sizing:border-box;min-height:100vh;padding-bottom:72px",
+        before: quay(
+          "footer",
+          "position:absolute;left:0;right:0;bottom:0;height:72px"
+        ),
+        box: "min-height:0",
+        lines: [],
+      },
+    ],
+    [
+      "a sidebar on both sides",
+      {
+        around: ROW,
+        before: `${RAIL}${quay("nav", "flex:none;order:1;width:240px")}`,
+        box: "",
+        lines: ["*Page* (root): inset left 275 → 35"],
+      },
+    ],
+  ];
+  const PAPERS = ["#e4e4e7", "#ffffff"] as const;
+  it.each(
+    AROUND.flatMap(([what, frame]) =>
+      PAPERS.map((paper) => [what, paper, frame] as const)
+    )
+  )(
+    "is not the application around it, with %s on %s",
+    async (_, paper, { around, before, box, lines }) => {
+      const framed = (added: string) =>
+        `<!doctype html><body class="ed-host" style="margin:0;background:${paper}"><div style="${around}">${before}<div style="flex:1;box-sizing:border-box;min-height:828px;padding:24px 0;${WHITE};${box}"><main style="max-width:890px;margin:0 auto;${COLUMN}">${words(false)}</main></div></div>${added}</body>`;
+      const said = await Promise.all(["", CHAT].map((a) => listed(framed(a))));
+      assert.deepStrictEqual(
+        said.map((all) => all.filter((line) => !line.startsWith("Text"))),
+        [lines, lines]
+      );
+      assert.include(said[0] ?? [], notDrawn("Quay"));
+      assert.include(said[1] ?? [], notDrawn("Chat with us"));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a border of its own",
+      { body: `${WHITE};border:4px solid #dc2626` },
+      [
+        "*Page* (root): border none → 4 #dc2626",
+        "*Page* (root): inset top 24 → 28",
+      ],
+    ],
+    [
+      "a fill over the page's",
+      { body: `${WHITE};margin:32px`, html: "background:#e4e4e7" },
+      ["*Page* (root): inset left 275 → 243"],
+    ],
+  ])(
+    "is the body where that is a box of its own, with %s",
+    async (_, styles, lines) => {
+      assert.deepStrictEqual(await listed(page("", styles)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the window it scrolls in, longer than that",
+    async () => {
+      const long = (html: string) =>
+        html.replace("padding:16px", "padding:16px;height:1400px");
+      const drawn = long(drawnPage.replace("height:900px", "min-height:900px"));
+      const said = (styles: Styles) =>
+        listedUnder((added) => long(page(added, styles)), drawn);
+      const scrolls = "box-sizing:border-box;height:100vh;overflow:auto";
+      assert.deepStrictEqual(
+        await said({ app: `${scrolls};padding:24px 0`, body: WHITE }),
+        under([])
+      );
+      const main = "padding:24px 0";
+      assert.deepStrictEqual(
+        await said({ app: scrolls, body: WHITE, main }),
+        under([])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["in the page's flow", ""],
+    ["in an element out of it", "position:absolute;inset:0;overflow:auto"],
+  ])(
+    "is as tall as the window it is held to and longer than that, %s",
+    async (_, app) => {
+      const long = (html: string) =>
+        html.replace("padding:16px", "padding:16px;height:1400px");
+      const drawn = long(drawnPage.replace("height:900px", "min-height:900px"));
+      const styles = {
+        app,
+        body: `${WHITE};height:100%`,
+        html: "height:100%",
+        main: "padding:24px 0",
+      };
+      assert.deepStrictEqual(
+        await listedUnder((added) => long(page(added, styles)), drawn),
+        under([])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the one painted in an application's frame held to the window's height",
+    async () => {
+      const long = (html: string) =>
+        html.replace("padding:16px", "padding:16px;height:1400px");
+      const drawn = long(drawnPage.replace("height:900px", "min-height:900px"));
+      const railIcon = `<div style="height:24px;margin:16px;width:24px;background:#71717a"></div>`;
+      const framed = (added: string) =>
+        long(
+          `<!doctype html><body class="ed-host" style="margin:0"><div style="display:flex;height:100vh;background:#e4e4e7"><div style="width:56px">${railIcon}</div><div style="flex:1;overflow:auto"><div style="padding:24px 0;${WHITE}"><main style="max-width:890px;margin:0 auto;${COLUMN}">${words(false)}</main></div></div></div>${added}</body>`
+        );
+      // The page is as much narrower as the rail is wide, and its column is centred in it.
+      assert.deepStrictEqual(
+        await listedUnder(framed, drawn),
+        under(["*Page* (root): inset left 275 → 247"])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is found where it shows no words of its own",
+    async () => {
+      const box = (id: string) =>
+        `<div ${id} style="height:100px;width:200px;background:#2563eb"></div>`;
+      const drawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="box-sizing:border-box;width:1440px;height:900px;padding:24px;${WHITE}">${box('data-ed-node="card"')}</div></body>`;
+      const built = (added: string) =>
+        `<!doctype html><body class="ed-host" style="margin:0"><div style="${WHITE};${FILLS};padding:24px">${box("")}</div>${added}</body>`;
+      assert.deepStrictEqual(await listed(built(""), drawn), []);
+      assert.deepStrictEqual(await listed(built(CHAT), drawn), [
+        notDrawn("Chat with us"),
+      ]);
+      // The page's fill is on its body, which holds a text below what fills the window.
+      const longer = `<!doctype html><body class="ed-host" style="margin:0;${WHITE}"><div style="${FILLS};padding:24px">${box("")}</div><p style="${PLAIN}">Quay</p></body>`;
+      assert.deepStrictEqual(await listed(longer, drawn), [notDrawn("Quay")]);
+      // A band of another colour above a text covers a part of the page and is not the page.
+      const banded = `<!doctype html><body class="ed-host" style="margin:0;min-height:1200px;${WHITE}"><div style="background:#f4f4f5;height:700px;padding:24px">${box("")}</div><p style="${PLAIN}">Quay</p></body>`;
+      const lines = await listed(banded, drawn);
+      assert.include(lines, notDrawn("Quay"));
+      assert.notInclude(lines.join("\n"), "fill #ffffff →");
+    },
+    BROWSER_TIMEOUT
+  );
+});

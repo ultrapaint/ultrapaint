@@ -20,8 +20,9 @@ export interface RecordedPlace {
 }
 
 /**
- * One element the page shows: its box in CSS pixels from the root's top left corner, what it
- * looks like, its own words, and what it is to a reader (its role and label, an image's file).
+ * One element the page shows: its box in CSS pixels from the root's top left corner (from the page's
+ * in a build, whose body stands for its page), what it looks like, its own words, and what it is to
+ * a reader (its role and label, an image's file).
  * Colours are `#rrggbb`, or `#rrggbbaa` when not opaque, whatever the page wrote them in.
  */
 export interface RecordedElement {
@@ -82,6 +83,8 @@ export interface RecordedElement {
    * before or after it, a tree of its own, or a control the browser draws, as a checkbox.
    */
   readonly picture?: true;
+  /** Whether the layout around it keeps no room for it: it is `fixed` or `absolute`. */
+  readonly placed?: true;
   /** Its corners' radius, the largest; 999 when the corners are fully round. */
   readonly radius: number;
   /**
@@ -178,11 +181,16 @@ export const recordInBrowser = (
   // A frame of the editor's: a build is read from its body.
   const inFrame = root instanceof ShadowRoot;
   const host = inFrame ? root.host : root;
-  const origin = host.getBoundingClientRect();
+  const hostRect = host.getBoundingClientRect();
+  // A build is measured from its page's corner, as its picture is, whatever is around its body.
+  const isBuild = root === document.body;
+  const origin = isBuild
+    ? new DOMRect(-window.scrollX, -window.scrollY)
+    : hostRect;
   // A frame drawn smaller or larger than its CSS size reads in its own pixels.
   const scale =
     host instanceof HTMLElement && host.offsetWidth > 0
-      ? origin.width / host.offsetWidth
+      ? hostRect.width / host.offsetWidth
       : 1;
   const round = (n: number) => Math.round(n * 10) / 10;
 
@@ -606,6 +614,49 @@ export const recordInBrowser = (
       getComputedStyle(el, "::details-content").contentVisibility !==
         "visible");
 
+  const isPainted = (style: CSSStyleDeclaration) =>
+    style.backgroundImage !== "none" ||
+    colourOf(style.backgroundColor) !== undefined;
+  const isPage = (el: Element) => isBuild && el === root;
+  // What the page is painted with: its body's background, unless only the element around it has
+  // one. The browser paints the only one there is over the whole page.
+  const backdropOf = (el: Element, style: CSSStyleDeclaration) => {
+    if (!isPage(el) || isPainted(style)) {
+      return style;
+    }
+    const around = getComputedStyle(document.documentElement);
+    return isPainted(around) ? around : style;
+  };
+  // Where an element is drawn. A build's body stands for its page, with the space around it, unless
+  // it is a box seen on that page: one with a border, or painted otherwise than the page is. Where
+  // all it holds is out of its layout it has no height, and its page is as tall as the window.
+  const drawnAt = (el: Element, style: CSSStyleDeclaration, rect: DOMRect) => {
+    if (!isPage(el)) {
+      return rect;
+    }
+    const { documentElement } = document;
+    const page = getComputedStyle(documentElement);
+    if (
+      borderOf(style) !== undefined ||
+      (isPainted(style) &&
+        isPainted(page) &&
+        (style.backgroundImage !== page.backgroundImage ||
+          style.backgroundColor !== page.backgroundColor))
+    ) {
+      return rect;
+    }
+    const around = documentElement.getBoundingClientRect();
+    const left = Math.min(rect.left, around.left);
+    const top = Math.min(rect.top, around.top);
+    const height = Math.max(rect.bottom, around.bottom) - top;
+    return new DOMRect(
+      left,
+      top,
+      Math.max(rect.right, around.right) - left,
+      height >= 1 ? height : window.innerHeight
+    );
+  };
+
   // How it looks: its fill, border, corners and the face of its words. The paper a frame lays a
   // page with no fill on is the editor's: such a page has none, its background the application's.
   const looksOf = (
@@ -615,12 +666,13 @@ export const recordInBrowser = (
     width: number,
     height: number
   ) => {
+    const backdrop = backdropOf(el, style);
     const background =
       inFrame && el.hasAttribute("data-ed-paper")
         ? undefined
-        : colourOf(style.backgroundColor);
+        : colourOf(backdrop.backgroundColor);
     const fill =
-      style.backgroundImage.includes("gradient") && background === undefined
+      backdrop.backgroundImage.includes("gradient") && background === undefined
         ? "gradient"
         : background;
     const { border, lines } = bordersOf(style);
@@ -952,8 +1004,7 @@ export const recordInBrowser = (
     }
     return (
       style.content.replace(/["\s\u200B]/g, "") !== "" ||
-      style.backgroundImage !== "none" ||
-      colourOf(style.backgroundColor) !== undefined ||
+      isPainted(style) ||
       borderOf(style) !== undefined
     );
   };
@@ -1172,8 +1223,7 @@ export const recordInBrowser = (
     const isHollow =
       line !== undefined &&
       style.content.replace(/["\s\u200B]/g, "") === "" &&
-      style.backgroundImage === "none" &&
-      colourOf(style.backgroundColor) === undefined;
+      !isPainted(style);
     const isAround =
       Math.abs(place.width - box.width) <= 12 &&
       Math.abs(place.height - box.height) <= 12;
@@ -1933,6 +1983,13 @@ export const recordInBrowser = (
     hasRoom(tag, style) ||
     isCut(rect, around);
 
+  const layoutOf = (style: CSSStyleDeclaration) => ({
+    flow: flowOf(style),
+    ...(["absolute", "fixed"].includes(style.position)
+      ? { placed: true as const }
+      : {}),
+  });
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -1942,11 +1999,12 @@ export const recordInBrowser = (
     depth: number,
     around: Around
   ): Omit<RecordedElement, "text"> => {
+    const at = drawnAt(el, style, rect);
     const box = {
-      height: round(rect.height / scale),
-      width: round(rect.width / scale),
-      x: round((rect.left - origin.left) / scale),
-      y: round((rect.top - origin.top) / scale),
+      height: round(at.height / scale),
+      width: round(at.width / scale),
+      x: round((at.left - origin.left) / scale),
+      y: round((at.top - origin.top) / scale),
     };
     const { height, width } = box;
     const id = el.getAttribute(idAttribute);
@@ -1962,7 +2020,7 @@ export const recordInBrowser = (
     return {
       ...(id ? { id } : {}),
       depth,
-      flow: flowOf(style),
+      ...layoutOf(style),
       parent,
       tag,
       ...box,

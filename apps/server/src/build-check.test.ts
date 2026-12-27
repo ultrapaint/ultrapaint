@@ -27,6 +27,7 @@ import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const NO_DIFFERENCES = /^No differences/;
 const THREE_DIFFERENCES = /^3 differences/;
+const ONE_DIFFERENCE = /^1 difference:/;
 const SOME_DIFFERENCES = /^\d+ differences?:/;
 
 /** The installed Chrome this machine has, which the check drives. */
@@ -88,7 +89,7 @@ const PAGE = `${JSON.stringify({
   version: 1,
 })}\n`;
 
-const BODY = `<body style="margin:0;font:16px/1.5 sans-serif">`;
+const BODY = `<body style="margin:0;background:#fff;font:16px/1.5 sans-serif">`;
 
 /** The search field's box, its text in the page's own colour. */
 const FIELD =
@@ -97,7 +98,7 @@ const FIELD =
 /** The page as the editor draws it: each element named by its node's id. */
 const DESIGN = `<!doctype html><html>${BODY}
 <style>input::placeholder { color: #6b7280 }</style>
-<div data-ed-node="root" style="display:flex;flex-direction:column;gap:12px;padding:16px">
+<div data-ed-node="root" style="display:flex;flex-direction:column;gap:12px;padding:16px;background:#fff">
   <div data-ed-node="title" style="font-size:24px;font-weight:700">Orders</div>
   <label data-ed-node="search" style="display:flex"><input placeholder="Boat or berth" style="${FIELD};width:100%"></label>
   <div data-ed-node="actions" style="display:flex;gap:8px">
@@ -129,6 +130,11 @@ const build = (
 
 const PAGES: Record<string, string> = {
   "/broken": build("999px", "State", "#dc2626"),
+  // The clean build with a chat box fixed over it.
+  "/chat": build("6px", "Status", "#6b7280").replace(
+    "</body>",
+    '<div style="position:fixed;right:24px;bottom:24px;padding:12px;background:#111827;color:#fff">Chat with us</div></body>'
+  ),
   "/clean": build("6px", "Status", "#6b7280"),
   "/design": DESIGN,
   // The design's page in a dark colour scheme, and another one in a light.
@@ -362,6 +368,14 @@ describe("handoff's check of a build against its design", () => {
         assert.include(broken.text, "the differences numbered on both");
         assert.lengthOf(broken.pictures ?? [], 1);
       })
+  );
+
+  withChrome("lists only the text of a box fixed over the page", (origin) =>
+    Effect.gen(function* () {
+      const chat = yield* check(`${origin}/chat`);
+      assert.match(chat.text, ONE_DIFFERENCE, chat.text);
+      assert.include(chat.text, "Chat with us");
+    })
   );
 
   withChrome(
