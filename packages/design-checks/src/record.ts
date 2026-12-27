@@ -34,6 +34,8 @@ export interface RecordedElement {
    */
   readonly clipped?: true;
   readonly color: string;
+  /** Its corners' radii from the top left one around, as `radius` has them; absent when alike. */
+  readonly corners?: readonly number[];
   /**
    * Whether its fill is seen only in the shape a mask's file cuts, as an icon's colour is, and is
    * no box's. A mask over what an element shows itself or holds, or one that only fades it, is
@@ -62,6 +64,11 @@ export interface RecordedElement {
   readonly ink?: string;
   /** What a reader is told it is: its `aria-label`. */
   readonly label?: string;
+  /**
+   * Its border on each side from the top around, `""` on one that has none; absent when all four
+   * are `border`, or none is drawn.
+   */
+  readonly lines?: readonly string[];
   /** How much of it is seen where it or what is around it is faded, below 1; no colour has it in. */
   readonly opacity?: number;
   /** The nearest recorded element holding it, by its place in the list; -1 for none. */
@@ -75,6 +82,8 @@ export interface RecordedElement {
   readonly radius: number;
   /** What it is to a reader: its `role`, else what its tag is (`button`, `link`, `heading`). */
   readonly role?: string;
+  /** Whether it cuts what it holds at its round corners. */
+  readonly rounds?: true;
   /** An image's file, the last part of its address. */
   readonly src?: string;
   readonly tag: string;
@@ -205,8 +214,9 @@ export const recordInBrowser = (
     range: "slider",
   };
 
-  const radiusOf = (style: CSSStyleDeclaration, w: number, h: number) => {
-    const corners = [
+  // The corners from the top left one around: 999 one that is fully round.
+  const cornersOf = (style: CSSStyleDeclaration, w: number, h: number) =>
+    [
       style.borderTopLeftRadius,
       style.borderTopRightRadius,
       style.borderBottomRightRadius,
@@ -214,26 +224,33 @@ export const recordInBrowser = (
     ].map((corner) => {
       const first = corner.split(" ")[0] ?? "0";
       const n = Number.parseFloat(first) || 0;
-      return first.endsWith("%") ? (n / 100) * Math.min(w, h) : n;
+      const radius = first.endsWith("%") ? (n / 100) * Math.min(w, h) : n;
+      return radius > 0 && radius >= Math.min(w, h) / 2 - 0.5
+        ? 999
+        : round(radius);
     });
-    const most = Math.max(...corners);
-    return most > 0 && most >= Math.min(w, h) / 2 - 0.5 ? 999 : round(most);
-  };
 
-  const borderOf = (style: CSSStyleDeclaration) => {
+  // Its border on each side from the top around, and the widest of them.
+  const bordersOf = (style: CSSStyleDeclaration) => {
     let widest = 0;
-    let colour: string | undefined;
-    for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
+    let border: string | undefined;
+    const lines = (["Top", "Right", "Bottom", "Left"] as const).map((side) => {
       const width = Number.parseFloat(style[`border${side}Width`]) || 0;
       const drawn = style[`border${side}Style`] !== "none";
       const seen = colourOf(style[`border${side}Color`]);
-      if (drawn && seen !== undefined && width > widest) {
-        widest = width;
-        colour = seen;
+      if (!drawn || seen === undefined || width <= 0) {
+        return "";
       }
-    }
-    return colour === undefined ? undefined : `${round(widest)} ${colour}`;
+      const line = `${round(width)} ${seen}`;
+      if (width > widest) {
+        widest = width;
+        border = line;
+      }
+      return line;
+    });
+    return { border, lines };
   };
+  const borderOf = (style: CSSStyleDeclaration) => bordersOf(style).border;
 
   const flowOf = (style: CSSStyleDeclaration): Flow => {
     if (style.display.endsWith("flex")) {
@@ -578,10 +595,16 @@ export const recordInBrowser = (
       style.backgroundImage.includes("gradient") && background === undefined
         ? "gradient"
         : background;
-    const border = borderOf(style);
+    const { border, lines } = bordersOf(style);
+    const corners = cornersOf(style, width, height);
+    const radius = Math.max(...corners);
     return {
       ...(fill === undefined ? {} : { fill }),
       ...(border === undefined ? {} : { border }),
+      ...(lines.some((line) => line !== lines[0]) && { lines }),
+      ...(corners.some((corner) => corner !== radius) && { corners }),
+      ...(radius > 0 &&
+        style.overflowX !== "visible" && { rounds: true as const }),
       // An element's own opacity fades all of it, and is `opacity`; a placeholder's, its words alone.
       color:
         colourOf(
@@ -594,7 +617,7 @@ export const recordInBrowser = (
         .toLowerCase(),
       fontSize: Number.parseFloat(wordsStyle.fontSize) || 0,
       fontWeight: Number.parseFloat(wordsStyle.fontWeight) || 400,
-      radius: radiusOf(style, width, height),
+      radius,
     };
   };
 
