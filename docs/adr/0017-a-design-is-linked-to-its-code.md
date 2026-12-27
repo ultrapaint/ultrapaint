@@ -118,6 +118,25 @@ same way on both sides.
   place in what is further out, so a build with fewer elements around it is told of nothing missing
   where it is still there. An element that shows nothing stands for no picture, nor does one that
   holds another layer's.
+- **The page is the design's, whatever else the build shows on it.** What the build lays over its
+  page, out of its layout, as a cookie bar, a chat box or a drawer, is a text the design has not,
+  and nothing else: it is left out of the texts of the elements around it, so the page pairs as it
+  does without it, its fill and its spaces are compared as they are then, and no space follows from
+  it. This holds only for elements about as wide as the page. What the layout has room for is the
+  application's own bar or sidebar, and the application around a page is not the page. So is a fixed
+  one the page makes room for: its words are pushed in from that side, by a box that has them as far
+  from its edge as the design's page has, or that starts beside a bar about as wide as the page or a
+  sidebar taller than wide, or the page's box fills the rest of the window from where the bar or the
+  sidebar ends. And so is everything around a box that is itself painted as the design's page, on
+  paper of another colour, or wider with the words no closer to their place. The page's box is the
+  build's page: its body with the space around it, or the body alone where that is a box drawn on
+  the page, with a border or painted otherwise than the page. Where all it holds is out of the
+  layout, it is as tall as the window. Its fill is the background of `body`, or of `html` where
+  `body` has none. A page ends with its window or with what it holds, so it pairs by its width and
+  by as much of its height as both have, whether it scrolls inside an element or is held to the
+  window's height and longer. Of two boxes at its place, the page is the one that shows a fill: a
+  short wrapper with none, in a longer body that has it, is what the page holds. A space whose two
+  values read the same is no difference.
 - **What a lost picture is, is asked last, when it can be only one.** Where one of a row's icon
   buttons is left out, its neighbour slides into its place and is paired with it by that. A lost
   layer whose pictures stand so for another's takes them back, and the one left out is what is
@@ -287,7 +306,8 @@ same way on both sides.
   else, and a control the browser draws; two that changed places are told by their place alone,
   whatever each is drawn from. A page with none of its texts in the build is the build's outermost
   element, or the one inside it that alone holds the rest, where that is about as wide and nearer
-  the page's box; a box or a picture that fills the page in the design too is not the page.
+  the page's box; a box or a picture that fills the page in the design too is not the page, and
+  words the build adds beside a page that shows none do not hold it.
 - **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
   a **part**. One the build lacks is listed on the nearest layer around it, most often its
   instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a

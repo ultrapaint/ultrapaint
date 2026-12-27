@@ -137,6 +137,11 @@ export interface BuildCheck {
 
 /** How far two lengths may be apart and still be one, in CSS pixels. */
 const NEAR = 1.5;
+/**
+ * How far from the edge of an application's bar or sidebar its page may start, in px, and how far
+ * from the other side of the window it may end.
+ */
+const BESIDE = 16;
 /** The share of its size two boxes that are one may differ by. */
 const ALIKE = 0.3;
 /** How far from its place, in px, a box is still at it, and how far one may have moved. */
@@ -204,9 +209,15 @@ const sameLine = (a: SeenLine, b: SeenLine) =>
   (Math.abs(lineWidthOf(a.border) - lineWidthOf(b.border)) <= 0.5 &&
     sameColour(a.line, b.line));
 
+/** The elements of a page, without `placed`: few say it, and those of one shape are read faster. */
 const nodesOf = (records: readonly RecordedElement[]): Node[] => {
   const nodes = records.map(
-    (r, i): Node => ({ ...r, ...(r.ring && ringedAs(r)), i, kids: [] })
+    ({ placed: _, ...r }, i): Node => ({
+      ...r,
+      ...(r.ring && ringedAs(r)),
+      i,
+      kids: [],
+    })
   );
   for (const n of nodes) {
     if (n.parent >= 0 && n.parent < nodes.length) {
@@ -231,6 +242,20 @@ const sameBox = (a: CheckBox, b: CheckBox) =>
     Math.abs(a.y - b.y) <= 1 &&
     Math.abs(a.width - b.width) <= 2 &&
     Math.abs(a.height - b.height) <= 2);
+
+/** The box `a`, no longer than `b`. */
+const cutTo = (a: CheckBox, b: CheckBox): CheckBox => ({
+  ...boxOf(a),
+  height: Math.min(a.height, b.height),
+});
+
+/** Whether an element of the build is about as wide as the design's page. */
+const isPageWide = (page: CheckBox, b: CheckBox) =>
+  Math.abs(b.width - page.width) <= page.width * ALIKE;
+
+/** Whether the design's page has a fill and `b` none, which shows what it lies on instead. */
+const isShownThrough = (page: Node, b: Node) =>
+  page.fill !== undefined && b.fill === undefined;
 
 /** How wide the ring outside the box of `n` is, 0 where it has none. */
 const ringAround = ({ ring }: Node) =>
@@ -1107,7 +1132,7 @@ export const checkBuild = (
   const apart = (a: CheckBox, b: CheckBox) =>
     Math.abs(a.width - b.width) + Math.abs(a.height - b.height);
   /** Whether `b` has the size of the box `d`, but for words a little wider. */
-  const isSizedAs = (d: Node, b: Node) =>
+  const isSizedAs = (d: CheckBox, b: CheckBox) =>
     apart(d, b) <= Math.max(4, (d.width + d.height) * 0.1);
   /** Whether the build's `first`, holding `d`'s one text, is `d` itself as well. */
   const drawsBox = (d: Node, want: number[], first: Node) => {
@@ -1337,6 +1362,157 @@ export const checkBuild = (
     }
     standFor(boxes, edge, d);
   };
+  const isPage = (k: number) => layers[D[k]?.id ?? ""]?.type === "page";
+  /** The page's own layer. */
+  const pageLayer = D.find((d) => isPage(d.i));
+  /** The element `n` of `nodes` and all it holds. */
+  const within = (n: number, nodes: readonly Node[] = B) => {
+    const out = new Set<number>();
+    const stack = [n];
+    while (stack.length > 0) {
+      const k = stack.pop() as number;
+      out.add(k);
+      stack.push(...(nodes[k]?.kids ?? []));
+    }
+    return out;
+  };
+  /** The closest element of the build that holds every text it shares with the design. */
+  const holdingShared = (): Node | undefined => {
+    const shared = [...taken.keys()].filter((b) => B[b]?.text !== "");
+    const first = B[shared[0] ?? -1];
+    return (
+      first &&
+      [first.i, ...ancestors(B, first)]
+        .map((k) => B[k] as Node)
+        .find((b) => shared.every((t) => bTexts[b.i]?.has(t)))
+    );
+  };
+  /** Whether the build lays `n` over the page by its own style. */
+  const isPlaced = (n: Node) => inSight.build[n.i]?.placed === true;
+  /** Whether the build lays `k` over the page, or `k` is an empty holder of texts it lays there. */
+  const isLaidOver = (k: Node) => {
+    if (isPlaced(k) || Math.min(k.width, k.height) > NEAR) {
+      return isPlaced(k);
+    }
+    const isIn = (t: Node) => [t, ...ancestors(B, t).map((n) => B[n] as Node)];
+    return [...(bTexts[k.i] ?? [])].every((t) =>
+      upTo(isIn(B[t] as Node), (n) => n === k).some(isPlaced)
+    );
+  };
+  /** Where the words that both have are: how far in from the sides of `page`, and in the build. */
+  const sharedWords = (page: Node) => {
+    const words = [...pair].filter(([d]) => D[d]?.text !== "");
+    return {
+      wordsDrawn: insetsOf(page, span(words.map(([d]) => D[d] as Node))),
+      wordsIn: span(words.map(([, b]) => B[b] as Node)),
+    };
+  };
+  /**
+   * Whether one of `holders`, which hold the design's texts in `around`, makes room for `over`,
+   * which is laid over the page: as it does for the fixed bar or sidebar of an application. Either
+   * the holder starts beyond it and has pushed the words in from that side, being as far from its
+   * own words as the design's page is, or next to a bar as wide as the page or a sidebar taller than
+   * wide; or the outermost holder fills the rest of `around` beside such a bar or sidebar.
+   */
+  const makesRoom = (holders: readonly Node[], around: Node, over: Node) => {
+    const page = pageLayer as Node;
+    const { wordsDrawn, wordsIn } = sharedWords(page);
+    const wordsBuilt = insetsOf(around, wordsIn);
+    const laid = [...within(over.i)].map((n) => B[n] as Node);
+    const all = span(laid.some(isPlaced) ? laid.filter(isPlaced) : laid);
+    const box = boxAt(all);
+    const overAt = insetsOf(around, all);
+    const outermost = holders.at(-1);
+    return [0, 1, 2, 3].some((side) => {
+      const isBeside = side % 2 === 1;
+      const deep = isBeside ? box.width : box.height;
+      const drawn = wordsDrawn[side] as number;
+      const isPushed = (wordsBuilt[side] as number) - drawn >= deep / 2;
+      const isLong = isBeside ? box.height > deep : isPageWide(page, box);
+      return holders.some((holder) => {
+        const at = insetsOf(around, span([holder]));
+        const gap = (at[side] as number) - (overAt[side] as number) - deep;
+        const isNext = gap <= BESIDE;
+        const isAsDrawn =
+          Math.abs((insetsOf(holder, wordsIn)[side] as number) - drawn) <= NEAR;
+        const isFilling =
+          holder === outermost &&
+          isLong &&
+          (at[(side + 2) % 4] as number) <= BESIDE;
+        return (
+          gap >= -NEAR &&
+          ((isPushed && (isAsDrawn || (isNext && isLong))) ||
+            (isNext && isFilling))
+        );
+      });
+    });
+  };
+  /**
+   * Whether `holder` itself shows the fill of the design's page, and what is `around` it is another
+   * page: in another colour, or wider with the words no closer to their place across it.
+   */
+  const isPaintedAsPage = (holder: Node, around: Node) => {
+    const page = pageLayer as Node;
+    const { wordsDrawn, wordsIn } = sharedWords(page);
+    const offIn = (n: Node) => {
+      const at = insetsOf(n, wordsIn);
+      return [1, 3].reduce(
+        (off, side) =>
+          off + Math.abs((at[side] as number) - (wordsDrawn[side] as number)),
+        0
+      );
+    };
+    return (
+      isPageWide(page, holder) &&
+      holder.fill !== undefined &&
+      sameColour(page.fill, holder.fill) &&
+      (!sameColour(holder.fill, around.fill) ||
+        (around.width - holder.width > NEAR &&
+          offIn(holder) <= offIn(around) + NEAR))
+    );
+  };
+  /** Leaves the texts of `over` out of what `around` and the elements around it hold. */
+  const leaveTextsOut = (over: readonly Node[], around: Node) => {
+    const texts = over.flatMap((k) => [...(bTexts[k.i] as Set<number>)]);
+    for (const n of [around.i, ...ancestors(B, around)]) {
+      for (const t of texts) {
+        bTexts[n]?.delete(t);
+      }
+    }
+  };
+  /** What the build lays over the design's page, which moves nothing on it. */
+  const overPage = new Set<number>();
+  /**
+   * Leaves the texts the build lays over the design's page out of the elements around both, where
+   * these are about as wide as the page, so that they are read as on the page alone. What the
+   * layout has room for, as the bar or the sidebar of an application, stays theirs, and so does all
+   * of it where the page inside is painted as the design's: the application around a page is not
+   * the page.
+   */
+  const leaveOutLaidOver = () => {
+    const closest = pageLayer && holdingShared();
+    if (!(pageLayer && closest)) {
+      return;
+    }
+    const holders = [closest];
+    const overIn = (around: Node) =>
+      around.kids
+        .map((k) => B[k] as Node)
+        .filter((k) => !holders.includes(k) && (bTexts[k.i]?.size ?? 0) > 0)
+        .filter((k) => isLaidOver(k) && !makesRoom(holders, around, k));
+    for (const n of ancestors(B, closest)) {
+      const around = B[n] as Node;
+      const over = isPageWide(pageLayer, around) ? overIn(around) : [];
+      for (const k of over.flatMap(({ i }) => [...within(i)])) {
+        overPage.add(k);
+      }
+      if (!holders.some((h) => isPaintedAsPage(h, around))) {
+        leaveTextsOut(over, around);
+      }
+      holders.push(around);
+    }
+  };
+  leaveOutLaidOver();
   /**
    * A field and the box around it may be one element on either side. The design's box is the
    * nearest one drawn around its field, or the field's own when it draws another look than that
@@ -1387,6 +1563,19 @@ export const checkBuild = (
     }
   };
   joinFields();
+  /**
+   * How far `b` is from the place of `d`, then from its size as `drawn`. Either page may be the
+   * longer one, and of two boxes at the page's place, the page is the one that shows its fill.
+   */
+  const offPlace = (d: Node, b: Node, drawn: CheckBox) => {
+    const isPageLayer = d === pageLayer;
+    return [
+      1 - (isPageLayer ? overlap(cutTo(d, b), cutTo(b, d)) : overlap(d, b)),
+      isPageLayer && isShownThrough(d, b) ? 1 : 0,
+      1 - overlap(drawn, b),
+      apart(drawn, b),
+    ];
+  };
   /** The build's box that holds what `d` holds, the closest in texts, place and depth. */
   const holderOf = (d: Node): Node | undefined => {
     const want = [...(dTexts[d.i] as Set<number>)]
@@ -1397,24 +1586,40 @@ export const checkBuild = (
       return;
     }
     const itself = drawsBox(d, want, first);
-    const options = [first.i, ...ancestors(B, first)]
-      .map((k) => B[k] as Node)
-      .filter(
-        (b) =>
-          (b.text === "" || (b === first && itself)) &&
-          want.every((w) => bTexts[b.i]?.has(w))
+    const chain = [first.i, ...ancestors(B, first)].map((k) => B[k] as Node);
+    // A page may be held to the window's height by an element shorter than what it holds, unless
+    // the page itself is painted inside that element.
+    const isHeldBy = (b: Node) => {
+      if (d !== pageLayer) {
+        return false;
+      }
+      const inside = chain.slice(0, chain.indexOf(b));
+      const end = Math.max(
+        ...[...inside, ...want.map((w) => B[w] as Node)].map(
+          (n) => n.y + n.height
+        )
       );
+      return (
+        b.y + b.height < end - NEAR &&
+        !inside.some((n) => isPaintedAsPage(n, b))
+      );
+    };
+    const options = chain.filter(
+      (b) =>
+        (b.text === "" || (b === first && itself)) &&
+        want.every((w) => bTexts[b.i]?.has(w))
+    );
     let best: Node | undefined;
     let bestKey: number[] = [];
     for (const b of options) {
       // Its texts, then its place; a build whose text wraps otherwise moves the box off its
       // place, and its size tells it from the text's own wrappers. A box that is seen, as large
       // as the design's, is that box wherever it moved in what is around it.
+      const drawn = isHeldBy(b) ? cutTo(d, b) : d;
       const key = [
         (bTexts[b.i]?.size ?? 0) - want.length,
-        draws(d) && draws(b) && isSizedAs(d, b) ? 0 : 1,
-        1 - overlap(d, b),
-        apart(d, b),
+        draws(d) && draws(b) && isSizedAs(drawn, b) ? 0 : 1,
+        ...offPlace(d, b, drawn),
         -b.depth,
       ];
       if (!best || before(key, bestKey)) {
@@ -1535,7 +1740,8 @@ export const checkBuild = (
 
   /**
    * A page none of whose texts is in the build is the build itself: its outermost element, or the
-   * one inside it that alone holds the rest and is most alike in its box, about as wide.
+   * one inside it that alone holds the rest and is most alike in its box, about as wide. Words the
+   * build lays over that one do not hold a page that shows none.
    * What fills the page in the design is what the page holds, never the page.
    */
   const pairPage = () => {
@@ -1547,16 +1753,31 @@ export const checkBuild = (
     const isAsLarge = (d: Node) => overlap(page, d) >= 1 - ALIKE;
     const isFilled =
       !isSeen(page) && D.some((d) => d !== page && isSeen(d) && isAsLarge(d));
-    for (let at = best; at; at = B[at.kids[0] as number]) {
-      const wide = Math.abs(at.width - page.width) <= page.width * ALIKE;
-      if (best && wide && overlap(page, at) > overlap(page, best)) {
+    const isWordless = dTexts[page.i]?.size === 0;
+    const onlyIn = (at: Node) => {
+      const bare = isWordless
+        ? at.kids.filter(
+            (k) => bTexts[k]?.size === 0 || !isLaidOver(B[k] as Node)
+          )
+        : [];
+      const [only, ...others] = bare.length > 0 ? bare : at.kids;
+      return others.length === 0 ? B[only ?? -1] : undefined;
+    };
+    for (let at = best; at; ) {
+      if (
+        best &&
+        isPageWide(page, at) &&
+        overlap(page, at) > overlap(page, best) &&
+        !(best.fill !== undefined && isShownThrough(page, at))
+      ) {
         best = at;
       }
-      const inside = at.kids.length === 1 && B[at.kids[0] as number];
+      const inside = onlyIn(at);
       // What is seen there is what fills the page in the design, or else the application's paper.
       if (!inside || inside.kids.length === 0 || (isFilled && isSeen(inside))) {
         break;
       }
+      at = inside;
     }
     if (best) {
       take(page.i, best.i);
@@ -1570,16 +1791,6 @@ export const checkBuild = (
   );
   /** What is around `d` and in the build, the nearest first. */
   const holdersOf = (d: Node) => ancestors(D, d).filter((k) => pair.has(k));
-  const within = (n: number, nodes: readonly Node[] = B) => {
-    const out = new Set<number>();
-    const stack = [n];
-    while (stack.length > 0) {
-      const k = stack.pop() as number;
-      out.add(k);
-      stack.push(...(nodes[k]?.kids ?? []));
-    }
-    return out;
-  };
   /**
    * Where the build may draw what a box of the design's holds, `PB` being that box's pair: within
    * it. What the edge standing for a field's box holds may be laid over it from anywhere in the page, or
@@ -2435,7 +2646,6 @@ export const checkBuild = (
     }
     return { lost, stoodFor };
   };
-  const isPage = (k: number) => layers[D[k]?.id ?? ""]?.type === "page";
   /** Whether `n` is as large as the page, as a dialog's backdrop is. */
   const isPageSized = (n: Node) =>
     n.width >= (D[0] as Node).width * WHOLE_PAGE &&
@@ -4682,7 +4892,7 @@ export const checkBuild = (
       ? lineAmong(pairedKids(D[at] as Node))
       : at;
   };
-  /** Lists the space inside `at`, on `side`, that the build's `buildAt` has another value of. */
+  /** Lists the space inside `at`, on `side`, that the build's `buildAt` has another value of, as they read. */
   const listInset = (
     at: number,
     buildAt: number,
@@ -4690,6 +4900,9 @@ export const checkBuild = (
     [design, build]: readonly [number, number],
     of?: number
   ) => {
+    if (round(design) === round(build)) {
+      return;
+    }
     found.push({
       at,
       build: round(build),
@@ -4733,6 +4946,10 @@ export const checkBuild = (
       isAtEnd || isHeldAtRight || Math.abs(movedOn(way.start)) <= NEAR
         ? end
         : way.start;
+    // As far from that side as in the design, it has no other space there to tell.
+    if (Math.abs(movedOn(side)) <= NEAR) {
+      return;
+    }
     const isLaidOut = directionOf(layers[D[at]?.id ?? ""]) !== undefined;
     const isTold = found.some((f) => {
       if (f.at !== at) {
@@ -6424,6 +6641,9 @@ export const checkBuild = (
   const isCausedAt = (f: Found | undefined, at: number): boolean =>
     f !== undefined && (f.at === at || isCausedAt(f.cause, at));
   const linkKnockOns = () => {
+    const movers = found.filter(
+      (f) => !(f.kind === "extra" && overPage.has(f.buildAt ?? -1))
+    );
     for (const g of byDepth) {
       if (!geometric.has(g.kind) || g.at < 0) {
         continue;
@@ -6433,7 +6653,7 @@ export const checkBuild = (
       const moved = (g.of === undefined ? pairedKids(at) : [g.of]).filter(
         (k) => grew.get(k) === true
       );
-      const inside = found.filter(
+      const inside = movers.filter(
         (f) =>
           f !== g &&
           f.at >= 0 &&
