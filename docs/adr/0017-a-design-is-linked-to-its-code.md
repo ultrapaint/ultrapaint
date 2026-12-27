@@ -101,8 +101,9 @@ from a terminal or a CI job. The editor draws the page (with no editor open, the
 browser does, ADR 0008); a second browser of the server's opens the build at the frame's width
 and theme and at each view's (a dark theme reaching it as a dark colour scheme, the one thing a
 build can be asked for), waits for its faces, and records every element it shows (box,
-computed looks, own words, role and label, image). `design-checks` pairs the two lists and
-compares them (`build-check.ts`); the records are `record.ts`'s, read the same way on both sides.
+computed looks, own words, role and label, image, what a picture is drawn from). `design-checks`
+pairs the two lists and compares them (`build-check.ts`); the records are `record.ts`'s, read the
+same way on both sides.
 
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
@@ -117,6 +118,20 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   place in what is further out, so a build with fewer elements around it is told of nothing missing
   where it is still there. An element that shows nothing stands for no picture, nor does one that
   holds another layer's.
+- **What a lost picture is, is asked last, when it can be only one.** Where one of a row's icon
+  buttons is left out, its neighbour slides into its place and is paired with it by that. A lost
+  layer whose pictures stand so for another's takes them back, and the one left out is what is
+  missing. A layer without text that is seen, or holds something that is, and has no pair by its
+  place, an icon button at the other end of its row, is paired wherever it is in the pair of the box
+  around it, so its place is told and not its loss. What the build shows there has to be free, of
+  its size, of no other label or alt text, and hold the same pictures, one for one; it may be in
+  other looks, which are listed. Two pictures are the same when they are one drawing in one turn,
+  whatever draws it: an SVG by its shapes and letters, inline or in a file the page may read, and
+  any other file by its name, a bundler's digest aside. Two that cannot be compared, a photo beside
+  an inline drawing, are not the same, so the layer stays missing. One that holds no picture has to
+  have the same looks. Where the layer may be either of two, where two layers may be the one, where
+  one like it may have taken its place and moved instead, or where another picture stands in the
+  place of one beside it, it is missing: which one moved is never guessed.
 - **A field and its box may be one element.** Either side may draw a box and the field in it as one
   padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
   nearest element with a fill or a border around the field, or the field itself when it draws a look
@@ -256,10 +271,10 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else, and a control the browser draws; two alike are told apart by their place alone. A page with
-  none of its texts in the build is the build's outermost element, or the one inside it that alone
-  holds the rest, where that is about as wide and nearer the page's box; a box or a picture that
-  fills the page in the design too is not the page.
+  else, and a control the browser draws; two that changed places are told by their place alone,
+  whatever each is drawn from. A page with none of its texts in the build is the build's outermost
+  element, or the one inside it that alone holds the rest, where that is about as wide and nearer
+  the page's box; a box or a picture that fills the page in the design too is not the page.
 - **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
   a **part**. One the build lacks is listed on the nearest layer around it, most often its
   instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a

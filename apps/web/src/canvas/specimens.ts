@@ -17,6 +17,7 @@ import type {
   RenderedFinding,
 } from "@ultrapaint/contracts/screenshots";
 import { themesOf } from "@ultrapaint/contracts/themes";
+import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
 import { recordInBrowser } from "@ultrapaint/design-checks/record";
 import {
   breakpointAt,
@@ -206,15 +207,15 @@ const measured = (
 };
 
 /** Every element of the frame as it is drawn, for the build check (ADR 0017). */
-const recorded = (
+const recorded = async (
   host: HTMLElement
-): readonly RecordedElement[] | undefined => {
+): Promise<readonly RecordedElement[] | undefined> => {
   const frame = host.shadowRoot;
   if (!frame) {
     return undefined;
   }
   try {
-    return recordInBrowser(frame);
+    return recordInBrowser(frame, { drawings: await drawingsInBrowser(frame) });
   } catch {
     // Unread, the check says the editor gave no elements; the picture still stands.
     return undefined;
@@ -257,13 +258,13 @@ const captureWithin = async (
 };
 
 /** What is read on the page drawn in `host` once its picture was taken, as `readings` says. */
-const readOn = (
+const readOn = async (
   host: HTMLElement,
   shot: FramePicture,
   { measure, record }: Readings
-): Omit<MeasuredPicture, "picture" | "undrawn"> => {
+): Promise<Omit<MeasuredPicture, "picture" | "undrawn">> => {
   const findings = measure ? measured(host) : undefined;
-  const elements = record ? recorded(host) : undefined;
+  const elements = record ? await recorded(host) : undefined;
   return {
     ...(findings !== undefined && { findings }),
     ...(elements !== undefined && { elements }),
@@ -312,7 +313,7 @@ const draw = (
       ? {
           picture: shot.dataUrl,
           undrawn: shot.undrawn,
-          ...readOn(host, shot, readings),
+          ...(await readOn(host, shot, readings)),
         }
       : { picture: null, undrawn: [] };
   });
