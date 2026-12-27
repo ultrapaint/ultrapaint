@@ -154,6 +154,7 @@ export const RecordedElement = Schema.Struct({
   text: Schema.String,
   unread: Schema.optional(Schema.Array(RecordedPlace)),
   unseen: Schema.optional(Schema.Literals(["maybe", "surely"])),
+  unsized: Schema.optional(Schema.Literal(true)),
   width: Schema.Number,
   words: Schema.optional(
     Schema.Struct({

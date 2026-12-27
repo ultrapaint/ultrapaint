@@ -12,8 +12,9 @@
  * first, or by the element of its one text when the build draws the two as one (a button holding
  * its label, its words measured where they sit; a field and the box around it, on either side); a
  * field with no words by where they would go; a box with no text by its place within its parent's
- * pair, and its size; and last, by its size and its pictures (`glyph.ts`), one still lost that
- * stands at another's place or moved far, where it can be only one.
+ * pair, and its size; then by its size and its pictures (`glyph.ts`), one still lost that stands at
+ * another's place or moved far, where it can be only one; and last, a part of a component in
+ * another size, by its place, its shape and what it is, where nothing else may be meant.
  *
  * A group that draws nothing may be left out: the build has no element for it, and draws what it
  * holds in the box around it, or draws the box it is around alone. It is then where what it holds
@@ -1935,14 +1936,16 @@ export const checkBuild = (
       }
     }
   };
+  /** What the build has in `PB`, with nothing between them that is paired or seen. */
+  const directlyIn = (PB: number) =>
+    [...within(PB)]
+      .map((k) => B[k] as Node)
+      .filter((b) => pairedAround(b, inBuild) === PB);
   /** What the lost `d` is in `PB`, where it stands for another there and can be only `d`. */
   const mistakenIn = (PB: number, d: Node, lost: readonly Node[]) => {
-    const there = [...within(PB)]
-      .map((k) => B[k] as Node)
-      .filter((n) => pairedAround(n, inBuild) === PB);
     const b = onlyOneFor(
       d,
-      there,
+      directlyIn(PB),
       (it) =>
         isLike(it, d) &&
         isSeen(it) === isSeen(d) &&
@@ -1993,9 +1996,7 @@ export const checkBuild = (
     lost: readonly Node[]
   ) => {
     const PB = pair.get(holder) as number;
-    const free = [...within(PB)]
-      .map((k) => B[k] as Node)
-      .filter((b) => isSpare(inBuild, b) && pairedAround(b, inBuild) === PB);
+    const free = directlyIn(PB).filter((b) => isSpare(inBuild, b));
     for (const d of asked) {
       const b = onlyOneFor(d, free, mayBe);
       if (
@@ -2182,7 +2183,11 @@ export const checkBuild = (
           isOver(wordsOf(o), place)
       );
     /** Whether `n` is under what covers it, or a fill with no edge in the colour seen without it. */
-    const isUnseen = (n: Node, places: readonly CheckBox[]) => {
+    const isUnseen = (
+      n: Node,
+      places: readonly CheckBox[],
+      showing: readonly Node[] = to.nodes
+    ) => {
       if (from.nodes.some((o) => o.i > n.i && isCovering(o, n))) {
         return true;
       }
@@ -2191,7 +2196,7 @@ export const checkBuild = (
       }
       return (
         isFilledAs(n.fill, colourAt(from.nodes.slice(0, n.i), n)) ||
-        places.some((place) => isFilledAs(n.fill, colourAt(to.nodes, place)))
+        places.some((place) => isFilledAs(n.fill, colourAt(showing, place)))
       );
     };
     /** Whether `o`, of `to`, shows the box `n` at `place` too, as what it stands for does not. */
@@ -2315,16 +2320,16 @@ export const checkBuild = (
     return spare !== undefined;
   };
   /**
-   * Whether the build may draw `d`, a part of a component it has no element for, in another way:
-   * where that cannot be told from a part that is lost, nothing is said. A box is read together
-   * with what is drawn at its place. A picture the build has there that is no other of the
-   * design's may be all of its parts, and so may a drawing or a control as large as `d`, whatever
-   * it stands for.
+   * Whether `d` is seen in the build by what is no element of its own there: with a picture or a
+   * layer at its very place, by the looks of another element, as a sign or as what is read nowhere;
+   * or is not seen in the design itself. `showing` is the build without what may be its own element.
    */
-  const isDrawnOtherwise = (d: Node, stoodFor: ReadonlySet<number>) => {
-    const { isBoxAt, isPictureAt, isSignAt, isSpareAt, isUnseen, placesOf } =
-      drawnByBuild;
-    const places = placesOf(d);
+  const isShownByAnother = (
+    d: Node,
+    places: readonly CheckBox[],
+    showing: readonly Node[] = B
+  ) => {
+    const { isBoxAt, isSignAt, isUnseen } = drawnByBuild;
     // Of two pictures at one place, a star over the empty one, what is seen is read once.
     const isStacked = isPicture(d)
       ? D.some(
@@ -2336,14 +2341,29 @@ export const checkBuild = (
       : stackOf(D, dTexts, d).some((n) => layered(n) && pair.has(n.i));
     return (
       isStacked ||
-      isUnseen(d, places) ||
+      isUnseen(d, places, showing) ||
       places.some(
         (place) =>
           isUnreadFor(d, place) ||
           isSignAt(place) ||
-          isPictureAt(d, place, stoodFor) ||
-          isSpareAt(d, place) ||
-          (!isPicture(d) && B.some((b) => isBoxAt(d, place, b)))
+          (!isPicture(d) && showing.some((b) => isBoxAt(d, place, b)))
+      )
+    );
+  };
+  /**
+   * Whether the build may draw `d`, a part of a component it has no element for, in another way:
+   * where that cannot be told from a part that is lost, nothing is said. A box is read together
+   * with what is drawn at its place. A picture the build has there that is no other of the
+   * design's may be all of its parts, and so may a drawing or a control as large as `d`, whatever
+   * it stands for.
+   */
+  const isDrawnOtherwise = (d: Node, stoodFor: ReadonlySet<number>) => {
+    const { isPictureAt, isSpareAt, placesOf } = drawnByBuild;
+    const places = placesOf(d);
+    return (
+      isShownByAnother(d, places) ||
+      places.some(
+        (place) => isPictureAt(d, place, stoodFor) || isSpareAt(d, place)
       ) ||
       takesMoved(d)
     );
@@ -3552,6 +3572,160 @@ export const checkBuild = (
         : [{ b, built, d, stack }];
     });
   };
+  /** The parts of the design paired in quite another size. */
+  const ofAnotherSize = new Set<number>();
+  /**
+   * The parts the build draws at their place in another size than a pair is sought in: the thumb of
+   * a switch half as large. The last pairs there are, once all that has one is known, and only
+   * where nothing else may be meant.
+   */
+  const pairResized = () => {
+    const missing = new Set(
+      found.filter((f) => f.kind === "missing").map((f) => f.at)
+    );
+    const isMissing = (d: Node) =>
+      [d.i, ...ancestors(D, d)].some((k) => missing.has(k));
+    /** Whether a side or the middle of the two is at one place, across and down. */
+    const isAligned = (b: CheckBox, place: CheckBox) =>
+      (
+        [
+          [b.x - place.x, b.width - place.width],
+          [b.y - place.y, b.height - place.height],
+        ] as const
+      ).every(([start, more]) =>
+        [start, start + more / 2, start + more].some(
+          (off) => Math.abs(off) <= NEAR
+        )
+      );
+    /** Whether the two are as long for their width, which a bar at another value is not. */
+    const isShapedAs = (b: Node, d: Node) => {
+      const [mine, theirs] = [d.width / d.height, b.width / b.height];
+      return Math.max(mine / theirs, theirs / mine) <= 1 + ALIKE;
+    };
+    /** What of the build draws `b`: a picture alone, a box with what is as large around it. */
+    const drawing = new Map<Node, Set<Node>>();
+    const drawnWith = (b: Node) => {
+      const known = drawing.get(b);
+      const all = known ?? new Set(drawnAs(inBuild, b));
+      if (!known) {
+        drawing.set(b, all);
+      }
+      return all;
+    };
+    /** Whether the build's `b` stands for nothing yet. */
+    const isUnclaimed = (b: Node) =>
+      isSeen(b) &&
+      isSpare(inBuild, b) &&
+      (isPicture(b) || ![...drawnWith(b)].some((o) => taken.has(o.i)));
+    /** Whether the two are one kind of thing: a box, or the same picture turned the same way. */
+    const isOfKind = (b: Node, d: Node) =>
+      isPicture(b) === isPicture(d) &&
+      isPhoto(b) === isPhoto(d) &&
+      (isPicture(d) ? isSamePicture(b.glyph, d.glyph) : hasPicturesOf(b, d));
+    /** Whether all the design has of what the build's `b` holds is on its `d`. */
+    const holdsOnlyOf = (b: Node, d: Node) =>
+      [...within(b.i)].every((k) => {
+        const mine = D[taken.get(k) ?? -1];
+        return !mine || under(mine.i, d.i) || isOver(mine, d);
+      });
+    const places = new Map<Node, CheckBox[]>();
+    /** Whether the build's `b` may be `d` in another size, which nothing else there shows. */
+    const isResized = (b: Node, d: Node) => {
+      const all = places.get(d) ?? drawnByBuild.placesOf(d);
+      places.set(d, all);
+      const at = all.filter((place) => isAligned(b, place));
+      return (
+        at.length > 0 &&
+        isShapedAs(b, d) &&
+        isOfKind(b, d) &&
+        holdsOnlyOf(b, d) &&
+        !isShownByAnother(
+          d,
+          at,
+          B.filter((o) => !drawnWith(b).has(o))
+        )
+      );
+    };
+    /** Whether one is as large as the other inside a border the other has not: a halo around it. */
+    const isInHalo = (b: Node, d: Node) => {
+      const more = 2 * (lineWidthOf(b.border) - lineWidthOf(d.border));
+      const inside = { height: b.height - more, width: b.width - more };
+      return more !== 0 && isOfSize(inside, d, NEAR);
+    };
+    /** Whether another part in line with `d` has the size of `b`: which one is larger is a state. */
+    const isSizedAsAnother = (b: Node, d: Node) =>
+      D.some(
+        (n) =>
+          n.tag === d.tag &&
+          isSeen(n) &&
+          !meets(n, d) &&
+          isPicture(n) === isPicture(d) &&
+          isOfSize(n, b, NEAR) &&
+          isOfSize(D[layerOf(n)] as Node, D[layerOf(d)] as Node, NEAR) &&
+          (Math.abs(n.x + n.width / 2 - d.x - d.width / 2) <= NEAR ||
+            Math.abs(n.y + n.height / 2 - d.y - d.height / 2) <= NEAR)
+      );
+    /** Whether the pair the two are in looks alike: one checked and one not hold other marks. */
+    const isInOneState = (holder: number, PB: number) => {
+      const [stack, built] = [
+        drawnAs(inDesign, D[holder] as Node),
+        drawnAs(inBuild, B[PB] as Node),
+      ];
+      if (![...stack, ...built].some(draws)) {
+        return true;
+      }
+      const [mine, theirs] = [shownBy(D, stack), shownBy(B, built)];
+      return sameColour(mine.seen, theirs.seen) && sameLine(mine, theirs);
+    };
+    /** Pairs what of `lost`, all directly in `holder`, the build's `PB` has in another size. */
+    const pairResizedIn = (lost: readonly Node[], holder: number) => {
+      const asked = lost.filter(
+        (d) => !(d.unsized || isMissing(d)) && isPartOf(d, layerOf(d))
+      );
+      const PB = pair.get(holder) as number;
+      if (asked.length === 0 || !isInOneState(holder, PB)) {
+        return;
+      }
+      const spare = directlyIn(PB).filter(isUnclaimed);
+      for (const d of asked) {
+        const left = spare.filter(isUnclaimed);
+        const [b, ...others] = left.filter((n) => isResized(n, d));
+        if (
+          b &&
+          others.length === 0 &&
+          !(b.unsized || isInHalo(b, d)) &&
+          // One as large elsewhere is the part, which moved.
+          !left.some((n) => isTwin(n, d)) &&
+          !isSizedAsAnother(b, d) &&
+          // Of two parts it may be, it is told to be neither.
+          !lost.some((e) => !sameBox(e, d) && isResized(b, e))
+        ) {
+          take(d.i, b.i);
+          ofAnotherSize.add(d.i);
+        }
+      }
+    };
+    // What a part holds is lost in what is around that until the part has its pair.
+    let holders = new Set(pair.keys());
+    while (holders.size > 0) {
+      const lostIn = new Map<number, Node[]>();
+      for (const d of lostSeen.filter((n) => !pair.has(n.i))) {
+        const holder = pairedAround(d, inDesign);
+        const all = lostIn.get(holder);
+        if (all) {
+          all.push(d);
+        } else if (holders.has(holder)) {
+          lostIn.set(holder, [d]);
+        }
+      }
+      const known = new Set(pair.keys());
+      for (const [holder, lost] of lostIn) {
+        pairResizedIn(lost, holder);
+      }
+      holders = new Set([...pair.keys()].filter((k) => !known.has(k)));
+    }
+  };
+  pairResized();
   const parts = partsOfBoth();
   /**
    * The words a component draws in a box of their own, a button's or a badge's, with the box the
@@ -6225,11 +6399,15 @@ export const checkBuild = (
         )
       : undefined;
   };
-  /** Puts the size of a part under the padding around it that made it larger or smaller. */
+  /**
+   * Puts the size of a part under the padding around it that made it larger or smaller: not that of
+   * one in quite another size, which is its own and leaves other space around it.
+   */
   const linkToPadding = () => {
     for (const f of found) {
       const b = B[f.buildAt ?? -1];
-      if (!(f.kind === "size" && f.part !== undefined && !f.cause && b)) {
+      const isPart = f.kind === "size" && f.part !== undefined;
+      if (!(isPart && !f.cause && b) || ofAnotherSize.has(f.at)) {
         continue;
       }
       const d = D[f.at] as Node;

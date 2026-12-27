@@ -306,6 +306,15 @@ same way on both sides.
   words themselves are wrong alike, the one line for them all names none. One that has moved is told
   of nowhere, and neither is one the build may draw another way (below), nor one that is hidden or
   clipped away. A ring on the part's own box is its border, as on a layer (*Comparing what shows*).
+  A part may be of any size. One with no pair that no line lists as missing is looked for once more,
+  after every other pair is made: it is the one box, or the one same picture, that keeps its shape
+  and its place (a corner, the middle or the middle of a side, in the pair of what the part is in)
+  and stands for nothing yet. A switch's thumb of 8 px for one of 16 is `size 16×16 → 8×8`. Nothing
+  is said where two fit; where two lost parts could be the one; where one as large as the design's
+  is elsewhere, which has moved; where the size is that of another part in line, or what the part is
+  in has other looks, which may be another state; where the border of one of the two is a halo around
+  it; nor of what may show at another size than its box: a picture with room of its own around it, a
+  part that a clip cuts, or one that a transform or an animation resizes.
   Nothing is said either where another colour or size is no mistake:
   - the two are seen alike: a colour faded by an opacity, the part's own or one of what is around
     it; a border in the colour of its fill; a fill an element around it gives, or the corners of one
