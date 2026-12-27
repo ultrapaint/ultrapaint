@@ -107,15 +107,16 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button
-  holding its label) pairs with that element, its words measured where they sit. A box that is seen
-  pairs with one that is seen and as large, wherever in the same row it is. Textless boxes pair by
-  their place within their parent's pair and their size; a control by its role and label, an image
-  by its file or alt text. What is seen (a fill, a border, a picture) pairs first, what is at its
-  place with its fill and border before what moved, and then what draws nothing and only holds it;
-  so a lost icon takes no neighbour's. One found nowhere there is looked for over its place in what
-  is further out, so a build with fewer elements around it is told of nothing missing where it is
-  still there. An element that shows nothing stands for no picture, nor does one that holds another
-  layer's.
+  holding its label) pairs with that element, its words measured where they sit. How far down its
+  box a text is that draws nothing is told by its words, whatever wraps them on either side. A box
+  that is seen pairs with one that is seen and as large, wherever in the same row it is. Textless
+  boxes pair by their place within their parent's pair and their size; a control by its role and
+  label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs first,
+  what is at its place with its fill and border before what moved, and then what draws nothing and
+  only holds it; so a lost icon takes no neighbour's. One found nowhere there is looked for over its
+  place in what is further out, so a build with fewer elements around it is told of nothing missing
+  where it is still there. An element that shows nothing stands for no picture, nor does one that
+  holds another layer's.
 - **A field and its box may be one element.** Either side may draw a box and the field in it as one
   padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
   nearest element with a fill or a border around the field, or the field itself when it draws a look

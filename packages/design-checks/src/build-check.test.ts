@@ -2474,6 +2474,66 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 });
 
+
+describe.skipIf(CHROME === undefined)(
+  "a text in a box that draws nothing",
+  () => {
+    it.each([
+      ["it is in the same place there", 0, []],
+      [
+        "it is lower there",
+        8,
+        [
+          "1. *Group* (group): inset top 0 → 8",
+          "2. *Group* (group): inset bottom 16 → 8",
+        ],
+      ],
+    ] as const)(
+      "is held to its place in that box where the build has the box too: %s",
+      async (_name, over, lines) => {
+        const row = (top: number) =>
+          `<div data-ed-node="group" style="display:flex;width:240px"><div style="box-sizing:border-box;height:36px;padding-top:${top}px"><span data-ed-node="day" style="display:block;font:14px/20px sans-serif">Monday</span></div></div>`;
+        const answer = await against(row(0), unnamed(row(over)), {
+          day: { name: "Day", type: "text" },
+          group: { name: "Group", type: "group" },
+        });
+        assert.deepStrictEqual(answer.slice(1), [...lines]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["as far from its edges", 8, []],
+      [
+        "nearer to them",
+        4,
+        [
+          "1. *Group* (group): inset top 8 → 4",
+          "2. *Group* (group): inset bottom 8 → 4",
+        ],
+      ],
+    ] as const)(
+      "is held to its words in that box where the build writes them straight in it, %s",
+      async (_name, pad, lines) => {
+        const row = (padding: number, words: string) =>
+          `<div data-ed-node="group" style="display:flex;width:240px"><div style="padding:${padding}px 0;font:14px/20px sans-serif">${words}</div></div>`;
+        const answer = await against(
+          row(
+            8,
+            '<span data-ed-node="day" style="display:block">Monday</span>'
+          ),
+          row(pad, "<span>Monday</span>"),
+          {
+            day: { name: "Day", type: "text" },
+            group: { name: "Group", type: "group" },
+          }
+        );
+        assert.deepStrictEqual(answer.slice(1), [...lines]);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
 describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   const FACE = "margin:0;font:14px/20px sans-serif";
   const EDGE = "border:1px solid #e4e4e7;border-radius:8px";
@@ -3696,8 +3756,6 @@ describe.skipIf(CHROME === undefined)(
         filled(part("height:24px;background:#dc2626", "<b>Pier</b>")),
         filled(part("height:24px", "<b>Pier</b>")),
         "1. *Control* (control): a box in it, 27×24 at 8, 0: fill #dc2626 → none",
-        "   - follows from it: *Control* (control): inset top 2 → 0",
-        "   - follows from it: *Control* (control): inset bottom 6 → 0",
       ],
       [
         "a track and its thumb that are larger",
@@ -3720,8 +3778,6 @@ describe.skipIf(CHROME === undefined)(
         titled(nested("background:#dc2626")),
         titled(nested("")),
         "1. *Titled* (titled): a box in it, 184×24 at 8, 28: fill #dc2626 → none",
-        "   - follows from it: *Titled* (titled): inset bottom 14 → 8",
-        "   - follows from it: *Titled* (titled): gap 10 → 8",
       ],
       [
         "a field as wide as its words",
@@ -4143,15 +4199,12 @@ describe.skipIf(CHROME === undefined)(
         "an option of a list that is no longer the one pointed at",
         titled(option("background:#f4f4f5", "Pier") + option("", "Quay")),
         titled(option("", "Pier") + option("", "Quay")),
-        "1. *Titled* (titled): inset bottom 6 → 0",
-        "2. *Titled* (titled): gap 6, 12 → 0, 0",
       ],
       [
         "another option of a list as the one pointed at",
         titled(option("background:#f4f4f5", "Pier") + option("", "Quay")),
         titled(option("", "Pier") + option("background:#f4f4f5", "Quay")),
         "1. *Titled* (titled): a box in it, 200×28 at 0, 48, fill #f4f4f5, is not in the design",
-        "   - follows from it: *Titled* (titled): gap 6, 12 → 0, 6",
       ],
       [
         "an icon in the colour of its words, which are listed",
