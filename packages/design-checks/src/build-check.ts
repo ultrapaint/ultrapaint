@@ -3332,19 +3332,22 @@ export const checkBuild = (
    * Whether the words of the text `k` are in their place in the box `d`: in the middle of what is
    * left them, for centred ones, on the side they are set at, the left for centred ones too, or, in
    * a box as wide as the design's, in their middle, or at their other end where they stand nearer
-   * that side of the box. Elsewhere that end says nothing: words too far in may be narrower by as
-   * much, and in a box of another width a wrong space leaves it.
+   * that side of the box and its layer does not set them at the left. Elsewhere that end says
+   * nothing: words too far in may be narrower by as much, and in a box of another width a wrong
+   * space leaves it.
    */
   const hasWordsInPlace = (d: Node, k: number) => {
     const n = D[k] as Node;
     const [set, other] = isAtRight(n) ? [END, START] : [START, END];
     const spaces = insetsOf(d, span([wordsOf(n)]));
     const isNearRight = (spaces[1] as number) < (spaces[3] as number);
-    const isNearOther = isNearRight !== isAtRight(n);
+    const held = heldAt(d, HORIZONTAL);
+    const isHeldHere = !isAtRight(n) && held !== ANYWHERE && held[0] === START;
+    const isNearOther = !isHeldHere && isNearRight !== isAtRight(n);
     if (isStillCentred(d, k)) {
       return true;
     }
-    const mayBeCentred = isCentred(n) || heldAt(d, HORIZONTAL).includes(MIDDLE);
+    const mayBeCentred = isCentred(n) || held.includes(MIDDLE);
     return seenAroundOf(d).some((around) => {
       const box = placesOf(around);
       const isAsWide = Math.abs(box.theirs.width - box.mine.width) <= NEAR;
@@ -4179,13 +4182,14 @@ export const checkBuild = (
    */
   const isOpenField = (n: Node) => isField(n) && n.words?.side === undefined;
   /**
-   * Whether the build's `b` is such a field for the text `d`, not one about as wide as its words. A
-   * little room is its own where the design's element has some and is nearer as wide as it.
+   * Whether the build's `b` is such a field for the text `d`, wider than its words by more than a
+   * face makes them. A little room is its own where the design's element has some and is nearer as
+   * wide as it.
    */
   const hasRoomFor = (b: Node, d: Node) => {
     const [words, own] = [wordsOf(d).width, boxOf(d).width];
     const { width } = wordsOf(b);
-    const isAsWide = Math.abs(width - words) <= words / 10;
+    const isAsWide = width - words <= words / 10;
     const isAsDrawn =
       own > words + NEAR && Math.abs(width - own) < Math.abs(width - words);
     return isOpenField(b) && (isAsDrawn || !isAsWide);
