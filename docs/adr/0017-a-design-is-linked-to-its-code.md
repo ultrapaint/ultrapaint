@@ -222,19 +222,32 @@ same way on both sides.
   that leaves it to the browser when it is a layer; one a component draws is not (*Parts a build
   draws another way*). A select that shows its options in rows has no words of its own: each row is
   read by itself. One whose own button is shown is read by the elements in that button.
-- **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face)
-  are compared on an element together with the wrappers drawn at its place, so other tags and
-  extra wrappers match. An empty field shows its placeholder, so its words take the placeholder's
-  looks, not the field's own. A page with no fill leaves its background to the application, so that
-  is not compared. An icon's colour is the one it is seen in, however each side draws it: the fill a
-  mask's file cuts to its shape, or the one colour an inline drawing's shapes are painted in, by
-  their fill or their stroke, the same colour with less alpha being a shade of it. Where a side
-  draws it inline the difference is a `colour`, `none` for a drawing that paints nothing; two masks
-  differ by their `fill` and its corners. A filled square behind the icon is a difference of its
-  own. A picture whose colour is not read (a drawing in more than one colour or of shapes from
-  elsewhere, an image, what styles draw) has none compared, and an opacity is read only for the
-  looks of a component's part, not a layer's. Sizes are compared where the design fixes them, and
-  order among paired siblings.
+- **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face) are
+  compared on an element together with the wrappers drawn at its place, so other tags and extra
+  wrappers match. An empty field shows its placeholder, so its words take the placeholder's looks,
+  not the field's own. A page with no fill leaves its background to the application, so that is not
+  compared. A line drawn all around an edge is a border however it is written: a **ring**, a shadow
+  or an outline with no blur and no offset, as wide on all four sides, on an element with no border
+  of its own, is read as its border, in the design as in the build, and one in another colour or
+  width is one `border` line with both values. Of several rings it is the thinnest that no other
+  covers. One outside its box, held to a line that is drawn in the other side's box, counts to the
+  size, the place and the corners of its own, as far as that line is wide. A ring is no border, and
+  nothing is said of it, where:
+  - it is a mark beside one: its element has a border, or a box at the same place has;
+  - it says where the page's focus is, in its element or in the field its element frames;
+  - it is not seen: its holder clips it away, or it is in the colour beside it;
+  - the other side draws the same line another way: as an edge that is no border (`edged`), or
+    around the box that stands for its element;
+  - the other side has no line there and this one is see-through, as the hairline of a shadow is.
+
+  An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
+  to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
+  stroke, the same colour with less alpha being a shade of it. Where a side draws it inline the difference is a
+  `colour`, `none` for a drawing that paints nothing; two masks differ by their `fill` and its
+  corners. A filled square behind the icon is a difference of its own. A picture whose colour is not
+  read (a drawing in more than one colour or of shapes from elsewhere, an image, what styles draw)
+  has none compared, and an opacity is read only for the looks of a component's part, not a layer's.
+  Sizes are compared where the design fixes them, and order among paired siblings.
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
   (insets) and the gaps along its direction, so margins standing for a gap match. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
@@ -292,12 +305,12 @@ same way on both sides.
   words in it, a button's or a badge's, is a part too; where several of one layer that write their
   words themselves are wrong alike, the one line for them all names none. One that has moved is told
   of nowhere, and neither is one the build may draw another way (below), nor one that is hidden or
-  clipped away. Nothing is said either where another colour or size is no mistake:
+  clipped away. A ring on the part's own box is its border, as on a layer (*Comparing what shows*).
+  Nothing is said either where another colour or size is no mistake:
   - the two are seen alike: a colour faded by an opacity, the part's own or one of what is around
     it; a border in the colour of its fill; a fill an element around it gives, or the corners of one
     as round that it is in a corner of; what a photo is seen through, which may look as anything; a
-    border as a ring, as a line of its own or as that of the box it touches; a fill that stops short
-    of its element's edge;
+    border as a line of its own or as that of the box it touches; a fill that stops short of its element's edge;
   - its looks may be another state of the control: what the design draws over the part (a tick, a
     thumb) is lost or elsewhere, the build draws more there, the part has the looks the design gives
     another one as large in line with it (the steps done, the stars given), it is only faded, as a
@@ -339,6 +352,8 @@ same way on both sides.
     text (an icon font's word too), or a shape its styles make of a box;
   - it is a line or a frame, and a border, an outline or an unblurred shadow in its colour runs
     there (`edged`);
+  - it is a fill, and a box with a border there shows the same fill at its place, inside that
+    border;
   - what holds it has one of its size and looks further away;
   - it is not seen: in the colour behind it, covered whole by a photo or an opaque fill, or one of
     two pictures at one place;

@@ -48,7 +48,7 @@ export const borderedBy = (lines: readonly string[]) => {
 };
 
 /** The space inside the border of `n`. */
-const insideOf = (n: RecordedElement): Bounds => {
+export const insideOf = (n: RecordedElement): Bounds => {
   const [top = 0, right = 0, bottom = 0, left = 0] = widthsOf(linesAround(n));
   return {
     bottom: n.y + n.height - bottom,

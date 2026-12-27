@@ -702,8 +702,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   **place** is where in its box the layout holds it, its start, middle or end, as it is seen
   (`awayBy`). An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a
   fill (`cutOut`) or an inline drawing is painted in it. A picture's **glyph** is what it is
-  drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`). A field's **edge**
-  is the element of the
+  drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`). A **ring** is a
+  line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
+  records it), read as its border where it looks like one (`readRings`). A field's **edge** is the element of the
   build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
   draws that is no layer, told of on the layer that shows it, whether it is lost or in other looks
   or of another size; what the build **adds** is a text, a box or a picture the design has not, told
