@@ -183,4 +183,72 @@ describe("the place of a node in an app component's instance (ADR 0015)", () => 
       parent: "row",
     });
   });
+
+  it("is what the member drawn at each breakpoint says, for a layer and for what a slot of it holds", () => {
+    const toned: AppComponentFile = {
+      ...board,
+      name: "Toned",
+      properties: [
+        {
+          default: "plain",
+          kind: "choice",
+          members: ["plain", "loud"],
+          name: "tone",
+        },
+      ],
+      tree: box(
+        "root",
+        { type: "row" },
+        box(
+          "lanes",
+          { at: { "tone=loud": { crossAlign: "end" } }, crossAlign: "start" },
+          dot({ id: "layer" })
+        )
+      ),
+    };
+    const toneAt = {
+      at: { md: { props: { tone: "loud" } } },
+      component: "Toned",
+      props: { tone: "plain" },
+    };
+    const place = {
+      across: "start",
+      at: { md: { across: "end", parent: "column", tall: true } },
+      parent: "column",
+      tall: true,
+    };
+    expect(placeIn(instance(toneAt), "dot", [toned])).toMatchObject(place);
+    const own = instance({ ...toneAt, children: [] });
+    expect(placeIn(own, "b/layer", [toned])).toMatchObject(place);
+  });
+
+  it("is by the instance's size over the component's own at a breakpoint", () => {
+    const sized: AppComponentFile = {
+      ...board,
+      tree: box("lanes", { at: { md: { height: "hug" } }, type: "row" }),
+    };
+    expect(placeIn(instance({ height: 300 }), "dot", [sized])).toEqual({
+      parent: "row",
+      tall: true,
+    });
+  });
+
+  it("is its slot's in a component that holds itself, which draws nothing inside", () => {
+    const loop: AppComponentFile = {
+      ...board,
+      name: "Loop",
+      tree: box(
+        "root",
+        {},
+        instance({
+          children: [box("lanes", { crossAlign: "center" })],
+          component: "Loop",
+          id: "again",
+        })
+      ),
+    };
+    expect(
+      placeIn(instance({ component: "Loop" }), "dot", [loop])
+    ).toMatchObject({ across: "center", parent: "column" });
+  });
 });

@@ -111,6 +111,17 @@ describe("pasting HTML as layers", () => {
       paste(
         `<div class="flex flex-col items-center"><div class="flex max-w-192 ${classes}"><p>Hi</p></div></div>`
       );
+    const gutter = (value: string, classes: string) =>
+      paste(
+        `<div class="flex flex-col items-center"><div class="flex max-w-192 ${classes}"><p>Hi</p></div></div>`,
+        {
+          ...ds,
+          spacing: {
+            ...ds.spacing,
+            tokens: [{ name: "spacing-gutter", value }],
+          },
+        }
+      );
     expect(kid("w-full")).toMatchObject({
       nodes: [
         {
@@ -128,6 +139,22 @@ describe("pasting HTML as layers", () => {
         nodes: [{ children: [{ width: "fill" }] }],
         warnings: [],
       });
+    }
+    // A margin the design system names, one side or two, whatever its length is.
+    for (const value of ["18px", "clamp(8px, 2vw, 24px)"]) {
+      const token = `var(--spacing-gutter,_${value.replaceAll(" ", "_")})`;
+      for (const classes of [
+        `mx-gutter w-[calc(100%_-_${token}_-_${token})]`,
+        `ml-gutter w-[calc(100%_-_${token})]`,
+      ]) {
+        expect(gutter(value, classes)).toMatchObject({
+          nodes: [{ children: [{ width: "fill" }] }],
+          warnings: [],
+        });
+      }
+      expect(
+        gutter(value, `ml-gutter w-[calc(100%_-_${token}_-_${token})]`).warnings
+      ).toEqual([expect.objectContaining({ kind: "size" })]);
     }
     // Less than the room its margins leave is not filling it.
     expect(kid("mx-4 w-[calc(100%_-_80px)]").warnings).toEqual([

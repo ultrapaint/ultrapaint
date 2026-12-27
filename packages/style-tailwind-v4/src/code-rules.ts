@@ -23,7 +23,7 @@ export const codeRules = `How the design maps to code (Tailwind v4):
   or h-full in a group; w-full across a parent whose crossAlign is center or end when the child
   has a maxWidth, so the parent places it (h-full with a maxHeight, in a row of a set height),
   less its own margins across: w-[calc(100%_-_32px)] beside mx-4. It is self-stretch still in a
-  parent that wraps, and beside a margin of auto across.
+  parent that wraps, beside a margin of auto across, and in a row beside a mt or mb in %.
   "hug": w-fit or h-fit, and self-start across a parent that has no crossAlign or stretches: any
   other crossAlign places the child. A number: a fixed size (w-80 or w-[320px]).
   Inside an instance, "the parent" is the element of the component that holds its children:

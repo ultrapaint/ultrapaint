@@ -237,8 +237,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Parent place**: where a node sits, as much of its parent as its size and place turn on
   (design-document's `ParentPlace`): the parent's layout and `crossAlign`, whether its height is its
   own, whether it wraps. `placeOf` gives it for a node's children, `slotPlaceOf` for what fills a
-  system component's slot, `placeInInstance` for a layer of an app component or what fills its
-  slot, as the instance draws them, and `parentPlaceOf` for a node on its own, at the base and at
+  system component's slot, `placesInInstance` for what fills an app component's slots, as the
+  instance draws them, and `parentPlaceOf` for a node or a layer on its own, at the base and at
   each breakpoint that changes it. The parent places a child across it, whatever way the child's size is given (ADR 0009).
 - **Style fields**: the fields of a node that are its look, per type (design-document's
   `style-fields`): a box's fill, border, radius, shadow, opacity, padding and backdrop blur; a

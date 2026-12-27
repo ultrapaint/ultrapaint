@@ -889,8 +889,30 @@ describe("where a parent places a child across it", () => {
     expect(width({ left: "$spacing-4", right: 8 })).toBe(
       "calc(100% - 8px - calc(var(--spacing, 0.25rem) * 4))"
     );
+    // Written as CSS writes several sides at once.
+    expect(width("8px 16px")).toBe("calc(100% - 16px - 16px)");
+    expect(width("1px 2px 3px 4px")).toBe("calc(100% - 4px - 2px)");
+    // A zero needs no unit as a margin, and is no length in a sum.
+    expect(width("8px 0")).toBe("100%");
+    expect(width({ left: "0", right: 8 })).toBe("calc(100% - 8px)");
+    expect(width({ left: "10%" })).toBe("calc(100% - 10%)");
     // One that takes the free room places the child itself.
     expect(width({ left: "auto" })).toBeUndefined();
+    expect(width("0 auto")).toBeUndefined();
+  });
+
+  it("stretches a filling child whose margin above or below is a share of its parent's width", () => {
+    const height = (margin: unknown) =>
+      across(
+        { height: "fill", margin, maxHeight: 80 },
+        { across: "center", parent: "row", tall: true }
+      ).slice(0, 2);
+    expect(height({ top: "10%" })).toEqual([undefined, "stretch"]);
+    expect(height("calc(10% + 4px) 0")).toEqual([undefined, "stretch"]);
+    expect(height({ left: "10%", top: 8 })).toEqual([
+      "calc(100% - 8px)",
+      undefined,
+    ]);
   });
 
   it("stretches a filling child with a maximum where a share of the parent is not the room it has", () => {
