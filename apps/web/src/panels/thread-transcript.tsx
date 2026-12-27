@@ -656,7 +656,7 @@ export const Item = ({
                 {item.text}
               </BubbleContent>
             </Bubble>
-            <MessageActions className="self-end">
+            <MessageActions className="-mb-3 self-end">
               {/* Sent into the turn under way rather than starting one (ADR 0019). */}
               {item.steer ? (
                 <Tooltip>
@@ -681,7 +681,7 @@ export const Item = ({
         <Message>
           <MessageContent>
             <Bubble variant="ghost">
-              <BubbleContent className="select-text">
+              <BubbleContent className="select-text text-base-foreground">
                 <Markdown streaming={streaming}>{item.text}</Markdown>
               </BubbleContent>
             </Bubble>

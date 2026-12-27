@@ -1321,7 +1321,7 @@ const Chevron = ({
 }) => (
   <IconButton
     className={cn(
-      "-mx-1 shrink-0 text-muted-foreground",
+      "-mx-1 shrink-0 text-faint-foreground",
       hidden && "invisible"
     )}
     onClick={(e: MouseEvent) => {
@@ -1369,8 +1369,9 @@ const menuKey = (target: MenuTarget) => {
 
 /**
  * The row's context menu, for a pointer that does not right-click, on a page's row as on a
- * layer's, shown at rest so every row shows it has actions. Opening it selects the row, so the canvas shows what the actions — and the shortcuts
- * they name — are about to touch.
+ * layer's. It shows while the pointer is over the row, the focus is in it or it is selected, so a
+ * tree at rest is its names. Opening it selects the row, so the canvas shows what the actions — and
+ * the shortcuts they name — are about to touch.
  */
 const RowMenu = ({
   label,
@@ -1394,7 +1395,7 @@ const RowMenu = ({
     <IconButton
       aria-expanded={open}
       aria-haspopup="menu"
-      className="shrink-0 text-muted-foreground"
+      className="shrink-0 text-muted-foreground in-aria-selected:opacity-100 opacity-0 pointer-coarse:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
       label={`Actions for ${label}`}
       onClick={onClick}
       size="icon-sm"
@@ -1543,7 +1544,8 @@ const LayerRow = memo(
       <div
         className={cn(
           ROW,
-          "font-body-medium text-foreground",
+          "font-body",
+          selected ? "text-foreground" : "text-base-foreground",
           rowTone(selected, hovered),
           landing && landingClass[landing],
           FOCUS_RING
@@ -1569,11 +1571,14 @@ const LayerRow = memo(
           )}
         >
           <NodeIcon
-            className="size-3.5 shrink-0 text-muted-foreground"
+            className={cn(
+              "size-3.5 shrink-0",
+              selected ? "text-muted-foreground" : "text-faint-foreground"
+            )}
             node={node}
           />
           <RowName
-            className="font-body-medium"
+            className="font-body"
             edit={shared.edit}
             item={item}
             label={label}

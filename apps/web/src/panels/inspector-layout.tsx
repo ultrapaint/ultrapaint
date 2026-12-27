@@ -214,7 +214,7 @@ const SIZE_OPTIONS: StyleOption[] = [
 
 /** The letter a size field leads with: which of the two it is. */
 const Axis = ({ children }: { children: string }) => (
-  <span className="w-2.5 text-muted-foreground">{children}</span>
+  <span className="w-3 text-center text-muted-foreground">{children}</span>
 );
 
 const SizeField = ({

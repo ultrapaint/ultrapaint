@@ -82,7 +82,7 @@ const visibilityOptions = (
   breakpoints: readonly Breakpoint[],
   current: Visibility
 ): SelectOption[] => [
-  { label: "Every width", value: "every" },
+  { label: "Every width", unset: true, value: "every" },
   { label: "Hidden everywhere", value: "none" },
   ...breakpoints.map((b) => ({
     group: "From a breakpoint up",
@@ -158,14 +158,6 @@ export const BreakpointSection = ({
   const visibility = visibilityOf(own, breakpoints);
   return (
     <Section title="Breakpoints">
-      {editing === null ? null : (
-        <Row label="Edits at">
-          <span className="truncate font-body">
-            <span>{editing}</span>
-            <span className="text-muted-foreground"> and up</span>
-          </span>
-        </Row>
-      )}
       {used.map((b) => (
         <Row key={b.name} label={b.name}>
           <Tooltip>

@@ -84,7 +84,8 @@ export const Section = ({
       className
     )}
   >
-    <div className="flex h-7 items-center justify-between gap-2">
+    {/* A section that holds nothing yet is a step quieter than one with something set. */}
+    <div className="flex h-7 items-center justify-between gap-2 only:text-muted-foreground">
       <h3 className="min-w-0 truncate font-heading-xsmall">{title}</h3>
       {action ? (
         <div className="-mr-1 flex shrink-0 items-center gap-0.5">{action}</div>

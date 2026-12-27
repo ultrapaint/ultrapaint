@@ -310,6 +310,7 @@ export const ValueField = ({
         }
         textOf={writing && ((option) => writing.text(parseValue(option)))}
         title={title}
+        unset={!shown}
       />
       {naming && ways ? (
         <NewTokenPopover

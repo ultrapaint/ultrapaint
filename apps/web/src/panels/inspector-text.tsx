@@ -151,10 +151,9 @@ const TextStyleRow = ({
   styles: readonly TextStyle[];
 }) => {
   const options = [
-    { label: "None", value: "" },
+    { label: "None", unset: true, value: "" },
     ...[...groupTextStyles(styles)].flatMap(([group, list]) =>
       list.map((s) => ({
-        description: s.description,
         group: TEXT_STYLE_GROUPS.find((g) => g.group === group)?.label,
         label: s.name,
         value: s.name,

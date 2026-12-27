@@ -363,7 +363,7 @@ const MorphRow = ({
             label: match ? `Automatic: ${nodeLabel(match)}` : "Automatic: none",
             value: AUTOMATIC,
           },
-          { label: "None", value: NONE },
+          { label: "None", unset: true, value: NONE },
           ...elements.map((n) => ({
             group: to.name,
             label: nodeLabel(n),

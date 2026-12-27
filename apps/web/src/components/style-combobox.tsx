@@ -237,6 +237,8 @@ interface StyleComboboxProps {
   textOf?: ((value: string) => string) | undefined;
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
+  /** What it displays is not a value anyone set (`Default`, `Mixed`): a step quieter than one. */
+  unset?: boolean;
 }
 
 /** How a field became a combobox: focused from the keyboard, or clicked, which opens it. */
@@ -265,9 +267,12 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
 };
 
 const INPUT_CLASS =
-  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed";
+  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed data-unset:text-muted-foreground";
 const TRIGGER_CLASS =
   "flex size-5 @max-[11rem]/fields:-mx-0.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
+/** The whole field opens its list, so its chevron shows only while it is pointed at or in use. */
+const CHEVRON_CLASS =
+  "size-3 opacity-0 transition-opacity duration-100 group-focus-within/input-group:opacity-100 group-hover/input-group:opacity-100 pointer-coarse:opacity-100";
 
 /** In a narrow row of the inspector, what stands around the value gives its room to it. */
 const GROUP_CLASS =
@@ -293,6 +298,7 @@ const IdleCombobox = ({
   options,
   outside,
   title,
+  unset,
 }: StyleComboboxProps & { onActivate: (how: Activation) => void }) => {
   const selected = options.find((o) => o.value === current) ?? null;
   const open = (e: React.PointerEvent) => {
@@ -313,6 +319,7 @@ const IdleCombobox = ({
           aria-label={name}
           className={INPUT_CLASS}
           data-name="input-group-control"
+          data-unset={unsetMark(unset)}
           disabled={disabled}
           onFocus={() => onActivate("focus")}
           onPointerDown={open}
@@ -322,10 +329,7 @@ const IdleCombobox = ({
           value={selected?.label ?? display}
         />
         <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-          <FieldTail
-            arbitrary={current ? (outside?.(current) ?? false) : false}
-            hint={selected ? null : hint}
-          />
+          <FieldHint hint={selected ? null : hint} />
           <button
             aria-label={openLabel(name)}
             className={TRIGGER_CLASS}
@@ -334,7 +338,9 @@ const IdleCombobox = ({
             tabIndex={-1}
             type="button"
           >
-            <ChevronDownIcon className="size-3" />
+            <FieldEnd
+              arbitrary={current ? (outside?.(current) ?? false) : false}
+            />
           </button>
         </InputGroupAddon>
       </InputGroup>
@@ -347,23 +353,21 @@ const focusFieldIn = (group: HTMLElement | null) =>
     ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
     ?.focus();
 
-/** Before the chevron: what an inherited value resolves to, and the dot of one of its own. */
-const FieldTail = ({
-  arbitrary,
-  hint,
-}: {
-  arbitrary: boolean;
-  hint: string | null | undefined;
-}) => (
-  <>
-    {hint ? (
-      <CutText className="min-w-0 max-w-24 truncate font-body-small">
-        {hint}
-      </CutText>
-    ) : null}
-    {arbitrary ? <ArbitraryDot /> : null}
-  </>
-);
+/** What an inherited value resolves to, before the button that opens the list. */
+const FieldHint = ({ hint }: { hint: string | null | undefined }) =>
+  hint ? (
+    <CutText className="min-w-0 max-w-24 truncate font-body-small">
+      {hint}
+    </CutText>
+  ) : null;
+
+/** `data-unset`, there or not: a field being typed in is read as any other. */
+const unsetMark = (unset: boolean | undefined, typing = false) =>
+  (unset && !typing) || undefined;
+
+/** At the field's end: the dot of a value of its own, else the chevron. */
+const FieldEnd = ({ arbitrary }: { arbitrary: boolean }) =>
+  arbitrary ? <ArbitraryDot /> : <ChevronDownIcon className={CHEVRON_CLASS} />;
 
 /** The combobox itself, once the field is in use: focused, and open when it was clicked. */
 const ActiveCombobox = ({
@@ -385,6 +389,7 @@ const ActiveCombobox = ({
   picker,
   textOf,
   title,
+  unset,
 }: StyleComboboxProps & { activated: Activation }) => {
   const [open, setOpen] = useState(activated === "open");
   const group = useRef<HTMLDivElement>(null);
@@ -499,18 +504,19 @@ const ActiveCombobox = ({
             aria-label={name}
             className={INPUT_CLASS}
             data-name="input-group-control"
+            data-unset={unsetMark(unset, open)}
             onFocus={selectAll}
             onKeyDown={onKeyDown}
             placeholder={selected?.label ?? display}
           />
           <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-            <FieldTail arbitrary={arbitrary} hint={selected ? null : hint} />
+            <FieldHint hint={selected ? null : hint} />
             <ComboboxTrigger
               aria-label={openLabel(name)}
               className={TRIGGER_CLASS}
               disabled={disabled}
             >
-              <ChevronDownIcon className="size-3" />
+              <FieldEnd arbitrary={arbitrary} />
             </ComboboxTrigger>
           </InputGroupAddon>
         </InputGroup>

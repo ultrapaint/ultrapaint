@@ -184,6 +184,8 @@ interface SelectOption {
   group?: string;
   label: string;
   preview?: ReactNode;
+  /** Nothing is set while it is chosen ("None"): the field shows it a step quieter than a value. */
+  unset?: boolean;
   value: string;
 }
 
@@ -285,7 +287,8 @@ function OptionSelect<T extends string = string>({
   placeholder?: string;
   value: T | null;
 } & SelectName) {
-  const chosen = options.find((o) => o.value === value)?.label;
+  const option = options.find((o) => o.value === value);
+  const chosen = option?.label;
   const overField = look === "field";
   const onValueChange = (next: string | null) => {
     const action = actions.find((a) => actionValue(a.label) === next);
@@ -316,7 +319,10 @@ function OptionSelect<T extends string = string>({
           className={cn(
             "truncate",
             !overField && "block min-w-0",
-            look === "tray" && "text-foreground"
+            look === "tray" && "text-foreground",
+            overField &&
+              (option === undefined || option.unset) &&
+              "text-muted-foreground"
           )}
         >
           {chosen ?? placeholder}

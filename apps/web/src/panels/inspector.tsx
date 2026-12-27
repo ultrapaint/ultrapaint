@@ -19,16 +19,10 @@ import type { ViewportPreset } from "@ultrapaint/contracts/pages";
 import { isInstanceLayer } from "@ultrapaint/design-document/instance-layers";
 import { nodeKind, nodeLabel } from "@ultrapaint/design-document/tree";
 import {
-  Columns3,
-  Copy,
   Eye,
   EyeOff,
-  Group,
-  Hash,
-  Rows3,
+  MoreHorizontal,
   SquareDashedMousePointer,
-  Trash2,
-  Ungroup,
 } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -42,33 +36,31 @@ import { CutText } from "../components/cut-text.tsx";
 import { UploadImage } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
+import { useEditingBreakpoint } from "../lib/breakpoint-edits.ts";
 import {
   editImageAsVector,
   isSvgSource,
   useVectorRefusal,
 } from "../lib/edit-as-vector.ts";
-import {
-  deleteSelection,
-  duplicateSelection,
-  setHidden,
-  setPropsOfSelection,
-  unwrapSelection,
-  wrapSelection,
-} from "../lib/node-actions.ts";
+import { setHidden, setPropsOfSelection } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
-import { copyNodeRef } from "../lib/node-links.ts";
 import { presetOf, viewportPresets } from "../lib/presets.ts";
 import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { withSides } from "../lib/sides.ts";
 import { uploadImage } from "../lib/upload-image.ts";
 import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
+import {
+  type MenuTarget,
+  showMenu,
+  useContextMenu,
+} from "../state/context-menu.ts";
 import { useEditor } from "../state/editor.ts";
+import { ownFrameOf } from "../state/frame-ref.ts";
 import { setPreset } from "../state/page-layout.ts";
 import { showLeftPanel, usePanels } from "../state/panels.ts";
 import { reportError, useProject } from "../state/project.ts";
-import { useInspected, useSelectedAreSiblings } from "../state/selection.ts";
+import { useInspected } from "../state/selection.ts";
 import {
   openSet,
   type PartOf,
@@ -175,9 +167,6 @@ export const Inspector = () => {
             <BehaviourSection frame={frame} node={node} />
           )}
           {nodes.length === 1 && (
-            <BreakpointSection frame={frame} node={node} />
-          )}
-          {nodes.length === 1 && (
             <InstanceOverridesSection frame={frame} node={node} />
           )}
           {oneComponent(nodes) && (
@@ -196,6 +185,9 @@ export const Inspector = () => {
           <SizeSection frame={frame} nodes={nodes} />
           <SpacingSection nodes={nodes} write={writeSides} />
           <AppearanceSection nodes={nodes} />
+          {nodes.length === 1 && (
+            <BreakpointSection frame={frame} node={node} />
+          )}
           {nodes.length === 1 && node.type !== "page" && !layer && (
             <AnimationSection
               frame={frame}
@@ -347,7 +339,10 @@ const NameInput = ({ node }: { node: DesignNode }) => {
   );
 };
 
-/** One node by its kind and its size on the canvas; several by how many of which kinds. */
+/**
+ * One node by its kind, its size on the canvas and, while its frame has views, the breakpoint what
+ * is changed lands at; several by how many of which kinds.
+ */
 const Kinds = ({
   frame,
   node,
@@ -360,6 +355,7 @@ const Kinds = ({
   const rect = useEditor((s) =>
     s.selection ? s.rects[frame]?.[s.selection.nodeId] : undefined
   );
+  const editing = useEditingBreakpoint(frame);
   if (nodes.length > 1) {
     return (
       <span className="min-w-0 truncate font-body-small text-muted-foreground">
@@ -380,20 +376,19 @@ const Kinds = ({
           {`${Math.round(rect.width)} × ${Math.round(rect.height)}`}
         </CutText>
       ) : null}
+      {editing === null || node.type === "page" ? null : (
+        <span className="shrink-0 text-foreground">{editing} and up</span>
+      )}
     </span>
   );
 };
 
-/** A tooltip that names an action and its keys, when it has any; the name is the button's. */
-const keyed = (label: string, command: string) => ({
-  label,
-  tooltip: (
-    <>
-      {label}
-      <CommandKeys id={command} />
-    </>
-  ),
-});
+const sameTarget = (a: MenuTarget, b: MenuTarget) => {
+  if (a.kind === "node" && b.kind === "node") {
+    return a.frame === b.frame && a.nodeId === b.nodeId;
+  }
+  return a.kind === "page" && b.kind === "page" && a.pageId === b.pageId;
+};
 
 /** A quiet icon of the header, named by its tooltip. */
 const HeaderAction = (props: React.ComponentProps<typeof IconButton>) => (
@@ -430,13 +425,14 @@ const Header = ({
     title = frames ? `${nodes.length} frames` : `${nodes.length} selected`;
   }
   const hidden = nodes.every((n) => n.hidden === true);
-  // Several nodes go into one container only from one parent.
-  const siblings = useSelectedAreSiblings();
-  const wrappable = !several || siblings;
-  const wrapTip = (tip: string) =>
-    wrappable ? tip : "Only siblings can be wrapped together";
+  const menu: MenuTarget = isRoot
+    ? { kind: "page", pageId: ownFrameOf(frame) }
+    : { frame, kind: "node", nodeId: node.id };
+  const menuOpen = useContextMenu(
+    (s) => s.open && s.request !== null && sameTarget(s.request.target, menu)
+  );
   return (
-    <div className="flex flex-col border-b px-3 pt-1.5 pb-2">
+    <div className="flex flex-col border-b px-3 pt-1.5 pb-2.5">
       <div className="flex h-8 items-center gap-1">
         <div className="min-w-0 flex-1">
           {title === null ? (
@@ -448,14 +444,6 @@ const Header = ({
           )}
         </div>
         <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-          {several ? null : (
-            <HeaderAction
-              onClick={() => copyNodeRef({ frame, nodeId: node.id })}
-              tooltip="Copy element ID"
-            >
-              <Hash />
-            </HeaderAction>
-          )}
           {isRoot ? null : (
             <HeaderAction
               onClick={() => setHidden(!hidden)}
@@ -464,59 +452,19 @@ const Header = ({
               {hidden ? <EyeOff /> : <Eye />}
             </HeaderAction>
           )}
+          <HeaderAction
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={(e: React.MouseEvent<HTMLElement>) =>
+              showMenu(menu, e.currentTarget)
+            }
+            tooltip="Actions"
+          >
+            <MoreHorizontal />
+          </HeaderAction>
         </div>
       </div>
-      <div className="flex h-7 items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <Kinds frame={frame} node={node} nodes={nodes} />
-        </div>
-        {isRoot || layer ? null : (
-          <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-            <HeaderAction
-              disabled={!wrappable}
-              onClick={() => wrapSelection("group")}
-              {...keyed(wrapTip("Wrap in a group"), "wrap:group")}
-            >
-              <Group />
-            </HeaderAction>
-            <HeaderAction
-              disabled={!wrappable}
-              onClick={() => wrapSelection("row")}
-              {...keyed(wrapTip("Wrap in a row"), "wrap:row")}
-            >
-              <Columns3 />
-            </HeaderAction>
-            <HeaderAction
-              disabled={!wrappable}
-              onClick={() => wrapSelection("column")}
-              {...keyed(wrapTip("Wrap in a column"), "wrap:column")}
-            >
-              <Rows3 />
-            </HeaderAction>
-            {nodes.every(
-              (n) =>
-                n.type === "row" || n.type === "column" || n.type === "group"
-            ) && (
-              <HeaderAction onClick={() => unwrapSelection()} tooltip="Unwrap">
-                <Ungroup />
-              </HeaderAction>
-            )}
-            <span className="mx-0.5 h-4 w-px bg-border" />
-            <HeaderAction
-              onClick={() => duplicateSelection()}
-              {...keyed("Duplicate", "duplicate")}
-            >
-              <Copy />
-            </HeaderAction>
-            <HeaderAction
-              onClick={() => deleteSelection()}
-              {...keyed("Delete", "delete")}
-            >
-              <Trash2 />
-            </HeaderAction>
-          </div>
-        )}
-      </div>
+      <Kinds frame={frame} node={node} nodes={nodes} />
     </div>
   );
 };

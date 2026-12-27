@@ -30,7 +30,7 @@ const compact = [
   // fixed margin, and shrinking one without the other tears them apart.
   "[&_[data-streamdown=code-block-header]]:font-body",
   "[&_[data-streamdown=code-block-body]]:border-0 [&_[data-streamdown=code-block-body]]:p-2 [&_[data-streamdown=code-block-body]]:font-code",
-  "[&_[data-streamdown=strong]]:font-body-semibold",
+  "[&_[data-streamdown=strong]]:font-body-semibold [&_[data-streamdown=strong]]:text-foreground [&_[data-streamdown^=heading]]:text-foreground",
   "[&_[data-streamdown=table-cell]]:px-2 [&_[data-streamdown=table-cell]]:py-1 [&_[data-streamdown=table-cell]]:font-body",
   "[&_[data-streamdown=table-header-cell]]:px-2 [&_[data-streamdown=table-header-cell]]:py-1 [&_[data-streamdown=table-header-cell]]:font-body-semibold",
   // A link stays in its sentence, at its weight, underlined (typography.md).

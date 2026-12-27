@@ -98,9 +98,10 @@ describe("groupWork", () => {
 });
 
 describe("formatDuration", () => {
-  it("says seconds, then minutes and seconds", () => {
+  it("says seconds, then minutes and seconds, then hours and minutes", () => {
     expect(formatDuration(12_400)).toBe("12s");
     expect(formatDuration(64_000)).toBe("1m 4s");
+    expect(formatDuration(3_720_000)).toBe("1h 2m");
     expect(formatDuration(-5)).toBe("0s");
   });
 });
