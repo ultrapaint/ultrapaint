@@ -77,7 +77,9 @@
   --spacing-control-lg: 2.25rem;
   /* A row's height, under a control's: a menu's item, a select's option, a list's row. */
   --spacing-row: 1.75rem;
-  --animate-ray: ray 1s ease-in-out infinite;
+  /* The agent at work: a layer's handles turn a quarter at a time, and it draws in as they go. */
+  --animate-mark-turn: mark-turn 1.6s var(--ease-move) infinite;
+  --animate-mark-breathe: mark-breathe 1.6s var(--ease-move) infinite;
   --animate-agent-sweep: agent-sweep 1.8s linear infinite;
   /* A task under way with no known end: a third of the track passes along it. */
   --animate-progress: progress 1.4s var(--ease-move) infinite;
@@ -119,15 +121,27 @@
     }
   }
 
-  @keyframes ray {
-    0%,
-    100% {
-      opacity: 0.2;
+  @keyframes mark-turn {
+    from {
+      transform: rotate(0deg);
     }
-    50% {
-      opacity: 1;
+    80%,
+    to {
+      transform: rotate(90deg);
     }
   }
+
+  @keyframes mark-breathe {
+    0%,
+    80%,
+    to {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(0.5);
+    }
+  }
+
   @keyframes splash-wet {
     from {
       opacity: 0.12;

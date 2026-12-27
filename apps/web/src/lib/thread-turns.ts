@@ -1,8 +1,8 @@
 /**
  * A design chat as turns (ADR 0019): each prompt of the person's, then what the agent did for it,
- * up to their next prompt. The chat draws a turn as its prompt, one card (the page it changed, the
- * run's progress, the review, the questions asked and the steps folded) and the agent's last
- * message; the steps are there for whoever opens them. Pure, so the grouping is tested without the stores.
+ * up to their next prompt. The chat draws a turn as its prompt, a line that folds what the agent
+ * did, the agent's latest message, and the question that waits for the person, where it was asked.
+ * Pure, so the grouping is tested without the stores.
  */
 import {
   editorToolOf,
@@ -103,11 +103,11 @@ export const stepTitle = (tool: ToolItem, active: boolean): string => {
   return tool.title;
 };
 
-/** What a turn holds, as its card draws it. */
+/** What a turn holds, as the chat draws it. */
 export interface TurnParts {
-  /** The agent's last message, read under the card once the turn is over. */
+  /** The agent's latest message: its answer once the turn is over, how it goes until then. */
   readonly answer: AgentItem | undefined;
-  /** The questions no longer waiting, folded into one row of the card (ADR 0019). */
+  /** The questions no longer waiting, each kept as its record (ADR 0019). */
   readonly asked: readonly QuestionItem[];
   /** Files the turn's agent changed, each once. */
   readonly changed: readonly string[];
@@ -115,12 +115,14 @@ export interface TurnParts {
   readonly endedAt: number | undefined;
   /** Shown in the transcript as they are: a permission, a notice. */
   readonly inline: readonly ThreadItem[];
+  /** The questions that wait for the person, answered where they stand. */
+  readonly open: readonly QuestionItem[];
   /** The run's plan (Outline, Build), when the agent kept one. */
   readonly plan: PlanItem | undefined;
   readonly rounds: readonly ReviewItem[];
   /** The prompts the person sent into the turn while it ran, under its own (ADR 0019). */
   readonly steers: readonly UserItem[];
-  /** The steps folded in the card: tool calls, and the agent's words between them. */
+  /** The steps the turn's line opens: tool calls, and the agent's words between them. */
   readonly steps: readonly (ToolItem | AgentItem)[];
   /** How the last turn of the agent's ended, when it did not finish on its own. */
   readonly stopped: TurnEndItem | undefined;
@@ -130,7 +132,10 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
   const agents = turn.items.filter(
     (i): i is AgentItem => i.kind === "agent" && i.text.trim() !== ""
   );
-  const answer = over ? agents.at(-1) : undefined;
+  const answer = agents.at(-1);
+  const questions = turn.items.filter(
+    (i): i is QuestionItem => i.kind === "question"
+  );
   const ends = turn.items.filter(
     (i): i is TurnEndItem => i.kind === "turn_end"
   );
@@ -141,14 +146,13 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
   );
   return {
     answer,
-    asked: turn.items.filter(
-      (i): i is QuestionItem => i.kind === "question" && !isOpenQuestion(i)
-    ),
+    asked: questions.filter((i) => !isOpenQuestion(i)),
     changed,
     endedAt: over ? (turn.items.at(-1)?.at ?? lastEnd?.at) : undefined,
     inline: turn.items.filter(
       (i) => i.kind === "permission" || i.kind === "status"
     ),
+    open: questions.filter(isOpenQuestion),
     plan: plans.at(-1),
     rounds: turn.items.filter((i): i is ReviewItem => i.kind === "review"),
     steers: turn.items.filter(
@@ -183,7 +187,7 @@ export const nowDoing = (turn: Turn): string => {
 /**
  * The chats a turn's agent started (ADR 0002): those `thread` started from the turn's prompt to
  * its end, oldest first. A chat the agent starts remembers who started it (`startedBy`), so the
- * card finds it whichever agent made the call.
+ * chat finds it whichever agent made the call.
  */
 export const chatsStartedIn = (
   turn: Turn,

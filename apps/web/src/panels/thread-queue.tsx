@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
+import { pastQuestion } from "../lib/thread-actions.ts";
 import { api } from "../state/connection.ts";
 import { reportError } from "../state/project.ts";
 import {
@@ -40,9 +41,14 @@ import {
 const SHOWN = 3;
 const FOLDED_TO = 2;
 
-/** Sends a queued prompt now: into the turn, in place of the review, or as a turn of its own. */
+/**
+ * Sends a queued prompt now: into the turn, past a question it waits on, in place of the review,
+ * or as a turn of its own.
+ */
 export const sendNow = (threadId: string, id?: string) =>
-  api().request("threads.sendQueued", { id, threadId }).catch(reportError);
+  pastQuestion(threadId, () =>
+    api().request("threads.sendQueued", { id, threadId })
+  ).catch(reportError);
 
 /** What Send now does, said in its tooltip. */
 const sendNowTip = (thread: Thread) => {

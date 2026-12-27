@@ -8,13 +8,18 @@ import type {
   ToolContent,
 } from "@ultrapaint/contracts/threads";
 import {
+  AppWindow,
   Check,
   ChevronRight,
   Circle,
   CircleDashed,
+  FileText,
+  Image as ImageIcon,
+  type LucideIcon,
   MessagesSquare,
-  Paperclip,
+  Palette,
   Square,
+  SquareDashedMousePointer,
   X,
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
@@ -33,6 +38,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { chipClass } from "../components/chip.tsx";
 import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
@@ -45,6 +51,7 @@ import {
   diffHunks,
   lineDiff,
 } from "../lib/line-diff.ts";
+import { type SentKind, sentAttachment } from "../lib/sent-attachment.ts";
 import { openChat } from "../lib/thread-actions.ts";
 import {
   formatDuration,
@@ -55,7 +62,14 @@ import {
 } from "../lib/thread-work.ts";
 import { terminalKey, useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
-import { Permission, QuestionRecord } from "./thread-questions.tsx";
+import { useProject } from "../state/project.ts";
+import {
+  CopyMessage,
+  MessageActions,
+  MessageTime,
+} from "./message-actions.tsx";
+import { QuestionCard, QuestionRecord } from "./thread-question-card.tsx";
+import { Permission } from "./thread-questions.tsx";
 import {
   inRunCard,
   ReviewRound,
@@ -535,6 +549,80 @@ const SentBy = ({ from }: { from: ChatSender }) => {
   );
 };
 
+const ATTACHED: Record<SentKind, LucideIcon> = {
+  file: FileText,
+  image: ImageIcon,
+  layer: SquareDashedMousePointer,
+  page: AppWindow,
+  pick: Palette,
+};
+
+/** What a prompt had attached, over its words: a chip each, what it is in full in its tooltip. */
+const SentAttachments = ({ labels }: { labels: readonly string[] }) => {
+  const pages = useProject((s) => s.pages);
+  if (labels.length === 0) {
+    return null;
+  }
+  return (
+    <ul
+      aria-label="Attached"
+      className="flex max-w-full flex-wrap justify-end gap-1 self-end"
+    >
+      {labels.map((label, i) => {
+        const { kind, name } = sentAttachment(label);
+        const Icon = ATTACHED[kind];
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a sent prompt's labels never change, and two may be alike.
+          <li className="min-w-0" key={`${label}:${i}`}>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span
+                    className={cn(
+                      chipClass,
+                      "border pr-2 text-muted-foreground"
+                    )}
+                  />
+                }
+              >
+                <Icon aria-hidden />
+                <span className="truncate">
+                  {pages.find((p) => p.file === label)?.name ?? name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{label}</TooltipContent>
+            </Tooltip>
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+/** A question where it was asked: the card to answer it in while it waits, then what came of it. */
+const Question = ({
+  item,
+  threadId,
+}: {
+  item: Extract<ThreadItem, { kind: "question" }>;
+  threadId: string;
+}) => {
+  const thread = useAgents((s) => s.threads.find((t) => t.id === threadId));
+  // Nothing of the person's came after it: they have not gone on without answering.
+  const last = useAgents(
+    (s) =>
+      s.items[threadId]?.findLast(
+        (i) => i.id === item.id || (i.kind === "user" && i.steer !== true)
+      )?.id === item.id
+  );
+  if (!isOpenQuestion(item)) {
+    return <QuestionRecord item={item} />;
+  }
+  return thread ? (
+    <QuestionCard item={item} last={last} thread={thread} />
+  ) : null;
+};
+
 export const Item = ({
   item,
   streaming,
@@ -558,6 +646,7 @@ export const Item = ({
         <Message align="end" className="pl-8">
           <MessageContent className="gap-1">
             {item.from ? <SentBy from={item.from} /> : null}
+            <SentAttachments labels={item.attachments} />
             <Bubble
               align="end"
               className="max-w-full"
@@ -567,27 +656,23 @@ export const Item = ({
                 {item.text}
               </BubbleContent>
             </Bubble>
-            {item.attachments.length > 0 && (
-              <span className="flex min-w-0 items-center justify-end gap-1 font-body-small text-muted-foreground">
-                <Paperclip className="size-3 shrink-0" />
-                <CutText className="truncate">
-                  {item.attachments.join(", ")}
-                </CutText>
-              </span>
-            )}
-            {/* Sent into the turn under way rather than starting one (ADR 0019). */}
-            {item.steer ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="self-end font-body-small text-muted-foreground" />
-                  }
-                >
-                  Steer
-                </TooltipTrigger>
-                <TooltipContent>Sent into the running turn</TooltipContent>
-              </Tooltip>
-            ) : null}
+            <MessageActions className="self-end">
+              {/* Sent into the turn under way rather than starting one (ADR 0019). */}
+              {item.steer ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className="px-1 font-body-small text-muted-foreground" />
+                    }
+                  >
+                    Steer
+                  </TooltipTrigger>
+                  <TooltipContent>Sent into the running turn</TooltipContent>
+                </Tooltip>
+              ) : null}
+              <MessageTime at={item.at} />
+              <CopyMessage text={item.text} />
+            </MessageActions>
           </MessageContent>
         </Message>
       );
@@ -623,9 +708,8 @@ export const Item = ({
       return <RoundItem item={item} />;
     case "permission":
       return <Permission item={item} threadId={threadId} />;
-    // A question still waiting sits over the composer; the thread keeps what came of it.
     case "question":
-      return isOpenQuestion(item) ? null : <QuestionRecord item={item} />;
+      return <Question item={item} threadId={threadId} />;
     case "status":
       return <StatusLine chat={item.chat} text={item.text} />;
     // The end of a turn is laid out by the thread, which knows when the turn began.

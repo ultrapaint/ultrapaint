@@ -35,6 +35,7 @@ import { IconButton } from "../components/icon-button.tsx";
 import { NoFolder } from "../components/no-folder.tsx";
 import { PanelFailed } from "../components/panel.tsx";
 import { PanelLoading } from "../components/splash.tsx";
+import { holdingQuestionOf } from "../lib/answers.ts";
 import { roundsByPlan, stoppedRuns, waitingRun } from "../lib/design-run.ts";
 import { deleteThread } from "../lib/thread-actions.ts";
 import { splitTurns } from "../lib/thread-turns.ts";
@@ -58,7 +59,7 @@ import {
 } from "./thread-review.tsx";
 import { Entry, keyOfEntry } from "./thread-transcript.tsx";
 import { TurnView } from "./thread-turn.tsx";
-import { WorkingIndicator } from "./thread-work.tsx";
+import { WorkingRow } from "./thread-work.tsx";
 
 export const Threads = () => {
   const configured = useProject((s) => s.info.configured);
@@ -254,6 +255,11 @@ const EveryStep = ({
   const { busy } = threadView(thread);
   const last = items.at(-1);
   const reviewing = thread.status === "reviewing";
+  const waiting = holdingQuestionOf(items) !== null;
+  let label = reviewing ? "Reviewing" : "Working";
+  if (waiting) {
+    label = "Waiting for your answer";
+  }
   return (
     <>
       {shown.map((entry) => (
@@ -268,20 +274,21 @@ const EveryStep = ({
       ))}
       {/* While a turn runs, the agent's start included, or is being stopped. */}
       {busy ? (
-        <WorkingIndicator
-          label={reviewing ? "Reviewing…" : "Working…"}
+        <WorkingRow
+          label={label}
           since={
             reviewing
               ? items.findLast((i) => i.kind === "review")?.at
               : items.findLast((i) => i.kind === "user")?.at
           }
+          waiting={waiting}
         />
       ) : null}
     </>
   );
 };
 
-/** Each prompt and what came of it, as a card (ADR 0019). */
+/** Each prompt and what came of it (ADR 0019). */
 const Turns = ({
   items,
   thread,

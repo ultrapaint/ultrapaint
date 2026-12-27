@@ -505,82 +505,36 @@ const navbarGap: ThreadItem = {
   ],
 };
 
-/** The composer's box while a question is open, which takes the answer. */
-const answerField = () =>
-  container.querySelector<HTMLTextAreaElement>(
-    "textarea[aria-label='Your answer']"
-  );
-
-describe("an agent's question in the composer (ADR 0003)", () => {
+describe("the composer while the agent asks (ADR 0003)", () => {
   beforeEach(() => {
     useAgents.setState({ items: { t1: [navbarGap] } });
-    show(idle);
+    show({ ...thread, queued: [] });
   });
 
-  it("takes an answer typed in the composer, on a question with only options", async () => {
-    const field = answerField();
-    expect(field?.readOnly).toBe(false);
-    expect(field?.placeholder).toBe("Pick an option, or type your own answer…");
-    const setValue = Object.getOwnPropertyDescriptor(
-      HTMLTextAreaElement.prototype,
-      "value"
-    )?.set;
-    act(() => {
-      setValue?.call(field, "8px of space");
-      field?.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(answerField()?.value).toBe("8px of space");
+  it("stays free for a prompt, and says the answer has its own place", () => {
+    expect(prompt()).not.toBeNull();
+    expect(
+      container.querySelector("[aria-placeholder], [data-placeholder]")
+        ?.outerHTML ?? container.innerHTML
+    ).toContain("Answer above, or say something else…");
+  });
+
+  it("sends a prompt into the turn, then lets the question go", async () => {
+    fakeApi.respond("threads.prompt", () => undefined);
+    act(() => useSendKey.getState().setFollowUp("queue"));
+    type("Never mind the gap, make it 8px");
     await act(async () => {
-      answerField()?.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          bubbles: true,
-          cancelable: true,
-          key: "Enter",
-        })
-      );
-      await fakeApi.requested("threads.answer");
+      pressWith("Enter");
+      await fakeApi.requested("threads.decline");
     });
+    expect(lastFollowUp()).toBe("steer");
     expect(
-      fakeApi.calls.find((c) => c.method === "threads.answer")?.input
-    ).toEqual({
-      answers: { question_0: "8px of space" },
-      itemId: "ask1",
-      threadId: "t1",
-    });
-  });
-
-  it("takes an answer that starts with a digit: the digit picks, and typing on makes it words", () => {
-    const key = (k: string) =>
-      act(() => {
-        answerField()?.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            bubbles: true,
-            cancelable: true,
-            key: k,
-          })
-        );
-      });
-    key("2");
+      fakeApi.calls
+        .map((c) => c.method)
+        .filter((m) => m === "threads.prompt" || m === "threads.decline")
+    ).toEqual(["threads.prompt", "threads.decline"]);
     expect(
-      container.querySelector("[aria-pressed='true']")?.textContent
-    ).toContain("Leave as is");
-    key(" ");
-    expect(answerField()?.value).toBe("2 ");
-    expect(container.querySelector("[aria-pressed='true']")).toBeNull();
-  });
-
-  it("keeps the digit when Shift is pressed for a capital after it", () => {
-    for (const k of ["2", "Shift", "F"]) {
-      act(() => {
-        answerField()?.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            bubbles: true,
-            cancelable: true,
-            key: k,
-          })
-        );
-      });
-    }
-    expect(answerField()?.value).toBe("2F");
+      fakeApi.calls.find((c) => c.method === "threads.decline")?.input
+    ).toEqual({ itemId: "ask1", threadId: "t1" });
   });
 });

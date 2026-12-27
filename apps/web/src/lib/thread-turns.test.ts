@@ -119,10 +119,15 @@ describe("a turn's parts", () => {
     ]);
   });
 
-  it("has no answer while the agent works: its words are steps", () => {
+  it("reads the agent's latest message as the answer while it works too", () => {
     const parts = turnParts(turn, false);
-    expect(parts.answer).toBeUndefined();
-    expect(parts.steps.at(-1)?.id).toBe("done");
+    expect(parts.answer?.id).toBe("done");
+    expect(parts.steps.map((step) => step.id)).toEqual([
+      "plan",
+      "c1",
+      "fixes",
+      "c2",
+    ]);
   });
 });
 
@@ -139,7 +144,7 @@ describe("the questions a turn asked (ADR 0019)", () => {
     ...rest,
   });
 
-  it("folds those no longer waiting into the card, leaving permissions and notices in the transcript", () => {
+  it("keeps those no longer waiting apart from the open ones, and permissions and notices from both", () => {
     const parts = turnParts(
       onlyTurn([
         user("u1"),
@@ -151,6 +156,7 @@ describe("the questions a turn asked (ADR 0019)", () => {
       false
     );
     expect(parts.asked.map((i) => i.id)).toEqual(["answered", "lapsed"]);
+    expect(parts.open.map((i) => i.id)).toEqual(["open"]);
     expect(parts.inline.map((i) => i.id)).toEqual(["note"]);
   });
 });

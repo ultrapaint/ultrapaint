@@ -1,15 +1,16 @@
 /**
- * A design chat's turn as the chat draws it (ADR 0019): the person's prompt, one card for what the
- * agent did (the page it changed, the run's progress, the review, the questions it asked (ADR
- * 0129) and its steps, folded), and the agent's last message under it. Every step stays one
- * click away; "Show every step" in the chat's menu draws the transcript as the agent reported it
- * instead.
+ * A design chat's turn as the chat draws it (ADR 0019): the person's prompt, then on the chat's own
+ * ground a line that folds what the agent did, its review, the questions it asked and its latest
+ * message, with what can be done with it as icons under it. While the agent works, the last line
+ * says what it is doing. Every step stays one click away; "Show every step" in the chat's menu
+ * draws the transcript as the agent reported it instead.
  */
 import type { Thread } from "@ultrapaint/contracts/threads";
-import { Crosshair, LocateFixed, MessagesSquare, ScanEye } from "lucide-react";
-import { type ReactNode, useContext, useMemo } from "react";
+import { Crosshair, FileDiff, LocateFixed } from "lucide-react";
+import { useContext, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { IconButton } from "../components/icon-button.tsx";
 import { Markdown } from "../components/markdown.tsx";
 import { endLine, runSteps, scoreRange } from "../lib/design-run.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
@@ -28,17 +29,16 @@ import { useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
 import { RowStatus } from "./chat-list.tsx";
-import { ScopePicture } from "./scope-picture.tsx";
+import {
+  CopyMessage,
+  MessageActions,
+  MessageTime,
+} from "./message-actions.tsx";
 import { Fold } from "./thread-fold.tsx";
-import { Asked } from "./thread-questions.tsx";
+import { QuestionCard, QuestionRecord } from "./thread-question-card.tsx";
 import { Rounds, RunContextValue, StepRow } from "./thread-review.tsx";
 import { Item } from "./thread-transcript.tsx";
-import { WorkingIndicator } from "./thread-work.tsx";
-
-/** A row of the card, its sections parted by hairlines. */
-const Section = ({ children }: { children: ReactNode }) => (
-  <div className="border-t first:border-t-0">{children}</div>
-);
+import { WorkingRow } from "./thread-work.tsx";
 
 /** The pages a turn's changed files are, in the order the agent changed them. */
 const useChangedPages = (changed: readonly string[]) => {
@@ -53,82 +53,86 @@ const useChangedPages = (changed: readonly string[]) => {
   );
 };
 
-/**
- * The page the turn works on: its picture, its name, what is happening to it, and Follow while
- * the agent works or Show once it is done. A turn that changed no page and works on none has none.
- */
-const PageRow = ({
+/** Keeps the canvas on what the agent changes, while it works on a page. */
+const FollowToggle = ({
   parts,
-  running,
   thread,
 }: {
   parts: TurnParts;
-  running: boolean;
   thread: Thread;
 }) => {
-  const changedPages = useChangedPages(parts.changed);
+  const following = useAgents((s) => s.following === thread.id);
+  const [first] = useChangedPages(parts.changed);
   const scopePage = useProject((s) =>
     s.pages.find((p) => p.file === thread.scope?.file)
   );
-  const following = useAgents((s) => s.following === thread.id);
-  const [first] = changedPages;
-  const page = running ? (scopePage ?? first) : first;
+  const page = scopePage ?? first;
   if (!page) {
     return null;
   }
-  const more = running ? 0 : changedPages.length - 1;
-  const files = parts.changed.length;
   return (
-    <Section>
-      <div className="flex items-center gap-2.5 py-2.5 pr-2 pl-3">
-        <ScopePicture className="h-10 w-14" thread={thread} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-body-medium">
-            {page.name}
-            {more > 0 ? (
-              <span className="text-muted-foreground"> and {more} more</span>
-            ) : null}
-          </span>
-          {running ? (
-            <span className="font-body-small text-muted-foreground">
-              Being edited
-            </span>
-          ) : (
-            <button
-              className="self-start rounded-sm font-body-small text-muted-foreground underline decoration-muted-foreground/40 underline-offset-3 outline-none transition-colors duration-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => {
-                const [file] = parts.changed;
-                showLeftPanel(file ? { changes: file } : "changes");
-              }}
-              type="button"
-            >
-              {files === 1 ? "1 file changed" : `${files} files changed`}
-            </button>
-          )}
-        </div>
-        {running ? (
-          <Button
-            aria-pressed={following}
-            className={cn(following && "bg-accent")}
-            onClick={() => toggleFollowing(thread.id)}
-            size="sm"
-            variant="ghost"
-          >
-            <Crosshair data-icon="inline-start" />
-            {following ? "Following" : "Follow"}
-          </Button>
-        ) : (
-          <Button
-            onClick={() => reveal({ page: page.id })}
-            size="sm"
-            variant="ghost"
-          >
-            <LocateFixed data-icon="inline-start" />
-            Show
-          </Button>
-        )}
-      </div>
-    </Section>
+    <IconButton
+      aria-pressed={following}
+      className={cn(
+        following ? "bg-accent text-foreground" : "text-muted-foreground"
+      )}
+      label="Follow"
+      onClick={() => toggleFollowing(thread.id)}
+      size="icon-sm"
+      tooltip={following ? "Following on the canvas" : `Follow on ${page.name}`}
+    >
+      <Crosshair />
+    </IconButton>
+  );
+};
+
+/**
+ * Under the agent's answer: copy it, show what it changed on the canvas, open the changes, and
+ * when it came. At rest under the latest answer, on hover or focus under the ones before it.
+ */
+const AnswerActions = ({
+  atRest,
+  parts,
+}: {
+  atRest: boolean;
+  parts: TurnParts;
+}) => {
+  const pages = useChangedPages(parts.changed);
+  const [page] = pages;
+  const [file] = parts.changed;
+  const files = parts.changed.length;
+  const at = parts.answer?.at ?? parts.endedAt;
+  return (
+    // Its first icon's drawing, not its button's box, stands on the text's edge.
+    <MessageActions atRest={atRest} className="-ml-1.5">
+      {parts.answer ? <CopyMessage text={parts.answer.text} /> : null}
+      {page ? (
+        <IconButton
+          className="text-muted-foreground"
+          label="Show on the canvas"
+          onClick={() => reveal({ page: page.id })}
+          size="icon-sm"
+          tooltip={
+            pages.length > 1
+              ? `Show ${page.name} on the canvas, the first of ${pages.length}`
+              : `Show ${page.name} on the canvas`
+          }
+        >
+          <LocateFixed />
+        </IconButton>
+      ) : null}
+      {file ? (
+        <IconButton
+          className="text-muted-foreground"
+          onClick={() => showLeftPanel({ changes: file })}
+          size="icon-sm"
+          tooltip={files === 1 ? "1 file changed" : `${files} files changed`}
+        >
+          <FileDiff />
+        </IconButton>
+      ) : null}
+      {at === undefined ? null : <MessageTime at={at} />}
+    </MessageActions>
   );
 };
 
@@ -142,77 +146,60 @@ const StartedChats = ({ chats }: { chats: readonly Thread[] }) => {
     return null;
   }
   return (
-    <Section>
-      <ul aria-label="Chats this turn started" className="flex flex-col py-1">
-        {chats.map((chat) => (
-          <li
-            className="flex min-h-9 items-center gap-2.5 pr-2 pl-3"
-            key={chat.id}
+    <ul aria-label="Chats this turn started" className="flex flex-col">
+      {chats.map((chat) => (
+        <li className="flex min-h-7 items-center gap-2.5" key={chat.id}>
+          <span className="min-w-0 flex-1 truncate font-body-medium">
+            {chat.title}
+          </span>
+          {/* As a chat not opened yet: Done or Stopped stay said, not only its age. */}
+          <RowStatus now={now} thread={chat} unread />
+          <Button
+            aria-label={`Open ${chat.title}`}
+            className="-mr-2"
+            onClick={() => openChat(chat.id)}
+            size="sm"
+            variant="ghost"
           >
-            <MessagesSquare
-              aria-hidden
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span className="min-w-0 flex-1 truncate font-body-medium">
-              {chat.title}
-            </span>
-            {/* As a chat not opened yet: Done or Stopped stay said, not only its age. */}
-            <RowStatus now={now} thread={chat} unread />
-            <Button
-              aria-label={`Open ${chat.title}`}
-              onClick={() => openChat(chat.id)}
-              size="sm"
-              variant="ghost"
-            >
-              Open
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </Section>
+            Open
+          </Button>
+        </li>
+      ))}
+    </ul>
   );
 };
 
-/** Outline, Build and Review while the run goes; folded into the review's line once it ended. */
-const RunSteps = ({
-  parts,
-  stopped,
-  waiting,
-}: {
-  parts: TurnParts;
-  stopped: boolean;
-  waiting: boolean;
-}) => {
+/** The run's steps: Outline, Build and Review, each with how far it has come. */
+const useRunSteps = (parts: TurnParts, stopped: boolean, waiting: boolean) => {
   const { planned } = useContext(RunContextValue);
-  if (!parts.plan) {
-    return null;
-  }
-  const steps = runSteps(parts.plan, parts.rounds, planned, stopped, waiting);
-  return (
-    <Section>
-      <ol className="flex flex-col gap-1 px-3 py-2.5">
-        {steps.map((step) => (
-          <StepRow
-            key={step.title}
-            step={
-              // The card says where the build is once: the section with its count.
-              step.title === "Build" && step.now
-                ? {
-                    ...step,
-                    detail: `${step.now} · ${step.detail}`,
-                    now: undefined,
-                  }
-                : step
-            }
-          />
-        ))}
-      </ol>
-    </Section>
-  );
+  return parts.plan
+    ? runSteps(parts.plan, parts.rounds, planned, stopped, waiting)
+    : [];
 };
+
+const RunSteps = ({ steps }: { steps: ReturnType<typeof runSteps> }) =>
+  steps.length === 0 ? null : (
+    <ol className="flex flex-col gap-1">
+      {steps.map((step) => (
+        <StepRow
+          key={step.title}
+          step={
+            // Where the build is, said once: the section with its count.
+            step.title === "Build" && step.now
+              ? {
+                  ...step,
+                  detail: `${step.now} · ${step.detail}`,
+                  now: undefined,
+                }
+              : step
+          }
+        />
+      ))}
+    </ol>
+  );
 
 /** The review: how it ended (or where it is), its scores, its rounds under it. */
-const ReviewSection = ({ parts }: { parts: TurnParts }) => {
+const ReviewLine = ({ parts }: { parts: TurnParts }) => {
   const last = parts.rounds.at(-1);
   if (!last) {
     return null;
@@ -225,24 +212,23 @@ const ReviewSection = ({ parts }: { parts: TurnParts }) => {
     : `Round ${last.round} of up to ${last.maxRounds}`;
   const scores = last.end ? scoreRange(last) : null;
   return (
-    <Section>
-      <Fold
-        label={<span className="font-body-medium">{line}</span>}
-        lead={<ScanEye className="text-muted-foreground" />}
-        trail={
-          scores ? (
-            <span className="font-body-small tabular-nums">{scores}</span>
-          ) : null
-        }
-      >
-        <Rounds rounds={parts.rounds} />
-        {last.end && last.end.unmet.length > 0 ? (
-          <p className="mt-2 font-body-small text-muted-foreground">
-            Still short: {last.end.unmet.join("; ")}
-          </p>
-        ) : null}
-      </Fold>
-    </Section>
+    <Fold
+      label={line}
+      trail={
+        scores ? (
+          <span className="shrink-0 font-body-medium text-foreground tabular-nums">
+            {scores}
+          </span>
+        ) : null
+      }
+    >
+      <Rounds rounds={parts.rounds} />
+      {last.end && last.end.unmet.length > 0 ? (
+        <p className="mt-2 font-body-small text-muted-foreground">
+          Still short: {last.end.unmet.join("; ")}
+        </p>
+      ) : null}
+    </Fold>
   );
 };
 
@@ -278,54 +264,93 @@ const StepList = ({ parts }: { parts: TurnParts }) => (
   </ol>
 );
 
-/**
- * The card's last row: while the agent works, what it is doing and for how long; once it is done,
- * how long it worked and its steps, folded.
- */
-const Activity = ({
+/** Once the turn is over: how long the agent worked and in how many steps, which it opens. */
+const Worked = ({
   parts,
-  running,
   since,
-  turn,
 }: {
   parts: TurnParts;
-  running: boolean;
   since: number | undefined;
-  turn: Turn;
 }) => {
-  const tools = parts.steps.filter((s) => s.kind === "tool").length;
-  if (running) {
-    return (
-      <Section>
-        <div className="px-3">
-          <WorkingIndicator label={nowDoing(turn)} since={since} />
-        </div>
-      </Section>
-    );
-  }
   if (parts.steps.length === 0) {
     return null;
   }
+  const tools = parts.steps.filter((s) => s.kind === "tool").length;
   const took =
     since !== undefined && parts.endedAt !== undefined
       ? `Worked ${formatDuration(parts.endedAt - since)}`
       : "Worked";
   const count = tools === 1 ? "1 step" : `${tools} steps`;
-  const label = tools > 0 ? `${took} · ${count}` : took;
   return (
-    <Section>
-      <Fold
-        label={
-          <span className="font-body-small text-muted-foreground">{label}</span>
-        }
-      >
-        <StepList parts={parts} />
-      </Fold>
-    </Section>
+    <Fold label={tools > 0 ? `${took} · ${count}` : took}>
+      <StepList parts={parts} />
+    </Fold>
   );
 };
 
-/** A turn: the prompt, the card, what stays in the transcript as it is, the agent's answer. */
+/** The bottom of the turn while the agent works: what it does now, which opens what it did. */
+const Working = ({
+  parts,
+  since,
+  steps,
+  thread,
+  turn,
+}: {
+  parts: TurnParts;
+  since: number | undefined;
+  steps: ReturnType<typeof runSteps>;
+  thread: Thread;
+  turn: Turn;
+}) => {
+  const waiting = parts.open.length > 0;
+  const label =
+    thread.status === "reviewing" && !waiting ? "Reviewing" : nowDoing(turn);
+  const build = steps.find((s) => s.title === "Build");
+  const place =
+    build?.status === "in_progress" ? ` · Build ${build.detail}` : "";
+  return (
+    <WorkingRow
+      label={`${label}${place}`}
+      since={since}
+      trail={<FollowToggle parts={parts} thread={thread} />}
+      waiting={waiting}
+    >
+      {steps.length > 0 || parts.steps.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <RunSteps steps={steps} />
+          {parts.steps.length > 0 ? <StepList parts={parts} /> : null}
+        </div>
+      ) : null}
+    </WorkingRow>
+  );
+};
+
+/** The prompt, and what the person sent into the turn while it ran. */
+const Prompts = ({
+  parts,
+  thread,
+  turn,
+}: {
+  parts: TurnParts;
+  thread: Thread;
+  turn: Turn;
+}) => {
+  const items = [...(turn.prompt ? [turn.prompt] : []), ...parts.steers];
+  return items.length > 0 ? (
+    <div className="flex flex-col">
+      {items.map((item) => (
+        <Item
+          item={item}
+          key={item.id}
+          streaming={false}
+          threadId={thread.id}
+        />
+      ))}
+    </div>
+  ) : null;
+};
+
+/** A turn: the prompt, what the agent did, what it said, and what it waits for. */
 export const TurnView = ({
   last,
   running,
@@ -345,57 +370,26 @@ export const TurnView = ({
   const stopped = parts.stopped ? stopNote(parts.stopped.stopReason) : null;
   const runStopped = parts.plan ? stoppedRuns.has(parts.plan.id) : false;
   const runWaiting = parts.plan !== undefined && parts.plan.id === waitingPlan;
+  const steps = useRunSteps(parts, runStopped, runWaiting);
   const threads = useAgents((st) => st.threads);
   const started = useMemo(
     () => chatsStartedIn(turn, thread.id, threads),
     [turn, thread.id, threads]
   );
-  const card = (
-    <>
-      <PageRow parts={parts} running={working} thread={thread} />
-      {/* Progress while the run goes, where it stopped, or what its review waits for; once over,
-          the review's line says it. */}
-      {working || runStopped || runWaiting ? (
-        <RunSteps parts={parts} stopped={runStopped} waiting={runWaiting} />
-      ) : null}
-      <ReviewSection parts={parts} />
-      <StartedChats chats={started} />
-      {parts.asked.length > 0 ? (
-        <Section>
-          <Asked asked={parts.asked} />
-        </Section>
-      ) : null}
-      <Activity parts={parts} running={working} since={since} turn={turn} />
-    </>
-  );
-  const hasCard =
-    working ||
-    parts.steps.length > 0 ||
-    parts.plan ||
-    parts.rounds.length > 0 ||
-    parts.asked.length > 0 ||
-    started.length > 0;
   return (
     <div className="flex flex-col gap-3">
-      {turn.prompt ? (
-        <Item item={turn.prompt} streaming={false} threadId={thread.id} />
+      <Prompts parts={parts} thread={thread} turn={turn} />
+      {working ? null : <Worked parts={parts} since={since} />}
+      <ReviewLine parts={parts} />
+      {/* Where the run stopped, or what its review waits for; once over, the review's line says
+          it, and while it goes the working line does. */}
+      {!working && (runStopped || runWaiting) ? (
+        <RunSteps steps={steps} />
       ) : null}
-      {parts.steers.map((item) => (
-        <Item
-          item={item}
-          key={item.id}
-          streaming={false}
-          threadId={thread.id}
-        />
+      <StartedChats chats={started} />
+      {parts.asked.map((item) => (
+        <QuestionRecord item={item} key={item.id} />
       ))}
-      {hasCard ? (
-        <section
-          aria-label="What the agent did"
-          className="overflow-hidden rounded-lg border"
-        >
-          {card}
-        </section>
-      ) : null}
       {parts.inline.map((item) => (
         <Item
           item={item}
@@ -404,8 +398,29 @@ export const TurnView = ({
           threadId={thread.id}
         />
       ))}
-      {parts.answer ? (
-        <Item item={parts.answer} streaming={false} threadId={thread.id} />
+      {parts.answer || (parts.changed.length > 0 && !working) ? (
+        <div className="group/message flex flex-col gap-1.5">
+          {parts.answer ? (
+            <Item
+              item={parts.answer}
+              streaming={working && turn.items.at(-1) === parts.answer}
+              threadId={thread.id}
+            />
+          ) : null}
+          {working ? null : <AnswerActions atRest={last} parts={parts} />}
+        </div>
+      ) : null}
+      {parts.open.map((item) => (
+        <QuestionCard item={item} key={item.id} last={last} thread={thread} />
+      ))}
+      {working ? (
+        <Working
+          parts={parts}
+          since={since}
+          steps={steps}
+          thread={thread}
+          turn={turn}
+        />
       ) : null}
       {stopped && !working ? (
         <p className="font-body-small text-muted-foreground">{stopped}</p>

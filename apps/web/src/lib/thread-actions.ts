@@ -5,9 +5,11 @@
 import { toast } from "@/components/ui/toast";
 import { confirmDialog } from "../components/dialogs.tsx";
 import { useAgents } from "../state/agents.ts";
+import { declineQuestions } from "../state/answers.ts";
 import { api } from "../state/connection.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { reportError } from "../state/project.ts";
+import { holdingQuestionOf } from "./answers.ts";
 
 /** Every workspace has the chat on its rail; the thread opens there. */
 export const openChat = (threadId: string) => showLeftPanel({ chat: threadId });
@@ -36,5 +38,21 @@ export const deleteThread = async (threadId: string) => {
   });
   if (ok) {
     api().request("threads.delete", { threadId }).catch(reportError);
+  }
+};
+
+/**
+ * Sends words of the person's while the agent may hold its turn for an answer: once they are on
+ * their way the question is let go, so the agent goes on with them rather than waiting (ADR 0003).
+ * In that order, so the words are there when it does.
+ */
+export const pastQuestion = async (
+  threadId: string,
+  send: () => Promise<unknown>
+) => {
+  const held = holdingQuestionOf(useAgents.getState().items[threadId] ?? []);
+  await send();
+  if (held) {
+    await declineQuestions(held, threadId);
   }
 };

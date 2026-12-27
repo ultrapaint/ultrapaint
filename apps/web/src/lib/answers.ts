@@ -1,8 +1,12 @@
 /**
  * What answering an agent's questions comes to, without the store: which card is open, whether
- * what was picked or typed answers a question, and what the cards no longer waiting say.
+ * what was picked or typed answers a question, and how a card no longer waiting ended.
  */
-import type { Answer, ThreadItem } from "@ultrapaint/contracts/threads";
+import {
+  type Answer,
+  answeredInTurn,
+  type ThreadItem,
+} from "@ultrapaint/contracts/threads";
 
 export type QuestionItem = Extract<ThreadItem, { kind: "question" }>;
 export type QuestionOf = QuestionItem["questions"][number];
@@ -11,7 +15,7 @@ export type QuestionOf = QuestionItem["questions"][number];
 export interface AnswerDraft {
   /** A request is on its way: the card waits for the server. */
   readonly busy: boolean;
-  /** Question id → the answer typed in the composer instead. */
+  /** Question id → the answer typed instead. */
   readonly other: Readonly<Record<string, string>>;
   /** Question id → the option, or the options, picked. */
   readonly picked: Readonly<Record<string, Answer>>;
@@ -23,10 +27,11 @@ export interface AnswerDraft {
 export const isOpenQuestion = (item: QuestionItem) =>
   item.answers === null && item.outcome === undefined;
 
-/** The card the composer answers: the oldest one still waiting for answers. */
-export const openQuestionOf = (items: readonly ThreadItem[]) =>
+/** The questions the agent holds its turn for: it goes on once they are answered or let go. */
+export const holdingQuestionOf = (items: readonly ThreadItem[]) =>
   items.find(
-    (i): i is QuestionItem => i.kind === "question" && isOpenQuestion(i)
+    (i): i is QuestionItem =>
+      i.kind === "question" && isOpenQuestion(i) && answeredInTurn(i)
   ) ?? null;
 
 /** An answer typed for a number question that is not one. */
@@ -79,37 +84,10 @@ export const answerText = (
 };
 
 /**
- * How a card no longer waiting ended, when none of its questions has an answer: sent with every
- * question skipped (each optional), declined, or let go.
+ * How a card no longer waiting ended, when none of its questions has an answer: the person skipped
+ * them, one by one or together, or the agent let them go.
  */
-const endOf = (item: QuestionItem) => {
-  if (item.answers !== null) {
-    return "Skipped";
-  }
-  return item.outcome === "declined" ? "Declined" : "No longer asked";
-};
-
-/** Whether a card holds an answer to any of its questions. */
-const hasAnswer = (item: QuestionItem) =>
-  item.questions.some((q) => answerText(q, item.answers?.[q.id]) !== undefined);
-
-/**
- * What a turn's questions no longer waiting come to, as the one row that folds them reads
- * (ADR 0019): the answers given, in the order asked; how the cards without answers ended, each
- * once; how many questions went unanswered; whether answers may not have reached the agent.
- */
-export const askedSummary = (asked: readonly QuestionItem[]) => {
-  const answers = asked.flatMap((card) =>
-    card.questions.flatMap((q) => {
-      const text = answerText(q, card.answers?.[q.id]);
-      return text === undefined ? [] : [text];
-    })
-  );
-  const questions = asked.reduce((n, card) => n + card.questions.length, 0);
-  return {
-    answers,
-    ends: [...new Set(asked.filter((card) => !hasAnswer(card)).map(endOf))],
-    lost: asked.some((card) => card.outcome === "undelivered"),
-    unanswered: questions - answers.length,
-  };
-};
+export const endOf = (item: QuestionItem) =>
+  item.answers !== null || item.outcome === "declined"
+    ? "Skipped"
+    : "No longer asked";

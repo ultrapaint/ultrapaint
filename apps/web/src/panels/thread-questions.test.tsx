@@ -4,16 +4,9 @@ import type { ThreadItem } from "@ultrapaint/contracts/threads";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { QuestionItem } from "../lib/answers.ts";
 import { chordLabel } from "../lib/keys.ts";
-import { useAnswers } from "../state/answers.ts";
 import { useSendKey } from "../state/send-key.ts";
-import {
-  OpenQuestion,
-  Permission,
-  QuestionRecord,
-  SendKeyHint,
-} from "./thread-questions.tsx";
+import { Permission, SendKeyHint } from "./thread-questions.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -35,7 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => mounted.unmount());
   useSendKey.getState().setSendKey("enter");
-  useAnswers.setState({ drafts: {} });
 });
 
 describe("the key a Send tooltip names", () => {
@@ -46,24 +38,6 @@ describe("the key a Send tooltip names", () => {
     expect(container.textContent).toBe(chordLabel("mod+enter"));
   });
 });
-
-const PLAN: QuestionItem = {
-  answers: null,
-  at: 1,
-  elicitation: { message: "The agent asks" },
-  id: "item_1",
-  kind: "question",
-  questions: [
-    {
-      id: "plan",
-      options: [
-        { id: "free", label: "Free" },
-        { id: "pro", label: "Pro" },
-      ],
-      question: "Which plan?",
-    },
-  ],
-};
 
 const EDIT_HOME: Extract<ThreadItem, { kind: "permission" }> = {
   at: 1,
@@ -204,135 +178,5 @@ describe("a card no agent waits on any more (ADR 0003)", () => {
     );
     expect(container.textContent).toContain("Delivery not confirmed");
     expect(container.textContent).toContain("Allow");
-  });
-
-  it("answers that could not be delivered say so, and to say them again", () => {
-    act(() =>
-      mounted.render(
-        <QuestionRecord
-          item={{ ...PLAN, answers: { plan: "pro" }, outcome: "undelivered" }}
-        />
-      )
-    );
-    expect(container.textContent).toContain("Delivery not confirmed");
-    expect(container.textContent).toContain("Pro");
-    expect(container.textContent).toContain("Say them again in the chat.");
-  });
-
-  it("an older copy the agent asked again reads No longer asked", () => {
-    act(() =>
-      mounted.render(
-        <QuestionRecord
-          item={{
-            ...PLAN,
-            outcome: "cancelled",
-            settled: { at: 2, how: "repeated" },
-          }}
-        />
-      )
-    );
-    expect(container.textContent).toContain("No longer asked");
-  });
-
-  it("a card the agent let go is one row until opened, its questions without answers (ADR 0019)", () => {
-    act(() =>
-      mounted.render(
-        <QuestionRecord
-          item={{
-            ...PLAN,
-            outcome: "cancelled",
-            settled: { at: 2, how: "withdrawn" },
-          }}
-        />
-      )
-    );
-    expect(container.textContent).toBe("No longer asked1 question");
-    const row = container.querySelector("button");
-    act(() => row?.click());
-    expect(container.textContent).toContain("Which plan?");
-    expect(container.textContent).not.toContain("—");
-  });
-
-  it("an answered card reads the answer, its question one click away (ADR 0019)", () => {
-    act(() =>
-      mounted.render(
-        <QuestionRecord item={{ ...PLAN, answers: { plan: "pro" } }} />
-      )
-    );
-    expect(container.textContent).toBe("You answered Pro");
-    act(() => container.querySelector("button")?.click());
-    expect(container.textContent).toContain("Which plan?");
-  });
-
-  it("a question a restart let go is answered by a prompt, so it cannot be declined", () => {
-    const draft = { busy: false, other: {}, picked: {}, step: 0 };
-    const [question] = PLAN.questions;
-    if (!question) {
-      throw new Error("the card has a question");
-    }
-    act(() =>
-      mounted.render(
-        <OpenQuestion
-          answering={{ asking: PLAN, draft, question }}
-          threadId="t1"
-        />
-      )
-    );
-    expect(buttons()).toContain("Decline");
-    act(() =>
-      mounted.render(
-        <OpenQuestion
-          answering={{ asking: { ...PLAN, restartedAt: 2 }, draft, question }}
-          threadId="t1"
-        />
-      )
-    );
-    expect(buttons()).not.toContain("Decline");
-  });
-});
-
-describe("a question card with an answer typed in the composer (ADR 0003)", () => {
-  /** A question with options only, as an agent's own question tool asks it. */
-  const navbarGap: QuestionItem = {
-    answers: null,
-    at: 1,
-    elicitation: { message: "A spacing check" },
-    id: "ask1",
-    kind: "question",
-    questions: [
-      {
-        id: "gap",
-        options: [
-          { id: "rule", label: "Add a rule" },
-          { id: "leave", label: "Leave as is" },
-        ],
-        question: "Navbar gap",
-      },
-    ],
-  };
-
-  it("shows no option picked while the typed answer stands instead", () => {
-    const draft = {
-      busy: false,
-      other: { gap: "8px of space" },
-      picked: { gap: "rule" },
-      step: 0,
-    };
-    useAnswers.setState({ drafts: { ask1: draft } });
-    act(() =>
-      mounted.render(
-        <OpenQuestion
-          answering={{
-            asking: navbarGap,
-            draft,
-            question: navbarGap
-              .questions[0] as QuestionItem["questions"][number],
-          }}
-          threadId="t1"
-        />
-      )
-    );
-    expect(container.textContent).toContain("Navbar gap");
-    expect(container.querySelectorAll("[aria-pressed='true']")).toHaveLength(0);
   });
 });

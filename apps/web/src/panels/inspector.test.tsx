@@ -1124,6 +1124,12 @@ describe("the Colours used section", () => {
     act(() => select({ frame: HOME, nodeId: "card" }));
     fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
     openField("#ffffff");
+    // A raw colour opens on Custom; the tokens are their own tab.
+    await act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
+        .find((tab) => tab.textContent === "Tokens")
+        ?.click()
+    );
     pick("primary");
     await act(() => fakeApi.requested("documents.apply"));
     expect(applied()).toEqual({

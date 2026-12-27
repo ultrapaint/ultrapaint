@@ -1,8 +1,6 @@
 /**
- * Answers being given to an agent's questions. A card asks its questions one at a time, and the
- * thread's composer takes part: what is typed in it is the answer of one's own to the question on
- * screen, and its send button steps to the next question, then sends them all. Card and composer
- * are far apart in the panel, so what is picked lives here, by card.
+ * Answers being given to an agent's questions, by card: a card scrolled out of the transcript, or
+ * its chat closed for another, keeps what was picked and typed in it.
  */
 import { create } from "zustand";
 import {
