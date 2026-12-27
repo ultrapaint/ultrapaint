@@ -314,7 +314,8 @@ same way on both sides.
   is elsewhere, which has moved; where the size is that of another part in line, or what the part is
   in has other looks, which may be another state; where the border of one of the two is a halo around
   it; nor of what may show at another size than its box: a picture with room of its own around it, a
-  part that a clip cuts, or one that a transform or an animation resizes.
+  part cut to a shape, or both across and down by what holds it, or one that a transform or an
+  animation resizes or turns by less than a right angle.
   Nothing is said either where another colour or size is no mistake:
   - the two are seen alike: a colour faded by an opacity, the part's own or one of what is around
     it; a border in the colour of its fill; a fill an element around it gives, or the corners of one

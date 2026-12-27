@@ -126,8 +126,8 @@ export interface RecordedElement {
   readonly unseen?: "maybe" | "surely";
   /**
    * Whether its box does not say how large what it draws is built: a picture with room of its own
-   * around it, what is cut to a shape, or what a transform or an animation, its own or one of what
-   * holds it, may show larger or smaller than it is.
+   * around it, what is cut, by a shape or by what holds it, or what a transform or an animation,
+   * its own or one of what holds it, may show larger or smaller than it is.
    */
   readonly unsized?: true;
   readonly width: number;
@@ -873,14 +873,23 @@ export const recordInBrowser = (
         .trim()
     );
 
-  // Whether its own styles draw a box larger or smaller than it is laid out.
-  const isScaled = (style: CSSStyleDeclaration) => {
-    if (style.transform === "none" && style.scale === "none") {
+  // Whether its own styles draw a box larger or smaller than it is laid out, or turn it to where
+  // its sides are neither upright nor level: the box measured then is the one around it.
+  const isReshaped = (style: CSSStyleDeclaration) => {
+    const { rotate, scale: scaled, transform } = style;
+    if ([rotate, scaled, transform].every((value) => value === "none")) {
       return false;
     }
     const { a, b, c, d } = turnIn(style);
-    return [Math.hypot(a, b), Math.hypot(c, d)].some(
-      (size) => Math.abs(size - 1) > 0.01
+    return (
+      [
+        [a, b],
+        [c, d],
+      ] as const
+    ).some(
+      ([across, down]) =>
+        Math.abs(Math.hypot(across, down) - 1) > 0.01 ||
+        Math.min(Math.abs(across), Math.abs(down)) > 0.01
     );
   };
 
@@ -1872,23 +1881,57 @@ export const recordInBrowser = (
         SIDES.some((side) => spaceAt(style, side) > 0)
       );
     }
-    return [
-      [style.maskImage, style.maskSize],
-      [style.backgroundImage, style.backgroundSize],
-    ].some(
-      ([image = "", size = ""]) => image.includes("url(") && !isWhole(size)
+    return (
+      style.backgroundImage.includes("url(") && !isWhole(style.backgroundSize)
     );
   };
 
-  // What is drawn larger or smaller than it is built, or may be now, with all it holds.
+  // Whether its own styles cut it to a shape: a mask that is a picture over all of it draws it.
+  const isShaped = ({ clipPath, maskImage, maskSize }: CSSStyleDeclaration) =>
+    clipPath !== "none" ||
+    (maskImage !== "none" &&
+      !(maskImage.includes("url(") && isWhole(maskSize)));
+
+  // What is drawn larger or smaller than it is built, or may be now, and what cuts all it holds.
   const resized = new Set<Element>();
+  const cutting = new Set<Element>();
   const noteResized = (el: Element, style: CSSStyleDeclaration) => {
     animated ??= animatedNow();
-    const isIn = !!el.parentElement && resized.has(el.parentElement);
-    if (isIn || (el !== root && (isScaled(style) || animated.has(el)))) {
+    const { parentElement: holder } = el;
+    const isIn = !!holder && (resized.has(holder) || cutting.has(holder));
+    if (isIn || (el !== root && (isReshaped(style) || animated.has(el)))) {
       resized.add(el);
     }
+    if (
+      el !== root &&
+      (style.clipPath !== "none" || style.maskImage !== "none")
+    ) {
+      cutting.add(el);
+    }
   };
+
+  // Whether what is around it cuts its box both across and down: one cut in one direction alone
+  // still shows its size in the other.
+  const isCut = (rect: DOMRect, around: Around) => {
+    const rest = cutBy(rect, around);
+    return (
+      rect.width - (rest.right - rest.left) > scale &&
+      rect.height - (rest.bottom - rest.top) > scale
+    );
+  };
+
+  // Whether its box does not say how large what it draws is built.
+  const isUnsized = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    around: Around
+  ) =>
+    resized.has(el) ||
+    isShaped(style) ||
+    hasRoom(tag, style) ||
+    isCut(rect, around);
 
   const recordOf = (
     el: Element,
@@ -1928,9 +1971,7 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
-      ...(resized.has(el) || style.clipPath !== "none" || hasRoom(tag, style)
-        ? { unsized: true }
-        : {}),
+      ...(isUnsized(el, tag, style, rect, around) ? { unsized: true } : {}),
       ...unreadOf(el, tag, style, box, around),
       ...meaningOf(el, tag),
     };
