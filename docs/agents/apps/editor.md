@@ -56,10 +56,10 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
   node --input-type=module -e 'import { chromium } from "playwright-core"; const [url, evidence] = process.argv.slice(1); const browser = await chromium.launch({ channel: "chrome" }); const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); await page.goto(`${url}/?canvas=samples&route=/components`); await page.getByRole("button", { name: "Layers" }).click(); await page.getByRole("treeitem", { name: "Heading" }).first().click(); await page.screenshot({ path: `${evidence}/layers.png` }); await browser.close();' "$url" "$evidence"
   ```
 
-- Every screen is `/` with a query, so start an exploration on one with it, such as
-  `--start '/?canvas=samples&settings=skills'`. The explorer lists pages by path and reports only
-  `/`: read the screens it reached from `metadata.state.url` in
-  `bombadil trace --json <trace>`.
+- Every screen is `/` with a query, so name one with it, in `--start` and in `--expect`, such as
+  `--start '/?canvas=samples&settings=skills'`.
+- A fresh copy has no Stage: to explore one, make an animation first, then give the
+  address it opens at to `--start`.
 - An exploration edits the designs and starts chats. Walk on a copy that was not explored.
 - A new chat starts on Claude Code, which fails here: choose Stand-in before sending.
 - After a reload the left panel is back on **Agents**: press the rail again before looking for what
@@ -109,8 +109,8 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 
 | Rule | Comes from | How it shows on the page | Seen failing |
 | --- | --- | --- | --- |
-| The rail lists the same places in the same order on every surface, and the presentation has no rail | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | Of the buttons of `nav[aria-label="Panels"]`, compare only Agents, Layers, Components, Design system, Animations, Comments, Changes and Settings: all are there, in that order. The others (Problems, a new release, the git user) come and go by design. With `mode=presentation` there is no such `nav` | With Comments off the rail while Components is open, 24 December 2026 |
-| A board or a Stage has its way back, and nothing else has | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | A button "Back to canvas" is there exactly when the address has `view=` and no `mode=presentation`. Compare from 10 seconds after the load, with the rail there and nothing `aria-busy`, and allow no time after that: the explorer leaves a board before an allowance ends, and the rule would never fail | With no way back on the Library's boards, 24 December 2026 |
+| The rail lists the same places in the same order on every surface, and the presentation has no rail | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | Of the buttons of `nav[aria-label="Panels"]`, compare only Agents, Layers, Components, Design system, Animations, Comments, Changes and Settings: all are there, in that order. The others (Problems, a new release, the git user) come and go by design. With `mode=presentation` there is no such `nav`, nor is there one while the left panel is put away | With Comments off the rail while Components is open, 24 December 2026 |
+| A board or a Stage has its way back, and nothing else has | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | A button "Back to canvas" is there exactly when the address has `view=` and no `mode=presentation`. A load has 5 seconds to get there, the check's own limit; from then on the two never disagree | With the button on the page canvas and not on the Library's boards, 27 December 2026 |
 | Two pages of a canvas never serve one route | [ADR 0011](../../adr/0011-canvases-hold-pages-routes-and-views.md) | In the presentation's **Routes** panel (the `aside` whose `h2` is "Routes") no route is there twice. A route is the first `span` of a button, where its text starts with `/`: the other rows are states, whose names may repeat | With the first route listed twice, 24 December 2026 |
 
-Not checked: none is left out.
+Broken today: none.
