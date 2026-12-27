@@ -50,10 +50,10 @@ import {
 import { type ComponentLook, restingDeclarations } from "./component-look.ts";
 import {
   declarationsOf,
-  layoutOf,
   makeStyleContext,
   maskOf,
-  type ParentLayout,
+  type ParentPlace,
+  placeOf,
   type Style,
   type StyleContext,
   tagOf,
@@ -63,7 +63,14 @@ import {
   instanceLayers,
   LAYER_SEPARATOR,
 } from "./instance-layers.ts";
-import { fillSlots, slotLayoutOf } from "./slots.ts";
+import {
+  FREE,
+  type PlaceByBreakpoint,
+  type PlaceSources,
+  placeAt,
+  placeInInstance,
+} from "./parent-place.ts";
+import { fillSlots, slotPlaceOf } from "./slots.ts";
 import { hasRuns, runsOf } from "./text-runs.ts";
 import { childrenOf, findNode, isRecord, nodeLabel, walk } from "./tree.ts";
 import { type SvgElement, vectorSvg } from "./vector-svg.ts";
@@ -117,8 +124,11 @@ export interface CodeOptions {
   readonly hrefOf?: ((link: string) => string) | undefined;
   /** Whether the imports its instances need are written above the markup; they are when left out. */
   readonly imports?: boolean | undefined;
-  /** How the node's parent lays it out, which `fill` and `hug` are relative to. */
-  readonly parent?: ParentLayout | undefined;
+  /**
+   * Where the node sits, which its `fill` and `hug` are written against (`parentPlaceOf`). Left
+   * out, it is written as one on its own.
+   */
+  readonly place?: PlaceByBreakpoint | undefined;
 }
 
 /** What writing every node of one call needs. */
@@ -129,7 +139,7 @@ interface Writing {
   /** The breakpoints that hold at each level, smallest first: a text style's steps there (ADR 0013). */
   readonly holding: readonly (readonly string[])[];
   readonly hrefOf: (link: string) => string;
-  /** How the instance or the part a child is in lays it out, by the child's id, at each level. */
+  /** Where a child sits in the instance or the part it is in, by the child's id. */
   readonly inSlots: InSlots;
   /**
    * An instance as its format writes it, from its declarations at each level and its classes:
@@ -139,7 +149,8 @@ interface Writing {
     node: InstanceNode,
     w: Writing,
     styles: readonly Declarations[],
-    classes: readonly string[]
+    classes: readonly string[],
+    places: Places
   ) => Child[];
   /** The base (null), then the breakpoints the tree sets anything at, smallest first. */
   readonly levels: readonly (string | null)[];
@@ -147,16 +158,13 @@ interface Writing {
   readonly styles: StyleContext;
 }
 
-/** How the slot each instance's child fills lays it out, by the child's id, at each level. */
-type InSlots = Map<string, readonly ParentLayout[]>;
+/**
+ * Where each instance's child sits in the slot it fills, by the child's id: at a level, given
+ * where the instance sits there.
+ */
+type InSlots = Map<string, (own: ParentPlace, level: number) => ParentPlace>;
 /** The module each instance's component is imported from, by the instance's id. */
 type Modules = Map<string, string>;
-
-/** The levels a tree is written at: the base, then each breakpoint it sets, with what holds at each. */
-interface Levels {
-  readonly breakpoints: readonly Breakpoint[];
-  readonly names: readonly (string | null)[];
-}
 
 // ---- System components as the application's components ----
 
@@ -200,14 +208,12 @@ export const componentsImportBase = (settings: {
 };
 
 /** Where an instance's component is written, and what is learnt writing it. */
-interface Written {
+interface Written extends PlaceSources {
   readonly base: string;
-  readonly catalogue: Catalogue;
-  /** The app components' files, which name the layers an instance overrides. */
-  readonly fileOf: AppFileOf;
-  /** How the slot each instance's child fills lays it out. */
+  /** Where each instance's child sits in the slot it fills. */
   readonly inSlots: InSlots;
-  readonly levels: Levels;
+  /** The base (null), then each breakpoint the tree is written at. */
+  readonly levels: readonly (string | null)[];
   /** The module each instance's component, or part, is imported from. */
   readonly modules: Modules;
 }
@@ -227,23 +233,9 @@ const asApplicationCode = (node: DesignNode, w: Written): DesignNode => {
         } as DesignNode)
       : node;
   }
-  const { catalogue, inSlots, levels } = w;
-  // The instance at each level: its variant may turn with a breakpoint, its slot's layout too.
-  const atLevels = levels.names.map((name) => ({
-    holding: upTo(levels.breakpoints, name),
-    instance: resolveAtBreakpoint(
-      node,
-      levels.breakpoints,
-      name
-    ) as InstanceNode,
-  }));
   for (const child of node.children ?? []) {
-    inSlots.set(
-      child.id,
-      atLevels.map(
-        ({ holding, instance }) =>
-          slotLayoutOf(instance, child.slot, catalogue, holding) ?? "block"
-      )
+    w.inSlots.set(child.id, (own, level) =>
+      placeInInstance(node, child, own, w, w.levels[level] ?? null)
     );
   }
   const children = (node.children ?? []).map((c) => asApplicationCode(c, w));
@@ -794,36 +786,34 @@ const nodeAt = (node: DesignNode, w: Writing, level: number): DesignNode =>
 const hiddenEverywhere = (node: DesignNode, w: Writing) =>
   w.levels.every((_, level) => nodeAt(node, w, level).hidden);
 
-/** How a node lays out a child at a level: an instance, or a part of one, as the slot it fills does. */
-const childLayoutOf = (
+/** Where a node sits, at each level. */
+type Places = readonly ParentPlace[];
+
+/** Where a node's child sits, at each level: an instance's, or a part's of one, in the slot it fills. */
+const childPlaces = (
   node: DesignNode,
   child: DesignNode,
   w: Writing,
-  level: number
-): ParentLayout =>
-  node.type === "instance"
-    ? (w.inSlots.get(child.id)?.[level] ?? "block")
-    : layoutOf(node);
+  own: Places
+): Places =>
+  w.levels.map((_, level) => {
+    const parent = nodeAt(node, w, level);
+    const place = own[level] ?? FREE;
+    return parent.type === "instance"
+      ? (w.inSlots.get(child.id)?.(place, level) ?? { parent: "block" })
+      : placeOf(parent, place);
+  });
 
-/** What its parent lays a node out as, at each level. */
-type Parents = readonly ParentLayout[];
-
-const childrenFor = (node: DesignNode, w: Writing): Child[] =>
+const childrenFor = (node: DesignNode, w: Writing, own: Places): Child[] =>
   childrenOf(node).flatMap((child) =>
-    childFor(
-      child,
-      w,
-      w.levels.map((_, level) =>
-        childLayoutOf(nodeAt(node, w, level), child, w, level)
-      )
-    )
+    childFor(child, w, childPlaces(node, child, w, own))
   );
 
 /** A node below the one written: hidden ones are left out, and say so. */
-const childFor = (node: DesignNode, w: Writing, parents: Parents): Child[] =>
+const childFor = (node: DesignNode, w: Writing, places: Places): Child[] =>
   hiddenEverywhere(node, w)
     ? [comment(`Hidden: ${nodeLabel(node)}`)]
-    : markupOf(node, w, parents);
+    : markupOf(node, w, places);
 
 /** What an underlined run's element sets, as the style system writes it. */
 const UNDERLINE: Declarations = { textDecorationLine: "underline" };
@@ -897,13 +887,13 @@ const classesOf = (
  * A node as markup. One whose text, picture or props differ between breakpoints is written once
  * for each run of levels that shows the same, hidden at the others (ADR 0011).
  */
-const markupOf = (node: DesignNode, w: Writing, parents: Parents): Child[] => {
+const markupOf = (node: DesignNode, w: Writing, places: Places): Child[] => {
   const levels = w.levels.map((_, level) => nodeAt(node, w, level));
   const styles = levels.map((n, level) =>
     declarationsOf(n, {
       ...w.styles,
+      ...(places[level] ?? FREE),
       holding: w.holding[level],
-      parent: parents[level] ?? "free",
     })
   );
   const contents = levels.map(contentOf);
@@ -917,7 +907,7 @@ const markupOf = (node: DesignNode, w: Writing, parents: Parents): Child[] => {
     }
   });
   if (runs.length === 1) {
-    return showing(node, w, styles);
+    return showing(node, w, places, styles);
   }
   return runs.flatMap((run) => {
     const first = run[0] ?? 0;
@@ -932,7 +922,7 @@ const markupOf = (node: DesignNode, w: Writing, parents: Parents): Child[] => {
         ? style
         : { ...styles[level < first ? first : lastLevel], display: "none" }
     );
-    return showing(shown, w, runStyles);
+    return showing(shown, w, places, runStyles);
   });
 };
 
@@ -940,6 +930,7 @@ const markupOf = (node: DesignNode, w: Writing, parents: Parents): Child[] => {
 const showing = (
   node: DesignNode,
   w: Writing,
+  places: Places,
   styles: readonly Declarations[]
 ): Child[] => {
   const classes = classesOf(w, styles);
@@ -977,7 +968,7 @@ const showing = (
         ]),
       ]);
     case "instance":
-      return linked(node, w, w.instance(node, w, styles, classes));
+      return linked(node, w, w.instance(node, w, styles, classes, places));
     case "vector": {
       const svg = vectorSvg(node, w.styles.resolver.css);
       return linked(node, w, [
@@ -997,7 +988,11 @@ const showing = (
           ]
         : classAttribute(classes);
       return [
-        element(node.link ? "a" : "div", attributes, childrenFor(node, w)),
+        element(
+          node.link ? "a" : "div",
+          attributes,
+          childrenFor(node, w, places)
+        ),
       ];
     }
   }
@@ -1013,10 +1008,16 @@ const svgChild = (e: SvgElement): Child =>
   element(e.tag, svgAttributes(e), e.children.map(svgChild));
 
 /** An instance in JSX: the application's component, its props as attributes. */
-const jsxInstance: Writing["instance"] = (node, w, _styles, classes) => {
+const jsxInstance: Writing["instance"] = (
+  node,
+  w,
+  _styles,
+  classes,
+  places
+) => {
   let content: Child[] = [];
   if (childrenOf(node).length > 0) {
-    content = childrenFor(node, w);
+    content = childrenFor(node, w, places);
   } else if (node.text) {
     content = [{ kind: "text", text: node.text }];
   }
@@ -1041,7 +1042,7 @@ export const pageComponentName = (route: string): string => {
 const writeTree = (
   base: DesignNode,
   w: Writing,
-  parent: ParentLayout,
+  place: PlaceByBreakpoint,
   printer: Printer,
   depth: number
 ): { readonly hidden: boolean; readonly lines: string[] } => {
@@ -1061,9 +1062,31 @@ const writeTree = (
   const lines = markupOf(
     base,
     shown,
-    w.levels.map(() => parent)
+    w.holding.map((holding) => placeAt(place, holding))
   ).flatMap((c) => printChild(c, depth, printer));
   return { hidden, lines };
+};
+
+/**
+ * The levels some trees are written at: the base (null), then each breakpoint, smallest first,
+ * that one of them sets anything at or that changes where the node sits.
+ */
+const levelsOf = (
+  trees: readonly DesignNode[],
+  breakpoints: readonly Breakpoint[],
+  textStyles: StyleContext["textStyles"],
+  place: PlaceByBreakpoint | undefined
+): readonly (string | null)[] => {
+  const names = new Set([
+    ...Object.keys(place?.at ?? {}),
+    ...trees.flatMap((tree) =>
+      breakpointsUsed(tree, breakpoints, textStyles).map((b) => b.name)
+    ),
+  ]);
+  return [
+    null,
+    ...breakpoints.filter((b) => names.has(b.name)).map((b) => b.name),
+  ];
 };
 
 /** Each level's tree by node id. */
@@ -1083,16 +1106,21 @@ export const toCode = (
 ): string => {
   const breakpoints = options.breakpoints ?? [];
   const styles = makeStyleContext(options.designSystem);
-  const used = breakpointsUsed(given, breakpoints, styles.textStyles);
-  const levels = [null, ...used.map((b) => b.name)];
+  const levels = levelsOf(
+    [given],
+    breakpoints,
+    styles.textStyles,
+    options.place
+  );
   const inSlots: InSlots = new Map();
   const modules: Modules = new Map();
   const node = asApplicationCode(given, {
     base: options.componentsFrom ?? DEFAULT_COMPONENTS_FROM,
+    breakpoints,
     catalogue: options.catalogue ?? [],
     fileOf: options.fileOf ?? (() => undefined),
     inSlots,
-    levels: { breakpoints, names: levels },
+    levels,
     modules,
   });
   const asComponent = node.type === "page" && options.component !== undefined;
@@ -1113,7 +1141,7 @@ export const toCode = (
   const { hidden, lines } = writeTree(
     base,
     writing,
-    options.parent ?? "free",
+    options.place ?? FREE,
     JSX,
     asComponent ? 2 : 0
   );
@@ -1189,12 +1217,7 @@ export interface SystemDrawing {
 export interface HtmlOptions
   extends Pick<
     CodeOptions,
-    | "breakpoints"
-    | "catalogue"
-    | "designSystem"
-    | "fileOf"
-    | "hrefOf"
-    | "parent"
+    "breakpoints" | "catalogue" | "designSystem" | "fileOf" | "hrefOf" | "place"
   > {
   /** A system component's drawing, by its name; left out, an instance of one is a comment. */
   readonly systemDrawing?:
@@ -1276,21 +1299,20 @@ const slotMarkup = (
       ? [{ kind: "text", text: d.node.text }]
       : [];
   }
-  const parents = d.w.levels.map(
-    (name, level) =>
-      slotLayoutOf(
-        instanceAt(d, level),
-        slot,
-        d.catalogue,
-        upTo(d.breakpoints, name)
-      ) ?? "block"
+  const places = d.w.levels.map((name, level) =>
+    slotPlaceOf(
+      instanceAt(d, level),
+      slot,
+      d.catalogue,
+      upTo(d.breakpoints, name)
+    )
   );
   const [one] = at === undefined ? [] : shownIn(fill, d.w).slice(at);
   const nodes = fill.nodes.filter(
     (n) =>
       at === undefined || n === one || (at === 0 && hiddenEverywhere(n, d.w))
   );
-  return nodes.flatMap((child) => childFor(child, d.w, parents));
+  return nodes.flatMap((child) => childFor(child, d.w, places));
 };
 
 /**
@@ -1422,20 +1444,12 @@ export const toHtml = (
   const fileOf = options.fileOf ?? (() => undefined);
   const styles = makeStyleContext(options.designSystem);
   // What the instance sets at a breakpoint, and what its component's layers set at one.
-  const names = new Set(
-    [
-      ...breakpointsUsed(given, breakpoints, styles.textStyles),
-      ...breakpointsUsed(
-        expandApps(given, fileOf),
-        breakpoints,
-        styles.textStyles
-      ),
-    ].map((b) => b.name)
+  const levels = levelsOf(
+    [given, expandApps(given, fileOf)],
+    breakpoints,
+    styles.textStyles,
+    options.place
   );
-  const levels = [
-    null,
-    ...breakpoints.filter((b) => names.has(b.name)).map((b) => b.name),
-  ];
   // Each level's tree: its instances drawn as they are at that breakpoint, then their layers.
   const trees = levels.map((name) =>
     resolveAtBreakpoint(
@@ -1462,7 +1476,7 @@ export const toHtml = (
       levels,
       styles,
     },
-    options.parent ?? "free",
+    options.place ?? FREE,
     HTML,
     0
   );

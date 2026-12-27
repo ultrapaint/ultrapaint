@@ -6,7 +6,7 @@
 import { Schema } from "effect";
 import { Json } from "./base.ts";
 import { APP_FROM } from "./component-names.ts";
-import { InstanceFrom } from "./document.ts";
+import { CrossAlign, InstanceFrom } from "./document.ts";
 
 const PropType = Schema.Struct({
   kind: Schema.Literals(["string", "number", "boolean", "enum", "list"]),
@@ -74,6 +74,10 @@ export const SlotLayout = Schema.Literals(["row", "column", "block"]);
 export type SlotLayout = typeof SlotLayout.Type;
 
 export const ComponentSlot = Schema.Struct({
+  /** How it places what it holds across it: a look's or a container's `crossAlign`. */
+  across: Schema.optional(CrossAlign),
+  /** How it places them across it where that differs, by the keys of `layoutIn`. */
+  acrossIn: Schema.optional(Schema.Record(Schema.String, CrossAlign)),
   holds: Schema.optional(Schema.Literals(["nodes", "default"])),
   label: Schema.String,
   /** How it lays out what it holds: the catalogue's, a look's `direction` at its base over it. */

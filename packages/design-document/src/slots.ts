@@ -16,8 +16,7 @@ import {
 } from "@ultrapaint/contracts/catalogue";
 import { variantKey } from "@ultrapaint/contracts/component-names";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
-import { layoutOf, type ParentLayout } from "./css.ts";
-import { CANVAS_ROOT_ID } from "./tree.ts";
+import type { ParentPlace } from "./css.ts";
 
 /** The slot a child naming `name` fills: the slot of that name that holds nodes, else the default. */
 const slotFor = (
@@ -87,10 +86,24 @@ const membersOf = (
   });
 
 /**
+ * What a slot says of what it holds in the instance's variant and at the breakpoints that hold
+ * where it is drawn (`holding`, smallest first, as `upTo` gives them), each over the one before
+ * as the tree's overrides are laid.
+ */
+const lastOf = <T>(
+  meta: ComponentMeta,
+  instance: InstanceNode,
+  holding: readonly string[],
+  said: Readonly<Record<string, T>> | undefined
+): T | undefined =>
+  [...membersOf(meta, instance.props), ...holding]
+    .map((key) => said?.[key])
+    .findLast((value) => value !== undefined);
+
+/**
  * How the slot a child naming `slot` fills lays out what it holds, in the instance's variant and
- * at the breakpoints that hold where it is drawn (`holding`, smallest first, as `upTo` gives
- * them), each over the one before as the tree's overrides are laid; null when the catalogue does
- * not know the component. A slot that says nothing is a block.
+ * at the breakpoints that hold; null when the catalogue does not know the component. A slot that
+ * says nothing is a block.
  */
 export const slotLayoutOf = (
   instance: InstanceNode,
@@ -99,31 +112,32 @@ export const slotLayoutOf = (
   holding: readonly string[] = []
 ): SlotLayout | null => {
   const meta = metaOf(catalogue, instance);
-  if (!meta) {
-    return null;
-  }
-  const filled = slotFor(meta.slots, slot);
+  const filled = meta && slotFor(meta.slots, slot);
   if (!filled) {
     return null;
   }
-  const over = [...membersOf(meta, instance.props), ...holding]
-    .map((key) => filled.layoutIn?.[key])
-    .findLast((layout) => layout !== undefined);
-  return over ?? filled.layout ?? "block";
+  return (
+    lastOf(meta, instance, holding, filled.layoutIn) ?? filled.layout ?? "block"
+  );
 };
 
 /**
- * How a node's parent lays it out, which its `fill` and `hug` are written against (the Code tab,
- * Copy as code): inside an instance, the slot it fills; free without a parent or on the canvas's
- * top level, where it has its place on the canvas.
+ * Where a child naming `slot` sits in an instance: its slot's layout and how it places what it
+ * holds across it; a block when the catalogue does not know the component.
  */
-export const parentLayoutOf = (
-  node: DesignNode,
-  parent: DesignNode | undefined,
-  catalogue: Catalogue
-): ParentLayout => {
-  if (parent?.type === "instance") {
-    return slotLayoutOf(parent, node.slot, catalogue) ?? "block";
-  }
-  return parent && parent.id !== CANVAS_ROOT_ID ? layoutOf(parent) : "free";
+export const slotPlaceOf = (
+  instance: InstanceNode,
+  slot: string | undefined,
+  catalogue: Catalogue,
+  holding: readonly string[] = []
+): ParentPlace => {
+  const meta = metaOf(catalogue, instance);
+  const filled = meta && slotFor(meta.slots, slot);
+  const across =
+    filled &&
+    (lastOf(meta, instance, holding, filled.acrossIn) ?? filled.across);
+  return {
+    parent: slotLayoutOf(instance, slot, catalogue, holding) ?? "block",
+    ...(across !== undefined && { across }),
+  };
 };

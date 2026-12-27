@@ -6120,13 +6120,14 @@ export const checkBuild = (
       return Math.max(...at) - Math.min(...at) <= NEAR;
     });
   /**
-   * What holds `k` to its place in the box `d` along `way`, across the way that is laid out: a size
-   * of its own, which puts one that hugs what it holds at the start, or else the box's layout.
+   * What holds `k` to its place in the box `d` along `way`, across the way that is laid out: the
+   * room it fills, or else the box's layout, whose stretching starts one that hugs what it holds.
    */
   const heldAcross = (d: Node, k: number, way: Way) => {
     const layer = layers[d.id ?? ""];
     const size = directionOf(layer) && layers[D[k]?.id ?? ""]?.[way.len];
-    if (size === "hug" || size === "fill") {
+    const isStretching = (layer?.crossAlign ?? "stretch") === "stretch";
+    if (size === "fill" || (size === "hug" && isStretching)) {
       return { isEndHeld: size === "fill", points: [START] };
     }
     const isEndHeld =

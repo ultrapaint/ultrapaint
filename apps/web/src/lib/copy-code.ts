@@ -10,24 +10,27 @@
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import type { CodeFormat } from "@ultrapaint/contracts/rpc";
-import type { ParentLayout } from "@ultrapaint/design-document/css";
 import { layerPath } from "@ultrapaint/design-document/instance-layers";
-import { parentLayoutOf } from "@ultrapaint/design-document/slots";
+import {
+  type PlaceByBreakpoint,
+  parentPlaceOf,
+} from "@ultrapaint/design-document/parent-place";
 import { walk } from "@ultrapaint/design-document/tree";
 import { toast } from "@/components/ui/toast";
 import { useComponents } from "../state/components.ts";
 import { api } from "../state/connection.ts";
+import { currentBreakpoints } from "../state/design-system.ts";
 import { appFileOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { reportError } from "../state/project.ts";
 import { putOnClipboard } from "./clipboard-write.ts";
 import { actedOn, outermost } from "./node-actions.ts";
 
-/** An element to write: itself, its parent's layout, and its place in its frame's tree. */
+/** An element to write: itself, where it sits in its parent, and its turn in its frame's tree. */
 interface Subject {
   readonly node: DesignNode;
-  readonly parent: ParentLayout;
-  readonly place: number;
+  readonly order: number;
+  readonly place: PlaceByBreakpoint;
 }
 
 /**
@@ -37,7 +40,11 @@ interface Subject {
 const subjectsOf = (target: Selection): Subject[] => {
   const { docs } = useDocuments.getState();
   const { canvas } = useEditor.getState();
-  const { catalogue } = useComponents.getState();
+  const sources = {
+    breakpoints: currentBreakpoints(),
+    catalogue: useComponents.getState().catalogue,
+    fileOf: appFileOf,
+  };
   return outermost(actedOn(target))
     .flatMap((t): Subject[] => {
       const root = rootOfFrame(docs, canvas, t.frame);
@@ -52,12 +59,12 @@ const subjectsOf = (target: Selection): Subject[] => {
       return [
         {
           node,
-          parent: parentLayoutOf(node, path.at(-2), catalogue),
-          place: Math.max(...path.map((p) => ids.indexOf(p.id))),
+          order: Math.max(...path.map((p) => ids.indexOf(p.id))),
+          place: parentPlaceOf(path, sources),
         },
       ];
     })
-    .sort((a, b) => a.place - b.place);
+    .sort((a, b) => a.order - b.order);
 };
 
 /** Copies the elements' code in `format`, one after the other, and says so. */
@@ -68,13 +75,13 @@ export const copyCode = async (target: Selection, format: CodeFormat) => {
   }
   const { canvas } = useEditor.getState();
   const code = Promise.all(
-    subjects.map(({ node, parent }) =>
+    subjects.map(({ node, place }) =>
       api().request("code.write", {
         ...(canvas !== null && { canvas }),
         format,
         imports: false,
         node,
-        parent,
+        place,
       })
     )
   ).then((answers) => answers.map((a) => a.code).join("\n\n"));

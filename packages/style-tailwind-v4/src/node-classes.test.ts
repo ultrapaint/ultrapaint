@@ -10,6 +10,7 @@ import {
   declarationsOf,
   makeStyleContext,
   type ParentLayout,
+  type ParentPlace,
 } from "@ultrapaint/design-document/css";
 import { describe, expect, it } from "vitest";
 import { tailwindClasses } from "./node-classes.ts";
@@ -50,19 +51,19 @@ const toCode = (
 ) =>
   writeCode(node, tailwindClasses(designSystem), { designSystem, ...options });
 
-/** The classes of a node at every width, its parent laying it out as `parent`. */
+/** The classes of a node at every width, where its parent places it. */
 const classesOf = (
   node: DesignNode,
   designSystem: typeof ds,
-  parent: ParentLayout = "free"
+  parent: ParentLayout | ParentPlace = "free"
 ) =>
   tailwindClasses(designSystem).classes([
     {
       breakpoint: null,
-      declarations: declarationsOf(
-        node,
-        makeStyleContext(designSystem, parent)
-      ),
+      declarations: declarationsOf(node, {
+        ...makeStyleContext(designSystem),
+        ...(typeof parent === "string" ? { parent } : parent),
+      }),
     },
   ]);
 
@@ -146,6 +147,73 @@ describe("classesOf", () => {
       "shrink-0",
     ]);
     expect(classesOf(node, ds, "block")).toEqual(["w-full", "h-fit"]);
+  });
+
+  it("leaves a child's place across a parent that aligns it to that parent", () => {
+    const column = (fields: Partial<DesignNode>): DesignNode =>
+      ({ children: [], id: "c", type: "column", ...fields }) as DesignNode;
+    const bounded = column({ maxWidth: 768, width: "fill" });
+    const places = (node: DesignNode, place: Omit<ParentPlace, "parent">) =>
+      classesOf(node, ds, { parent: "column", ...place }).slice(2);
+    for (const across of ["center", "end"] as const) {
+      expect(places(bounded, { across })).toEqual(["w-full", "max-w-192"]);
+      expect(places(column({ width: "fill" }), { across })).toEqual([
+        "self-stretch",
+      ]);
+      expect(places(column({ width: "hug" }), { across })).toEqual(["w-fit"]);
+    }
+    for (const across of [undefined, "stretch"] as const) {
+      expect(places(bounded, { across })).toEqual([
+        "self-stretch",
+        "max-w-192",
+      ]);
+      expect(places(column({ width: "hug" }), { across })).toEqual([
+        "w-fit",
+        "self-start",
+      ]);
+    }
+    expect(
+      places(
+        column({
+          margin: { left: 16, right: 16 },
+          maxWidth: 768,
+          width: "fill",
+        }),
+        { across: "center" }
+      )
+    ).toEqual(["w-[calc(100%_-_32px)]", "max-w-192", "mx-4"]);
+    expect(
+      classesOf(column({ height: "fill", maxHeight: 200 }), ds, {
+        across: "center",
+        parent: "row",
+        tall: true,
+      }).slice(2)
+    ).toEqual(["h-full", "max-h-50"]);
+  });
+
+  it("changes a child's place at the breakpoint its parent's alignment changes at", () => {
+    expect(
+      toCode(
+        {
+          at: { md: { crossAlign: "center" } },
+          children: [
+            {
+              children: [],
+              id: "c",
+              maxWidth: 768,
+              type: "column",
+              width: "fill",
+            },
+          ],
+          id: "p",
+          type: "column",
+        },
+        ds,
+        { breakpoints: [{ min: 768, name: "md" }] }
+      )
+    ).toContain(
+      'className="flex flex-col max-md:self-stretch max-w-192 md:w-full"'
+    );
   });
 
   it("sets text in its text style with the node's own settings over it", () => {
@@ -880,7 +948,7 @@ export default function PricingPage() {
   it("writes a node below the page as its markup alone", () => {
     const hero = page.children[0] as DesignNode;
     expect(
-      toCode(hero, ds, { parent: "row" })
+      toCode(hero, ds, { place: { parent: "row" } })
     ).toBe(`import { Button } from "@/components/ui/button";
 
 <div className="flex flex-col gap-4 flex-1 min-w-0">

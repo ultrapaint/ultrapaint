@@ -1,0 +1,186 @@
+import type { AppComponentFile } from "@ultrapaint/contracts/components";
+import type { DesignNode } from "@ultrapaint/contracts/document";
+import { describe, expect, it } from "vitest";
+import { layerPath } from "./instance-layers.ts";
+import { type PlaceSources, parentPlaceOf } from "./parent-place.ts";
+import { canvasRoot } from "./tree.ts";
+
+const sources = (files: readonly AppComponentFile[] = []): PlaceSources => ({
+  breakpoints: [
+    { min: 640, name: "sm" },
+    { min: 768, name: "md" },
+    { min: 1024, name: "lg" },
+  ],
+  catalogue: [
+    {
+      category: "Overlay",
+      importFrom: "@ultrapaint/system",
+      name: "Dialog",
+      props: [],
+      slots: [
+        { holds: "nodes", label: "Footer", layout: "row", name: "footer" },
+      ],
+      variants: {},
+    },
+  ],
+  fileOf: (name) => files.find((f) => f.name === name),
+});
+
+const dot = (fields: object = {}) =>
+  ({
+    id: "dot",
+    role: "paragraph",
+    text: "",
+    type: "text",
+    ...fields,
+  }) as DesignNode;
+
+const box = (id: string, fields: object, ...children: DesignNode[]) =>
+  ({ children, id, type: "column", ...fields }) as DesignNode;
+
+/** Where the node `id` of a tree sits. */
+const placeIn = (
+  root: DesignNode,
+  id = "dot",
+  files: readonly AppComponentFile[] = []
+) => {
+  const from = sources(files);
+  return parentPlaceOf(layerPath(root, id, from.fileOf) ?? [], from);
+};
+
+describe("parentPlaceOf", () => {
+  it("places a group's child, and lays out a node on the canvas's top level free, though the canvas holds its nodes in a group (ADR 0009)", () => {
+    const placed = dot({ x: 10, y: 20 });
+    expect(placeIn(box("g", { type: "group" }, placed))).toEqual({
+      parent: "group",
+    });
+    expect(placeIn(canvasRoot([placed]))).toEqual({ parent: "free" });
+    expect(placeIn(placed)).toEqual({ parent: "free" });
+    expect(parentPlaceOf([], sources())).toEqual({ parent: "free" });
+  });
+
+  it("says how the parent aligns, and has a height of its own through what holds it", () => {
+    const filling = { crossAlign: "center", height: "fill" };
+    const column = box(
+      "column",
+      filling,
+      box("row", { ...filling, type: "row" }, dot())
+    );
+    const page = box("page", { height: "fill", type: "page" }, column);
+    expect(placeIn(page)).toEqual({
+      across: "center",
+      parent: "row",
+      tall: true,
+    });
+    expect(placeIn(column)).toEqual({ across: "center", parent: "row" });
+  });
+
+  it("has no height of its own in a row where a margin takes the free room", () => {
+    const row = (margin: object) =>
+      box(
+        "outer",
+        { height: 400, type: "row" },
+        box("row", { crossAlign: "center", margin, type: "row" }, dot())
+      );
+    expect(placeIn(row({ left: "auto" }))).toMatchObject({ tall: true });
+    expect(placeIn(row({ top: "auto" }))).not.toHaveProperty("tall");
+  });
+
+  it("starts over in the slot an instance's child fills", () => {
+    const dialog = {
+      children: [dot({ slot: "footer" })],
+      component: "Dialog",
+      from: "@ultrapaint/system",
+      id: "d",
+      type: "instance",
+    } as DesignNode;
+    expect(placeIn(dialog)).toEqual({ parent: "row" });
+  });
+
+  it("changes at the breakpoints where a parent does, and only there", () => {
+    const column = box(
+      "column",
+      {
+        at: {
+          lg: { gap: 8 },
+          md: { crossAlign: "stretch" },
+          sm: { gap: 4 },
+        },
+        crossAlign: "center",
+      },
+      dot()
+    );
+    expect(placeIn(column)).toEqual({
+      across: "center",
+      at: { md: { across: "stretch", parent: "column" } },
+      parent: "column",
+    });
+  });
+});
+
+describe("the place of a node in an app component's instance (ADR 0015)", () => {
+  const board: AppComponentFile = {
+    name: "Board",
+    origin: "app",
+    properties: [],
+    slots: [{ default: true, name: "lanes", node: "lanes" }],
+    tree: box(
+      "root",
+      { type: "row" },
+      box("lanes", { crossAlign: "center", type: "row", wrap: true })
+    ),
+    version: 1,
+  };
+  const instance = (fields: object = {}) =>
+    ({
+      children: [dot()],
+      component: "Board",
+      from: "#app",
+      id: "b",
+      type: "instance",
+      ...fields,
+    }) as DesignNode;
+
+  it("is its slot's as the instance draws it: its height, its wrap and what the instance overrides", () => {
+    expect(placeIn(instance(), "dot", [board])).toEqual({
+      across: "center",
+      parent: "row",
+      tall: true,
+      wraps: true,
+    });
+    const overrides = {
+      lanes: {
+        at: { md: { crossAlign: "stretch" } },
+        crossAlign: "end",
+        wrap: false,
+      },
+    };
+    expect(placeIn(instance({ overrides }), "dot", [board])).toEqual({
+      across: "end",
+      at: { md: { across: "stretch", parent: "row", tall: true } },
+      parent: "row",
+      tall: true,
+    });
+  });
+
+  it("is a layer's own parent's, in an instance inside an instance too", () => {
+    const wall: AppComponentFile = {
+      ...board,
+      name: "Wall",
+      slots: [],
+      tree: box("wall", { crossAlign: "end" }, instance({ children: [] })),
+    };
+    const page = box(
+      "page",
+      { type: "page" },
+      instance({ children: [], component: "Wall", id: "w" })
+    );
+    expect(placeIn(page, "w/b", [board, wall])).toEqual({
+      across: "end",
+      parent: "column",
+    });
+    expect(placeIn(page, "w/b/lanes", [board, wall])).toEqual({
+      parent: "row",
+    });
+  });
+});

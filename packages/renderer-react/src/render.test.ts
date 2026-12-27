@@ -200,6 +200,73 @@ describe("a system component", () => {
     expect(turned.at("body")?.style.alignSelf).toBe("stretch");
   });
 
+  it("places a child across its parent as the parent says", async () => {
+    const { at } = await draw({
+      ...column([
+        text("bounded", { maxWidth: 300, width: "fill" }),
+        text("hugging", { width: "hug" }),
+        text("filling", { width: "fill" }),
+      ]),
+      crossAlign: "center",
+    } as DesignNode);
+    expect(at("bounded")?.style.width).toBe("100%");
+    expect(at("bounded")?.style.alignSelf).toBe("");
+    expect(at("hugging")?.style.alignSelf).toBe("");
+    expect(at("filling")?.style.alignSelf).toBe("stretch");
+  });
+
+  it("places a child across the slot it fills as the component's look says, whatever holds the component", async () => {
+    const root = {
+      ...column([
+        instance("card", "Card", {
+          children: [text("body", { maxWidth: 200, width: "fill" })],
+        }),
+      ]),
+      crossAlign: "center",
+    } as DesignNode;
+    // The card says nothing of what it holds: its child stays at its start.
+    const plain = await draw(root);
+    expect(plain.at("body")?.style.alignSelf).toBe("stretch");
+    plain.canvas.remove();
+    const look = {
+      ...emptySystemComponent("Card"),
+      base: { "card-content": { crossAlign: "center" as const } },
+    };
+    const placed = await draw(root, { components: [look] });
+    expect(placed.at("body")?.style.width).toBe("100%");
+  });
+
+  it("places what an app component's row holds by the height its instance gives it (ADR 0015)", async () => {
+    const lane: AppComponentFile = {
+      name: "Lane",
+      origin: "app",
+      properties: [],
+      slots: [{ default: true, name: "lane", node: "lane" }],
+      tree: {
+        children: [text("own", { height: "fill", maxHeight: 200 })],
+        crossAlign: "center",
+        id: "lane",
+        type: "row",
+      },
+      version: 1,
+    };
+    const drawn = async (fields: { height?: number }) => {
+      const { at, canvas } = await draw(
+        column([instance("one", "Lane", { from: APP_FROM, ...fields })]),
+        { components: [lane] }
+      );
+      const { alignSelf, height } = at("one/own")?.style ?? {};
+      canvas.remove();
+      return { alignSelf, height };
+    };
+    expect(await drawn({ height: 400 })).toEqual({
+      alignSelf: "",
+      height: "100%",
+    });
+    // Its height follows what it holds: there is no room to be the whole of.
+    expect((await drawn({})).alignSelf).toBe("stretch");
+  });
+
   it("loads the picture its props name from the canvas's files", async () => {
     const src = "assets/hills.jpg";
     const { at } = await draw(

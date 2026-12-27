@@ -11137,44 +11137,77 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
         panel(row(text("line-height:28px") + SAVE, TO_START)),
       ],
     ]);
-    // A layer as wide as its words is written at the start of a panel that centres the rest.
-    const HUGGED =
+    // A layer as wide as its words starts where the panel around it stretches the rest.
+    const hugged = (css = "") =>
       text("text-align:center") +
-      press("cancel", "align-self:flex-start").replace(
-        "Cancel<",
-        "Cancel this booking<"
-      );
+      press("cancel", css).replace("Cancel<", "Cancel this booking<");
+    const AT_START = panel(
+      hugged("align-self:flex-start"),
+      "align-items:stretch;height:auto"
+    );
+    const CENTRED = panel(hugged(), "align-items:center;height:auto");
+    const HUGS: DesignLayers = {
+      cancel: { name: "Cancel", type: "text", width: "hug" },
+    };
     lists(
       [
         [
-          "where the words of a button at the start of a centred panel are wider",
+          "where the words of a button at the start of a panel that stretches the rest are wider",
           "end",
-          panel(HUGGED, "height:auto"),
-          wider(panel(HUGGED, "height:auto")),
+          AT_START,
+          wider(AT_START),
         ],
       ],
-      {
-        ...CENTRED_PANEL,
-        cancel: { name: "Cancel", type: "text", width: "hug" },
-      }
+      HUGS
     );
     lists(
       [
         [
-          "where a button at the top of a row that centres is taller with what it holds",
+          "where the words of a button as wide as they are, centred by its panel, are wider",
+          "end",
+          CENTRED,
+          wider(CENTRED),
+        ],
+      ],
+      { ...CENTRED_PANEL, ...HUGS }
+    );
+    const TALLER = "align-self:flex-start;height:40px";
+    const SAVE_HUGS: DesignLayers = {
+      save: { height: "hug", name: "Save", type: "text" },
+    };
+    lists(
+      [
+        [
+          "where a button at the top of a row that stretches the rest is taller with what it holds",
           "end",
           panel(
-            row(TEXT + press("save", "align-self:flex-start"), "height:60px")
+            row(
+              TEXT + press("save", "align-self:flex-start"),
+              "align-items:stretch;height:60px"
+            )
           ),
           panel(
+            row(TEXT + press("save", TALLER), "align-items:stretch;height:60px")
+          ),
+        ],
+      ],
+      { ...SAVE_HUGS, row: { align: "end", name: "Row", type: "row" } }
+    );
+    lists(
+      [
+        [
+          "where a button as high as what it holds, centred by its row, is taller with it",
+          "end",
+          panel(row(TEXT + SAVE, "align-items:center;height:60px")),
+          panel(
             row(
-              TEXT + press("save", "align-self:flex-start;height:40px"),
-              "height:60px"
+              TEXT + press("save", "height:40px"),
+              "align-items:center;height:60px"
             )
           ),
         ],
       ],
-      { save: { height: "hug", name: "Save", type: "text" } }
+      SAVE_HUGS
     );
     const AT_END = panel(TEXT + press("cancel", "align-self:flex-end"));
     lists([

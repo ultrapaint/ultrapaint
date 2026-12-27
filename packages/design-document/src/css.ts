@@ -14,10 +14,10 @@ import type {
 import {
   BORDER_SIDES,
   type BoxBorder,
+  type CrossAlign,
   type DesignNode,
   type Origin,
   type Padding,
-  type Size,
   type TextNode,
 } from "@ultrapaint/contracts/document";
 import type {
@@ -45,17 +45,30 @@ export type Style = Record<string, string>;
  */
 export type ParentLayout = "row" | "column" | "group" | "block" | "free";
 
-export interface StyleContext {
+/**
+ * Where a node sits, as much of its parent as its own size and place turn on. Plain values, so a
+ * view is memoised by them.
+ */
+export interface ParentPlace {
+  /** How the parent places its children across it (`crossAlign`); it stretches them left out. */
+  readonly across?: CrossAlign | undefined;
+  /**
+   * The parent's layout: a row, a column, a group, another block (an instance), or free (the root
+   * of a render).
+   */
+  readonly parent: ParentLayout;
+  /** Its height does not follow its content, so a child can be given a share of it. */
+  readonly tall?: boolean | undefined;
+  /** Its children run on over several lines, each with its own room across. */
+  readonly wraps?: boolean | undefined;
+}
+
+export interface StyleContext extends ParentPlace {
   /**
    * The breakpoints that hold where the node is drawn or written, smallest first: a text style's
    * steps at them are laid over its own settings (ADR 0013). None, the base.
    */
   readonly holding?: readonly string[] | undefined;
-  /**
-   * Where the node sits: inside a row, a column, a group, another block (an instance), or free
-   * (the root of a render).
-   */
-  readonly parent: ParentLayout;
   readonly resolver: TokenResolver;
   /**
    * How tall the screen is, which a page is at least as tall as: the window's (`100vh`) when
@@ -117,6 +130,41 @@ export const layoutOf = (node: DesignNode): ParentLayout => {
       return "block";
   }
 };
+
+/** Whether a node's height is its own or its parent's, and does not follow its content. */
+const isTall = (node: DesignNode, own: ParentPlace): boolean => {
+  if (typeof node.height === "number") {
+    return true;
+  }
+  const isStretched =
+    node.height === "fill" ||
+    (node.height === undefined &&
+      (own.across === undefined || own.across === "stretch"));
+  switch (own.parent) {
+    case "row":
+      // A margin that takes the free room leaves none to stretch into.
+      return (
+        isStretched &&
+        !own.wraps &&
+        !marginsAlong("height", node.margin).includes("auto")
+      );
+    case "column":
+    case "group":
+      return node.height === "fill" && own.tall === true;
+    default:
+      // A page that fills the screen; what holds anything else drawn on its own is not known.
+      return node.type === "page" && node.height === "fill";
+  }
+};
+
+/** Where a node's children sit, given where it sits itself (`own`). */
+export const placeOf = (node: DesignNode, own: ParentPlace): ParentPlace => ({
+  parent: layoutOf(node),
+  ...("crossAlign" in node &&
+    node.crossAlign !== undefined && { across: node.crossAlign }),
+  ...(isTall(node, own) && { tall: true }),
+  ...("wrap" in node && node.wrap && { wraps: true }),
+});
 
 interface Box {
   readonly height: number;
@@ -234,39 +282,111 @@ const sidesDeclared = (
   return out;
 };
 
+/** The two margins of a node along an axis. */
+const marginsAlong = (
+  axis: "width" | "height",
+  margin: Padding | undefined
+): DeclaredValue[] => {
+  if (margin === undefined) {
+    return [];
+  }
+  if (typeof margin === "number" || typeof margin === "string") {
+    return [margin, margin];
+  }
+  const sides =
+    axis === "width"
+      ? [margin.left, margin.right]
+      : [margin.top, margin.bottom];
+  return sides.filter((side) => side !== undefined);
+};
+
+/** The whole of a parent along an axis but for the node's own margins, as stretching leaves it. */
+const wholeBut = (
+  margins: readonly DeclaredValue[],
+  resolver: TokenResolver
+): string => {
+  const pixels = margins
+    .filter((m) => typeof m === "number")
+    .reduce((sum, m) => sum + m, 0);
+  const off = [
+    ...(pixels === 0 ? [] : [`${pixels}px`]),
+    ...margins.filter((m) => typeof m === "string").map(resolver.css),
+  ];
+  return off.length === 0 ? "100%" : `calc(${["100%", ...off].join(" - ")})`;
+};
+
+/**
+ * How a node that fills or hugs is sized and placed across its row or column (ADR 0009): the
+ * parent's `crossAlign` places it, and one that does not say, or stretches, starts a hugging
+ * child at its start. A filling child stretches, which places it at the start where its maximum
+ * stops it short: under a parent that centres it or aligns it to the end it is the parent's
+ * whole width instead, bounded by that maximum, which leaves its place to the parent. It
+ * stretches there too where the whole is not the room it has: in a row whose height follows its
+ * content, in a parent that wraps, and beside a margin that takes the free room.
+ */
+const acrossDeclared = (
+  axis: "width" | "height",
+  node: DesignNode,
+  ctx: StyleContext
+): Declared => {
+  const { across, parent, tall, wraps } = ctx;
+  if (node[axis] === "hug") {
+    return {
+      [axis]: "fit-content",
+      ...((across === undefined || across === "stretch") && {
+        alignSelf: "flex-start",
+      }),
+    };
+  }
+  const isBounded =
+    (axis === "width" ? node.maxWidth : node.maxHeight) !== undefined;
+  const margins = marginsAlong(axis, node.margin);
+  return isBounded &&
+    (across === "center" || across === "end") &&
+    (parent === "column" || tall) &&
+    !wraps &&
+    !margins.includes("auto")
+    ? { [axis]: wholeBut(margins, ctx.resolver) }
+    : { alignSelf: "stretch" };
+};
+
 /**
  * One axis of a node's size. Along the parent's main axis `fill` grows into the free room;
- * across it, it stretches; in a group it is the whole width or height.
+ * across it, the parent places it (`acrossDeclared`); in a group it is the whole width or height.
  */
 const sizeDeclared = (
   axis: "width" | "height",
-  size: Size | undefined,
-  parent: ParentLayout
+  node: DesignNode,
+  ctx: StyleContext
 ): Declared => {
+  const { parent } = ctx;
+  const size = node[axis];
   if (size === undefined) {
     return {};
   }
   const main =
     (parent === "row" && axis === "width") ||
     (parent === "column" && axis === "height");
-  const flex = parent === "row" || parent === "column";
   if (typeof size === "number") {
     return main ? { [axis]: size, flexShrink: "0" } : { [axis]: size };
   }
-  if (size === "hug") {
-    return main
-      ? { [axis]: "fit-content", flexGrow: "0", flexShrink: "0" }
-      : { [axis]: "fit-content", ...(flex && { alignSelf: "flex-start" }) };
+  if (!main && (parent === "row" || parent === "column")) {
+    return acrossDeclared(axis, node, ctx);
   }
-  if (main) {
+  if (size === "hug") {
     return {
-      flexBasis: "0%",
-      flexGrow: "1",
-      flexShrink: "1",
-      [axis === "width" ? "minWidth" : "minHeight"]: "0",
+      [axis]: "fit-content",
+      ...(main && { flexGrow: "0", flexShrink: "0" }),
     };
   }
-  return flex ? { alignSelf: "stretch" } : { [axis]: "100%" };
+  return main
+    ? {
+        flexBasis: "0%",
+        flexGrow: "1",
+        flexShrink: "1",
+        [axis === "width" ? "minWidth" : "minHeight"]: "0",
+      }
+    : { [axis]: "100%" };
 };
 
 /**
@@ -326,9 +446,9 @@ const boxDeclared = (node: DesignNode, ctx: StyleContext): Declared => {
   const fillHeight = pageFillHeight(node, ctx);
   const out: Declared = {
     ...placeDeclared(node, parent),
-    ...sizeDeclared("width", node.width, parent),
+    ...sizeDeclared("width", node, ctx),
     ...(fillHeight === undefined
-      ? sizeDeclared("height", node.height, parent)
+      ? sizeDeclared("height", node, ctx)
       : { height: fillHeight }),
   };
   if (node.minWidth !== undefined) {

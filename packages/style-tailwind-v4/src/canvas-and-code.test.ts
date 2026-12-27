@@ -20,10 +20,10 @@ import {
 import {
   baseStyle,
   declarationsOf,
-  layoutOf,
   makeStyleContext,
   nodeStyle,
-  type ParentLayout,
+  type ParentPlace,
+  placeOf,
 } from "@ultrapaint/design-document/css";
 import { splitTop } from "@ultrapaint/design-document/css-split";
 import {
@@ -89,17 +89,9 @@ const ds = {
 const writer = tailwindClasses(ds);
 const breakpoints = DEFAULT_BREAKPOINTS;
 
-/** The style context of each parent layout, made once: the design system is the same throughout. */
-const contexts = new Map<ParentLayout, ReturnType<typeof makeStyleContext>>();
-const contextOf = (parent: ParentLayout) => {
-  const known = contexts.get(parent);
-  if (known) {
-    return known;
-  }
-  const made = makeStyleContext(ds, parent);
-  contexts.set(parent, made);
-  return made;
-};
+/** The style context of a node by where it sits: the design system is the same throughout. */
+const context = makeStyleContext(ds);
+const contextOf = (place: ParentPlace) => ({ ...context, ...place });
 const minOf = (name: string | null) =>
   breakpoints.find((b) => b.name === name)?.min ?? 0;
 
@@ -504,6 +496,8 @@ interface Written {
   readonly where: string;
 }
 
+const FREE: ParentPlace = { parent: "free" };
+
 const writtenNodes = (file: string, root: DesignNode): Written[] => {
   const levels = [
     null,
@@ -511,34 +505,31 @@ const writtenNodes = (file: string, root: DesignNode): Written[] => {
   ];
   const trees = levels.map((name) => {
     const tree = resolveAtBreakpoint(root, breakpoints, name);
-    const parents = new Map<string, ParentLayout>([[tree.id, "free"]]);
+    const places = new Map<string, ParentPlace>([[tree.id, FREE]]);
     const nodes = new Map<string, DesignNode>();
     for (const node of walk(tree)) {
       nodes.set(node.id, node);
       for (const child of childrenOf(node)) {
-        parents.set(
-          child.id,
-          node.type === "instance" ? "block" : layoutOf(node)
-        );
+        places.set(child.id, placeOf(node, places.get(node.id) ?? FREE));
       }
     }
-    return { nodes, parents, width: minOf(name) };
+    return { nodes, places, width: minOf(name) };
   });
   return Array.from(walk(root), (node) => {
-    const at = trees.map(({ nodes, parents, width }) => ({
+    const at = trees.map(({ nodes, places, width }) => ({
       node: nodes.get(node.id) ?? node,
-      parent: parents.get(node.id) ?? "free",
+      place: places.get(node.id) ?? FREE,
       width,
     }));
     const styles = at.map(
       (level, i): StyleAt => ({
         breakpoint: levels[i] ?? null,
-        declarations: declarationsOf(level.node, contextOf(level.parent)),
+        declarations: declarationsOf(level.node, contextOf(level.place)),
       })
     );
     return {
-      at: at.map(({ node: drawnNode, parent, width }) => {
-        const drawn = nodeStyle(drawnNode, contextOf(parent));
+      at: at.map(({ node: drawnNode, place, width }) => {
+        const drawn = nodeStyle(drawnNode, contextOf(place));
         const base = baseStyle(drawnNode);
         return {
           canvas: longhands(

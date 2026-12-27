@@ -110,6 +110,26 @@ describe("the code of the node selected", () => {
     });
   });
 
+  it("is asked for once where it sits, and again when its parent places it elsewhere (ADR 0009)", async () => {
+    const asked = () =>
+      fakeApi.calls
+        .filter((c) => c.method === "code.write")
+        .map((c) => (c.input as { place: object }).place);
+    const drawHome = (fields: object) =>
+      act(() => {
+        const root = { ...home.root, ...fields } as DesignNode;
+        useDocuments.setState({ docs: { [HOME]: { ...home, root } } });
+      });
+    await selectAndRead("title", 1);
+    drawHome({ gap: 8 });
+    expect(asked()).toEqual([{ parent: "column" }]);
+    drawHome({ crossAlign: "center" });
+    expect(asked()).toEqual([
+      { parent: "column" },
+      { across: "center", parent: "column" },
+    ]);
+  });
+
   it("names a page's component in a view of the page as in its own frame", async () => {
     await selectAndRead("home", 1, viewFrameOf(HOME, "tablet"));
     expect(fakeApi.calls.at(-1)?.input).toMatchObject({

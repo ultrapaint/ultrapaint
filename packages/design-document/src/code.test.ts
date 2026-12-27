@@ -142,6 +142,132 @@ export default function HomePage() {
       `<p className="${GROWS}">mine</p>`
     );
   });
+
+  it("places an instance's child across the slot it fills as the slot does", () => {
+    const catalogue: Catalogue = [
+      {
+        category: "App",
+        importFrom: "#app",
+        name: "Plan",
+        props: [],
+        slots: [
+          {
+            across: "center",
+            acrossIn: { "size=lg": "stretch" },
+            holds: "default",
+            label: "body",
+            layout: "column",
+            name: "body",
+          },
+        ],
+        variants: { size: ["md", "lg"] },
+      },
+    ];
+    const plan = (props?: Record<string, string>): DesignNode => ({
+      children: [
+        {
+          id: "mine",
+          maxWidth: 200,
+          role: "paragraph",
+          text: "mine",
+          type: "text",
+          width: "fill",
+        },
+      ],
+      component: "Plan",
+      from: "#app",
+      id: "plan",
+      type: "instance",
+      ...(props && { props }),
+    });
+    expect(toCode(plan(), writer, { catalogue })).toContain(
+      `<p className="width:100% maxWidth:200">mine</p>`
+    );
+    expect(toCode(plan({ size: "lg" }), writer, { catalogue })).toContain(
+      `<p className="alignSelf:stretch maxWidth:200">mine</p>`
+    );
+  });
+
+  const CARD = "display:flex flexDirection:column";
+  const card: DesignNode = {
+    children: [],
+    height: "fill",
+    id: "card",
+    maxHeight: 200,
+    type: "column",
+  };
+
+  it("writes a child by what its parents say, however far up", () => {
+    const inner: DesignNode = {
+      children: [card],
+      crossAlign: "center",
+      height: "fill",
+      id: "inner",
+      type: "row",
+    };
+    const outer = (height?: number): DesignNode => ({
+      children: [inner],
+      id: "outer",
+      type: "column",
+      ...(height !== undefined && { height }),
+    });
+    expect(toCode(outer(600), writer)).toContain(
+      `className="${CARD} height:100% maxHeight:200"`
+    );
+    // The row's height follows its content here: a share of it would be none.
+    expect(toCode(outer(), writer)).toContain(
+      `className="${CARD} alignSelf:stretch maxHeight:200"`
+    );
+  });
+
+  it("writes a layer on its own by where it sits, and from the breakpoint where that changes", () => {
+    const breakpoints = [
+      { min: 640, name: "sm" },
+      { min: 768, name: "md" },
+    ];
+    const place = {
+      across: "end",
+      at: { md: { parent: "row", tall: true } },
+      parent: "row",
+      tall: true,
+    } as const;
+    const whole = `${CARD} height:100% maxHeight:200`;
+    expect(toCode(card, writer, { place })).toContain(`"${whole}"`);
+    const both = `"${whole} md/${CARD.replaceAll(" ", " md/")} md/alignSelf:stretch md/maxHeight:200"`;
+    expect(toCode(card, writer, { breakpoints, place })).toContain(both);
+    expect(toHtml(card, writer, { breakpoints, place })).toContain(both);
+  });
+
+  it("writes a child in an app component's slot as the instance draws the slot", () => {
+    const board: AppComponentFile = {
+      name: "Board",
+      origin: "app",
+      properties: [],
+      slots: [{ default: true, name: "lanes", node: "lanes" }],
+      tree: { children: [], id: "lanes", type: "row" },
+      version: 1,
+    };
+    const placed = (fields: object) =>
+      toCode(
+        {
+          children: [card],
+          component: "Board",
+          from: "#app",
+          id: "board",
+          type: "instance",
+          ...fields,
+        } as DesignNode,
+        writer,
+        { fileOf: () => board }
+      );
+    const overrides = { lanes: { crossAlign: "center" } };
+    expect(placed({ height: 400, overrides })).toContain(
+      `"${CARD} height:100% maxHeight:200"`
+    );
+    const stretched = `"${CARD} alignSelf:stretch maxHeight:200"`;
+    expect(placed({ height: 400 })).toContain(stretched);
+    expect(placed({ overrides })).toContain(stretched);
+  });
 });
 
 describe("an app component's instance overrides (ADR 0015)", () => {
@@ -328,7 +454,7 @@ describe("a tinted image", () => {
       tint: "$color-muted",
       type: "image",
     };
-    expect(toCode(icon, fills, { parent: "row" })).toBe(
+    expect(toCode(icon, fills, { place: { parent: "row" } })).toBe(
       `<span
   aria-label="Check"
   className="bg-$color-muted"
@@ -1032,7 +1158,7 @@ describe("a vector", () => {
       viewBox: "0 0 16 16",
       width: 16,
     };
-    const code = toCode(logo, writer, { parent: "row" });
+    const code = toCode(logo, writer, { place: { parent: "row" } });
     expect(code).toBe(`<svg
   overflow="visible"
   viewBox="0 0 16 16"
@@ -1040,7 +1166,7 @@ describe("a vector", () => {
 >
   <path d="M0 0L16 16" fill="#111" fillRule="evenodd" />
 </svg>`);
-    expect(toHtml(logo, writer, { parent: "row" })).toContain(
+    expect(toHtml(logo, writer, { place: { parent: "row" } })).toContain(
       '<path d="M0 0L16 16" fill="#111" fill-rule="evenodd"></path>'
     );
   });

@@ -57,6 +57,12 @@ const TEXT_ALIGN: Readonly<Record<string, TextAlign>> = {
 };
 const BORDER_STYLES: readonly BorderStyle[] = ["solid", "dashed", "dotted"];
 const WEIGHTS: Readonly<Record<string, number>> = { bold: 700, normal: 400 };
+/** The whole of a parent but for some lengths, as the code writes a filling child's width beside its margins. */
+const WHOLE_BUT_RE = /^calc\(100% - (.+)\)$/;
+/** Between two lengths taken off, not inside one. */
+const TAKEN_OFF_RE = / - (?![^(]*\))/;
+/** A step of the spacing scale as a length: Tailwind has no variable for each. */
+const STEP_RE = /^calc\(var\(--spacing(?:, ?[^)]*)?\) \* (-?[\d.]+)\)$/;
 const HUGS = new Set(["fit-content", "max-content", "min-content"]);
 export const URL_RE = /url\(/i;
 const LAYER_SPLIT_RE = /,(?![^(]*\))/;
@@ -115,12 +121,36 @@ export const makeFields = (
     return css === undefined ? null : toPx(css);
   };
 
+  /** Whether a size is the whole of its parent but for the box's own margins, as stretching is. */
+  const isWholeButMargins = (
+    value: DeclaredValue,
+    margins: readonly (DeclaredValue | undefined)[]
+  ): boolean => {
+    const off = String(value).match(WHOLE_BUT_RE)?.[1];
+    if (off === undefined) {
+      return false;
+    }
+    const taken = off.split(TAKEN_OFF_RE).map((length) => {
+      const step = length.match(STEP_RE)?.[1];
+      return step === undefined ? toPx(length) : Number(step) * values.stepPx;
+    });
+    const own = margins.map((margin) =>
+      margin === undefined ? 0 : pxOf(margin)
+    );
+    const sum = (lengths: readonly (number | null)[]) =>
+      lengths.reduce<number>((all, length) => all + (length ?? Number.NaN), 0);
+    return sum(taken) === sum(own);
+  };
+
   /** One axis of a box: pixels, the room it fills, or its content's; else warned. */
-  const sizeOf = (value: DeclaredValue | undefined): Size | undefined => {
+  const sizeOf = (
+    value: DeclaredValue | undefined,
+    margins: readonly (DeclaredValue | undefined)[]
+  ): Size | undefined => {
     if (value === undefined || value === "auto") {
       return;
     }
-    if (value === "100%") {
+    if (value === "100%" || isWholeButMargins(value, margins)) {
       return "fill";
     }
     if (HUGS.has(String(value))) {
@@ -135,8 +165,8 @@ export const makeFields = (
   };
 
   const sizes = (style: ElementStyle, parent: Layout) => {
-    let width = sizeOf(style.width);
-    let height = sizeOf(style.height);
+    let width = sizeOf(style.width, [style.marginLeft, style.marginRight]);
+    let height = sizeOf(style.height, [style.marginTop, style.marginBottom]);
     // Growing into the free room is filling the parent's main axis; stretching, its cross axis,
     // only where that axis is left to it, its size `auto` and neither of its margins `auto`.
     const grows = style.flexGrow !== undefined && Number(style.flexGrow) > 0;
