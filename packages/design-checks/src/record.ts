@@ -96,8 +96,9 @@ export interface RecordedElement {
    * Whether nobody sees its own words, for the same reasons as `clipped`: `surely`, or `maybe`
    * where they may be seen after all. They are then moving or moved inside the box that hides them
    * (a banner, a slider), cut from a line or a text cut short that is seen, past the end of a page
-   * that scrolls sideways or under the window in something fixed there that is seen, or less than
-   * half a letter of them shows.
+   * that scrolls sideways or under the window in something fixed there that is seen, before the
+   * start of a box that scrolls, which one drawn flipped does scroll to, or less than half a letter
+   * of them shows.
    */
   readonly unseen?: "maybe" | "surely";
   readonly width: number;
@@ -1094,7 +1095,10 @@ export const recordInBrowser = (
     readonly right: number;
     readonly top: number;
   }
-  /** What is around an element, and what of the page is seen where nothing around it scrolls. */
+  /**
+   * What is around an element, and what of that is seen for sure: of the page where nothing around
+   * it scrolls, or of the box that does, on from where it starts.
+   */
   interface Around extends Shown {
     readonly page?: Shown;
   }
@@ -1115,6 +1119,8 @@ export const recordInBrowser = (
     top: Number.NEGATIVE_INFINITY,
   };
   const NOTHING: Shown = { bottom: 0, left: 0, right: 0, top: 0 };
+  // No place at all, wherever a box is: not even under the window.
+  const NOWHERE: Shown = { ...ALL, right: ALL.left };
   const FOLDED: Clips = {
     fixed: NOTHING,
     flow: NOTHING,
@@ -1137,22 +1143,28 @@ export const recordInBrowser = (
   const pageClips = (): Clips => {
     const { clientWidth, scrollWidth } = document.documentElement;
     // Its body may be what scrolls, in place of the window.
-    const { scrollLeft, scrollTop } = document.body;
+    const { body } = document;
+    const { scrollLeft, scrollTop } = body;
+    const own = getComputedStyle(body);
     const start = -window.scrollX - scrollLeft;
     const across = inFrame
       ? { left: origin.left, right: origin.right }
       : { left: start, right: start + clientWidth };
     const top = inFrame ? origin.top : -window.scrollY - scrollTop;
     const page = { ...ALL, ...across, top };
+    const outer = getComputedStyle(document.documentElement).overflowX;
+    const isOwn = !inFrame && outer !== "visible" && scrollsIn(own.overflowX);
     const scrolls =
       !inFrame &&
-      scrollWidth > clientWidth &&
-      [document.documentElement, document.body].every(
-        (el) => !hides(getComputedStyle(el).overflowX)
-      );
-    const end =
-      getComputedStyle(document.body).direction === "rtl" ? "left" : "right";
-    const flow = { ...page, page, ...(scrolls ? { [end]: ALL[end] } : {}) };
+      ((isOwn && body.scrollWidth > body.clientWidth) ||
+        (scrollWidth > clientWidth && !hides(outer) && !hides(own.overflowX)));
+    const end = own.direction === "rtl" ? "left" : "right";
+    const flow = {
+      ...page,
+      page,
+      ...(scrolls && { [end]: ALL[end] }),
+      ...(isOwn && isBackward(own) && ALL),
+    };
     const bottom = inFrame ? origin.bottom : window.innerHeight;
     const fixed = {
       ...ALL,
@@ -1222,9 +1234,36 @@ export const recordInBrowser = (
     };
   };
 
+  // Whether what an element holds may run back from where it starts, so that it scrolls that way.
+  const isBackward = ({ flexFlow, writingMode }: CSSStyleDeclaration) =>
+    flexFlow.includes("reverse") || writingMode !== "horizontal-tb";
+
+  // What a person scrolls to in an element: on from where it starts, wherever it is scrolled to.
+  const reachIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    holder: Shown
+  ): Shown => {
+    if (isBackward(style)) {
+      return ALL;
+    }
+    const start =
+      style.direction === "rtl"
+        ? { right: holder.right - el.scrollLeft * scale }
+        : { left: holder.left - el.scrollLeft * scale };
+    return {
+      ...ALL,
+      ...(scrollsIn(style.overflowX) && start),
+      ...(scrollsIn(style.overflowY) && {
+        top: holder.top - el.scrollTop * scale,
+      }),
+    };
+  };
+
   // What an element leaves of what it holds. All that one scrolls to can be seen, where it is
   // itself seen.
   const flowIn = (
+    el: Element,
     style: CSSStyleDeclaration,
     around: Around,
     holder: Shown | undefined
@@ -1243,12 +1282,18 @@ export const recordInBrowser = (
       ...(scrollsIn(overflowY) && { bottom: ALL.bottom, top: ALL.top }),
     };
     const isScrolled = [overflowX, overflowY].some(scrollsIn);
-    if (!(isScrolled && around.page)) {
+    if (!isScrolled) {
       return { ...reached, page: around.page };
     }
-    return isNone(cutBy(rest, around.page))
-      ? { ...reached, page: NOTHING }
-      : reached;
+    const isPast = !!around.page && isNone(cutBy(rest, around.page));
+    return { ...reached, page: isPast ? NOWHERE : reachIn(el, style, holder) };
+  };
+  // What is around a box, less what is under the window where all of the box is and it is fixed:
+  // that is nowhere a person scrolls to.
+  const aroundAt = (rect: DOMRect, around: Around): Around => {
+    const { page } = around;
+    const isUnder = !!page && !isNone(rect) && rect.top >= page.bottom;
+    return isUnder ? cutBy(around, page) : around;
   };
   const clipsIn = (
     el: Element,
@@ -1258,12 +1303,10 @@ export const recordInBrowser = (
     clips: Clips
   ): Clips => {
     const isSeen = !(isNone(rect) || isClipped(rect, around));
-    // What is fixed under the window, all of it, is nowhere a person scrolls to.
-    const { page } = around;
-    const isUnder = !!page && !isNone(rect) && rect.top >= page.bottom;
     const flow = flowIn(
+      el,
       style,
-      isUnder ? cutBy(around, page) : around,
+      aroundAt(rect, around),
       holderOf(el, style, rect)
     );
     const isHeld = holdsPlaced(style);
@@ -1409,8 +1452,9 @@ export const recordInBrowser = (
     const lines = isField(el) ? [] : linesOf(el);
     const words = wordsOf(el, style, lines);
     // A field's words are where its box is.
+    const box = el.getBoundingClientRect();
     const unseen = isField(el)
-      ? unseenOf(el, style, [el.getBoundingClientRect()], around, within)
+      ? unseenOf(el, style, [box], aroundAt(box, around), within)
       : unseenOf(el, style, lines, within.flow, within);
     return {
       text,
