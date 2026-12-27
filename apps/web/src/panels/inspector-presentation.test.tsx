@@ -126,6 +126,17 @@ describe("the Presentation tab (ADR 0016)", () => {
     );
   });
 
+  it("is headed as the Design tab is: the page's name to type over, and the ⋯ that opens its menu", () => {
+    act(() => select({ frame: HOME, nodeId: HOME }));
+    expect(
+      container.querySelector<HTMLInputElement>('input[aria-label="Name"]')
+        ?.value
+    ).toBe("Home");
+    expect(
+      container.querySelector('button[aria-haspopup="menu"]')
+    ).toBeTruthy();
+  });
+
   it("says what it is for and what to select with nothing it follows selected", () => {
     expect(container.textContent).toContain(
       "Nothing here for the presentation"

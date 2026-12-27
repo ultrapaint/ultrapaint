@@ -273,9 +273,16 @@ describe("Copy as", () => {
       ? entry.entries.map((e) => ("label" in e ? e.label : e.kind))
       : [];
 
-  it("sits with Copy, Paste and Duplicate", () => {
-    const order = kinds(nodeEntries(facts()));
-    expect(order.slice(0, 4)).toEqual(["copy", "paste", "duplicate", "copyAs"]);
+  it("follows Copy, before Paste and Duplicate", () => {
+    const labels = nodeEntries(facts()).map((e) =>
+      e.kind === "separator" ? "—" : e.label
+    );
+    expect(labels.slice(0, 4)).toEqual([
+      "Copy",
+      "Copy as",
+      "Paste",
+      "Duplicate",
+    ]);
   });
 
   it("holds the code, the pictures, then what finds or repeats the element", () => {
@@ -455,15 +462,14 @@ describe("the page menu", () => {
     variantsFree: ["bold"],
   };
 
-  it("offers in Copy as its PNG at each scale and its link, before Export screens…", () => {
+  it("offers in Copy as its PNG at each scale and its link, first of the menu", () => {
     const menu = pageEntries(base);
     expect(inside(find(menu, "copyAs"))).toEqual([
       ...PNGS,
       "separator",
       { kind: "copyLink" },
     ]);
-    const order = kinds(menu);
-    expect(order.indexOf("exportScreens")).toBe(order.indexOf("copyLink") + 1);
+    expect(menu[0]).toMatchObject({ label: "Copy as" });
   });
 
   it("offers its link alone off the canvas, where no frame draws the page", () => {
@@ -477,11 +483,10 @@ describe("the page menu", () => {
   it("offers for several pages only what acts on all of them, and counts what it changes", () => {
     const menu = pageEntries({ ...base, count: 3 });
     expect(menu.map((e) => (e.kind === "separator" ? "—" : e.label))).toEqual([
-      "Export screens…",
-      "Code",
-      "—",
       "Copy 3 pages to canvas",
       "Move 3 pages to canvas",
+      "Export screens…",
+      "Code",
       "—",
       "Delete 3 pages",
     ]);
@@ -874,16 +879,17 @@ describe("a menu's groups (ADR 0016)", () => {
 
   it("run from the clipboard to Delete on an element", () => {
     expect(groups(nodeEntries(facts({ node: text })))).toEqual([
-      ["Copy", "Paste", "Duplicate", "Copy as"],
+      ["Copy", "Copy as", "Paste", "Duplicate"],
+      ["Rename…", "Edit text", "Link to"],
+      ["Wrap in", "Arrange", "Make an app component…"],
       ["Add to chat", "Make variations…", "Comment"],
       ["Select parent", "View code"],
-      ["Wrap in", "Arrange", "Make an app component…"],
-      ["Edit text", "Rename…", "Link to", "Hide", "Lock"],
+      ["Hide", "Lock"],
       ["Delete"],
     ]);
   });
 
-  it("are a page's in the same order, then its address and its canvas", () => {
+  it("are a page's in the same order, its route beside its name", () => {
     expect(
       groups(
         pageEntries({
@@ -898,17 +904,17 @@ describe("a menu's groups (ADR 0016)", () => {
         })
       )
     ).toEqual([
-      ["Paste", "Duplicate", "Copy as", "Export screens…"],
+      ["Copy as", "Paste", "Duplicate"],
+      ["Rename…", "Change route…", "Remove route", "Viewport"],
+      ["New variation", "Draw a state…"],
+      ["Add to chat", "Make variations…", "Comment"],
+      ["Go to /", "Zoom to page"],
       [
-        "Add to chat",
-        "Make variations…",
-        "New variation",
-        "Draw a state…",
-        "Comment",
+        "Copy to a new canvas…",
+        "Move to a new canvas…",
+        "Export screens…",
+        "Code",
       ],
-      ["Go to /", "Zoom to page", "Viewport"],
-      ["Rename…", "Change route…", "Remove route"],
-      ["Code", "Copy to a new canvas…", "Move to a new canvas…"],
       ["Delete"],
     ]);
   });

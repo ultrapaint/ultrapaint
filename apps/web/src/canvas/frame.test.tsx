@@ -205,6 +205,58 @@ describe("a page's name over its frame", () => {
     });
   });
 
+  it("its ⋯ opens the same menu, the page selected", () => {
+    const more = host.querySelector<HTMLButtonElement>(
+      'button[aria-label="Actions for Home"]'
+    );
+    act(() => more?.click());
+    expect({
+      selected: useEditor.getState().selection,
+      target: useContextMenu.getState().request?.target,
+    }).toEqual({
+      selected: { frame: HOME, nodeId: root?.id },
+      target: { kind: "page", pageId: HOME },
+    });
+  });
+
+  // As the browser tells it while the canvas has the pointer: two presses, and no double click.
+  const pressTwice = (on: HTMLElement) => {
+    for (const _ of [1, 2]) {
+      on.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, button: 0 })
+      );
+    }
+  };
+
+  it("double-clicked, is typed over in place, and Escape leaves it", () => {
+    const field = () => host.querySelector<HTMLInputElement>("input");
+    act(() => {
+      pressTwice(name());
+    });
+    expect(field()?.value).toBe("Home");
+    act(() => {
+      field()?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
+      );
+    });
+    expect({ field: field(), name: name().textContent }).toEqual({
+      field: null,
+      name: "Home",
+    });
+  });
+
+  it("of a page in a state is not typed over: it follows its page's", () => {
+    act(() =>
+      useProject.setState((s) => ({
+        pages: s.pages.map((p) => ({ ...p, state: "empty" })),
+      }))
+    );
+    act(() => {
+      pressTwice(name());
+    });
+    expect(host.querySelector("input")).toBeNull();
+  });
+
   it("a corner's handle, right-clicked, selects the page and opens its menu", () => {
     act(() =>
       mounted.render(

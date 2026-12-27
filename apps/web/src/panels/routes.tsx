@@ -1,6 +1,7 @@
 import type { Page } from "@ultrapaint/contracts/pages";
 import { basePathOf } from "@ultrapaint/shared/route";
 import { Plus, Route } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   Menu,
   MenuContent,
@@ -21,7 +22,12 @@ import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { NoFolder } from "../components/no-folder.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
+import {
+  ROW_MENU,
+  TargetMenuButton,
+} from "../components/target-menu-button.tsx";
 import { editPageUrl, newRoutedPage } from "../lib/page-actions.ts";
+import { openMenuAt } from "../state/context-menu.ts";
 import { useEditor } from "../state/editor.ts";
 import {
   statusLabel,
@@ -144,12 +150,36 @@ export const Routes = () => {
   );
 };
 
-/** A row, filled while the presentation is on its page. */
-const rowClass = (active: boolean) =>
-  cn(
-    "flex h-row w-full items-center gap-2 rounded-md pr-2 text-left font-body outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring",
-    active ? "bg-accent text-foreground" : "text-foreground hover:bg-accent/50"
-  );
+/** A row, filled while the presentation is on its page, with the page's ⋯ under the pointer. */
+const RowShell = ({
+  active,
+  children,
+  page,
+}: {
+  active: boolean;
+  children: ReactNode;
+  page: Page;
+}) => (
+  // biome-ignore lint/a11y/noStaticElementInteractions: the right-click repeats the row's ⋯, which the keyboard reaches
+  // biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above
+  <div
+    className={cn(
+      "group flex h-row items-center rounded-md pr-1 transition-colors duration-100",
+      active ? "bg-accent" : "hover:bg-accent/50"
+    )}
+    onContextMenu={(e) => openMenuAt(e, { kind: "page", pageId: page.id })}
+  >
+    {children}
+    <TargetMenuButton
+      className={ROW_MENU}
+      name={page.name}
+      target={{ kind: "page", pageId: page.id }}
+    />
+  </div>
+);
+
+const ROW_BUTTON =
+  "flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-1 text-left font-body text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const openPage = (page: Page) => goTo({ page: page.id });
 
@@ -158,25 +188,27 @@ const PageRow = ({ entry, home }: { entry: Entry; home: string }) => {
   const active = useEditor((s) => s.activePage === page.id);
   return (
     <>
-      <button
-        aria-current={active ? "page" : undefined}
-        className={rowClass(active)}
-        onClick={() => openPage(page)}
-        style={{ paddingLeft: 8 }}
-        type="button"
-      >
-        {/* The route first, the page that serves it after. */}
-        <CutText
-          className="min-w-0 shrink-0 truncate"
-          tip={`${page.route}${page.route === home ? " (home)" : ""} · ${page.file}`}
+      <RowShell active={active} page={page}>
+        <button
+          aria-current={active && "page"}
+          className={ROW_BUTTON}
+          onClick={() => openPage(page)}
+          style={{ paddingLeft: 8 }}
+          type="button"
         >
-          {page.route}
-        </CutText>
-        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {page.name}
-        </span>
-        <StatusDot target={page.id} />
-      </button>
+          {/* The route first, the page that serves it after. */}
+          <CutText
+            className="min-w-0 shrink-0 truncate"
+            tip={`${page.route}${page.route === home ? " (home)" : ""} · ${page.file}`}
+          >
+            {page.route}
+          </CutText>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
+            {page.name}
+          </span>
+          <StatusDot target={page.id} />
+        </button>
+      </RowShell>
       {entry.states.map((state) => (
         <StateRow key={state.id} page={state} />
       ))}
@@ -221,26 +253,28 @@ const StatusDot = ({ target }: { target: string }) => {
 const StateRow = ({ page }: { page: Page }) => {
   const active = useEditor((s) => s.activePage === page.id);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            aria-current={active ? "page" : undefined}
-            className={rowClass(active)}
-            onClick={() => openPage(page)}
-            style={{ paddingLeft: 24 }}
-            type="button"
-          />
-        }
-      >
-        {/* Under its page, named by its state. */}
-        <span className="min-w-0 flex-1 truncate">{page.state}</span>
-        <StatusDot target={page.id} />
-        <span className="shrink-0 font-body-small text-muted-foreground">
-          State
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>{`${page.name} when it is ${page.state}`}</TooltipContent>
-    </Tooltip>
+    <RowShell active={active} page={page}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              aria-current={active && "page"}
+              className={ROW_BUTTON}
+              onClick={() => openPage(page)}
+              style={{ paddingLeft: 24 }}
+              type="button"
+            />
+          }
+        >
+          {/* Under its page, named by its state. */}
+          <span className="min-w-0 flex-1 truncate">{page.state}</span>
+          <StatusDot target={page.id} />
+          <span className="shrink-0 font-body-small text-muted-foreground">
+            State
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{`${page.name} when it is ${page.state}`}</TooltipContent>
+      </Tooltip>
+    </RowShell>
   );
 };

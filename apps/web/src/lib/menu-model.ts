@@ -418,6 +418,7 @@ const clipboardEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const root = page || layer;
   return [
     !root && item({ kind: "copy" }, "Copy", { command: "copy" }),
+    copyAsEntry(f),
     !layer &&
       item({ kind: "paste" }, "Paste", {
         command: "paste",
@@ -427,7 +428,6 @@ const clipboardEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
       f.canPasteStyle &&
       item({ kind: "pasteStyle" }, "Paste style", { command: "pasteStyle" }),
     !root && item({ kind: "duplicate" }, "Duplicate", { command: "duplicate" }),
-    copyAsEntry(f),
     // A vector saved as a `.svg` file (ADR 0027).
     f.node.type === "vector" &&
       f.count === 1 &&
@@ -474,27 +474,27 @@ const reachEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   ];
 };
 
-/**
- * The element itself: what it says, what it is called, where it leads, whether it shows and
- * whether the canvas can pick it up.
- */
+/** The element itself: what it is called, what it says and where it leads. */
 const ownEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const one = f.count === 1;
-  const layer = f.layer === true;
   return [
+    one && f.layer !== true && item({ kind: "rename" }, "Rename…"),
     one &&
       f.node.type === "text" &&
       item({ kind: "editText" }, "Edit text", { command: "editText" }),
-    one && !layer && item({ kind: "rename" }, "Rename…"),
     one && linkEntries(f),
-    item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
-    !(isPageRoot(f.node) || layer) &&
-      item(
-        { kind: "lock", locked: !f.node.locked },
-        f.node.locked ? "Unlock" : "Lock"
-      ),
   ];
 };
+
+/** The two switches a layer's row has: whether it shows, and whether the canvas can pick it up. */
+const switchEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => [
+  item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
+  !(isPageRoot(f.node) || f.layer === true) &&
+    item(
+      { kind: "lock", locked: !f.node.locked },
+      f.node.locked ? "Unlock" : "Lock"
+    ),
+];
 
 /**
  * Its place among the others, and the part of a page made a component of the project's own. A
@@ -567,19 +567,25 @@ const partEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   ];
 };
 
+/**
+ * An element's groups: copied and pasted, then what it is, how it is built and its component; who
+ * is asked about it; the way to what is around it; its two switches; and Delete.
+ */
 export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] =>
   tidy<NodeAction>([
     ...clipboardEntries(f),
     separator,
-    ...talkEntries(f),
-    separator,
-    ...reachEntries(f),
+    ...ownEntries(f),
     separator,
     ...structureEntries(f),
     separator,
     ...partEntries(f),
     separator,
-    ...ownEntries(f),
+    ...talkEntries(f),
+    separator,
+    ...reachEntries(f),
+    separator,
+    ...switchEntries(f),
     separator,
     // A layer of an instance is hidden there by Delete (ADR 0015).
     !isPageRoot(f.node) &&
@@ -698,16 +704,34 @@ const stateEntry = (f: PageFacts): Entry<PageAction> => {
       };
 };
 
-/**
- * What is asked or said about the page, as an element's (`talkEntries`), and a base page drawn
- * again: another way, as a variation (ADR 0021), or in a state (ADR 0017).
- */
+/** What is asked or said about the page, as an element's (`talkEntries`). */
 const pageTalkEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
   f.onCanvas && addToChat,
   f.onCanvas && item({ kind: "variations" }, "Make variations…"),
+  f.onCanvas && item({ kind: "comment" }, "Comment"),
+];
+
+/** A base page drawn again: another way, as a variation (ADR 0021), or in a state (ADR 0017). */
+const pageAgainEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
   isBasePage(f) && item({ kind: "newVariation" }, "New variation"),
   isBasePage(f) && stateEntry(f),
-  f.onCanvas && item({ kind: "comment" }, "Comment"),
+];
+
+/** The page itself: what it is called, the address it serves and the width it is drawn at. */
+const pageOwnEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
+  isBasePage(f) && item({ kind: "rename" }, "Rename…"),
+  item({ kind: "setUrl" }, f.route ? "Change route…" : "Give it a route…"),
+  f.route !== undefined && item({ kind: "removeUrl" }, "Remove route"),
+  f.onCanvas && {
+    entries: viewportPresets.map((p) =>
+      item<PageAction>({ kind: "preset", preset: p.value }, p.label, {
+        checked: f.preset === p.value,
+      })
+    ),
+    id: "preset",
+    kind: "submenu",
+    label: "Viewport",
+  },
 ];
 
 /**
@@ -745,14 +769,8 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
   ];
 };
 
-/** The page put elsewhere: on the clipboard, beside itself or in a file. */
+/** The page's clipboard, in an element's order (`clipboardEntries`). */
 const pageCopyEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
-  f.onCanvas &&
-    item({ kind: "paste" }, "Paste", {
-      command: "paste",
-      disabled: !f.canPaste,
-    }),
-  item({ kind: "duplicate" }, "Duplicate", { command: "duplicate" }),
   // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in the
   // element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
   // keyboard); its code has its own items.
@@ -763,7 +781,12 @@ const pageCopyEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
         pngDisabled: false,
       })
     : item({ kind: "copyLink" }, "Copy link"),
-  item({ kind: "exportScreens" }, "Export screens…"),
+  f.onCanvas &&
+    item({ kind: "paste" }, "Paste", {
+      command: "paste",
+      disabled: !f.canPaste,
+    }),
+  item({ kind: "duplicate" }, "Duplicate", { command: "duplicate" }),
 ];
 
 /** The page's code, in a submenu of its own. */
@@ -774,45 +797,37 @@ const pageCodeEntry = (f: PageFacts): Entry<PageAction> => ({
   label: "Code",
 });
 
+/** The page taken elsewhere: to another canvas, into a file, into code. */
+const pageAwayEntries = (f: PageFacts): Entry<PageAction>[] => [
+  canvasTargets(false, f),
+  canvasTargets(true, f),
+  item({ kind: "exportScreens" }, "Export screens…"),
+  pageCodeEntry(f),
+];
+
 /** Several pages picked: what acts on all of them, and says how many where it changes them. */
 const pagesEntries = (f: PageFacts): Entry<PageAction>[] =>
   tidy<PageAction>([
-    item({ kind: "exportScreens" }, "Export screens…"),
-    pageCodeEntry(f),
-    separator,
-    canvasTargets(false, f),
-    canvasTargets(true, f),
+    ...pageAwayEntries(f),
     separator,
     item({ kind: "delete" }, `Delete ${f.count} pages`, { destructive: true }),
   ]);
 
-/** One page: an element's groups in an element's order, then its address, its code and its canvas. */
+/** One page: an element's groups in an element's order, then where the page is taken. */
 const onePageEntries = (f: PageFacts): Entry<PageAction>[] =>
   tidy<PageAction>([
     ...pageCopyEntries(f),
+    separator,
+    ...pageOwnEntries(f),
+    separator,
+    ...pageAgainEntries(f),
     separator,
     ...pageTalkEntries(f),
     separator,
     item({ kind: "goTo" }, f.route ? `Go to ${f.route}` : "Go to page"),
     f.onCanvas && item({ kind: "zoomTo" }, "Zoom to page"),
-    f.onCanvas && {
-      entries: viewportPresets.map((p) =>
-        item<PageAction>({ kind: "preset", preset: p.value }, p.label, {
-          checked: f.preset === p.value,
-        })
-      ),
-      id: "preset",
-      kind: "submenu",
-      label: "Viewport",
-    },
     separator,
-    isBasePage(f) && item({ kind: "rename" }, "Rename…"),
-    item({ kind: "setUrl" }, f.route ? "Change route…" : "Give it a route…"),
-    f.route !== undefined && item({ kind: "removeUrl" }, "Remove route"),
-    separator,
-    pageCodeEntry(f),
-    canvasTargets(false, f),
-    canvasTargets(true, f),
+    ...pageAwayEntries(f),
     separator,
     item({ kind: "delete" }, "Delete", {
       command: "delete",
@@ -853,10 +868,14 @@ export const canvasListEntries = (
 ): Entry<CanvasEntryAction>[] =>
   tidy<CanvasEntryAction>([
     !f.current && item({ kind: "openCanvas" }, "Open"),
-    item({ kind: "rename" }, "Rename…"),
     separator,
+    item({ kind: "rename" }, "Rename…"),
     item({ kind: "duplicate" }, "Duplicate…"),
     item({ kind: "duplicateWithAgent" }, "Duplicate with an agent…"),
+    separator,
+    item({ by: -1, kind: "move" }, "Move up", { disabled: f.first }),
+    item({ by: 1, kind: "move" }, "Move down", { disabled: f.last }),
+    separator,
     item({ kind: "exportScreens" }, "Export screens…"),
     {
       entries: [
@@ -869,9 +888,6 @@ export const canvasListEntries = (
       kind: "submenu",
       label: "Code",
     },
-    separator,
-    item({ by: -1, kind: "move" }, "Move up", { disabled: f.first }),
-    item({ by: 1, kind: "move" }, "Move down", { disabled: f.last }),
     separator,
     item({ kind: "delete" }, "Delete", {
       destructive: true,

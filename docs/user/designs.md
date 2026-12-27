@@ -35,6 +35,7 @@ keys; in the layers they move the layer itself with Alt: up and down among its s
 the layer above it, left out of its parent. A layer is renamed with a double-click or Enter,
 selected from the keyboard with ⌘Enter (Ctrl+Enter), hidden with its eye and locked with its lock,
 so a click on the canvas passes it by; the field at the top finds layers by name, text or component.
+A page is renamed the same way, there, by its name on the canvas or at the top of the right panel.
 A canvas is renamed in the list of canvases the same way.
 
 Dragging on the empty canvas draws a selection box, as in Figma: the pages and the nodes placed on

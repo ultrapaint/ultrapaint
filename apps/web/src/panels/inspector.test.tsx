@@ -116,11 +116,11 @@ afterEach(() => {
 });
 
 describe("the inspector's sections", () => {
-  it("leave where a node leads, and a page's route, to the Presentation tab (ADR 0016)", () => {
+  it("leave where a node leads to the Presentation tab, and hold a page's route (ADR 0016)", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
     expect(container.textContent).not.toContain("Goes to");
     act(() => select({ frame: HOME, nodeId: "home" }));
-    expect(container.textContent).not.toContain("Route");
+    expect(container.textContent).toContain("Route");
     expect(container.textContent).toContain("Viewport");
   });
 
@@ -223,7 +223,7 @@ describe("the inspector's header", () => {
   it("opens the selection's own menu, which holds what is done with it", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
     const actions = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Actions"]'
+      'button[aria-label^="Actions for"]'
     );
     expect(actions?.getAttribute("aria-expanded")).toBe("false");
     act(() => actions?.click());

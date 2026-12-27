@@ -10,23 +10,12 @@
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
-import type {
-  DesignNode,
-  ImageNode,
-  InstanceNode,
-} from "@ultrapaint/contracts/document";
-import type { ViewportPreset } from "@ultrapaint/contracts/pages";
+import type { ImageNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { isInstanceLayer } from "@ultrapaint/design-document/instance-layers";
-import { nodeKind, nodeLabel } from "@ultrapaint/design-document/tree";
-import {
-  Eye,
-  EyeOff,
-  MoreHorizontal,
-  SquareDashedMousePointer,
-} from "lucide-react";
+import { nodeLabel } from "@ultrapaint/design-document/tree";
+import { SquareDashedMousePointer } from "lucide-react";
 import type * as React from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Tooltip,
   TooltipContent,
@@ -34,32 +23,20 @@ import {
 } from "@/components/ui/tooltip";
 import { CutText } from "../components/cut-text.tsx";
 import { UploadImage } from "../components/file-drop.tsx";
-import { IconButton } from "../components/icon-button.tsx";
 import { Segmented } from "../components/segmented.tsx";
-import { OptionSelect } from "../components/ui/select.tsx";
-import { useEditingBreakpoint } from "../lib/breakpoint-edits.ts";
 import {
   editImageAsVector,
   isSvgSource,
   useVectorRefusal,
 } from "../lib/edit-as-vector.ts";
-import { setHidden, setPropsOfSelection } from "../lib/node-actions.ts";
+import { setPropsOfSelection } from "../lib/node-actions.ts";
 import { TOKEN_FIELDS } from "../lib/node-fields.ts";
-import { presetOf, viewportPresets } from "../lib/presets.ts";
 import { MIXED, sharedValue, shownAs } from "../lib/shared-value.ts";
 import { withSides } from "../lib/sides.ts";
 import { uploadImage } from "../lib/upload-image.ts";
-import { settledPicks, useCanvasPicks } from "../state/canvas-picks.ts";
-import {
-  type MenuTarget,
-  showMenu,
-  useContextMenu,
-} from "../state/context-menu.ts";
 import { useEditor } from "../state/editor.ts";
-import { ownFrameOf } from "../state/frame-ref.ts";
-import { setPreset } from "../state/page-layout.ts";
 import { showLeftPanel, usePanels } from "../state/panels.ts";
-import { reportError, useProject } from "../state/project.ts";
+import { reportError } from "../state/project.ts";
 import { useInspected } from "../state/selection.ts";
 import {
   openSet,
@@ -92,8 +69,8 @@ import {
   setEach,
   sharedOf,
   TextInput,
-  useDraft,
 } from "./inspector-fields.tsx";
+import { SelectionHeader } from "./inspector-header.tsx";
 import {
   InstanceLayerNote,
   InstanceOverrideMarks,
@@ -108,7 +85,7 @@ import {
   type WriteSides,
 } from "./inspector-layout.tsx";
 import { MainComponentSection } from "./inspector-main-component.tsx";
-import { BehaviourSection, ThemeRow, ViewsRow } from "./inspector-page.tsx";
+import { BehaviourSection, PageSection } from "./inspector-page.tsx";
 import { SlotsSection } from "./inspector-slots.tsx";
 import { TextSection } from "./inspector-text.tsx";
 import { VariationsSection } from "./inspector-variations.tsx";
@@ -149,7 +126,7 @@ export const Inspector = () => {
       >
         <div className="flex flex-col pb-4">
           <MainComponentSection />
-          <Header frame={frame} node={node} nodes={nodes} />
+          <SelectionHeader frame={frame} node={node} nodes={nodes} />
           {nodes.length === 1 && (
             <InstanceLayerNote frame={frame} node={node} />
           )}
@@ -302,194 +279,6 @@ const NothingSelected = () => {
     >
       Select a layer to change its layout, size, fill and type.
     </EmptyState>
-  );
-};
-
-// ---- Header and actions ----
-
-const NameInput = ({ node }: { node: DesignNode }) => {
-  const [draft, setDraft] = useDraft<string>();
-  const commit = () => {
-    if (draft === null) {
-      return;
-    }
-    const next = draft.trim();
-    setDraft(null);
-    if (next !== (node.name ?? "")) {
-      set("name", next === "" ? null : next);
-    }
-  };
-  return (
-    <Input
-      aria-label="Name"
-      className="-ml-1.5 min-w-0 truncate border-transparent bg-transparent px-1.5 font-heading-xsmall shadow-none placeholder:text-foreground hover:border-input-hover focus-visible:bg-muted focus-visible:placeholder:text-faint-foreground dark:bg-transparent"
-      onBlur={commit}
-      onChange={(e) => setDraft(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          (e.target as HTMLInputElement).blur();
-        }
-        if (e.key === "Escape") {
-          setDraft(null);
-        }
-      }}
-      placeholder={nodeLabel({ ...node, name: undefined })}
-      value={draft ?? node.name ?? ""}
-    />
-  );
-};
-
-/**
- * One node by its kind, its size on the canvas and, while its frame has views, the breakpoint what
- * is changed lands at; several by how many of which kinds.
- */
-const Kinds = ({
-  frame,
-  node,
-  nodes,
-}: {
-  frame: string;
-  node: DesignNode;
-  nodes: readonly DesignNode[];
-}) => {
-  const rect = useEditor((s) =>
-    s.selection ? s.rects[frame]?.[s.selection.nodeId] : undefined
-  );
-  const editing = useEditingBreakpoint(frame);
-  if (nodes.length > 1) {
-    return (
-      <span className="min-w-0 truncate font-body-small text-muted-foreground">
-        {[...new Set(nodes.map(nodeKind))].join(", ")}
-      </span>
-    );
-  }
-  // A layer named for its kind ("Row") says it once, in the name above.
-  const kind = nodeKind(node);
-  const named =
-    node.name !== undefined && node.name !== "" && node.name !== kind;
-  return (
-    <span className="flex min-w-0 items-center gap-2 font-body-small text-muted-foreground tabular-nums">
-      {/* Beside the actions of a narrow panel the kind gives way first, then the size is cut. */}
-      {named ? <span className="shrink-1000 truncate">{kind}</span> : null}
-      {rect ? (
-        <CutText className="min-w-0 truncate">
-          {`${Math.round(rect.width)} × ${Math.round(rect.height)}`}
-        </CutText>
-      ) : null}
-      {editing === null || node.type === "page" ? null : (
-        <span className="shrink-0 text-foreground">{editing} and up</span>
-      )}
-    </span>
-  );
-};
-
-const sameTarget = (a: MenuTarget, b: MenuTarget) => {
-  if (a.kind === "node" && b.kind === "node") {
-    return a.frame === b.frame && a.nodeId === b.nodeId;
-  }
-  return a.kind === "page" && b.kind === "page" && a.pageId === b.pageId;
-};
-
-/** A quiet icon of the header, named by its tooltip. */
-const HeaderAction = (props: React.ComponentProps<typeof IconButton>) => (
-  <IconButton
-    {...props}
-    className="text-muted-foreground"
-    size="icon-sm"
-    variant="ghost"
-  />
-);
-
-const Header = ({
-  frame,
-  node,
-  nodes,
-}: {
-  frame: string;
-  node: DesignNode;
-  nodes: readonly DesignNode[];
-}) => {
-  const isRoot = node.type === "page";
-  // A layer of an instance is the main component's to name, wrap or copy (ADR 0015).
-  const layer = nodes.some((n) => isInstanceLayer(n.id));
-  const several = nodes.length > 1;
-  // A page's root is named by its page, which the pages list renames.
-  const pageName = useProject((s) =>
-    isRoot ? s.pages.find((p) => p.id === frame)?.name : undefined
-  );
-  // What heads the panel when the name is not the node's to edit.
-  let title: string | null = pageName ?? (layer ? nodeLabel(node) : null);
-  // Frames picked together on the canvas are their roots (ADR 0024).
-  const frames = useCanvasPicks((s) => settledPicks(s).length > 1);
-  if (several) {
-    title = frames ? `${nodes.length} frames` : `${nodes.length} selected`;
-  }
-  const hidden = nodes.every((n) => n.hidden === true);
-  const menu: MenuTarget = isRoot
-    ? { kind: "page", pageId: ownFrameOf(frame) }
-    : { frame, kind: "node", nodeId: node.id };
-  const menuOpen = useContextMenu(
-    (s) => s.open && s.request !== null && sameTarget(s.request.target, menu)
-  );
-  return (
-    <div className="flex flex-col border-b px-3 pt-1.5 pb-2.5">
-      <div className="flex h-8 items-center gap-1">
-        <div className="min-w-0 flex-1">
-          {title === null ? (
-            <NameInput node={node} />
-          ) : (
-            <CutText className="block truncate font-heading-xsmall">
-              {title}
-            </CutText>
-          )}
-        </div>
-        <div className="-mr-1 flex shrink-0 items-center gap-0.5">
-          {isRoot ? null : (
-            <HeaderAction
-              onClick={() => setHidden(!hidden)}
-              tooltip={hidden ? "Show" : "Hide"}
-            >
-              {hidden ? <EyeOff /> : <Eye />}
-            </HeaderAction>
-          )}
-          <HeaderAction
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            onClick={(e: React.MouseEvent<HTMLElement>) =>
-              showMenu(menu, e.currentTarget)
-            }
-            tooltip="Actions"
-          >
-            <MoreHorizontal />
-          </HeaderAction>
-        </div>
-      </div>
-      <Kinds frame={frame} node={node} nodes={nodes} />
-    </div>
-  );
-};
-
-// ---- Page ----
-
-const PageSection = ({ frame }: { frame: string }) => {
-  const layout = useEditor((s) => s.frames[frame]);
-  const page = useProject((s) => s.pages.find((p) => p.id === frame));
-  if (!(layout && page)) {
-    return null;
-  }
-  return (
-    <Section title="Page">
-      <Row label="Viewport">
-        <OptionSelect
-          aria-label="Viewport"
-          onChange={(v) => setPreset(frame, v as ViewportPreset)}
-          options={viewportPresets}
-          value={presetOf(layout)}
-        />
-      </Row>
-      <ThemeRow pageId={frame} />
-      <ViewsRow pageId={frame} />
-    </Section>
   );
 };
 

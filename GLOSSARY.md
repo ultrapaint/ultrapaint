@@ -1305,7 +1305,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   _Avoid_: prototype, its name before ADR 0012.
 - **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0016;
   `apps/web/src/panels/inspector-presentation.tsx`): what the presentation follows for the
-  selection, a page's **route** or where the elements selected go when pressed ("Goes to"), and
+  selection, a page's **Page** section, the one Design has (its **route** in it), or where the elements selected go when pressed ("Goes to"), and
   otherwise what to select. Not on a board view, whose right panel is its inspector.
 - **Animations**: the rail's place where motion is designed (ADR 0012; `leftTab` `"animations"`,
   `apps/web/src/animations/`): its panel lists the canvas's **animations**, for each page its

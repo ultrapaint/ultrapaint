@@ -1,10 +1,14 @@
 /**
- * What the inspector shows of a page beyond its viewport (its route is the Presentation tab's), and of anything selected, its
- * behaviour notes (ADR 0024).
+ * What the inspector shows of a page as a whole, in the Design tab as in the Presentation tab (ADR
+ * 0016), and of anything selected, its behaviour notes (ADR 0024).
  */
 
 import type { DesignNode } from "@ultrapaint/contracts/document";
-import { presetSize } from "@ultrapaint/contracts/pages";
+import {
+  type Page,
+  presetSize,
+  type ViewportPreset,
+} from "@ultrapaint/contracts/pages";
 import { ChevronDown, Cog } from "lucide-react";
 import {
   Menu,
@@ -14,8 +18,15 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
 import { OptionSelect } from "../components/ui/select.tsx";
-import { viewportPresets } from "../lib/presets.ts";
+import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
+import { presetOf, viewportPresets } from "../lib/presets.ts";
 import {
   behaviourNotesOf,
   openComment,
@@ -28,6 +39,7 @@ import {
   addView,
   frameThemeIn,
   setPageTheme,
+  setPreset,
   themeViewsOf,
 } from "../state/page-layout.ts";
 import { useProject } from "../state/project.ts";
@@ -45,7 +57,7 @@ const DEVICES = viewportPresets.flatMap((p) =>
  * design system has two themes or more, and for a page set to a theme it no longer has, which is
  * drawn in the default and said to be gone.
  */
-export const ThemeRow = ({ pageId }: { pageId: string }) => {
+const ThemeRow = ({ pageId }: { pageId: string }) => {
   const themes = useThemes();
   const own = useEditor((s) => s.frames[pageId]?.theme);
   const canvas = useEditor((s) => s.layout.defaults?.theme);
@@ -93,7 +105,7 @@ const useThemeViews = (pageId: string) => {
  * the page's width or a view's (ADR 0011). The view added is selected, so what is edited next
  * lands at its breakpoint.
  */
-export const ViewsRow = ({ pageId }: { pageId: string }) => {
+const ViewsRow = ({ pageId }: { pageId: string }) => {
   const count = useEditor((s) => s.frames[pageId]?.views?.length ?? 0);
   const breakpoints = useBreakpoints();
   const themeViews = useThemeViews(pageId);
@@ -119,7 +131,14 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
             />
           }
         >
-          <span className="min-w-0 flex-1 truncate">{views}</span>
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              count === 0 && "text-muted-foreground"
+            )}
+          >
+            {views}
+          </span>
           <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
         </MenuTrigger>
         <MenuContent align="end" className="w-56">
@@ -174,6 +193,67 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
         </MenuContent>
       </Menu>
     </Row>
+  );
+};
+
+/** What the Route reads for a page served nowhere. */
+const NO_ROUTE = "None: a draft";
+
+/** A page's route: the URL the presentation serves it at, changed in a dialog. */
+const RouteRow = ({ page }: { page: Page }) => (
+  <Row label="Route">
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            aria-label={`Route: ${page.route ?? NO_ROUTE}`}
+            className={cn(
+              "h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
+              page.route === undefined && "text-muted-foreground"
+            )}
+            onClick={() => editPageUrl(page)}
+            type="button"
+          />
+        }
+      >
+        {page.route ?? NO_ROUTE}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">
+        {page.route === undefined ? DRAFT_HINT : "Change the route"}
+      </TooltipContent>
+    </Tooltip>
+  </Row>
+);
+
+/**
+ * A page as a whole, selected in its frame or in one of its views: its route, the width it is drawn
+ * at, its theme and its views. The same rows in every tab that shows a page.
+ */
+export const PageSection = ({ frame }: { frame: string }) => {
+  const pageId = ownFrameOf(frame);
+  const layout = useEditor((s) => s.frames[pageId]);
+  const page = useProject((s) => s.pages.find((p) => p.id === pageId));
+  if (!page) {
+    return null;
+  }
+  return (
+    <Section title="Page">
+      <RouteRow page={page} />
+      {layout ? (
+        <>
+          <Row label="Viewport">
+            <OptionSelect
+              aria-label="Viewport"
+              onChange={(v) => setPreset(pageId, v as ViewportPreset)}
+              options={viewportPresets}
+              value={presetOf(layout)}
+            />
+          </Row>
+          <ThemeRow pageId={pageId} />
+          <ViewsRow pageId={pageId} />
+        </>
+      ) : null}
+    </Section>
   );
 };
 

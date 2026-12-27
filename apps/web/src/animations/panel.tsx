@@ -24,10 +24,15 @@ import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { promptDialog } from "../components/dialogs.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import {
+  ROW_MENU,
+  TargetMenuButton,
+} from "../components/target-menu-button.tsx";
 import { updateSelection } from "../lib/node-actions.ts";
 import { reveal } from "../lib/reveal.ts";
 import { EmptyState } from "../panels/inspector-fields.tsx";
 import { openStage, stageOpen, useBoard } from "../state/board.ts";
+import { openMenuAt } from "../state/context-menu.ts";
 import { drawnRootOf, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { toPageCanvas } from "../state/location.ts";
@@ -203,21 +208,33 @@ const ItemRows = ({
   };
   return (
     <section aria-label={`${page.name}, ${label}`}>
-      <button
-        aria-current={open ? "true" : undefined}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the right-click repeats the row's ⋯, which the keyboard reaches */}
+      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above */}
+      <div
         className={cn(
-          "flex h-row w-full items-center gap-2 rounded-md px-2 text-left font-body-medium hover:bg-foreground/6",
+          "group flex h-row items-center rounded-md pr-1 hover:bg-foreground/6",
           open && "bg-accent"
         )}
-        onClick={() => openStage(item.key)}
-        type="button"
+        onContextMenu={(e) => openMenuAt(e, { kind: "page", pageId: page.id })}
       >
-        <File className="size-3.5 shrink-0 text-muted-foreground" />
-        <CutText className="min-w-0 flex-1 truncate">{page.name}</CutText>
-        <CutText className="max-w-1/2 shrink-0 truncate font-body-small text-muted-foreground">
-          {label}
-        </CutText>
-      </button>
+        <button
+          aria-current={open ? "true" : undefined}
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-1 pl-2 text-left font-body-medium"
+          onClick={() => openStage(item.key)}
+          type="button"
+        >
+          <File className="size-3.5 shrink-0 text-muted-foreground" />
+          <CutText className="min-w-0 flex-1 truncate">{page.name}</CutText>
+          <CutText className="max-w-1/2 shrink-0 truncate font-body-small text-muted-foreground">
+            {label}
+          </CutText>
+        </button>
+        <TargetMenuButton
+          className={ROW_MENU}
+          name={page.name}
+          target={{ kind: "page", pageId: page.id }}
+        />
+      </div>
       <ul className="flex flex-col">
         {tracks.map((t) => (
           <li key={`${t.id}:${t.index}`}>

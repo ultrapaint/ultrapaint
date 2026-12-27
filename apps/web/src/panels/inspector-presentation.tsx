@@ -31,12 +31,6 @@ import { pageOfLink } from "@ultrapaint/shared/link";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Route } from "lucide-react";
 import type { ReactNode } from "react";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "@/lib/cn";
-import {
   LinkField,
   WordsLinkNote,
   wordsLinkIn,
@@ -44,7 +38,6 @@ import {
 import { Segmented } from "../components/segmented.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
 import { updateSelection, updateSelectionWith } from "../lib/node-actions.ts";
-import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { MIXED } from "../lib/shared-value.ts";
 import { drawnRootOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { pagesOfCanvas, useEditor } from "../state/editor.ts";
@@ -53,7 +46,6 @@ import {
   hasPresentationLinks,
   pageOfRef,
 } from "../state/frame-ref.ts";
-import { useProject } from "../state/project.ts";
 import { useCanvasPages } from "../state/saved-animations.ts";
 import { useInspected } from "../state/selection.ts";
 import { useVariations } from "../state/variations.ts";
@@ -66,44 +58,9 @@ import {
   set,
   sharedOf,
 } from "./inspector-fields.tsx";
+import { SelectionHeader } from "./inspector-header.tsx";
 import { InstanceOverrideMarks } from "./inspector-instance.tsx";
-
-/** What the Route reads for a page served nowhere. */
-const NO_ROUTE = "None: a draft";
-
-/** A page's route: the URL the presentation serves it at, changed in a dialog. */
-const RouteSection = ({ frame }: { frame: string }) => {
-  const page = useProject((s) => s.pages.find((p) => p.id === frame));
-  if (!page) {
-    return <NothingInPresentation />;
-  }
-  return (
-    <Section title="Page">
-      <Row label="Route">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                aria-label={`Route: ${page.route ?? NO_ROUTE}`}
-                className={cn(
-                  "h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
-                  page.route === undefined && "text-muted-foreground"
-                )}
-                onClick={() => editPageUrl(page)}
-                type="button"
-              />
-            }
-          >
-            {page.route ?? NO_ROUTE}
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64">
-            {page.route === undefined ? DRAFT_HINT : "Change the route"}
-          </TooltipContent>
-        </Tooltip>
-      </Row>
-    </Section>
-  );
-};
+import { PageSection } from "./inspector-page.tsx";
 
 /** Where the nodes lead when pressed in the presentation. */
 const LinkSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
@@ -451,7 +408,7 @@ export const PresentationInspector = () => {
   let shown: ReactNode = <NothingInPresentation />;
   if (node.type === "page") {
     shown =
-      nodes.length === 1 ? <RouteSection frame={frame} /> : <SeveralPages />;
+      nodes.length === 1 ? <PageSection frame={frame} /> : <SeveralPages />;
   } else if (hasPresentationLinks(frameRefOf(frame))) {
     // Only a page's node is in the presentation: nothing would follow a link anywhere else.
     shown = (
@@ -470,7 +427,10 @@ export const PresentationInspector = () => {
         frame={frame}
         node={nodes.length === 1 ? node : null}
       >
-        <div className="flex h-full flex-col pb-4">{shown}</div>
+        <div className="flex h-full flex-col pb-4">
+          <SelectionHeader frame={frame} node={node} nodes={nodes} />
+          {shown}
+        </div>
       </InstanceOverrideMarks>
     </InspectedKey.Provider>
   );
