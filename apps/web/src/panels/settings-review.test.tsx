@@ -72,7 +72,7 @@ describe("Settings › Review", () => {
     render(undefined);
     expect(pressed()).toEqual(["Standard"]);
     expect(container.textContent).toContain(
-      "One model looks, in turn; then all check the fixes."
+      "One model reviews each round, then all check the fixes."
     );
     expect(container.textContent).toContain(
       "Your first review model looks, then checks the fixes."

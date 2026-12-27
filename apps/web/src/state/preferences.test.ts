@@ -110,6 +110,12 @@ describe("the person's preferences", () => {
     });
     const more = readPreferences(JSON.stringify({ contrast: true }));
     expect(more).toEqual({ ...DEFAULT_PREFERENCES, contrast: "high" });
+    // Custom keeps its own contrast, so both together are colours at the high one.
+    const both = readPreferences(
+      JSON.stringify({ accent: "teal", contrast: true })
+    );
+    expect(both.customColorPreset?.light.contrast).toBe(70);
+    expect(both.customColorPreset?.dark.contrast).toBe(70);
     expect(
       readPreferences(
         JSON.stringify({ accent: "ultramarine", contrast: false })

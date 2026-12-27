@@ -121,6 +121,15 @@ const olderColorPresetOf = (accent: unknown): ColorPreset | null => {
   });
 };
 
+/** A colour preset at the high contrast, or its own where that is higher. */
+const highContrast = ({ dark, light }: ColorPreset): ColorPreset => {
+  const raised = (t: ColorPreset["light"]) => ({
+    ...t,
+    contrast: Math.max(t.contrast, EDITOR_CONTRAST.high),
+  });
+  return { dark: raised(dark), light: raised(light) };
+};
+
 /**
  * Preferences from what was kept (the browser's or the profile's), each value checked against its
  * choices: anything else is the default. An older version's accent becomes the person's own colour
@@ -145,7 +154,8 @@ export const preferencesOf = (value: unknown): Preferences => {
     parsed.colorPreset === undefined ? olderColorPresetOf(parsed.accent) : null;
   if (older) {
     out.colorPreset = "custom";
-    out.customColorPreset = older;
+    out.customColorPreset =
+      parsed.contrast === true ? highContrast(older) : older;
   }
   if (parsed.contrast === true) {
     out.contrast = "high";
@@ -261,11 +271,7 @@ export const colorPresetInForce = (
   if (!high || ownContrast(p, colorPresets)) {
     return drawn;
   }
-  const raised = (t: ColorPreset["light"]) => ({
-    ...t,
-    contrast: Math.max(t.contrast, EDITOR_CONTRAST.high),
-  });
-  return { dark: raised(drawn.dark), light: raised(drawn.light) };
+  return highContrast(drawn);
 };
 
 /** What the browser kept, as text: unreadable, the defaults. */

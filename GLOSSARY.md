@@ -1365,8 +1365,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   the root as data attributes (ADR 0004; `apps/web/src/state/preferences.ts`): the **colour preset**
   (a background, an accent and a **contrast** from 20 to 100 for light and three for dark, which
   make the chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or
-  the person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
-  Everyone in this project, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
+  the person's own, **Custom**; kept at a **scope**: _For me, everywhere_, _For me,
+  in this project_ or _For everyone in this project_, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
   component's or the Look page's), the **contrast** (System, Standard or High, which raises a
   preset's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and

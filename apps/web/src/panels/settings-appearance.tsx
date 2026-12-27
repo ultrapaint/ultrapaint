@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 /**
  * Settings › Appearance: how the editor's own interface looks, its theme and its colours (a colour preset,
  * each theme's background, accent and contrast), its text size, its motion and how an agent's
@@ -6,6 +5,7 @@ import { Plus } from "lucide-react";
  * colours may be kept for this project instead, the person's or everyone's. The designs keep their
  * own colours, and the canvas's behaviour is Settings › Canvas.
  */
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { RadioCard, RadioGroup, RadioMark } from "@/components/ui/radio";
@@ -191,9 +191,9 @@ const ColorPresetTile = ({ preset }: { preset: ColorPreset | null }) => (
 
 /** Where a colour preset is kept, as the picker names it. */
 const SCOPES: readonly { label: string; value: ColorPresetScope }[] = [
-  { label: "Me everywhere", value: "everywhere" },
-  { label: "Me in this project", value: "mine" },
-  { label: "Everyone in this project", value: "project" },
+  { label: "For me, everywhere", value: "everywhere" },
+  { label: "For me, in this project", value: "mine" },
+  { label: "For everyone in this project", value: "project" },
 ];
 
 /** Whose colour preset is drawn, as the line under the picker says it. */
@@ -273,11 +273,14 @@ const THEME_LABELS = { dark: "Dark", light: "Light" } as const;
  * picked or dragged (where the colour preset is the one in force) and kept once it is let go.
  */
 const CustomTheme = ({
+  contrastHere,
   customColorPreset,
   drawn,
   onKeep,
   theme,
 }: {
+  /** Whether the contrast drawn is this one's, which the Contrast row leaves to it. */
+  contrastHere: boolean;
   customColorPreset: ColorPreset;
   /** Whether the colour preset is the one in force, so a change is drawn as it is made. */
   drawn: boolean;
@@ -301,7 +304,7 @@ const CustomTheme = ({
   return (
     <div className="grid @xl:grid-cols-3 gap-3">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Background</Label>
+        <Label className="text-muted-foreground">Background</Label>
         <div className="flex items-center gap-2">
           <ColorField
             label={`Background in ${name}`}
@@ -313,7 +316,7 @@ const CustomTheme = ({
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Accent</Label>
+        <Label className="text-muted-foreground">Accent</Label>
         <div className="flex items-center gap-2">
           <ColorField
             label={`Accent in ${name}`}
@@ -324,8 +327,12 @@ const CustomTheme = ({
           />
         </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Contrast</Label>
+      <div
+        className="flex min-w-0 flex-col gap-1.5"
+        // Searching Settings for the contrast comes here while its own row is away.
+        data-setting={contrastHere ? "contrast" : undefined}
+      >
+        <Label className="text-muted-foreground">Contrast</Label>
         <NumberSlider
           aria-label={`Contrast in ${name}`}
           className="h-control"
@@ -434,6 +441,9 @@ const ColourRows = () => {
               title={THEME_LABELS[theme]}
             >
               <CustomTheme
+                contrastHere={
+                  scope === inForce && ownContrast(everywhere, colorPresets)
+                }
                 customColorPreset={setting.customColorPreset ?? custom}
                 drawn={scope === inForce}
                 onKeep={keepCustom}

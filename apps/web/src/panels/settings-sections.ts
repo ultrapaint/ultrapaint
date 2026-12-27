@@ -17,7 +17,7 @@ import {
   Plug,
   Shapes,
   SlidersHorizontal,
-  SwatchBook,
+  SunMoon,
 } from "lucide-react";
 
 export type SectionId =
@@ -52,7 +52,7 @@ export const SECTION_GROUPS: readonly {
     scope: "you",
     sections: [
       { icon: SlidersHorizontal, id: "general", label: "General" },
-      { icon: Palette, id: "appearance", label: "Appearance" },
+      { icon: SunMoon, id: "appearance", label: "Appearance" },
       { icon: Frame, id: "canvas", label: "Canvas" },
       { icon: MessageSquare, id: "chats", label: "Chats" },
       { icon: Keyboard, id: "shortcuts", label: "Shortcuts" },
@@ -63,7 +63,7 @@ export const SECTION_GROUPS: readonly {
     sections: [
       { icon: Shapes, id: "nameAndIcon", label: "Name and icon" },
       { icon: FolderGit2, id: "sources", label: "Sources" },
-      { icon: SwatchBook, id: "designSystem", label: "Design system" },
+      { icon: Palette, id: "designSystem", label: "Design system" },
       { icon: MessageSquareCheck, id: "review", label: "Review" },
       { icon: BookOpen, id: "skills", label: "Skills" },
     ],
@@ -186,7 +186,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     id: "component-click",
     section: "canvas",
     terms: "components library insert place open board preview",
-    title: "Clicking a component in the Library",
+    title: "Clicking a component in Components",
   },
   {
     id: "text-size",

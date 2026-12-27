@@ -76,7 +76,9 @@ describe("Settings › Appearance's Agents at work", () => {
         customColorPreset: colorPresetOf("moss"),
       })
     );
-    expect(row("contrast")).toBeNull();
+    // The Custom's own slider takes the row's place.
+    expect(row("contrast")?.querySelector("[role=radio]")).toBeNull();
+    expect(row("contrast")?.querySelector("input")).not.toBeNull();
   });
 
   it("has Animated picked, with no reset, until something else is", () => {

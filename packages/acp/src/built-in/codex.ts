@@ -33,8 +33,7 @@ export const codex: BuiltInAgent<"codex"> = {
   },
   id: "codex",
   launch: {
-    authHint:
-      "Uses your Codex login (`codex` CLI). Run `codex login` once to sign in.",
+    authHint: "Run `codex login` once in a terminal to sign in.",
     // Merged into every session's configuration. MCP 2026-07-28 is behind a flag Codex has not
     // turned on yet; without it Codex asks the editor for 2025-06-18.
     env: {

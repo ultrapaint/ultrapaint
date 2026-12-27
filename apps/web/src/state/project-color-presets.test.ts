@@ -47,6 +47,7 @@ describe("the editor's colours for a project (ADR 0013)", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     stop();
     useProject.setState(initialProject, true);
     useProjectColorPresets.setState({ mine: null, project: null });
@@ -99,7 +100,7 @@ describe("the editor's colours for a project (ADR 0013)", () => {
   });
 
   it("follows the computer's contrast under System, and not under Standard", () => {
-    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+    vi.spyOn(window, "matchMedia").mockImplementation(
       (query) =>
         ({
           addEventListener: () => undefined,
@@ -113,7 +114,6 @@ describe("the editor's colours for a project (ADR 0013)", () => {
     expect(contrast()).toBe(70);
     usePreferences.getState().set("contrast", "standard");
     expect(contrast()).toBe(colorPresetOf("paper").light.contrast);
-    media.mockRestore();
   });
 
   it("reads only the open project's colorPreset of the person's", () => {

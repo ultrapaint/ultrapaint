@@ -59,10 +59,10 @@ export const CanvasSection = () => {
       <Row
         onReset={resetOf("componentClick", preferences.componentClick)}
         setting="component-click"
-        title="Clicking a component in the Library"
+        title="Clicking a component in Components"
       >
         <Segmented<ComponentClick>
-          aria-label="Clicking a component in the Library"
+          aria-label="Clicking a component in Components"
           onChange={(v) => set("componentClick", v)}
           options={[
             { label: "Opens it", value: "open" },

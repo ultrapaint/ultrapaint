@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAgents } from "../state/agents.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
-import { ChatDefaultsGroup } from "./settings-agents.tsx";
+import { ChatDefaultsGroup, MachineAgentsGroup } from "./settings-agents.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -117,5 +117,39 @@ describe("Settings › Agents › New chats", () => {
       await fakeApi.requested("chat.setDefaults", 2);
     });
     expect(pressed()).toEqual(["Medium"]);
+  });
+});
+
+describe("Settings › Agents › Installed", () => {
+  const button = (name: string) =>
+    [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === name
+    );
+
+  it("checks an agent that has not answered yet, and folds what it said when it fails", async () => {
+    fakeApi.respond("agents.options", () => []);
+    fakeApi.respond("agents.discover", () =>
+      Promise.reject(new Error("spawn claude ENOENT"))
+    );
+    await act(async () => {
+      mounted.render(<MachineAgentsGroup />);
+      await fakeApi.requested("agents.options");
+    });
+    await act(async () => {
+      button("Check")?.click();
+      await fakeApi.requested("agents.discover");
+    });
+    expect(container.textContent).toContain("Claude Code didn’t answer.");
+    expect(container.textContent).not.toContain("ENOENT");
+    act(() => button("Details")?.click());
+    expect(container.textContent).toContain("spawn claude ENOENT");
+
+    fakeApi.respond("agents.discover", () => options);
+    await act(async () => {
+      button("Try again")?.click();
+      await fakeApi.requested("agents.discover", 2);
+    });
+    expect(container.textContent).toContain("Ready");
+    expect(container.textContent).not.toContain("didn’t answer");
   });
 });

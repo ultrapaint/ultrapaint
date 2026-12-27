@@ -305,9 +305,10 @@ picked before presets existed is kept as a Custom preset on Paper's backgrounds.
 the person needs is not a colour of theirs: **Contrast** is a preference of its own, System (the
 computer's own setting), Standard (the preset's) or High, which raises both themes to at least 70
 (`EDITOR_CONTRAST`). A Custom of the person's own has a contrast for each theme, which wins, and
-Contrast is not offered beside it. A preset is kept at one of three scopes, picked above the presets: **Me everywhere**, the
-person's in every project (`preferences.appearance`); **Me in this project**, the person's in one
-project (`editorColors:<repo>` in their profile's preferences); and **Everyone in this project**,
+Contrast is not offered beside it. A preset is kept at one of three scopes, picked above the presets: **For me, everywhere**, the
+person's in every project (`preferences.appearance`); **For me, in this project**, the person's in one
+project (`editorColors:<repo>` in their profile's preferences); and **For everyone in this
+project**,
 the project's for each person who opens it (`editorColors` in `ultrapaint.config.json`). The person's
 own for the project wins, then the project's, then the person's everywhere, then Paper
 (`colorPresetInForce`, `apps/web/src/state/project-color-presets.ts`). Each scope shows and edits
@@ -319,9 +320,9 @@ reload starts in the person's colours. `styles.css` keeps only the canvas's own 
 chrome's text has four levels: the foreground for names and values, `base-foreground` for what is
 read at length, `muted-foreground` for labels and what is not set, and `faint-foreground` for what
 is looked up (an age, a key, a count). Each is its role's colour, set by the ratio it has on the
-background (about 16, 10, 6 and 4 to 1 at the default contrast), never an opacity of another. A
-field's edge is a quiet neutral step at rest and the next one under the pointer; the focus ring is
-the only edge that stands out. On a dark theme, the quiet steps stand past the raised surface, so a
+background (about 16, 10, 6 and 3.7 to 1 at the default contrast), never an opacity of another. A
+field is told by its fill, a step off the surface under it: its edge is only there under the
+pointer, a quiet neutral step, and the focus ring is the only edge that stands out. On a dark theme, the quiet steps stand past the raised surface, so a
 field or a hovered row on a card stands as far from the card as it does from a light page.
 
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
