@@ -7831,6 +7831,39 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
         boxed(updated(`${IN_JUST};letter-spacing:-0.3px`), "width:138px"),
       ],
     ]);
+    // A field as wide as its words in a much narrower face has no room after them.
+    const AS_WIDE = "flex:none;width:max-content";
+    const narrow = "flex:none;width:39.5px;letter-spacing:-1.3px";
+    for (const [what, field] of FIELDS.slice(1)) {
+      lists([
+        [
+          `is no difference in ${what} as wide as its words in a much narrower face`,
+          boxed(text(AS_WIDE) + glyph()),
+          boxed(field(narrow) + glyph()),
+        ],
+        [
+          `is listed once with a gap of 14 px after ${what} as wide as its words in a much narrower face`,
+          boxed(text(AS_WIDE) + glyph()),
+          boxed(field(narrow) + glyph(), "gap:14px"),
+          "1. *Box* (box): gap 8 → 14",
+        ],
+      ]);
+    }
+    // Words nearer the right of a row that sets them at its start are held to that start.
+    lists(
+      [
+        [
+          "is listed once with words too far in, and narrower by as much, that stand nearer the right",
+          boxed(text(AS_WIDE), "width:64px"),
+          boxed(
+            text(`${AS_WIDE};margin-left:3px;letter-spacing:-0.5px`),
+            "width:64px"
+          ),
+          "1. *Box* (box): inset left 12 → 15",
+        ],
+      ],
+      { box: { ...BOX, width: 64 } }
+    );
     // A field with an edge of its own, which is a layer itself, and its unit after it.
     const edged = (field: (css?: string) => string, css: string) =>
       field(
