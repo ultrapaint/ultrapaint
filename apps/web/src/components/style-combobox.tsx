@@ -46,6 +46,8 @@ export interface StyleOption {
    * palette's row while nothing is typed.
    */
   shade?: PaletteShade;
+  /** A usual value, offered while the design system has none of its own: it is outside the system. */
+  usual?: boolean;
   /** The value the option sets, e.g. `$color-primary` or `16`. */
   value: string;
 }
@@ -267,7 +269,7 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
 };
 
 const INPUT_CLASS =
-  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed data-unset:text-muted-foreground";
+  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed data-set:placeholder:text-foreground data-unset:text-muted-foreground";
 const TRIGGER_CLASS =
   "flex size-5 @max-[11rem]/fields:-mx-0.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
 /** The whole field opens its list, so its chevron shows only while it is pointed at or in use. */
@@ -365,6 +367,9 @@ const FieldHint = ({ hint }: { hint: string | null | undefined }) =>
 const unsetMark = (unset: boolean | undefined, typing = false) =>
   (unset && !typing) || undefined;
 
+/** `data-set`: a set value stays plain while the open field shows it behind what is typed. */
+const setMark = (unset: boolean | undefined) => !unset || undefined;
+
 /** At the field's end: the dot of a value of its own, else the chevron. */
 const FieldEnd = ({ arbitrary }: { arbitrary: boolean }) =>
   arbitrary ? <ArbitraryDot /> : <ChevronDownIcon className={CHEVRON_CLASS} />;
@@ -417,6 +422,8 @@ const ActiveCombobox = ({
     selected,
     typing,
   });
+  // Its width and its end hold while a query has the tabs away.
+  const isColor = tabs.length > 0;
   const listed = tab
     ? itemsOnTab<Item>(tab, options, ways)
     : [...ways, ...itemsFor(options, query, custom, textOf)];
@@ -509,6 +516,7 @@ const ActiveCombobox = ({
             aria-label={name}
             className={INPUT_CLASS}
             data-name="input-group-control"
+            data-set={setMark(unset)}
             data-unset={unsetMark(unset, open)}
             onFocus={selectAll}
             onKeyDown={onKeyDown}
@@ -528,10 +536,10 @@ const ActiveCombobox = ({
       </NamedGroup>
       <ComboboxContent
         // A colour's list is wider than its field, at the window's right: it keeps to its end.
-        align={tab ? "end" : "start"}
+        align={isColor ? "end" : "start"}
         anchor={box ?? undefined}
         className={
-          tab ? "w-76" : "w-auto min-w-[max(10rem,var(--anchor-width))]"
+          isColor ? "w-84" : "w-auto min-w-[max(10rem,var(--anchor-width))]"
         }
         onKeyDown={onListKeyDown}
         ref={popup}
@@ -763,29 +771,28 @@ const goneTo = (
 
 /** A palette's row: its name, then a swatch at each of its places, lightest first. */
 const PaletteSwatches = ({ row }: { row: GridRow }) => (
-  <ComboboxGroup
-    aria-label={row.palette}
-    className="flex items-center gap-1 px-2 py-1"
-  >
+  <ComboboxGroup aria-label={row.palette} className="flex items-center px-2">
     <span
       aria-hidden
-      className="w-16 shrink-0 truncate pr-1 font-body-small text-muted-foreground"
+      className="min-w-0 flex-1 truncate pr-1 font-body-small text-muted-foreground"
     >
       {row.palette}
     </span>
     {row.cells.map((cell) => (
       <ComboboxCell
         aria-label={cell.empty ? undefined : cell.label}
-        className="size-4 shrink-0 cursor-pointer rounded-sm border border-foreground/15 outline-none data-highlighted:ring-2 data-highlighted:ring-ring data-selected:ring-2 data-selected:ring-foreground data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover data-selected:ring-offset-1 data-selected:ring-offset-popover"
+        // The target is the whole cell; the swatch in it leaves a gap to the next.
+        className="group/swatch grid size-6 shrink-0 cursor-pointer place-items-center outline-none"
         disabled={cell.empty}
         key={cell.value}
-        style={
-          cell.empty
-            ? { visibility: "hidden" }
-            : { background: cell.shade?.color }
-        }
+        style={cell.empty ? { visibility: "hidden" } : undefined}
         value={keyOf(cell)}
-      />
+      >
+        <span
+          className="size-4 rounded-sm border border-foreground/15 group-data-highlighted/swatch:ring-2 group-data-highlighted/swatch:ring-ring group-data-selected/swatch:ring-2 group-data-selected/swatch:ring-foreground group-data-highlighted/swatch:ring-offset-1 group-data-highlighted/swatch:ring-offset-popover group-data-selected/swatch:ring-offset-1 group-data-selected/swatch:ring-offset-popover"
+          style={{ background: cell.shade?.color }}
+        />
+      </ComboboxCell>
     ))}
   </ComboboxGroup>
 );

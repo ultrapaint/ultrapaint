@@ -309,5 +309,7 @@ shade stands at its place among the eleven `RAMP_STEPS`, so a column is one step
 its highlight itself: the arrows go along a row and by a column (`style-combobox.tsx`). The cost: a
 role group named like a ramp is drawn as a palette.
 
-An item in any field's list says its name and the value it stands for, each once. The class it
-writes, its step's other name and its description are searched and never shown.
+An item in any field's list says its name, and the value it stands for only where the name does not
+tell it (a size, a font). The class it writes, its step's other name and its description are
+searched and never shown. Lengths are listed from the smallest. While the design system has no text
+sizes or weights of its own, their fields list the usual ones, which stand for plain values.

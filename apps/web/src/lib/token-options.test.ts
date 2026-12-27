@@ -13,6 +13,7 @@ import {
   lookSystem,
 } from "@ultrapaint/design-document/look-dials";
 import { describe, expect, it, vi } from "vitest";
+import { isOutsideDesignSystem } from "../components/value-field.tsx";
 import {
   FIELD_TOKEN_KINDS,
   splitPalettes,
@@ -34,6 +35,18 @@ const ds = addTokens(
 );
 
 describe("the pickers' options", () => {
+  it("offer the usual sizes and weights while the system has none, each outside it", () => {
+    const weights = tokenOptions(null, "fontWeight");
+    expect(weights.map((o) => o.label)).toEqual([
+      "Regular",
+      "Medium",
+      "Semibold",
+      "Bold",
+    ]);
+    expect(isOutsideDesignSystem("600", weights)).toBe(true);
+    expect(tokenOptions(ds, "fontWeight").map((o) => o.label)).toEqual(["x"]);
+  });
+
   it.each(FIELD_TOKEN_KINDS.map((kind) => [kind] as const))(
     "offer the %s tokens by their short names",
     (kind) => {

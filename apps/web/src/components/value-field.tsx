@@ -123,7 +123,9 @@ export const isOutsideDesignSystem = (
   }
   const value = optionOf(parsed);
   return (
-    value !== "" && !isToken(value) && !options.some((o) => o.value === value)
+    value !== "" &&
+    !isToken(value) &&
+    !options.some((o) => o.value === value && !o.usual)
   );
 };
 

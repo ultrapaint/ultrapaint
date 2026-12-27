@@ -101,14 +101,9 @@ export const ColorTabs = ({
 }) =>
   tab && tabs.length > 1 ? (
     <Tabs onValueChange={(next) => onChange(next as ColorTab)} value={tab}>
-      <TabsList
-        aria-label="Colours"
-        className="w-full justify-start border-b px-1.5"
-        variant="line"
-      >
+      <TabsList aria-label="Colours" className="mx-2 mt-2 w-auto">
         {tabs.map((each) => (
           <TabsTab
-            className="flex-none"
             key={each}
             // The tab takes the focus itself once it was pressed.
             onClick={() => queueMicrotask(onPress)}

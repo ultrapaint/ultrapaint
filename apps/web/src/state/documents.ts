@@ -344,11 +344,11 @@ export const applyEdits = async (
   edits: readonly DocumentEdit[],
   label?: string
 ) => {
-  if (trying) {
-    drawTrial(edits);
+  if (!ensureEditable()) {
     return null;
   }
-  if (!ensureEditable()) {
+  if (trying) {
+    drawTrial(edits);
     return null;
   }
   const tried = settling;

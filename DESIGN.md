@@ -11,7 +11,7 @@ colors:
   brand-foreground: oklch(1 0 0)
   secondary: oklch(0.945 0.002 75)
   secondary-foreground: oklch(0.25 0.002 75)
-  muted: oklch(0.965 0.002 75)
+  muted: oklch(0.945 0.002 75)
   accent: oklch(0.925 0.002 75)
   accent-foreground: oklch(0.25 0.002 75)
   card: oklch(1 0 0)
@@ -154,7 +154,7 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   {colors.base-foreground} for the running text and the names under a title (a layer, an agent's
   answer), about 10:1; {colors.muted-foreground} for what qualifies it (an inspector row's label, a
   value nobody set, a hint, an idle icon), about 6:1; {colors.faint-foreground} for what is found
-  only when looked for (an age, a count, a shortcut, a placeholder, a layer's icon), about 3.6:1.
+  only when looked for (an age, a count, a shortcut, a placeholder, a layer's icon), about 3.7:1.
 - The default contrast is 30 in light and in dark; High draws every colour preset at
   70 or more, and System follows the computer. A person's own Custom keeps the contrast they set.
 - {colors.primary} (ultramarine) is the one colour of the chrome: the one primary button of a view,
@@ -179,7 +179,7 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   readable as the plain strip (5.6:1 in light, 6.1:1 in dark), its grid is faint and its drawing at
   half strength. Never anywhere else, nor in the release; nothing in it moves.
 - The canvas's own language: {colors.selection} on a plain element, {colors.component} on a
-  component instance, {colors.agent} on an agent's work and an agent working (the rail's dot), and
+  component instance, {colors.agent} on an agent's work, and
   {colors.measure} on a distance measured with ⌥ and the line a frame moved by its name snaps to,
   the same in both themes and never an error (ADR 0024). These stay off the panels' chrome otherwise; the one bar that says a component is edited
   in place is edged in {colors.component}, the instance's own outline.
@@ -247,8 +247,8 @@ Actions bar's field, a banner, Play and Present's bar) are glass: the design und
 through as soft colour, pulled towards the bar's own lightness, so its words keep about 4.5:1 over a
 black page and a white one. A card that fills the window's height, a menu and a list stay solid. The
 frame of the left card and of Settings has a paper grain, still and barely there. With a high
-contrast, or a computer that asks for less transparency, the glass is solid; the grain goes at a
-high contrast too. The left card has two levels: its
+contrast, or a computer that asks for less transparency, the glass is solid; at a high contrast
+the grain goes too. The left card has two levels: its
 frame (the project, the canvas picker, the rail) on {colors.rail}, a step down, and the panel raised
 inside it on {colors.sidebar}, flush with the card's edges, a hairline and a 10px corner only where
 it meets the frame. A dialog with a list of its own sections takes the same two levels. The current
@@ -317,8 +317,8 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 
 Hover and press change colour in 100–150ms. Menus and popovers enter from 95% scale and transparent
 in 150ms on `--ease-enter`; dialogs in 150–200ms. An agent's change lands as wet paint: a wash of
-{colors.agent} over the element, one light across it, and it dries in 1.4s; nothing of it under Calm
-or reduced motion.
+{colors.agent} over the element, one light across it, and it dries in 1.4s; under Calm or
+reduced motion it only shows, still, and goes.
 
 ## Content
 

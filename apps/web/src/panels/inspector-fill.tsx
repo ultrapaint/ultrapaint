@@ -894,6 +894,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
                 <ColorValue
                   accept={acceptsBackground}
                   autoOpen
+                  // No layer is there yet to draw a colour on while it is dragged.
                   live={false}
                   name={numbered("Fill colour", { index: 0, of: rows })}
                   onChange={(value) => {

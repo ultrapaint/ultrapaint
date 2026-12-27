@@ -207,7 +207,8 @@ export const editorColorSystem = (t: ColorPresetTheme): ColorSystem => ({
 
 /**
  * Each of the editor's colour variables and the role it takes. A status is one colour for its
- * text, its edge and its fill, so it takes the role read as text on the page.
+ * text, its edge and its fill, so it takes the role read as text on the page. The muted fill is
+ * the secondary's: a field has no edge at rest, so its fill alone says where it is.
  */
 const ROLES = {
   accent: "color-accent",
@@ -215,7 +216,7 @@ const ROLES = {
   border: "color-border",
   card: "color-card",
   destructive: "color-destructive-text",
-  muted: "color-muted",
+  muted: "color-secondary",
   popover: "color-popover",
   primary: "color-primary",
   "primary-foreground": "color-primary-foreground",
@@ -234,8 +235,8 @@ const FOREGROUND_PAIRS = [
 ] as const;
 
 /**
- * A field's edge is a quiet line, at rest and under the pointer, where it is one step firmer: the
- * fill, the value and the chevron say it is a field, and the focus ring alone is loud.
+ * A field's edge is a quiet line, drawn under the pointer: the fill says where the field is at
+ * rest, and the focus ring alone is loud.
  */
 const NEUTRAL_STEPS = {
   input: 400,
