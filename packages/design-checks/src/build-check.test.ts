@@ -1564,16 +1564,20 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 
   it.each([
-    ["its border", RULE],
-    ["its shadow", "box-shadow:inset 0 -1px #d4d4d8"],
+    // One of another colour is compared with the row's border, and is no line of its shadow's.
+    ["its border", RULE, 0],
+    ["its shadow", "box-shadow:inset 0 -1px #d4d4d8", 5],
   ])(
     "is no line of a row that its cells draw between them: %s",
-    async (_, css) => {
+    async (_, css, others) => {
       const cells = async (row_: string, cell: string) =>
         addedIn(await added(week(row_, cell), week(css, "")));
       assert.deepStrictEqual(await cells("", RULE), []);
-      // One in another colour is no line of the design's, nor is one beside the row's own.
-      assert.lengthOf(await cells("", "border-bottom:1px solid #dc2626"), 5);
+      assert.lengthOf(
+        await cells("", "border-bottom:1px solid #dc2626"),
+        others
+      );
+      // Nor is one beside the row's own a line of the design's.
       assert.lengthOf(await cells(css, RULE), 5);
     },
     BROWSER_TIMEOUT
@@ -2474,6 +2478,464 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("what the cells of a row draw", () => {
+  const FILL = "background:#f4f4f5";
+  const BLUE = "background:#dbeafe";
+  const under = (css: string) => `border-bottom:${css}`;
+  const RULE = under("1px solid #d4d4d8");
+  const OVER = "border-top:1px solid #d4d4d8";
+  const ROUND = "border:1px solid #d4d4d8;border-radius:12px";
+  interface Looks {
+    /** What every cell is drawn as. */
+    readonly cell?: string;
+    /** What a cell is drawn as besides, by its place. */
+    readonly nth?: Readonly<Record<number, string>>;
+    readonly row?: string;
+  }
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  /** A row of five cells 48 px wide, or `down` a column of five 36 px high, each around its day. */
+  const days = ({ cell = "", nth = {}, row = "" }: Looks, down = false) =>
+    `<div data-ed-node="group" style="box-sizing:border-box;display:flex;width:240px;${down ? "flex-direction:column" : "height:36px"};${row}">${DAYS.map(
+      (day, k) =>
+        `<div data-ed-node="cell${k}" style="box-sizing:border-box;width:${down ? 240 : 48}px;height:36px;${cell};${nth[k] ?? ""}"><span data-ed-node="day${k}" style="display:block;font:14px/20px sans-serif">${day}</span></div>`
+    ).join("")}</div>`;
+  /** The same with cells that are no layers, as a component's are. */
+  const plain = (looks: Looks, down = false) =>
+    days(looks, down).replaceAll(/data-ed-node="cell\d"/g, "");
+  /** What the check lists of `built` against `drawn`, one text on either side of it. */
+  const listed = async (drawn: string, built: string) => {
+    const page = (inside: string) =>
+      `<div data-ed-node="stack" style="display:flex;flex-direction:column;gap:16px;width:240px;padding:24px"><p data-ed-node="top" style="margin:0">Berths</p>${inside}<p data-ed-node="end" style="margin:0">Tides</p></div>`;
+    return (await against(page(drawn), unnamed(page(built)))).slice(1);
+  };
+  const ALL = "*cell0* (cell0) and 4 more like it (cell1, cell2, cell3, cell4)";
+  /** What is listed on the row where the build draws none of its look. */
+  const LOST_FILL = "*Group* (group): fill #f4f4f5 → none";
+  const LOST_LINE = "*Group* (group): border 1 #d4d4d8 → none";
+
+  describe.each([
+    ["cells that are layers", days],
+    ["cells that are no layers", plain],
+  ])("%s", (_, design) => {
+    it.each<[string, Looks, Looks]>([
+      ["the line under it", { row: RULE }, { cell: RULE }],
+      [
+        "the lines above and under it",
+        { row: `${OVER};${RULE}` },
+        { cell: `${OVER};${RULE}` },
+      ],
+      ["its fill", { row: FILL }, { cell: FILL }],
+      [
+        "its fill and its line",
+        { row: `${FILL};${RULE}` },
+        { cell: `${FILL};${RULE}` },
+      ],
+      [
+        "a fill seen through",
+        { row: "background:#18181b14" },
+        { cell: "background:#18181b14" },
+      ],
+      [
+        "a frame",
+        { row: "border:1px solid #d4d4d8" },
+        {
+          cell: `${OVER};${RULE}`,
+          nth: {
+            0: "border-left:1px solid #d4d4d8",
+            4: "border-right:1px solid #d4d4d8",
+          },
+        },
+      ],
+      [
+        "a fill with round ends",
+        { row: `${FILL};border-radius:8px` },
+        {
+          cell: FILL,
+          nth: {
+            0: "border-radius:8px 0 0 8px",
+            4: "border-radius:0 8px 8px 0",
+          },
+        },
+      ],
+      [
+        "a fill the row cuts at its corners",
+        { row: `${FILL};border-radius:8px` },
+        { cell: FILL, row: "border-radius:8px;overflow:hidden" },
+      ],
+      [
+        "a fill the row cuts at the corners of its border",
+        { row: `${FILL};${ROUND}` },
+        { cell: FILL, row: `${ROUND};overflow:hidden` },
+      ],
+      [
+        "a fill as round at its ends as the border around it",
+        { row: `${FILL};${ROUND}` },
+        {
+          cell: `${FILL};height:34px`,
+          nth: {
+            0: "border-radius:11px 0 0 11px",
+            4: "border-radius:0 11px 11px 0",
+          },
+          row: ROUND,
+        },
+      ],
+    ])(
+      "draw %s as the row does, and the row as they do",
+      async (_name, asRow, asCells) => {
+        assert.deepStrictEqual(await listed(design(asRow), days(asCells)), []);
+        assert.deepStrictEqual(await listed(design(asCells), days(asRow)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Looks, Looks, string]>([
+      ["fill", { row: FILL }, { cell: BLUE }, "fill #f4f4f5 → #dbeafe"],
+      ["fill", { cell: FILL }, { row: BLUE }, "fill #f4f4f5 → #dbeafe"],
+      [
+        "line",
+        { row: RULE },
+        { cell: under("1px solid #dc2626") },
+        "border 1 #d4d4d8 → 1 #dc2626",
+      ],
+      [
+        "line",
+        { cell: RULE },
+        { row: under("3px solid #d4d4d8") },
+        "border 1 #d4d4d8 → 3 #d4d4d8",
+      ],
+    ])(
+      "have another %s listed once, on the row",
+      async (_name, drawn, built, said) => {
+        assert.deepStrictEqual(await listed(design(drawn), days(built)), [
+          `1. *Group* (group): ${said}`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Looks, Looks, string, string]>([
+      [
+        "8 px are between them",
+        { row: `${FILL};gap:8px` },
+        { cell: `${FILL};flex:1`, row: "gap:8px" },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "1 px is between them, which is seen as a line",
+        { row: FILL },
+        { cell: `${FILL};flex:1`, row: "gap:1px" },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "only some are filled",
+        { row: FILL },
+        { nth: { 0: FILL, 1: FILL, 2: FILL } },
+        "*cell0* (cell0) and 2 more like it (cell1, cell2): fill none → #f4f4f5",
+        LOST_FILL,
+      ],
+      [
+        "one is lower than the row",
+        { row: FILL },
+        { cell: FILL, nth: { 1: "height:28px" } },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "they run out under it",
+        { row: FILL },
+        { cell: `${FILL};height:60px` },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "one is faded",
+        { row: FILL },
+        { cell: FILL, nth: { 2: "opacity:0.3" } },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "each has corners of its own",
+        { row: FILL },
+        { cell: `${FILL};border-radius:8px` },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "they paint over the round corners of its border",
+        { row: `${FILL};${ROUND}` },
+        { cell: FILL, row: ROUND },
+        `${ALL}: fill none → #f4f4f5`,
+        LOST_FILL,
+      ],
+      [
+        "their line is above",
+        { row: RULE },
+        { cell: OVER },
+        `${ALL}: border none → 1 #d4d4d8`,
+        LOST_LINE,
+      ],
+      [
+        "the last has no line",
+        { row: RULE },
+        { cell: RULE, nth: { 4: "border:0" } },
+        "*cell0* (cell0) and 3 more like it (cell1, cell2, cell3): border none → 1 #d4d4d8",
+        LOST_LINE,
+      ],
+      [
+        "they draw one line of two",
+        { row: `${OVER};${RULE}` },
+        { cell: RULE },
+        `${ALL}: border none → 1 #d4d4d8`,
+        LOST_LINE,
+      ],
+    ])(
+      "are not the row's where %s",
+      async (_name, drawn, built, onCells, onRow) => {
+        assert.deepStrictEqual(
+          await listed(design(drawn), days(built)),
+          design === days ? [`1. ${onCells}`, `2. ${onRow}`] : [`1. ${onRow}`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["has round corners and cuts nothing at them", "border-radius:8px"],
+      ["has none", ""],
+    ])(
+      "are square where the row %s",
+      async (_name, row) => {
+        assert.deepStrictEqual(
+          await listed(
+            design({ row: `${FILL};border-radius:8px` }),
+            days({ cell: FILL, row })
+          ),
+          ["1. *Group* (group): radius 8 → 0"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Looks, Looks, string]>([
+      ["the cells fill the row", { row: FILL }, { cell: FILL }, BLUE],
+      ["the row fills the cells", { cell: FILL }, { row: FILL }, BLUE],
+      [
+        "that one is a gradient",
+        { row: FILL },
+        { cell: FILL },
+        "background:linear-gradient(#dbeafe,#bfdbfe)",
+      ],
+      [
+        "that one has a line of its own",
+        { row: RULE },
+        { cell: RULE },
+        under("3px solid #2563eb"),
+      ],
+    ])(
+      "leave the one the design draws itself to be compared on its own, where %s",
+      async (_name, drawn, built, own) => {
+        const chosen = { nth: { 2: own } };
+        assert.deepStrictEqual(
+          await listed(
+            design({ ...drawn, ...chosen }),
+            days({ ...built, ...chosen })
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Looks, Looks, Looks]>([
+      ["rows its fill", { row: FILL }, { cell: FILL }, { cell: BLUE }],
+      [
+        "rows the lines at its sides",
+        { row: "border:solid #d4d4d8;border-width:0 1px" },
+        { cell: "border:solid #d4d4d8;border-width:0 1px" },
+        { cell: "border:solid #dc2626;border-width:0 1px" },
+      ],
+    ])(
+      "are read the same way in a column that gives its %s",
+      async (_name, asColumn, asRows, asOthers) => {
+        assert.deepStrictEqual(
+          await listed(design(asColumn, true), days(asRows, true)),
+          []
+        );
+        assert.deepStrictEqual(
+          await listed(design(asRows, true), days(asColumn, true)),
+          []
+        );
+        assert.lengthOf(
+          await listed(design(asColumn, true), days(asOthers, true)),
+          1
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it.each<[string, Looks, Looks]>([
+    ["the row", { row: FILL }, { cell: FILL }],
+    ["the cells", { cell: FILL }, { row: FILL }],
+  ])(
+    "leave a selected one to be compared on its own where the build's cells hold their words themselves and the design fills %s",
+    async (_, drawn, built) => {
+      const chosen = { nth: { 2: BLUE } };
+      const cells = days({ ...built, ...chosen });
+      assert.deepStrictEqual(
+        await listed(
+          days({ ...drawn, ...chosen }),
+          `<div style="font:14px/20px sans-serif">${cells.replaceAll(/<\/?span[^>]*>/g, "")}</div>`
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const BESIDE = "border-right:1px solid #d4d4d8";
+  const between = { 0: BESIDE, 1: BESIDE, 2: BESIDE, 3: BESIDE };
+  it.each<[string, Looks, Looks, string[]]>([
+    [
+      "listed nowhere where the build has them",
+      { nth: between, row: RULE },
+      { cell: RULE, nth: between },
+      [],
+    ],
+    [
+      "missing where it has none",
+      { nth: between, row: RULE },
+      { cell: RULE },
+      [
+        "1. *cell0* (cell0) and 3 more like it (cell1, cell2, cell3): border 1 #d4d4d8 → none",
+      ],
+    ],
+    [
+      "added where only it has one",
+      { row: RULE },
+      { cell: RULE, nth: { 1: BESIDE } },
+      ["1. *cell1* (cell1): border none → 1 #d4d4d8"],
+    ],
+  ])(
+    "keep the lines between them, %s",
+    async (_name, drawn, built, lines) => {
+      assert.deepStrictEqual(await listed(days(drawn), days(built)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["fill", FILL, "fill none → #f4f4f5", "fill #f4f4f5 → none"],
+    ["line", RULE, "border none → 1 #d4d4d8", "border 1 #d4d4d8 → none"],
+  ])(
+    "are not the row's where the last runs out beside it with its %s",
+    async (_name, look, added, lost) => {
+      assert.deepStrictEqual(
+        await listed(
+          days({ cell: "flex:0 0 55px", row: look }),
+          days({ cell: `flex:0 0 55px;${look}` })
+        ),
+        [`1. ${ALL}: ${added}`, `2. *Group* (group): ${lost}`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["lines above and under them", `${OVER};${RULE}`],
+    ["a thick line under them", under("3px solid #d4d4d8")],
+  ])(
+    "are as high with %s as the row is with its own",
+    async (_name, look) => {
+      const row = (own: string, cell: string) =>
+        `<div data-ed-node="group" style="display:flex;width:240px;${own}">${DAYS.map(
+          (day, k) =>
+            `<div style="flex:1;padding:8px 0;${cell}"><span data-ed-node="day${k}" style="display:block;font:14px/20px sans-serif">${day}</span></div>`
+        ).join("")}</div>`;
+      assert.deepStrictEqual(await listed(row(look, ""), row("", look)), []);
+      assert.deepStrictEqual(await listed(row("", look), row(look, "")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "do not hide a fill seen through that the build draws twice",
+    async () => {
+      const VEIL = "background:#18181b14";
+      assert.deepStrictEqual(
+        await listed(days({ cell: VEIL }), days({ cell: VEIL, row: VEIL })),
+        ["1. *Group* (group): fill none → #1a1a1a14"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "have the one in another colour listed on it alone, where the design fills it itself",
+    async () => {
+      assert.deepStrictEqual(
+        await listed(
+          days({ nth: { 2: BLUE }, row: FILL }),
+          days({ cell: FILL })
+        ),
+        ["1. *cell2* (cell2): fill #dbeafe → #f4f4f5"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are found in what the build wraps them in",
+    async () => {
+      const wrapped = (cell: string) =>
+        days({ cell })
+          .replaceAll(
+            /<div data-ed-node="cell/g,
+            '<div style="display:flex"><div data-ed-node="cell'
+          )
+          .replaceAll("</span></div>", "</span></div></div>");
+      assert.deepStrictEqual(
+        await listed(days({ row: FILL }), wrapped(FILL)),
+        []
+      );
+      assert.deepStrictEqual(await listed(days({ row: FILL }), wrapped(BLUE)), [
+        "1. *Group* (group): fill #f4f4f5 → #dbeafe",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are the cells of a table, whose words they hold themselves",
+    async () => {
+      const table = (row: string, cell: string) =>
+        `<table data-ed-node="group" style="width:240px;border-spacing:0;font:14px/20px sans-serif"><tbody>${[
+          ["Pier", "Quay"],
+          ["Dock", "Slip"],
+        ]
+          .map(
+            (words, r) =>
+              `<tr data-ed-node="row${r}" style="${r === 0 ? row : ""}">${words.map((word, c) => `<td data-ed-node="word${r}${c}" style="padding:8px;${r === 0 ? cell : ""}">${word}</td>`).join("")}</tr>`
+          )
+          .join("")}</tbody></table>`;
+      assert.deepStrictEqual(
+        await listed(table(FILL, ""), table("", FILL)),
+        []
+      );
+      assert.deepStrictEqual(
+        await listed(table("", FILL), table(FILL, "")),
+        []
+      );
+      assert.deepStrictEqual(await listed(table(FILL, ""), table("", BLUE)), [
+        "1. *row0* (row0): fill #f4f4f5 → #dbeafe",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+});
 
 describe.skipIf(CHROME === undefined)(
   "a text in a box that draws nothing",
@@ -2534,6 +2996,7 @@ describe.skipIf(CHROME === undefined)(
     );
   }
 );
+
 describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   const FACE = "margin:0;font:14px/20px sans-serif";
   const EDGE = "border:1px solid #e4e4e7;border-radius:8px";

@@ -145,6 +145,22 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   words, not even a placeholder, is found by where they would go beside the nearest text, on that
   text's other side too, the nearest first, also further in on the same line, and is held to that
   place as another is to its words; only the words are not compared.
+- **What cells draw together is their row's.** Either side may draw a row's fill, or the line on a
+  side of it, on the row or on each of its cells, and a column's on the rows it holds. Where the row
+  of one side draws a fill or a border and the row of the other draws none, what the cells of that
+  other row draw over the whole of it is read as the row's own and compared once, there. Cells are
+  what the row holds, in whatever wraps them. They draw a fill together where they cover the row,
+  and a line where they draw it along all of that side, all in one look, no more than 1 px from the
+  row's edges on either side of them, and with no whole pixel between two of them, which is seen as
+  a line. Corners are the row's where it cuts what it holds at its own, else those the cells draw at
+  its corners; one round at another corner leaves a notch, and does not count. Nor do square ones
+  over the round corners a row draws without cutting what it holds. A border is read so only where
+  the cells draw every side of it the other row has; a line they draw on another side, as one
+  between two cells, stays theirs. So does the look of a cell the other side fills or lines itself,
+  a selected one, and it is held to that cell's. A fill seen through over the row's own is another
+  colour, and is not read so. Everything else stays as each side draws it: cells apart, some of them
+  filled, one faded, those that run out of the row. Shadows and gradients several cells draw
+  together are not read.
 - **A group that draws nothing may be left out.** A build may draw what such a group holds straight
   in the box around it, or draw the box a group is around alone. The group's element in the build
   is then another layer's: that of a box around it at another place, or that of a box it is around
@@ -322,7 +338,8 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   It holds the other way round too: what the design draws in any of these ways is not added when
   the build draws it as an element. Nor is a box or a picture listed where the design has one that
   is lost: at its place, or elsewhere with its size and looks, one of the design's for one of the
-  build's. The line the design draws along a row may be the borders of its cells.
+  build's. The line the design draws along a row, as a border or a shadow, may be the borders of
+  its cells.
 - **Reporting.** Each difference names the design's layer, its id and the two values (`*New order*
   (new): radius 6 → 999`); a difference that follows from another (a gap grown around a missing
   element) is listed under it. A border that follows the place and not the row (all but the last

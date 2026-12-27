@@ -21,10 +21,12 @@
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
- * matches. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is
- * measured between boxes, never read from CSS: the insets between a box and what it holds, and the
- * gaps between its children. The design's layout says which sides are free space the layout hands
- * out, so a text that is wider in another face is not a spacing mistake.
+ * matches. A fill or a line the cells of a row draw together is read as the row's (`cells.ts`),
+ * where the other side's row draws its own. An icon's colour is read as it is seen, whether a mask
+ * or a drawing gives it. Space is measured between boxes, never read from CSS: the insets between a
+ * box and what it holds, and the gaps between its children. The design's layout says which sides
+ * are free space the layout hands out, so a text that is wider in another face is not a spacing
+ * mistake.
  *
  * What the design shows and the build has no element for is listed on the layer that shows it, a
  * part of a component on its instance. One that is found is held to the design's looks and size
@@ -38,6 +40,8 @@
  * between rows that changed places, is a knock-on, listed under the mistake that caused it.
  */
 
+import { borderedBy, cellsOf, linesAround, SIDES_AROUND } from "./cells.ts";
+import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 
@@ -416,27 +420,6 @@ const stackOf = (
   return [...up.reverse(), n, ...down];
 };
 
-const channels = (hex: string) => {
-  const h = hex.slice(1);
-  return [0, 2, 4, 6].map((at) =>
-    at < h.length ? Number.parseInt(h.slice(at, at + 2), 16) : 255
-  );
-};
-
-/** Whether two colours are one, within the rounding a colour space conversion makes. */
-const sameColour = (a: string | undefined, b: string | undefined) => {
-  if (a === undefined || b === undefined) {
-    return a === b;
-  }
-  // `gradient`, and an icon's `none`, are like nothing but themselves.
-  if (!(a.startsWith("#") && b.startsWith("#"))) {
-    return a === b;
-  }
-  const ca = channels(a);
-  const cb = channels(b);
-  return ca.every((v, k) => Math.abs(v - (cb[k] ?? 0)) <= (k === 3 ? 8 : 4));
-};
-
 /** The colour seen where `fill` is drawn over `under`, which nothing is seen through. */
 const seenOver = (fill: string | undefined, under: string) => {
   if (!(fill?.startsWith("#") && under.startsWith("#"))) {
@@ -449,10 +432,6 @@ const seenOver = (fill: string | undefined, under: string) => {
     .map((v, k) => (v * alpha + (below[k] ?? 0) * (255 - alpha)) / 255);
   return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 };
-
-/** Whether nothing is seen through `colour`. */
-const isOpaque = (colour: string | undefined) =>
-  colour?.startsWith("#") === true && channels(colour)[3] === 255;
 
 /** `colour` as one drawn at `opacity` is, which fades it. */
 const fadedTo = (colour: string | undefined, opacity = 1) => {
@@ -482,15 +461,6 @@ const colourAt = (nodes: readonly Node[], box: CheckBox) => {
 /** Whether `fill` drawn over the colour `under` leaves that colour seen. */
 const isFilledAs = (fill: string | undefined, under: string | undefined) =>
   under !== undefined && sameColour(seenOver(fill, under), under);
-
-const sameBorder = (a: string | undefined, b: string | undefined) => {
-  if (a === undefined || b === undefined) {
-    return a === b;
-  }
-  const [wa = "", ca] = a.split(" ");
-  const [wb = "", cb] = b.split(" ");
-  return Math.abs(Number(wa) - Number(wb)) <= 0.5 && sameColour(ca, cb);
-};
 
 /** What a stack shows: the fill on top, the outermost border, and the corners of what is drawn. */
 const lookOf = (stack: readonly Node[]) => {
@@ -706,6 +676,12 @@ interface Side {
   readonly matched: ReadonlyMap<number, number>;
   readonly nodes: readonly Node[];
   readonly texts: readonly ReadonlySet<number>[];
+}
+
+/** A row of one of the two, and what draws its box there: the row itself is the last. */
+interface DrawnRow {
+  readonly side: Side;
+  readonly stack: readonly Node[];
 }
 
 interface Found {
@@ -2139,6 +2115,179 @@ export const checkBuild = (
         seenOf(n).every((s) => !pair.has(s.i)))
     );
   };
+  /**
+   * The build's elements that hold the texts of `d`, all of them and no others, the nearest to its
+   * place and size first.
+   */
+  const aroundTextsOf = (d: Node): Node[] => {
+    const texts = [...(dTexts[d.i] as Set<number>)];
+    const [first] = texts.flatMap((t) => B[pair.get(t) ?? -1] ?? []);
+    if (!(first && texts.every((t) => pair.has(t)))) {
+      return [];
+    }
+    const theirs = new Set(texts.map((t) => pair.get(t) as number));
+    return [first.i, ...ancestors(B, first)]
+      .map((k) => B[k] as Node)
+      .filter((b) => sameSet(bTexts[b.i] as Set<number>, theirs))
+      .sort((a, b) => apart(d, a) - apart(d, b));
+  };
+  /**
+   * What the build draws at the place of `b`, without a box around it that is the build's for one
+   * of the design's that held a text too many: with that text missing the two are at one place.
+   */
+  const builtAt = (b: Node, stack: readonly Node[]) => {
+    const built = stackOf(B, bTexts, b);
+    const last = built.slice(0, built.indexOf(b)).findLastIndex((n) => {
+      const d = D[taken.get(n.i) ?? -1];
+      return (
+        d !== undefined &&
+        !stack.includes(d) &&
+        [...(dTexts[d.i] as Set<number>)].some((t) => !pair.has(t))
+      );
+    });
+    return built.slice(last + 1);
+  };
+  /**
+   * Gives the row of `mine` the fill and the lines its cells draw together, and takes them from the
+   * cells, where the row of `other` has them itself: both are then read on the row, once. A cell the
+   * other side fills or lines itself keeps its own, to be held to that.
+   */
+  const giveToRow = (mine: DrawnRow, other: DrawnRow) => {
+    const { side, stack } = mine;
+    const row = stack.at(-1) as Node;
+    const whole = other.stack.at(-1) as Node;
+    const look = lookOf(stack);
+    const isUnfilled =
+      look.fill === undefined &&
+      lookOf(other.stack).fill?.startsWith("#") === true;
+    const bordered =
+      look.border === undefined
+        ? other.stack.find((n) => n.border !== undefined)
+        : undefined;
+    if (
+      !(isUnfilled || bordered) ||
+      [...stack, ...other.stack].some(isPicture)
+    ) {
+      return;
+    }
+    const cells = cellsOf(
+      side.nodes,
+      row,
+      (n) => n.clipped !== true && !isPicture(n)
+    );
+    /**
+     * What the other side draws in its row, each with where it is on this one: where its pair is,
+     * or where it is in its row, for a cell that holds its words itself and is paired with them.
+     */
+    const drawnThere = [...within(whole.i, other.side.nodes)]
+      .map((k) => other.side.nodes[k] as Node)
+      .filter((n) => n !== whole && draws(n))
+      .map((n) => ({
+        at: [
+          side.nodes[other.side.matched.get(n.i) ?? -1] ?? n,
+          { ...boxOf(n), x: n.x - whole.x + row.x, y: n.y - whole.y + row.y },
+        ],
+        n,
+      }));
+    /** Whether the other side has something `isSuch` where `cell` is. */
+    const isDrawnThere = (cell: Node, isSuch: (n: Node) => boolean) =>
+      drawnThere.some(
+        ({ at, n }) => isSuch(n) && at.some((box) => sameBox(box, cell))
+      );
+    /** Whether the cells, with corners of `radius`, leave the row the corners it is seen to have. */
+    const isRoundAs = (radius: number) => {
+      const own = lookOf(stack);
+      const most = Math.min(row.width, row.height) / 2;
+      const width = Number.parseFloat(own.border ?? "0");
+      return (
+        !stack.some(draws) ||
+        stack.some((n) => n.rounds) ||
+        Math.abs(Math.min(own.radius, most) - Math.min(radius, most)) <=
+          width + NEAR
+      );
+    };
+    // The corners of a row that draws nothing are those its cells are seen to have.
+    const roundTo = (radius: number) =>
+      stack.some(draws)
+        ? {}
+        : {
+            corners: undefined,
+            radius: stack.find((n) => n.rounds)?.radius ?? radius,
+          };
+    const giveFill = () => {
+      const isSeenThrough = (n: Node) =>
+        n.fill?.startsWith("#") === true && !isOpaque(n.fill);
+      const fill = cells.fill((cell) =>
+        isDrawnThere(cell, (n) => n.fill !== undefined && !isSeenThrough(n))
+      );
+      // One seen through over the row's fill is another colour than it alone.
+      const isDrawnOver = fill?.cells.some((cell) =>
+        isDrawnThere(cell, isSeenThrough)
+      );
+      if (fill && !isDrawnOver && isRoundAs(fill.radius)) {
+        Object.assign(row, { fill: fill.look, ...roundTo(fill.radius) });
+        for (const cell of fill.cells) {
+          Object.assign(cell, { fill: undefined });
+        }
+      }
+    };
+    const giveLines = (wanted: readonly string[]) => {
+      const sides = SIDES_AROUND.filter((at) => wanted[at]);
+      const lines = sides.flatMap((at) => {
+        const line = cells.line(at, (cell) =>
+          isDrawnThere(cell, (n) => linesAround(n)[at] !== "")
+        );
+        return line ? [{ ...line, at }] : [];
+      });
+      const radius = Math.max(0, ...lines.map((line) => line.radius));
+      if (lines.length < sides.length || !isRoundAs(radius)) {
+        return;
+      }
+      const lookAt = (at: number) =>
+        lines.find((line) => line.at === at)?.look ?? "";
+      Object.assign(row, {
+        ...roundTo(radius),
+        ...borderedBy(SIDES_AROUND.map(lookAt)),
+      });
+      for (const line of lines) {
+        for (const cell of line.cells) {
+          Object.assign(cell, borderedBy(linesAround(cell).with(line.at, "")));
+        }
+      }
+    };
+    if (isUnfilled) {
+      giveFill();
+    }
+    if (bordered) {
+      giveLines(linesAround(bordered));
+    }
+  };
+  /**
+   * What the build has for the box `d`: its pair, or for a component's own box around several texts,
+   * which may have none, the element there that holds the same ones.
+   */
+  const boxOfBuild = (d: Node): Node | undefined => {
+    const b = B[pair.get(d.i) ?? -1];
+    if (b || d.id !== undefined || (dTexts[d.i]?.size ?? 0) < 2) {
+      return b;
+    }
+    const [nearest] = aroundTextsOf(d);
+    return nearest && !taken.has(nearest.i) ? nearest : undefined;
+  };
+  /** Reads what cells draw together as their row's, on either side, the outermost row first. */
+  const giveToRows = () => {
+    for (const d of D) {
+      const b = d.text === "" ? boxOfBuild(d) : undefined;
+      if (b?.text === "") {
+        const drawn = { side: inDesign, stack: stackOf(D, dTexts, d) };
+        const built = { side: inBuild, stack: builtAt(b, drawn.stack) };
+        giveToRow(drawn, built);
+        giveToRow(built, drawn);
+      }
+    }
+  };
+  giveToRows();
+
   /** Pictures lost from what the build has, each with the difference saying so. */
   const lostPictures = new Map<number, Found>();
   /**
@@ -2353,22 +2502,6 @@ export const checkBuild = (
       stack.length > 0 &&
       isPartOf(on, layerOf(on));
     return { isPart, isUnseen: isPart && isCutAway(on, b) };
-  };
-  /**
-   * What the build draws at the place of `b`, without a box around it that is the build's for one
-   * of the design's that held a text too many: with that text missing the two are at one place.
-   */
-  const builtAt = (b: Node, stack: readonly Node[]) => {
-    const built = stackOf(B, bTexts, b);
-    const last = built.slice(0, built.indexOf(b)).findLastIndex((n) => {
-      const d = D[taken.get(n.i) ?? -1];
-      return (
-        d !== undefined &&
-        !stack.includes(d) &&
-        [...(dTexts[d.i] as Set<number>)].some((t) => !pair.has(t))
-      );
-    });
-    return built.slice(last + 1);
   };
   /** The looks of a stack of the design's against the build's, once, on the layer of `on`. */
   const compareStack = (
@@ -2857,20 +2990,7 @@ export const checkBuild = (
    * its looks, unless they say which of several alike is chosen.
    */
   const aroundWordsOf = (d: Node): Node | undefined => {
-    const texts = [...(dTexts[d.i] as Set<number>)];
-    const [first] = texts.flatMap((t) => B[pair.get(t) ?? -1] ?? []);
-    if (!(first && texts.every((t) => pair.has(t)))) {
-      return;
-    }
-    const around = [first.i, ...ancestors(B, first)]
-      .map((k) => B[k] as Node)
-      .filter((b) =>
-        sameSet(
-          bTexts[b.i] as Set<number>,
-          new Set(texts.map((t) => pair.get(t) as number))
-        )
-      )
-      .sort((a, b) => apart(d, a) - apart(d, b));
+    const around = aroundTextsOf(d);
     const isOfAnother = (b: Node) => {
       const mine = D[taken.get(b.i) ?? -1];
       return (

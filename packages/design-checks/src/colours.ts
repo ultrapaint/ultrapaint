@@ -1,0 +1,35 @@
+/** Colours and borders as a record has them: `#rrggbb`, `#rrggbbaa`, and `1 #d4d4d8`. */
+
+export const channels = (hex: string) => {
+  const h = hex.slice(1);
+  return [0, 2, 4, 6].map((at) =>
+    at < h.length ? Number.parseInt(h.slice(at, at + 2), 16) : 255
+  );
+};
+
+/** Whether two colours are one, within the rounding a colour space conversion makes. */
+export const sameColour = (a: string | undefined, b: string | undefined) => {
+  if (a === undefined || b === undefined) {
+    return a === b;
+  }
+  // `gradient`, and an icon's `none`, are like nothing but themselves.
+  if (!(a.startsWith("#") && b.startsWith("#"))) {
+    return a === b;
+  }
+  const ca = channels(a);
+  const cb = channels(b);
+  return ca.every((v, k) => Math.abs(v - (cb[k] ?? 0)) <= (k === 3 ? 8 : 4));
+};
+
+/** Whether nothing is seen through `colour`. */
+export const isOpaque = (colour: string | undefined) =>
+  colour?.startsWith("#") === true && channels(colour)[3] === 255;
+
+export const sameBorder = (a: string | undefined, b: string | undefined) => {
+  if (a === undefined || b === undefined) {
+    return a === b;
+  }
+  const [wa = "", ca] = a.split(" ");
+  const [wb = "", cb] = b.split(" ");
+  return Math.abs(Number(wa) - Number(wb)) <= 0.5 && sameColour(ca, cb);
+};
