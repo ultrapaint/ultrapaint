@@ -7877,6 +7877,91 @@ describe.skipIf(CHROME === undefined)("the space beside a text", () => {
       ),
       { box: { ...BOX, width: 170 }, ...FILLING_TEXT }
     );
+    const SPACED = ["0.3px", "-0.3px"].map(
+      (by) => [by, `letter-spacing:${by}`] as const
+    );
+    const AT_RIGHT = `${FILLS};text-align:right`;
+    const column = (inside: string) =>
+      `<div data-ed-node="box" style="display:flex;flex-direction:column;align-items:flex-start;width:240px;padding:12px">${inside}</div>`;
+    const roomy = (left: number, face = "") =>
+      `<input data-ed-node="hint" value="Weekly" style="all:unset;display:block;box-sizing:border-box;width:200px;padding:0 11px 0 ${left}px;${FACE};${face}">`;
+    lists(
+      SPACED.map(
+        ([by, face]): Case => [
+          `is listed once with the words 6 px too far in an input drawn as one, spaced by ${by}`,
+          column(roomy(11)),
+          column(roomy(17, face)),
+          "1. *Box* (box): inset left 23 → 29",
+        ]
+      ),
+      { box: { crossAlign: "start", name: "Box", type: "column" } }
+    );
+    lists(
+      SPACED.map(
+        ([by, face]): Case => [
+          `is no difference in words set at the right of a row they fill, spaced by ${by}`,
+          boxed(updated(AT_RIGHT)),
+          boxed(updated(`${AT_RIGHT};${face}`)),
+        ]
+      ),
+      { ...FILLING_TEXT, ...FROM_START }
+    );
+    const RIGHT_TO_LEFT = `${HUG};direction:rtl`;
+    lists(
+      SPACED.map(
+        ([by, face]): Case => [
+          `is no difference from right to left in a box as wide as its words, spaced by ${by}`,
+          boxed(updated("flex:none"), RIGHT_TO_LEFT),
+          boxed(updated(`flex:none;${face}`), RIGHT_TO_LEFT),
+        ]
+      ),
+      FROM_START
+    );
+    lists(
+      SPACED.map(
+        ([by, face]): Case => [
+          `is listed once with a gap of 14 px after words set at the right, spaced by ${by}`,
+          boxed(text(IN_120) + glyph()),
+          boxed(text(`${IN_120};${face}`) + glyph(), "gap:14px"),
+          "1. *Box* (box): gap 8 → 14",
+        ]
+      ),
+      FROM_START
+    );
+    const namedInput = (css = "") =>
+      input(css).replace("<input", '<input data-ed-node="hint"');
+    const agoNote = (css = "") =>
+      text(`flex:none;${css}`, "note", "Updated 4 May");
+    lists(
+      SPACED.map(
+        ([by, face]): Case => [
+          `is no difference in an input after a note in a row set apart, both spaced by ${by}`,
+          boxed(agoNote() + namedInput(FILLS), APART),
+          boxed(agoNote(face) + namedInput(`${FILLS};${face}`), APART),
+        ]
+      ),
+      { ...NOTE, ...FILLING_TEXT, ...APART_LAYERS }
+    );
+    lists(
+      (
+        [
+          [4, "0.3px"],
+          [14, "-0.3px"],
+        ] as const
+      ).map(
+        ([gap, by]): Case => [
+          `is listed once with a gap of ${gap} px between two texts, both spaced by ${by}`,
+          boxed(agoNote() + text(FILLS)),
+          boxed(
+            agoNote(`letter-spacing:${by}`) +
+              text(`${FILLS};letter-spacing:${by}`),
+            `gap:${gap}px`
+          ),
+          `1. *Box* (box): gap 8 → ${gap}`,
+        ]
+      ),
+      { ...NOTE, ...FILLING_TEXT, ...FROM_START }
+    );
   });
 
   describe("that fills a row", () => {
