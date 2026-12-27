@@ -115,7 +115,7 @@ export const RowStatus = ({
   const state = rowState(thread, unread);
   if (state === null) {
     return (
-      <span className="shrink-0 font-body-small text-muted-foreground tabular-nums">
+      <span className="shrink-0 font-body-small text-faint-foreground tabular-nums">
         {ago(thread.updatedAt, now)}
       </span>
     );
@@ -394,7 +394,7 @@ const FilterMenu = ({
           <MenuRadioItem closeOnSelect key={f.value} value={f.value}>
             <span className="flex-1">{f.label}</span>
             {counts[f.value] === undefined ? null : (
-              <span className="font-body-small text-muted-foreground tabular-nums">
+              <span className="font-body-small text-faint-foreground tabular-nums">
                 {counts[f.value]}
               </span>
             )}

@@ -47,7 +47,7 @@ const look = partsLook<CommandPrimitive>({
   root: "flex w-full min-w-0 flex-col overflow-hidden text-foreground",
   separator: listSeparatorClass,
   shortcut:
-    "ml-auto shrink-0 pl-4 font-body-small text-muted-foreground in-data-highlighted:text-accent-foreground",
+    "ml-auto shrink-0 pl-4 font-body-small text-faint-foreground in-data-highlighted:text-accent-foreground",
   status: listNoteClass,
 });
 

@@ -393,8 +393,13 @@ const ActiveCombobox = ({
 }: StyleComboboxProps & { activated: Activation }) => {
   const [open, setOpen] = useState(activated === "open");
   const group = useRef<HTMLDivElement>(null);
+  // The box the list hangs off, as state: this mounts open, before the ref has its element.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
   // It takes the place of the field that was focused or clicked: the focus goes on to it.
-  useEffect(() => focusFieldIn(group.current), []);
+  useEffect(() => {
+    setBox(group.current);
+    focusFieldIn(group.current);
+  }, []);
   const [query, setQuery] = useState("");
   const selected = options.find((o) => o.value === current) ?? null;
   const arbitrary = current ? (outside?.(current) ?? false) : false;
@@ -524,7 +529,7 @@ const ActiveCombobox = ({
       <ComboboxContent
         // A colour's list is wider than its field, at the window's right: it keeps to its end.
         align={tab ? "end" : "start"}
-        anchor={group.current ?? undefined}
+        anchor={box ?? undefined}
         className={
           tab ? "w-76" : "w-auto min-w-[max(10rem,var(--anchor-width))]"
         }
