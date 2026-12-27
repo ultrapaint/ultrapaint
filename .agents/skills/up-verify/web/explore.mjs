@@ -5,6 +5,7 @@
 // into the user's cache.
 //
 //   node explore.mjs --self-test
+//   node explore.mjs --look       prints the look of a walk: an expression to evaluate in the page
 //   node explore.mjs <origin> [--start /path]... [--expect /path]... [--seconds 60] [--out <dir>]
 //                    [--rules <file>] [--allow-host <host>] [-- <more options for bombadil>]
 //
@@ -17,18 +18,22 @@ import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { expression } from './look.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BOMBADIL_VERSION = '0.9.0'; // Its rule format still changes between versions, so general.ts goes with this one.
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 const MIN_ACTIONS = 10; // Fewer presses and entries than this in a run means the app was barely touched.
+const ENOUGH = 0.5; // The time limit counts Chrome's start too: below this share of it, the run was cut short.
 const UNSETTLED_MS = 1000; // A run that ends this long into a blank or loading page leaves its rules undecided.
+const SCREENS_NAMED = 15; // Of the screens that share a path, how many are printed.
 const AT_ONCE = 3; // Browsers side by side: more of them slow each other, and time limits start to lie.
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     'self-test': { type: 'boolean', default: false },
+    look: { type: 'boolean', default: false },
     start: { type: 'string', multiple: true, default: [] },
     expect: { type: 'string', multiple: true, default: [] },
     seconds: { type: 'string', default: '60' },
@@ -78,7 +83,7 @@ function specIn(out) {
   rmSync(spec, { recursive: true, force: true });
   mkdirSync(spec);
   symlinkSync(MODULES, join(spec, 'node_modules'));
-  cpSync(join(HERE, 'general.ts'), join(spec, 'general.ts'));
+  for (const file of ['general.ts', 'look.mjs', 'steer.ts']) cpSync(join(HERE, file), join(spec, file));
   if (!options.rules) return join(spec, 'general.ts');
   if (!existsSync(options.rules)) stop(`${options.rules} does not exist.`);
   if (!/from ["']\.\/general\.ts["']/.test(readFileSync(options.rules, 'utf8'))) {
@@ -103,6 +108,35 @@ function run(args, onLine) {
   });
 }
 
+/** A screen's address inside the app. Some apps keep the screen in the query or the hash, on a single path. */
+const screenOf = (url) => {
+  const { pathname, search, hash } = new URL(url);
+  return pathname + search + hash;
+};
+
+/** Whether a screen that was reached is the one named: the same path, with at least the query and the hash it names. */
+function isScreen(reached, named) {
+  const [at, wanted] = [reached, named].map((screen) => new URL(screen, 'http://app'));
+  return at.pathname === wanted.pathname && (!wanted.hash || at.hash === wanted.hash) &&
+    [...wanted.searchParams].every(([name, value]) => at.searchParams.getAll(name).includes(value));
+}
+
+/** The screens reached, one line a path. What was typed can end up in the address, so only the most seen are named. */
+function list(reached) {
+  const paths = {};
+  for (const [screen, states] of Object.entries(reached)) {
+    const path = screen.split(/[?#]/)[0];
+    paths[path] ??= { states: 0, ways: [] };
+    paths[path].states += states;
+    if (screen !== path) paths[path].ways.push([screen.slice(path.length), states]);
+  }
+  return Object.entries(paths).sort().map(([path, { states, ways }]) => {
+    const most = ways.sort((a, b) => b[1] - a[1]).slice(0, SCREENS_NAMED).map(([way, n]) => `${way} (${n})`);
+    if (ways.length > SCREENS_NAMED) most.push(`${ways.length - SCREENS_NAMED} more`);
+    return `  ${path} (${states})${most.length ? `: ${most.join(', ')}` : ''}`;
+  }).join('\n') || '  none';
+}
+
 /** One exploration from one page: what it did, where it got to, and which rules broke. */
 async function explore(url, rules, seconds, base) {
   const trace = `${base}.bin`;
@@ -124,6 +158,7 @@ async function explore(url, rules, seconds, base) {
   const pages = {};
   const actions = {};
   let waiting = null; // Since when the page has been blank, loading or without a way on.
+  let first = null;
   let last = 0;
   let at = url;
   if (existsSync(trace)) {
@@ -137,9 +172,10 @@ async function explore(url, rules, seconds, base) {
       if (!state?.state?.url) return;
       at = state.state.url;
       const inside = new URL(at).origin === new URL(url).origin;
-      const pathname = inside ? new URL(at).pathname : at;
-      pages[pathname] = (pages[pathname] ?? 0) + 1;
+      const screen = inside ? screenOf(at) : at;
+      pages[screen] = (pages[screen] ?? 0) + 1;
       last = state.timestamp / 1000;
+      first ??= last;
       const page = state.snapshots?.find(({ name }) => name === 'page')?.value;
       waiting = page && (page.blank || page.busy || page.controls === 0) ? (waiting ?? last) : null;
       const kind = typeof state.action === 'object' && state.action ? Object.keys(state.action)[0] : state.action;
@@ -152,7 +188,7 @@ async function explore(url, rules, seconds, base) {
     const press = log.findLast((line) => /^\d\d:\d\d\.\d+ /.test(line));
     broken.staysInTheApp = { times: 1, first: `The app was left for ${at}, by: ${press}` };
   }
-  return { url, code: strayed ? 2 : code, tail, trace, broken, pages, actions, unsettled: waiting === null ? 0 : last - waiting, acted: (actions.Click ?? 0) + (actions.TypeText ?? 0) };
+  return { url, strayed, explored: (last - (first ?? last)) / 1000, code: strayed ? 2 : code, tail, trace, broken, pages, actions, unsettled: waiting === null ? 0 : last - waiting, acted: (actions.Click ?? 0) + (actions.TypeText ?? 0) };
 }
 
 /** Runs the jobs a few at a time, and keeps their order. */
@@ -193,6 +229,7 @@ async function selfTest(out) {
 }
 
 async function main() {
+  if (options.look) return console.log(expression);
   const out = options.out ? resolve(options.out) : mkdtempSync(join(tmpdir(), 'explore-'));
   mkdirSync(out, { recursive: true });
   if (options['self-test']) return selfTest(out);
@@ -217,21 +254,23 @@ async function main() {
   const doubts = [];
   for (const [i, result] of results.entries()) {
     for (const [path, states] of Object.entries(result.pages)) reached[path] = (reached[path] ?? 0) + states;
-    console.log(`From ${starts[i]}: ${JSON.stringify(result.actions)}\n  trace: ${result.trace}`);
+    console.log(`From ${starts[i]}: ${result.explored.toFixed(1)} s of exploring, ${JSON.stringify(result.actions)}\n  trace: ${result.trace}`);
     if (result.code !== 0 && result.code !== 2) doubts.push(`the run from ${starts[i]} ended with exit ${result.code}:\n${result.tail}`);
     if (result.unsettled > UNSETTLED_MS && !Object.keys(result.broken).length) {
       doubts.push(`the run from ${starts[i]} ended on a page that had been blank, loading or without a control for ${(result.unsettled / 1000).toFixed(1)} s: run it longer`);
+    } else if (!result.strayed && result.explored < seconds * ENOUGH) {
+      doubts.push(`the run from ${starts[i]} explored for ${result.explored.toFixed(1)} s of its ${seconds}: the rest went to starting Chrome. Give it more, or fewer runs at once`);
     }
     if (result.acted < MIN_ACTIONS) doubts.push(`the run from ${starts[i]} pressed or typed ${result.acted} times, under ${MIN_ACTIONS}`);
   }
-  console.log(`\nPages reached: ${Object.entries(reached).sort().map(([path, states]) => `${path} (${states})`).join(', ') || 'none'}`);
-  for (const path of new Set([...options.start, ...options.expect].map((p) => new URL(p, origin).pathname))) {
-    if (!reached[path]) doubts.push(`${path} was never reached`);
+  console.log(`\nPages reached:\n${list(reached)}`);
+  for (const named of new Set([...options.start, ...options.expect].map((p) => screenOf(new URL(p, origin))))) {
+    if (!Object.keys(reached).some((screen) => screen.startsWith('/') && isScreen(screen, named))) doubts.push(`${named} was never reached`);
   }
 
   const broken = results.flatMap((result) => Object.entries(result.broken).map(([rule, found]) => ({ rule, ...found, from: result })));
   for (const { rule, times, first, from } of broken) {
-    console.log(`\nBROKEN ${rule}, ${times} time(s), from ${new URL(from.url).pathname}\n${first}`);
+    console.log(`\nBROKEN ${rule}, ${times} time(s), from ${screenOf(from.url)}\n${first}`);
   }
   if (broken.length) {
     console.log(`\nSee the states of a trace, with pictures:\n  ${join(MODULES, '.bin', 'bombadil')} trace --json --state <from>..<to> --screenshots ${join(out, 'pictures')} <trace>`);
