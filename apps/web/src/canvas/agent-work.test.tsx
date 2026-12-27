@@ -130,6 +130,15 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     expect(outline()).not.toBeNull();
   });
 
+  it("dries once its turn ended: a light over the change, and nothing under Calm", () => {
+    const dries = () => container.querySelector(".paint-dries") !== null;
+    draw({ done: true });
+    expect(dries()).toBe(true);
+    expect(sweeps()).toBe(false);
+    prefer({ agentsAtWork: "calm" });
+    expect(dries()).toBe(false);
+  });
+
   it("still says Changed once the turn ended, under Calm", () => {
     prefer({ agentsAtWork: "calm" });
     draw({ done: true });

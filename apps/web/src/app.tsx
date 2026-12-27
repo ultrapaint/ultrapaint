@@ -510,7 +510,7 @@ const LeftCard = () => {
   return (
     <div
       className={cn(
-        "floating pointer-events-auto flex flex-col overflow-hidden bg-rail",
+        "floating grain pointer-events-auto flex flex-col overflow-hidden bg-rail",
         hidden ? "self-start" : "min-h-0 flex-1"
       )}
       data-canvas-cover="left"

@@ -1,6 +1,7 @@
 /**
  * An agent's work, on the elements it changes: pink, whichever agent it is, with a light passing
- * through while it works (a still outline under Calm or reduced motion, `useAgentSweeps`), and its
+ * through while it works and running over it once as it lands, wet paint that dries (a still outline
+ * under Calm or reduced motion, `useAgentSweeps`), and its
  * name and what it is doing on the edge of the first of them.
  * The text and pictures it announced and has not changed yet are skeletons, drawn by the preview.
  * This is where an agent's work shows; nothing about it sits at the bottom of the canvas.
@@ -187,8 +188,13 @@ export const AgentWorkOverlay = ({
                 width: rect.width,
               }}
             >
-              {work.done ? (
-                <div className="absolute inset-0 bg-agent/10 transition-opacity" />
+              {work.done && !sweeps ? (
+                <div className="absolute inset-0 bg-agent/10" />
+              ) : null}
+              {work.done && sweeps ? (
+                <div className="paint-dries absolute inset-0 overflow-hidden bg-agent/25">
+                  <div className="paint-sheen absolute inset-0 bg-[linear-gradient(100deg,transparent_35%,rgb(255_255_255/0.7)_50%,transparent_65%)]" />
+                </div>
               ) : null}
               {!work.done && sweeps ? (
                 <div className="absolute inset-0 animate-agent-sweep bg-[linear-gradient(100deg,color-mix(in_srgb,var(--agent)_10%,transparent)_20%,color-mix(in_srgb,var(--agent)_28%,transparent)_45%,color-mix(in_srgb,var(--agent)_10%,transparent)_70%)] bg-size-[250%_100%]" />

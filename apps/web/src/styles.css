@@ -335,6 +335,57 @@
   box-shadow: var(--shadow-floating);
 }
 
+/* The small bars over the canvas are glass: the design under them shows through as soft colour.
+   The filter brings what is under towards the bar's own lightness, so the words on it read over a
+   black page and a white one alike. Never a big card: a blur's cost is its area, paid on every
+   frame of a pan (ADR 0008). Beside `floating`, whose fill it takes the place of. */
+@utility glass {
+  @variant not-forced-colors {
+    @media (prefers-reduced-transparency: no-preference) {
+      :root:not([data-contrast="high"]) & {
+        background-color: color-mix(
+          in oklab,
+          var(--sidebar) var(--glass-fill),
+          transparent
+        );
+        backdrop-filter: var(--glass);
+      }
+    }
+  }
+}
+
+/* A paper grain on the frame the panels lie on: still, and faint enough to be felt, not read. */
+@utility grain {
+  :root:not([data-contrast="high"]) & {
+    background-image: var(--grain);
+    background-size: 160px 160px;
+  }
+}
+
+/* An agent's change just landed: its colour is wet, a light runs over it once, and it dries. */
+@utility paint-dries {
+  animation: paint-dries 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
+}
+
+@utility paint-sheen {
+  animation: paint-sheen 0.9s cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+
+@keyframes paint-dries {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes paint-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* The parts of a desktop window that move it when dragged, as its title bar would, and the
    controls on them that do not. Nothing in a browser. */
 @utility window-drag {
@@ -558,6 +609,9 @@ body,
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  --glass-fill: 78%;
+  --glass: blur(20px) contrast(0.5) brightness(1.35) saturate(2.4);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --shadow-floating:
     0 1px 2px oklch(0.3 0.02 60 / 6%), 0 8px 24px -8px oklch(0.3 0.02 60 / 16%);
   --shadow-overlay:
@@ -581,6 +635,9 @@ body,
   --blueprint-line: oklch(0.88 0.07 245 / 80%);
   /* Dimmed, so a tile is never the brightest thing in the chrome. */
   --specimen: oklch(0.9 0.003 80);
+  --glass-fill: 72%;
+  --glass: blur(20px) contrast(0.7) brightness(0.5) saturate(2.2);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --shadow-floating:
     0 1px 2px oklch(0 0 0 / 30%), 0 12px 32px -8px oklch(0 0 0 / 55%);
   --shadow-overlay:

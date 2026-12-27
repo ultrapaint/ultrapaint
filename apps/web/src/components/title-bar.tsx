@@ -155,7 +155,7 @@ export const WayOut = ({
   keys?: string;
   onClick: () => void;
 }) => (
-  <div className="floating pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
+  <div className="floating glass pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
     <Tooltip>
       <TooltipTrigger
         render={
@@ -206,7 +206,7 @@ export const PlayCorner = () => {
     );
   }
   return (
-    <div className="floating pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
+    <div className="floating glass pointer-events-auto flex h-11 shrink-0 items-center px-1.5">
       <PlayButton />
     </div>
   );
@@ -346,7 +346,7 @@ const showTab = (value: unknown) =>
  * alone.
  */
 export const RightPanelPutAway = ({ tabs }: { tabs: boolean }) => (
-  <div className="floating pointer-events-auto flex h-11 shrink-0 items-center gap-2 px-1.5">
+  <div className="floating glass pointer-events-auto flex h-11 shrink-0 items-center gap-2 px-1.5">
     {tabs ? (
       <Tabs onValueChange={showTab} value={null}>
         <RightTabsList />

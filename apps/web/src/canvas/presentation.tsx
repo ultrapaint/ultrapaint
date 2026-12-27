@@ -201,7 +201,7 @@ const DraftNotice = ({ draft }: { draft: Page }) => {
   };
   return (
     <div
-      className="floating pointer-events-auto flex min-w-0 items-center gap-2 py-1 pr-1 pl-3 font-body"
+      className="floating glass pointer-events-auto flex min-w-0 items-center gap-2 py-1 pr-1 pl-3 font-body"
       role="status"
     >
       <TriangleAlert className="size-4 shrink-0 text-warning" />
@@ -657,7 +657,7 @@ const PresentationControls = () => {
   return (
     <Toolbar
       aria-label="Presentation"
-      className="floating pointer-events-auto min-w-0 gap-0.5 p-1"
+      className="floating glass pointer-events-auto min-w-0 gap-0.5 p-1"
     >
       <ToolButton
         className={BAR_BUTTON}

@@ -809,7 +809,7 @@ const Tools = () => {
     // One stop of Tab; the arrows go between the tools, and Enter presses one.
     <ToolbarRow
       aria-label="Tools"
-      className="floating pointer-events-auto flex items-center gap-0.5 p-1"
+      className="floating glass pointer-events-auto flex items-center gap-0.5 p-1"
       onClick={letGoOfTool}
       onKeyDownCapture={keepSpaceOff}
       onKeyUpCapture={keepSpaceOff}

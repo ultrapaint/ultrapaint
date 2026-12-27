@@ -32,7 +32,7 @@ export const Banner = ({
     <div
       aria-label={label}
       className={cn(
-        "floating pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 pr-1.5 pl-3 [&>svg]:size-4 [&>svg]:shrink-0",
+        "floating glass pointer-events-auto flex h-9 min-w-0 max-w-full items-center gap-2 pr-1.5 pl-3 [&>svg]:size-4 [&>svg]:shrink-0",
         className
       )}
       role="status"

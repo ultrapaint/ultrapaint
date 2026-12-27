@@ -713,7 +713,7 @@ export const ActionsBar = () => {
         </div>
         <Legend current={current} />
       </div>
-      <div className="floating flex flex-col gap-1 p-1.5">
+      <div className="floating glass flex flex-col gap-1 p-1.5">
         <SelectionChip
           chips={chips}
           onRemove={() => {

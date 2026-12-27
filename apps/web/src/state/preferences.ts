@@ -309,8 +309,8 @@ export const drawColors = (
 };
 
 /**
- * Draws the preferences: the text size and motion on the root, where the stylesheet reads them,
- * and the colours the colour preset makes, kept for the next start's first paint.
+ * Draws the preferences: the text size, motion and how high the contrast is on the root, where the
+ * stylesheet reads them, and the colours the colour preset makes, kept for the next start's first paint.
  * Agents at work is not drawn: the canvas's overlays read it (`useAgentSweeps`).
  */
 export const applyPreferences = (
@@ -319,10 +319,12 @@ export const applyPreferences = (
 ) => {
   root.dataset.textSize = p.textSize;
   root.dataset.motion = p.motion;
-  const css = drawColors(
-    colorPresetInForce(p, useProjectColorPresets.getState()),
-    root.ownerDocument
-  );
+  const colors = colorPresetInForce(p, useProjectColorPresets.getState());
+  // At a high contrast the bars over the canvas are solid and the frame has no grain.
+  const contrast = Math.max(colors.dark.contrast, colors.light.contrast);
+  root.dataset.contrast =
+    contrast >= EDITOR_CONTRAST.high ? "high" : "standard";
+  const css = drawColors(colors, root.ownerDocument);
   try {
     localStorage.setItem(COLORS_KEY, css);
   } catch {

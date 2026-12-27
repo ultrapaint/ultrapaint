@@ -396,7 +396,7 @@ const SettingsFrame = ({
     }
   };
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-rail md:flex-row">
+    <div className="grain flex h-full min-w-0 flex-1 flex-col bg-rail md:flex-row">
       <Sidebar onSelect={pick} section={section} shown={shown} />
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar md:border-l">
         <div className="min-h-0 flex-1 overflow-y-auto" ref={page}>
