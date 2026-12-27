@@ -81,6 +81,63 @@ const EDIT_HOME: Extract<ThreadItem, { kind: "permission" }> = {
 const buttons = () =>
   [...container.querySelectorAll("button")].map((b) => b.textContent);
 
+describe("the answers of a permission", () => {
+  it("a long answer is whole, in a button that wraps inside its card", () => {
+    const name =
+      "Yes, and don't ask again for List Pages commands in this project";
+    act(() =>
+      mounted.render(
+        <Permission
+          item={{
+            ...EDIT_HOME,
+            options: [
+              ...EDIT_HOME.options,
+              { kind: "allow_always", name, optionId: "always" },
+            ],
+          }}
+          threadId="t1"
+        />
+      )
+    );
+    expect(buttons()).toEqual(["Reject", name, "Allow"]);
+    const long = [...container.querySelectorAll("button")].find(
+      (b) => b.textContent === name
+    );
+    // Nothing is laid out here: the classes say that it wraps, grows and stays in the card.
+    expect([...(long?.classList ?? [])]).toEqual(
+      expect.arrayContaining([
+        "h-auto",
+        "min-h-control",
+        "max-w-full",
+        "whitespace-normal",
+        "wrap-anywhere",
+      ])
+    );
+    expect(long?.classList).not.toContain("whitespace-nowrap");
+    expect(long?.classList).not.toContain("h-control");
+  });
+
+  it("the answer picked wraps too, a path with no spaces included", () => {
+    const name = "/srv/harbor/scripts/generate-seasonal-thumbnails.mjs";
+    act(() =>
+      mounted.render(
+        <Permission
+          item={{
+            ...EDIT_HOME,
+            decision: "always",
+            options: [{ kind: "allow_always", name, optionId: "always" }],
+          }}
+          threadId="t1"
+        />
+      )
+    );
+    const picked = [...container.querySelectorAll("span")].find(
+      (s) => s.textContent === name
+    );
+    expect(picked?.classList).toContain("wrap-break-word");
+  });
+});
+
 describe("a card no agent waits on any more (ADR 0003)", () => {
   it("a permission open when the server restarted reads Expired, with nothing to pick", () => {
     act(() =>

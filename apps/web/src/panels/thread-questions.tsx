@@ -124,7 +124,12 @@ const PermissionOption = ({
       })
       .catch(reportError);
   return (
-    <Button onClick={onClick} variant={primary ? "default" : "outline"}>
+    // The name is the agent's, of any length: it wraps inside the card, and the button grows.
+    <Button
+      className="wrap-anywhere h-auto min-h-control max-w-full whitespace-normal py-1 text-left"
+      onClick={onClick}
+      variant={primary ? "default" : "outline"}
+    >
       {option.name}
     </Button>
   );
@@ -191,7 +196,7 @@ export const Permission = ({
           ))}
         </div>
       ) : (
-        <span className="font-body-medium text-foreground">
+        <span className="wrap-break-word font-body-medium text-foreground">
           {decisionLabel(item)}
         </span>
       )}

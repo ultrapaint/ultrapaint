@@ -219,7 +219,8 @@ names is `font-body-small` muted, quieter than the names it groups.
 A 4px scale. Controls 32px (24 small, 36 large: `h-control`, `h-control-sm`, `h-control-lg`), a
 list's and a menu's rows 28px (`h-row`), panel headers 44px.
 At a side panel's narrowest, its controls keep their size: their gaps and padding give first, then a
-label is cut, with the whole of it in its tooltip.
+label is cut, with the whole of it in its tooltip. An agent's permission card is the exception: its
+answers are read whole before one is picked, so a long one wraps and its button grows.
 The main controls around the canvas are larger: the rail's items 40px with a 20px icon on a 48px
 rail, the canvas's tools 36px with an 18px icon.
 Panel padding 8px around rows, 16px for text: a panel's title starts on its rows' text edge. A
