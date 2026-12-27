@@ -12,15 +12,12 @@ import {
   type Thread,
 } from "@ultrapaint/contracts/threads";
 import {
-  AppWindow,
   ArrowUp,
   Camera,
   Check,
   CircleAlert,
-  FilePlus,
   ListPlus,
   Paperclip,
-  SquareDashedMousePointer,
 } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -505,21 +502,18 @@ const AttachMenu = ({
           <MenuGroup>
             {selectedChip ? (
               <MenuItem onSelect={() => addChip(threadId, selectedChip)}>
-                <SquareDashedMousePointer />
                 <span className="truncate">{attachLabel(selectedChip)}</span>
               </MenuItem>
             ) : null}
             {page ? (
               <>
                 <MenuItem onSelect={() => addChip(threadId, pageChip(page))}>
-                  <AppWindow />
                   <span className="truncate">Attach the page {page.name}</span>
                 </MenuItem>
                 <MenuCheckboxItem
                   checked={attachShot}
                   onCheckedChange={onAttachShot}
                 >
-                  <Camera />
                   Attach a screenshot of the page
                 </MenuCheckboxItem>
               </>
@@ -528,10 +522,7 @@ const AttachMenu = ({
           <MenuSeparator />
         </>
       ) : null}
-      <MenuItem onSelect={onPickFiles}>
-        <FilePlus />
-        Attach pictures or files…
-      </MenuItem>
+      <MenuItem onSelect={onPickFiles}>Attach pictures or files…</MenuItem>
     </MenuContent>
   </Menu>
 );

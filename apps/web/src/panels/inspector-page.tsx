@@ -5,19 +5,11 @@
 
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { presetSize } from "@ultrapaint/contracts/pages";
-import {
-  ChevronDown,
-  Cog,
-  type LucideIcon,
-  Monitor,
-  Smartphone,
-  Tablet,
-} from "lucide-react";
+import { ChevronDown, Cog } from "lucide-react";
 import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuTrigger,
@@ -41,12 +33,6 @@ import {
 import { useProject } from "../state/project.ts";
 import { selectPage } from "../state/selection.ts";
 import { Row, Section } from "./inspector-fields.tsx";
-
-const DEVICE_ICON: Record<string, LucideIcon> = {
-  desktop: Monitor,
-  mobile: Smartphone,
-  tablet: Tablet,
-};
 
 /** The devices a view can be drawn at. */
 const DEVICES = viewportPresets.flatMap((p) =>
@@ -138,28 +124,22 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
         </MenuTrigger>
         <MenuContent align="end" className="w-56">
           <MenuGroup>
-            <MenuGroupLabel>Add a view</MenuGroupLabel>
-            {DEVICES.map((d) => {
-              const Icon = DEVICE_ICON[d.value] ?? Monitor;
-              return (
-                <MenuItem
-                  key={d.value}
-                  onSelect={() => add(d.size.width, { height: d.size.height })}
-                >
-                  <Icon />
-                  <span className="flex-1">{d.label}</span>
-                  <span className="font-body-small text-muted-foreground tabular-nums">
-                    {d.size.width}
-                  </span>
-                </MenuItem>
-              );
-            })}
+            {DEVICES.map((d) => (
+              <MenuItem
+                key={d.value}
+                onSelect={() => add(d.size.width, { height: d.size.height })}
+              >
+                <span className="flex-1">{d.label}</span>
+                <span className="font-body-small text-muted-foreground tabular-nums">
+                  {d.size.width}
+                </span>
+              </MenuItem>
+            ))}
           </MenuGroup>
           {breakpoints.length > 0 ? (
             <>
               <MenuSeparator />
               <MenuGroup>
-                <MenuGroupLabel>At a breakpoint</MenuGroupLabel>
                 {breakpoints.map((b) => (
                   <MenuItem key={b.name} onSelect={() => add(b.min)}>
                     <span className="flex-1">{b.name}</span>
@@ -175,7 +155,6 @@ export const ViewsRow = ({ pageId }: { pageId: string }) => {
             <>
               <MenuSeparator />
               <MenuGroup>
-                <MenuGroupLabel>In another theme</MenuGroupLabel>
                 {themeViews.map((v) => (
                   <MenuItem
                     key={`${v.theme}:${v.width}`}

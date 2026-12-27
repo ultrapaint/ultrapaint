@@ -79,6 +79,43 @@ describe("the editor's colours for a project (ADR 0013)", () => {
     ).toBe(colorPresetOf("clay").light.accent);
   });
 
+  it("raises the colorPreset in force under High, the project's too, but never the person's own Custom", () => {
+    const inForce = () =>
+      colorPresetInForce(preferencesNow(), useProjectColorPresets.getState());
+    usePreferences.getState().set("contrast", "high");
+    expect(inForce().dark.contrast).toBe(70);
+    expect(inForce().light.contrast).toBe(70);
+    const custom = {
+      colorPreset: "custom",
+      customColorPreset: colorPresetOf("moss"),
+    } as const;
+    usePersonalColorPresets.getState().set("/repo", custom);
+    expect(inForce()).toEqual(colorPresetOf("moss"));
+    usePersonalColorPresets.setState({ byProject: {}, changed: new Set() });
+    useProject.setState({
+      settings: { ...defaultSettings("/repo"), editorColors: custom },
+    });
+    expect(inForce().dark.contrast).toBe(70);
+  });
+
+  it("follows the computer's contrast under System, and not under Standard", () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          addEventListener: () => undefined,
+          matches: query === "(prefers-contrast: more)",
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList
+    );
+    const contrast = () =>
+      colorPresetInForce(preferencesNow(), useProjectColorPresets.getState())
+        .light.contrast;
+    expect(contrast()).toBe(70);
+    usePreferences.getState().set("contrast", "standard");
+    expect(contrast()).toBe(colorPresetOf("paper").light.contrast);
+    media.mockRestore();
+  });
+
   it("reads only the open project's colorPreset of the person's", () => {
     usePersonalColorPresets.getState().set("/other", CLAY);
     expect(useProjectColorPresets.getState().mine).toBeNull();

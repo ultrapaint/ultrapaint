@@ -82,7 +82,6 @@ import {
 } from "./canvas-actions.ts";
 import {
   copyNode,
-  cutNode,
   pasteAt,
   pasteInto,
   pasteIntoPage,
@@ -166,7 +165,6 @@ import {
   zoomToPage,
 } from "./page-actions.ts";
 import { reveal } from "./reveal.ts";
-import { sayZoom } from "./say-zoom.ts";
 import { startTask } from "./start-thread.ts";
 import { copyStyle, pasteStyle, useCopiedStyle } from "./style-clipboard.ts";
 import { swapInstance } from "./swap.ts";
@@ -364,7 +362,6 @@ const pageMenu = (pageId: string) => {
       .filter((c) => c.id !== page.canvas)
       .map((c) => ({ id: c.id, name: c.name })),
     count: pagesActedOn(page.id).length,
-    name: page.name,
     onCanvas: onCanvas(),
     pictured: picturedOfPage(pageId),
     preset: useEditor.getState().frames[page.id]?.preset ?? null,
@@ -415,7 +412,6 @@ const threadMenu = (threadId: string, inList?: boolean) => {
         following: following === thread.id,
         inList: inList === true,
         running: isBusy(thread.status),
-        title: thread.title,
       })
     : null;
 };
@@ -459,7 +455,6 @@ export const menuFor = (target: MenuTarget): MenuEntry[] | null => {
         componentEntries({
           ...componentOrigin(target.name),
           codeChanged: componentCodeChanged(target.name),
-          name: target.name,
           // Inserted on the page canvas: not from a board view, whose ground is no document.
           onCanvas: onPageCanvas() && useEditor.getState().canvas !== null,
           target: insertTarget()?.name ?? null,
@@ -661,8 +656,6 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
       return copyNodeRef(sel);
     case "copy":
       return copyNode(sel);
-    case "cut":
-      return cutNode(sel);
     case "paste":
       return pasteInto(sel);
     case "duplicate":
@@ -681,9 +674,6 @@ const runNode = (target: TargetOf<"node">, act: NodeAction): unknown => {
       return setHidden(act.hidden, sel);
     case "lock":
       return setLocked(act.locked, sel);
-    case "zoomTo":
-      sayZoom();
-      return reveal(sel);
     case "delete":
       return deleteSelection(sel);
     default:

@@ -29,8 +29,16 @@ export const Swatch = ({ color }: { color: string | undefined }) => (
   />
 );
 
+/** A token's option, with what it comes to after its name. */
 const tokenOption = (token: Token): StyleOption => ({
   description: token.value,
+  label: shortName(token.name),
+  value: tokenRef(token.name),
+});
+
+/** One whose value says nothing to a reader, a shadow's: searched, and not shown. */
+const namedOption = (token: Token): StyleOption => ({
+  keywords: token.value,
   label: shortName(token.name),
   value: tokenRef(token.name),
 });
@@ -66,7 +74,7 @@ export const colorGroups = (ds: DesignSystem | null) =>
       options: group.tokens.map((t, i) => {
         const step = steps[i];
         return {
-          ...tokenOption(t),
+          ...namedOption(t),
           swatch: t.value,
           ...(palette &&
             step !== undefined && {
@@ -123,7 +131,7 @@ export const tokenOptions = (
     const base = spacingBasePx(ds?.spacing.base);
     return [
       ...SPACING_STEPS.map((step) => ({
-        description: spacingStepName(step),
+        keywords: spacingStepName(step),
         label: String(step * base),
         value: String(step * base),
       })),
@@ -134,16 +142,19 @@ export const tokenOptions = (
     return blursOf(ds).map(tokenOption);
   }
   if (kind === "color") {
-    // A colour says which group it is of.
+    // The list draws a line between two groups, and finds a colour by its group's name.
     return colorGroups(ds).flatMap((group) =>
       group.options.map(
         ({ swatch, ...option }): StyleOption => ({
           ...option,
-          description: group.name,
+          group: group.name,
           preview: <Swatch color={swatch} />,
         })
       )
     );
+  }
+  if (kind === "shadow") {
+    return tokensOfKind(ds, kind).map(namedOption);
   }
   return tokensOfKind(ds, kind).map((t) =>
     kind === "font"

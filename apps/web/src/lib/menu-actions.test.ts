@@ -16,13 +16,8 @@ import { EditorFrame } from "../canvas/editor-frame.ts";
 import { commitLayers, useVectorEdit } from "../canvas/vector-edit.ts";
 import { layersOf, setRadius } from "../canvas/vector-edit-model.ts";
 import { useAgents } from "../state/agents.ts";
-import {
-  openBoard,
-  setBoardSize,
-  showBoards,
-  useBoard,
-} from "../state/board.ts";
-import { measureViewportWith, setView, viewTarget } from "../state/camera.ts";
+import { openBoard, useBoard } from "../state/board.ts";
+import { setView } from "../state/camera.ts";
 import { useCanvasGrid } from "../state/canvas-grid.ts";
 import { useComments } from "../state/comments.ts";
 import { useComponents } from "../state/components.ts";
@@ -514,8 +509,8 @@ describe("a node's menu", () => {
       { frame: HOME, nodeId: "lede" },
     ]);
     const title = nodeAt(HOME, "title");
-    expect(menuFor(title)?.[0]).toEqual({ kind: "label", label: "2 selected" });
-    expect(itemOf(title, { kind: "rename" }).disabled).toBe(true);
+    expect(labels(menuFor(title) ?? [])).toContain("Delete 2 elements");
+    expect(labels(menuFor(title) ?? [])).not.toContain("Rename…");
     await choose(title, { in: "group", kind: "wrap" });
     expect(lastEdit().ops).toEqual([
       { doc: HOME, ids: ["title", "lede"], op: "wrap", type: "group" },
@@ -567,7 +562,7 @@ describe("a node's menu", () => {
   it("in a view, lands at the view's breakpoint (ADR 0011)", async () => {
     const title = nodeAt(TABLET, "title");
     // A view of a page is the page: comments and links are there.
-    expect(itemOf(title, { kind: "comment" }).label).toBe("Comment on this");
+    expect(itemOf(title, { kind: "comment" }).label).toBe("Comment");
     await choose(title, { kind: "hide" });
     expect(lastEdit().ops).toEqual([
       { at: "md", doc: HOME, id: "title", op: "update", set: { hidden: true } },
@@ -615,25 +610,6 @@ describe("a node of an app component's tree on its board (ADR 0016)", () => {
       expect(kinds, kind).not.toContain(kind);
     }
     expect(kinds).toContain("hide");
-  });
-
-  it("zooms to the node on the board, which stays open", async () => {
-    onBoard();
-    showBoards([BOARD], "column");
-    setBoardSize(BOARD, { height: 300, width: 400 });
-    const hide = measureViewportWith(() => ({ height: 520, width: 920, x: 0 }));
-    await choose(nodeAt(BOARD, "sale"), { kind: "zoomTo" });
-    hide();
-    expect(useBoard.getState().open).toEqual({
-      item: "Promo",
-      view: "library",
-    });
-    expect(useEditor.getState().selection).toEqual({
-      frame: BOARD,
-      nodeId: "sale",
-    });
-    // The camera glides to the board's frame: 400 by 300 into the 800 by 400 seen past the margins.
-    expect(viewTarget()?.zoom).toBeCloseTo(400 / 300);
   });
 });
 
@@ -725,7 +701,7 @@ describe("a page's menu", () => {
     usePagePicks.getState().set([HOME, ABOUT]);
     fakeApi.respond("implementation.setReadyAll", () => ({ changed: 2 }));
     const item = itemOf(homePage, { kind: "readyAll" });
-    expect(item.label).toBe("Mark 2 pages ready to implement");
+    expect(item.label).toBe("Mark 2 pages ready");
     await runMenuAction(item.action);
     expect(sent("implementation.setReadyAll")).toEqual([
       { ready: true, targets: [HOME, ABOUT] },
@@ -794,8 +770,6 @@ describe("the canvas's menu", () => {
     await choose(canvas, { id: "grid", kind: "command" });
     expect(useCanvasGrid.getState().visible).toBe(true);
     expect(itemOf(canvas, { id: "grid" }).label).toBe("Hide grid");
-    await choose(canvas, { id: "tool:text", kind: "command" });
-    expect(useEditor.getState().mode).toBe("text");
     useEditor.setState({ view: { x: 0, y: 0, zoom: 0.5 } });
     await choose(canvas, { id: "zoom100", kind: "command" });
     expect(useEditor.getState().view.zoom).toBe(1);
@@ -918,15 +892,15 @@ describe("Copy style and Paste style", () => {
 
   it("pastes only once a style is copied, which Copy leaves as it is", async () => {
     homeWith([text("title", { fill: "$color-accent" }), lede, text("cta")]);
-    expect(itemOf(nodeAt(HOME, "cta"), { kind: "pasteStyle" }).disabled).toBe(
-      true
+    expect(labels(menuFor(nodeAt(HOME, "cta")) ?? [])).not.toContain(
+      "Paste style"
     );
     await choose(nodeAt(HOME, "title"), { kind: "copyStyle" });
     await choose(nodeAt(HOME, "lede"), { kind: "copy" });
     expect(useClipboard.getState().nodes.map((n) => n.id)).toEqual(["lede"]);
-    expect(itemOf(nodeAt(HOME, "cta"), { kind: "pasteStyle" }).disabled).toBe(
-      false
-    );
+    expect(
+      itemOf(nodeAt(HOME, "cta"), { kind: "pasteStyle" }).disabled
+    ).toBeFalsy();
     await choose(nodeAt(HOME, "cta"), { kind: "pasteStyle" });
     expect(lastEdit().ops).toEqual([
       {
@@ -1039,14 +1013,14 @@ describe("Copy style and Paste style", () => {
   it("are in the Actions bar, with the selection's menu, showing their keys", () => {
     homeWith([lede]);
     select({ frame: HOME, nodeId: "lede" });
-    // Paste style greyed out, as it is with nothing copied, is not offered.
+    // Paste style is not offered with nothing copied.
     expect(
       actionCommands().find((c) => c.title === "Paste style")
     ).toBeUndefined();
     runCommand("copyStyle");
     const keysOf = (title: string) =>
       actionCommands().find((c) => c.title === title)?.keys;
-    expect(keysOf("Copy style")).toBe(isMac ? "⌥⌘C" : "Ctrl+Alt+C");
+    expect(keysOf("Copy as › Style")).toBe(isMac ? "⌥⌘C" : "Ctrl+Alt+C");
     expect(keysOf("Paste style")).toBe(isMac ? "⌥⌘V" : "Ctrl+Alt+V");
   });
 });
@@ -1100,7 +1074,6 @@ const EVERY_ACTION = {
     copyRef: true,
     copyStyle: true,
     copySvg: true,
-    cut: true,
     delete: true,
     detach: true,
     duplicate: true,
@@ -1122,7 +1095,6 @@ const EVERY_ACTION = {
     variations: true,
     viewCode: true,
     wrap: true,
-    zoomTo: true,
   },
   page: {
     adopt: true,
@@ -1273,13 +1245,9 @@ describe("Copy as code (ADR 0010)", () => {
       code: `<p>${node.id}</p>`,
       language: format ?? "tsx",
     }));
-    // Copy as › Code › HTML with Tailwind classes (ADR 0010).
-    const code = submenu(nodeAt(HOME, "title"), "copyAs")?.entries.find(
-      (e) => e.kind === "submenu" && e.id === "code"
+    const html = submenu(nodeAt(HOME, "title"), "copyAs")?.entries.find(
+      (e) => e.kind === "item" && e.label.startsWith("HTML")
     );
-    const html =
-      code?.kind === "submenu" &&
-      code.entries.find((e) => e.kind === "item" && e.label.startsWith("HTML"));
     expect(html).toMatchObject({
       action: { act: { format: "html", kind: "copyCode" } },
     });

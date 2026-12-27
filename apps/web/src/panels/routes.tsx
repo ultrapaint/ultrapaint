@@ -1,13 +1,14 @@
 import type { Page } from "@ultrapaint/contracts/pages";
 import { basePathOf } from "@ultrapaint/shared/route";
-import { FilePlus, Plus, Route } from "lucide-react";
+import { Plus, Route } from "lucide-react";
 import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
-  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
   MenuTrigger,
 } from "@/components/ui/menu";
 import {
@@ -76,23 +77,21 @@ const NewRoute = ({ drafts }: { drafts: readonly Page[] }) => (
     <MenuContent align="end" className="w-60">
       <MenuGroup>
         <MenuItem onSelect={() => newRoutedPage()}>
-          <FilePlus />
           New page with a route…
         </MenuItem>
+        {drafts.length > 0 ? (
+          <MenuSub>
+            <MenuSubTrigger>Give a draft a route</MenuSubTrigger>
+            <MenuSubContent className="max-h-80 w-56 overflow-y-auto">
+              {drafts.map((draft) => (
+                <MenuItem key={draft.id} onSelect={() => editPageUrl(draft)}>
+                  <span className="min-w-0 flex-1 truncate">{draft.name}</span>
+                </MenuItem>
+              ))}
+            </MenuSubContent>
+          </MenuSub>
+        ) : null}
       </MenuGroup>
-      {drafts.length > 0 ? (
-        <>
-          <MenuSeparator />
-          <MenuGroup>
-            <MenuGroupLabel>Give a draft a route</MenuGroupLabel>
-            {drafts.map((draft) => (
-              <MenuItem key={draft.id} onSelect={() => editPageUrl(draft)}>
-                <span className="min-w-0 flex-1 truncate">{draft.name}</span>
-              </MenuItem>
-            ))}
-          </MenuGroup>
-        </>
-      ) : null}
     </MenuContent>
   </Menu>
 );

@@ -18,6 +18,7 @@ import {
   findLayer,
   layerPath,
 } from "@ultrapaint/design-document/instance-layers";
+import { applyOps, DocumentOpError } from "@ultrapaint/design-document/ops";
 import { withChangedNodes } from "@ultrapaint/design-document/patch";
 import {
   canvasDocOf,
@@ -240,6 +241,101 @@ export const belongsTo = (doc: string, canvas: string | null) => {
   return canvasOfDoc(doc) === null && canvasIdOf(ids, doc) === canvas;
 };
 
+// ---- An edit tried ----
+
+/** Documents drawn with an edit not made yet, each with what it was drawn over. */
+type Trial = ReadonlyMap<
+  string,
+  { readonly before: DocumentState; readonly drawn: DocumentState }
+>;
+
+/** What is drawn now and may still be taken back. */
+let trial: Trial = new Map();
+/** Whether edits are drawn rather than sent, while `tryEdits` runs one. */
+let trying = false;
+/** What `settleEdits` hands to the edit it makes, which keeps it drawn until it is answered. */
+let settling: Trial | null = null;
+
+/** Puts `to` in the place of each document of a trial that still is as the trial left it. */
+const swapTrial = (of: Trial, to: "before" | "drawn") => {
+  const { docs } = useDocuments.getState();
+  const swapped = [...of].filter(
+    ([doc, states]) =>
+      docs[doc] === states[to === "before" ? "drawn" : "before"]
+  );
+  if (swapped.length > 0) {
+    useDocuments.setState({
+      docs: {
+        ...docs,
+        ...Object.fromEntries(swapped.map(([doc, s]) => [doc, s[to]])),
+      },
+    });
+  }
+};
+
+/** Draws edits over the documents, unsaved; one a document does not take is left out. */
+const drawTrial = (edits: readonly DocumentEdit[]) => {
+  const { docs } = useDocuments.getState();
+  trial = new Map(
+    edits.flatMap(({ doc, ops }) => {
+      const before = docs[doc];
+      if (!before?.root) {
+        return [];
+      }
+      try {
+        const { root } = applyOps(before.root, ops, {
+          canvas: canvasOfDoc(doc) !== null,
+          next: () => "tried",
+        });
+        const drawn = sharedWith(docs, { ...before, root });
+        return [[doc, { before, drawn }] as const];
+      } catch (error) {
+        if (error instanceof DocumentOpError) {
+          return [];
+        }
+        throw error;
+      }
+    })
+  );
+  swapTrial(trial, "drawn");
+};
+
+/** Takes back what `tryEdits` drew. */
+export const endTrial = () => {
+  swapTrial(trial, "before");
+  trial = new Map();
+};
+
+/**
+ * Draws what an edit would change without making it, as each step of a colour dragged in its
+ * picker (ADR 0024): the edits `make` applies are drawn over the documents as they were before the
+ * last one tried.
+ */
+export const tryEdits = (make: () => void) => {
+  endTrial();
+  trying = true;
+  try {
+    make();
+  } finally {
+    trying = false;
+  }
+};
+
+/**
+ * Makes the edit last tried: it is worked out from the documents as they are saved, and what was
+ * drawn stays until it is answered.
+ */
+export const settleEdits = (make: () => void) => {
+  const tried = trial;
+  endTrial();
+  settling = tried;
+  try {
+    make();
+  } finally {
+    settling = null;
+  }
+};
+
 /**
  * Applies operations as one undo step; the documents come back and replace the old ones. The
  * editor's edits to nodes are `lib/node-actions.ts`'s, which knows where each lands.
@@ -248,8 +344,16 @@ export const applyEdits = async (
   edits: readonly DocumentEdit[],
   label?: string
 ) => {
+  if (trying) {
+    drawTrial(edits);
+    return null;
+  }
   if (!ensureEditable()) {
     return null;
+  }
+  const tried = settling;
+  if (tried) {
+    swapTrial(tried, "drawn");
   }
   // A field set to a token made from its value goes in the token's step (ADR 0013).
   const token = takeTokenMade();
@@ -269,6 +373,11 @@ export const applyEdits = async (
   } catch (error) {
     reportError(error);
     return null;
+  } finally {
+    // Refused, or answered with the document as it was: what was tried is drawn no longer.
+    if (tried) {
+      swapTrial(tried, "before");
+    }
   }
 };
 

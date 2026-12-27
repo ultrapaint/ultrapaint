@@ -100,7 +100,7 @@ describe("the person's preferences", () => {
     ).toBe("paper");
   });
 
-  it("make an older accent or Increase contrast the person's own colorPreset, on Paper's backgrounds", () => {
+  it("make an older accent the person's own colorPreset on Paper's backgrounds, and Increase contrast High", () => {
     const paper = colorPresetOf("paper");
     const teal = readPreferences(JSON.stringify({ accent: "teal" }));
     expect(teal.colorPreset).toBe("custom");
@@ -109,8 +109,7 @@ describe("the person's preferences", () => {
       accent: "oklch(50% 0.1 195)",
     });
     const more = readPreferences(JSON.stringify({ contrast: true }));
-    expect(more.customColorPreset?.light.contrast).toBe(70);
-    expect(more.customColorPreset?.dark.contrast).toBe(70);
+    expect(more).toEqual({ ...DEFAULT_PREFERENCES, contrast: "high" });
     expect(
       readPreferences(
         JSON.stringify({ accent: "ultramarine", contrast: false })

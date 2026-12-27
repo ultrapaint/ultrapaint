@@ -581,7 +581,7 @@ export const ReviewGroup = ({
     <>
       <section className="flex flex-col gap-2" data-setting="review-level">
         <div className="flex items-center gap-1 px-4">
-          <h3 className="font-heading-xsmall">Level</h3>
+          <h3 className="font-heading-small">Level</h3>
           {level === "standard" ? null : (
             <ResetButton
               label="the level"
@@ -647,7 +647,6 @@ export const ReviewGroup = ({
         <Group>
           <Row
             description={modelsLine}
-            layout="field"
             onReset={
               (review?.reviewModels ?? []).length === 0
                 ? undefined

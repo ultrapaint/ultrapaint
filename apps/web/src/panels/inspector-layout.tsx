@@ -208,8 +208,8 @@ export const LayoutSection = ({ nodes }: { nodes: readonly Stack[] }) => {
 // ---- Size ----
 
 const SIZE_OPTIONS: StyleOption[] = [
-  { description: "take the room left", label: "Fill", value: "fill" },
-  { description: "wrap the content", label: "Hug", value: "hug" },
+  { label: "Fill", value: "fill" },
+  { label: "Hug", value: "hug" },
 ];
 
 /** The letter a size field leads with: which of the two it is. */

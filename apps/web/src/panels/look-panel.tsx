@@ -232,7 +232,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
           </div>
         ) : null}
         <textarea
-          className="field-sizing-content min-h-14 w-full resize-none bg-transparent px-2 py-2 pr-18 font-body-small outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="field-sizing-content min-h-14 w-full resize-none bg-transparent px-2 py-2 pr-18 font-body-small outline-none placeholder:text-faint-foreground disabled:cursor-not-allowed disabled:opacity-50"
           disabled={busy}
           id="look-description"
           onChange={(e) => {

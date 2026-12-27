@@ -237,7 +237,7 @@ const BriefRow = ({ draft, message, onChange }: CompanionProps) => {
   const on = draft.pageBriefs === true;
   return (
     <Row
-      description="A Markdown description beside each design, for agents that work without Ultrapaint."
+      description="Markdown, for agents that work without Ultrapaint."
       htmlFor="settings-page-briefs"
       message={
         <>

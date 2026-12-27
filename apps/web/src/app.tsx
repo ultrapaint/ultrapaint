@@ -667,14 +667,20 @@ const SettingsDialog = () => {
       open={open}
     >
       <DialogContent
-        className="flex h-[min(100%-4rem,46rem)] w-[min(100%-4rem,60rem)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
+        className="flex h-[min(100%-4rem,48rem)] w-[min(100%-4rem,64rem)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
         // Nothing is ringed at rest; Tab then lands on the section shown, the one section the
         // sidebar lets Tab reach.
         initialFocus="content"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>
-        <Suspense fallback={<PanelLoading />}>
+        <Suspense
+          fallback={
+            <div className="flex-1">
+              <PanelLoading />
+            </div>
+          }
+        >
           <SettingsPage />
         </Suspense>
       </DialogContent>

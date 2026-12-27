@@ -13,7 +13,6 @@ import {
   MenuCheckboxItem,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuSub,
@@ -186,7 +185,6 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
       </Tooltip>
       <MenuContent align="start" className="w-72" side="top">
         <MenuGroup>
-          <MenuGroupLabel>Design skills</MenuGroupLabel>
           {near.map((skill) => (
             <SkillItem
               chosen={chosen}
@@ -222,12 +220,7 @@ const SkillPicker = ({ thread }: { thread: Thread }) => {
             }
           }}
         >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span>No design skill</span>
-            <span className="font-body-small text-muted-foreground">
-              For a question or code: the agent gets no design rules
-            </span>
-          </span>
+          No design skill
         </MenuCheckboxItem>
         <MenuSeparator />
         <MenuItem

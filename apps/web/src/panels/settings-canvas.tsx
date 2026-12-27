@@ -23,7 +23,7 @@ export const CanvasSection = () => {
   return (
     <Group>
       <Row
-        description="Shows 8px cells; what you place snaps to them."
+        description="What you place snaps to its 8px cells."
         htmlFor="settings-grid"
         setting="grid"
         title="Show the grid"
@@ -34,12 +34,7 @@ export const CanvasSection = () => {
           onCheckedChange={() => useCanvasGrid.getState().toggle()}
         />
       </Row>
-      <Row
-        description="Pins on the designs they’re left on."
-        htmlFor="settings-comments"
-        setting="comments"
-        title="Show comments"
-      >
+      <Row htmlFor="settings-comments" setting="comments" title="Show comments">
         <Switch
           checked={comments}
           id="settings-comments"
@@ -47,7 +42,6 @@ export const CanvasSection = () => {
         />
       </Row>
       <Row
-        description="Pinch and ⌘/Ctrl+wheel always zoom."
         onReset={resetOf("scrollWheel", preferences.scrollWheel)}
         setting="scroll-wheel"
         title="Scroll wheel"
@@ -63,13 +57,12 @@ export const CanvasSection = () => {
         />
       </Row>
       <Row
-        description="In Components. The other is on the row’s right as you hover; a drag always places it."
         onReset={resetOf("componentClick", preferences.componentClick)}
         setting="component-click"
-        title="Clicking a component"
+        title="Clicking a component in the Library"
       >
         <Segmented<ComponentClick>
-          aria-label="Clicking a component"
+          aria-label="Clicking a component in the Library"
           onChange={(v) => set("componentClick", v)}
           options={[
             { label: "Opens it", value: "open" },

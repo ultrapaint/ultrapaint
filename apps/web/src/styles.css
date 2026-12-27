@@ -455,6 +455,7 @@ body,
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-base-foreground: var(--base-foreground);
   --color-faint-foreground: var(--faint-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -493,8 +494,8 @@ body,
  * Two themes on one set of roles. The roles of the chrome are made from the editor's colour
  * system in theme.css: a warm white page, the accent as the primary, the one colour of the
  * chrome (the primary action, a checked control, the focus ring and what is current), and a
- * contrast; text in three levels plainly apart, the foreground at 15:1 or more, muted at about
- * 6.5:1 and faint at about 4:1. What follows are the canvas's own colours, and the chrome's
+ * contrast; text in four levels plainly apart, the foreground at about 16:1, base at 10:1, muted
+ * at 6:1 and faint at 3.7:1. What follows are the canvas's own colours, and the chrome's
  * surfaces that are a role under another name.
  */
 :root {

@@ -4,6 +4,7 @@ import { pressKey } from "@ultrapaint/system-components/testing/controls";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { colorPresetOf } from "../lib/editor-theme.ts";
 import { DEFAULT_PREFERENCES, usePreferences } from "../state/preferences.ts";
 import { useTheme } from "../state/theme.ts";
 import { AppearanceSection } from "./settings-appearance.tsx";
@@ -62,10 +63,20 @@ describe("Settings › Appearance's Agents at work", () => {
     );
   });
 
-  it("says what Calm does", () => {
-    expect(row("agents-at-work")?.textContent).toContain(
-      "Calm marks what an agent is changing with a still outline."
+  it("keeps the contrast picked, and leaves it to a Custom of the person's own", () => {
+    const high = [
+      ...(row("contrast")?.querySelectorAll<HTMLElement>("[role=radio]") ?? []),
+    ].find((b) => b.textContent === "High");
+    act(() => high?.click());
+    expect(usePreferences.getState().contrast).toBe("high");
+    act(() =>
+      usePreferences.getState().setAll({
+        ...DEFAULT_PREFERENCES,
+        colorPreset: "custom",
+        customColorPreset: colorPresetOf("moss"),
+      })
     );
+    expect(row("contrast")).toBeNull();
   });
 
   it("has Animated picked, with no reset, until something else is", () => {

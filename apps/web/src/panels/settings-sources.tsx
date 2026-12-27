@@ -252,7 +252,7 @@ const holdsLine = (code: CodeSource) =>
     .join(" · ");
 
 const CODE_NOTE =
-  "The applications agents build designs in. Without code, they design with Ultrapaint’s own components.";
+  "Without code, agents design with Ultrapaint’s own components.";
 
 /** Where a change to the code was made, for the reasons a refused save gives under it. */
 export type CodeRow = "application" | "code" | "components";
@@ -334,7 +334,7 @@ export const CodeGroup = ({
     return (
       <Group action={addCode} message={message("code")} title="Code">
         <Row
-          description="Agents design with Ultrapaint’s own components. Add the repository to build designs in your app."
+          description="Add the repository to build designs in your app."
           setting="code"
           title="No code"
         >
@@ -466,7 +466,6 @@ const CodeSourceGroup = ({
         {remove}
       </Row>
       <Row
-        description="Where designs are built and previewed."
         htmlFor={`${id}-apps`}
         layout="field"
         message={first ? message("application") : undefined}
@@ -483,7 +482,6 @@ const CodeSourceGroup = ({
         />
       </Row>
       <Row
-        description="Folders whose components agents may use."
         htmlFor={`${id}-components`}
         layout="field"
         message={first ? message("components") : undefined}
@@ -895,7 +893,7 @@ export const ReferencesGroup = ({
         </Button>
       }
       message={message}
-      note="What agents read before they design. Every one turned on is told to each chat."
+      note="Every one turned on is told to each chat before it designs."
       title="References"
     >
       {references.length === 0 ? (

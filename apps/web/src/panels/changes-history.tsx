@@ -10,14 +10,11 @@ import { plural } from "@ultrapaint/shared/text";
 import {
   ArchiveRestore,
   Bookmark,
-  BookmarkX,
   ChevronDown,
   ChevronRight,
   Ellipsis,
   Folder,
-  Frame,
   History as HistoryIcon,
-  Pencil,
   Sparkles,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -236,36 +233,24 @@ const PointMenu = ({ point }: { point: HistoryPoint }) => {
         <TooltipContent>Actions</TooltipContent>
       </Tooltip>
       <MenuContent align="end" className="w-52">
-        <MenuItem onSelect={() => restorePoint(point)}>
-          <ArchiveRestore />
-          Restore
-        </MenuItem>
-        <MenuItem onSelect={() => openPoint(point)}>
-          <Frame />
-          Open on canvas
-        </MenuItem>
+        <MenuItem onSelect={() => restorePoint(point)}>Restore</MenuItem>
+        <MenuItem onSelect={() => openPoint(point)}>Open on canvas</MenuItem>
         {point.kind === "turn" && point.threadId ? (
           <MenuItem
             onSelect={() => showLeftPanel({ chat: point.threadId ?? "" })}
           >
-            <Sparkles />
             Open the chat
           </MenuItem>
         ) : null}
         <MenuSeparator />
         {point.name === undefined ? (
           <MenuItem onSelect={() => saveVersion(point)}>
-            <Bookmark />
             Save as version…
           </MenuItem>
         ) : (
           <>
-            <MenuItem onSelect={() => saveVersion(point)}>
-              <Pencil />
-              Rename…
-            </MenuItem>
+            <MenuItem onSelect={() => saveVersion(point)}>Rename…</MenuItem>
             <MenuItem onSelect={() => removeVersion(point)}>
-              <BookmarkX />
               Remove from versions
             </MenuItem>
           </>

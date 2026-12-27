@@ -41,7 +41,7 @@ const level = (name: string) =>
 const pressed = () =>
   [...container.querySelectorAll("[role=radio][aria-checked=true]")].map(
     (b) =>
-      b.querySelector(".font-body-semibold")?.firstChild?.textContent ??
+      b.querySelector(".font-body-medium")?.firstChild?.textContent ??
       b.textContent
   );
 

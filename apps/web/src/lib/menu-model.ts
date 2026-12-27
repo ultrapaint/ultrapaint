@@ -3,6 +3,10 @@
  * which are only greyed out, and what each does, as a typed action with its argument
  * (`{ kind: "wrap", in: "row" }`). Pure, over the facts read off the stores, so a menu can be
  * read — and tested — without an editor. `menu-actions.ts` reads the facts and runs the actions.
+ *
+ * A menu is words in groups, a divider between two groups and nothing else to tell them apart: no
+ * icon, no heading (ADR 0016). What is done most comes first, what deletes last. What can never
+ * be done to the target is left out; what cannot be done to it now is greyed out.
  */
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -13,11 +17,7 @@ import {
 import type { ViewportPreset } from "@ultrapaint/contracts/pages";
 import type { CodeFormat } from "@ultrapaint/contracts/rpc";
 import { runLinks } from "@ultrapaint/design-document/text-runs";
-import {
-  isContainer,
-  nodeKind,
-  nodeLabel,
-} from "@ultrapaint/design-document/tree";
+import { isContainer } from "@ultrapaint/design-document/tree";
 import { drawnScale, type Size } from "@ultrapaint/preview-core/picture-size";
 import {
   type FrameRef,
@@ -43,10 +43,12 @@ export interface Item<A> {
   label: string;
 }
 
-/** The submenus, by what they gather: their icon is told by it. */
+/** The submenus, by what they gather. */
 export type SubmenuId =
   | "arrange"
-  /** An element's code, copied as JSX or HTML (ADR 0010), in Copy as. */
+  /** An element put in the chat in use, or in a new one. */
+  | "chat"
+  /** A page, or a canvas's pages, and the code that implements them (ADR 0017). */
   | "code"
   /** An element or a page put on the clipboard in another format: code or a PNG (ADR 0010). */
   | "copyAs"
@@ -64,7 +66,6 @@ export type SubmenuId =
 export type Entry<A = unknown> =
   | Item<A>
   | { kind: "separator" }
-  | { kind: "label"; label: string }
   | {
       kind: "submenu";
       id: SubmenuId;
@@ -166,7 +167,6 @@ export type NodeAction =
   | { kind: "copyLink" }
   | { kind: "copyRef" }
   | { kind: "copy" }
-  | { kind: "cut" }
   | { kind: "paste" }
   | { kind: "duplicate" }
   /** The node's look kept, and given to the nodes acted on (`style-clipboard.ts`). */
@@ -177,7 +177,6 @@ export type NodeAction =
   | { kind: "arrange"; to: Arrangement }
   | { kind: "hide"; hidden: boolean }
   | { kind: "lock"; locked: boolean }
-  | { kind: "zoomTo" }
   | { kind: "delete" };
 
 /** A layer under the point a menu was right-clicked at, as Select layer lists it (ADR 0024). */
@@ -196,7 +195,7 @@ export interface NodeFacts {
   canPasteStyle: boolean;
   /**
    * How many nodes the menu acts on: the whole selection when the node is one of it, the node
-   * alone otherwise. What is about one node only is greyed out for several.
+   * alone otherwise. What is about one node only is left out for several.
    */
   count: number;
   /**
@@ -297,13 +296,6 @@ const layerEntries = (f: NodeFacts): Entry<NodeAction> | false => {
   );
 };
 
-/** The node's name and what it is, once when they are the same. */
-const headingOf = (node: DesignNode) => {
-  const label = nodeLabel(node);
-  const kind = nodeKind(node);
-  return label === kind ? label : `${label} · ${kind}`;
-};
-
 /** A page's root is the page: it is not copied, moved, deleted or duplicated as a node. */
 export const isPageRoot = (node: DesignNode) => node.type === "page";
 
@@ -314,15 +306,10 @@ export const isPageRoot = (node: DesignNode) => node.type === "page";
 const CLASSES = "Tailwind classes";
 
 /** The element's code to copy, in each format (ADR 0010). */
-const copyCodeEntry: Entry<NodeAction> = {
-  entries: [
-    item({ format: "tsx", kind: "copyCode" }, `JSX with ${CLASSES}`),
-    item({ format: "html", kind: "copyCode" }, `HTML with ${CLASSES}`),
-  ],
-  id: "code",
-  kind: "submenu",
-  label: "Code",
-};
+const codeFormats: Entry<NodeAction>[] = [
+  item({ format: "tsx", kind: "copyCode" }, `JSX with ${CLASSES}`),
+  item({ format: "html", kind: "copyCode" }, `HTML with ${CLASSES}`),
+];
 
 /**
  * The sizes Copy as › PNG draws a picture at, in image pixels to a CSS pixel (ADR 0010): 2× is
@@ -355,17 +342,29 @@ export const pngSize = (pictured: Pictured, scale: PngScale): Size => {
   };
 };
 
+/** What Copy as holds, in the order it holds it. */
+interface CopyAs<A> {
+  /** Its code or its markup, first. */
+  code?: readonly (Entry<A> | false)[];
+  /** What finds it again or repeats a part of it, last: a link, an ID, its style. */
+  parts?: readonly (Entry<A> | false)[];
+  pictured: Pictured | undefined;
+  pngDisabled: boolean;
+}
+
 /**
- * Copy as (ADR 0010): the formats something is copied in, a list a format at a time. Each PNG
- * shows the size it comes out at, when the frame has drawn what it pictures.
+ * Copy as (ADR 0010): the forms something is copied in, a group a kind. Each PNG shows the size
+ * it comes out at, when the frame has drawn what it pictures.
  */
-const copyAsOf = <A>(
-  entries: readonly (Entry<A> | false)[],
-  pngDisabled: boolean,
-  pictured: Pictured | undefined
-): Entry<A> => ({
+const copyAsOf = <A>({
+  code = [],
+  parts = [],
+  pictured,
+  pngDisabled,
+}: CopyAs<A>): Entry<A> => ({
   entries: tidy<A>([
-    ...entries,
+    ...code,
+    separator,
     ...PNG_SCALES.map((scale) =>
       item({ kind: "copyPng", scale } as A, `PNG ${scale}×`, {
         disabled: pngDisabled,
@@ -373,6 +372,8 @@ const copyAsOf = <A>(
           !pngDisabled && { detail: sizeText(pngSize(pictured, scale)) }),
       })
     ),
+    separator,
+    ...parts,
   ]),
   id: "copyAs",
   kind: "submenu",
@@ -380,150 +381,113 @@ const copyAsOf = <A>(
 });
 
 /**
- * The formats an element is copied in (ADR 0010): its code, but not on a board's node, which is
- * generated (ADR 0016), nor on an instance's layer, whose code is its main component's; and a PNG
- * on every element, which a board's and a layer have, being drawn. Several make one picture; all
- * hidden make none.
+ * The forms an element is copied in (ADR 0010): its code, but not on a board's node, which is
+ * generated (ADR 0016), nor on an instance's layer, whose code is its main component's; a PNG, on
+ * every element, which a board's and a layer have, being drawn; its style, but not a page's, which
+ * has none to give (ADR 0011); and where it is found again, a link and its ID, which a board's has
+ * neither of. Several make one picture; all hidden make none.
  */
-const copyAsEntry = (f: NodeFacts): Entry<NodeAction> =>
-  copyAsOf<NodeAction>(
-    [
-      f.frame.kind !== "board" && f.layer !== true && copyCodeEntry,
-      // A vector copies as the SVG it draws (ADR 0027).
-      f.node.type === "vector" &&
-        f.count === 1 &&
-        item({ kind: "copySvg" }, "SVG"),
-    ],
-    f.hidden,
-    f.pictured
-  );
-
-/** A vector saved as a `.svg` file (ADR 0027). */
-const saveSvgEntry = (f: NodeFacts): Entry<NodeAction> | false =>
-  f.node.type === "vector" &&
-  f.count === 1 &&
-  item({ kind: "saveSvg" }, "Save as SVG…");
-
-/**
- * What a node's frame gives it: its code to view, a comment and an app component made of it on
- * a page; the code alone beside the pages; none of them on a board, whose document is generated.
- * Copy as follows View code wherever it is.
- */
-const frameEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
-  const one = { disabled: f.count > 1 };
-  return [
-    f.frame.kind !== "board" && item({ kind: "viewCode" }, "View code", one),
-    copyAsEntry(f),
-    takesComments(f.frame) && item({ kind: "comment" }, "Comment on this", one),
-    // Part of the page, siblings, made one of the project's own components (ADR 0015).
-    pageOfRef(f.frame) !== null &&
-      !isPageRoot(f.node) &&
-      item({ kind: "makeApp" }, "Make an app component…", {
-        disabled: !f.wrappable,
-      }),
-  ];
-};
-
-/**
- * An instance's own: an app component's edited or detached, and any instance swapped for another
- * component, one at a time and on a page only (ADR 0015).
- */
-const instanceEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
-  const { node } = f;
-  if (node.type !== "instance") {
-    return [];
-  }
+const copyAsEntry = (f: NodeFacts): Entry<NodeAction> => {
   const several = f.count > 1;
-  const app = node.from === APP_FROM;
-  return [
-    app &&
-      item({ kind: "editComponent" }, "Edit main component", {
-        disabled: several,
-      }),
-    f.frame.kind !== "board" &&
-      item({ kind: "swap" }, "Swap component…", { disabled: several }),
-    // A nested instance is detached in its main component, never on the page (ADR 0015).
-    app && f.layer !== true && item({ kind: "detach" }, "Detach"),
-  ];
-};
-
-/** Where the node is found again: a link to it and its reference; a board's has neither. */
-const addressEntries = (f: NodeFacts): (Item<NodeAction> | false)[] => {
-  const one = { disabled: f.count > 1 };
-  return f.frame.kind === "board"
-    ? []
-    : [
-        item({ kind: "copyLink" }, "Copy link to element", one),
-        item({ kind: "copyRef" }, "Copy element ID", one),
-      ];
+  const addressed = f.frame.kind !== "board" && !several;
+  return copyAsOf<NodeAction>({
+    code: [
+      ...(f.frame.kind !== "board" && f.layer !== true ? codeFormats : []),
+      // A vector copies as the SVG it draws (ADR 0027).
+      f.node.type === "vector" && !several && item({ kind: "copySvg" }, "SVG"),
+    ],
+    parts: [
+      !isPageRoot(f.node) &&
+        item({ kind: "copyStyle" }, "Style", { command: "copyStyle" }),
+      addressed && item({ kind: "copyLink" }, "Link"),
+      addressed && item({ kind: "copyRef" }, "Element ID"),
+    ],
+    pictured: f.pictured,
+    pngDisabled: f.hidden,
+  });
 };
 
 /**
- * Copy, Cut, Paste and Duplicate, then Copy style and Paste style. A page's root and a layer of an
- * instance are copied as nodes neither (ADR 0015), and a layer is pasted into nowhere; a layer's
- * look is copied and pasted on the page too, and a page's root, the page, has neither (ADR 0011).
+ * The clipboard's. A page's root and a layer of an instance are copied as nodes neither (ADR
+ * 0015), and a layer is pasted into nowhere. A copied style is offered once there is one. Cut is
+ * its keys' alone, listed with the shortcuts.
  */
-const clipboardEntries = (f: NodeFacts): (Item<NodeAction> | false)[] => {
+const clipboardEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
   const page = isPageRoot(f.node);
   const layer = f.layer === true;
   const root = page || layer;
   return [
     !root && item({ kind: "copy" }, "Copy", { command: "copy" }),
-    !root && item({ kind: "cut" }, "Cut", { command: "cut" }),
     !layer &&
       item({ kind: "paste" }, "Paste", {
         command: "paste",
         disabled: !f.canPaste,
       }),
+    !page &&
+      f.canPasteStyle &&
+      item({ kind: "pasteStyle" }, "Paste style", { command: "pasteStyle" }),
     !root && item({ kind: "duplicate" }, "Duplicate", { command: "duplicate" }),
-    !page &&
-      item({ kind: "copyStyle" }, "Copy style", { command: "copyStyle" }),
-    !page &&
-      item({ kind: "pasteStyle" }, "Paste style", {
-        command: "pasteStyle",
-        disabled: !f.canPasteStyle,
-      }),
+    copyAsEntry(f),
+    // A vector saved as a `.svg` file (ADR 0027).
+    f.node.type === "vector" &&
+      f.count === 1 &&
+      item({ kind: "saveSvg" }, "Save as SVG…"),
   ];
 };
 
-export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] => {
-  const { node } = f;
-  // A page's root, and a layer of an instance (ADR 0015), stay where they are: the layer is
-  // moved, copied or made anything else in its main component.
-  const layer = f.layer === true;
-  const root = isPageRoot(node) || layer;
-  const several = f.count > 1;
-  // About one node only: greyed out when the menu acts on several.
-  const one = { disabled: several };
+/** What is asked or said about it: a prompt, variations of it (ADR 0021), a comment. */
+const talkEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
+  const one = f.count === 1;
+  return [
+    {
+      entries: [
+        item({ kind: "ask", newChat: false }, "Current chat"),
+        item({ kind: "ask", newChat: true }, "New chat"),
+      ],
+      id: "chat",
+      kind: "submenu",
+      label: "Add to chat",
+    },
+    one && f.layer !== true && item({ kind: "variations" }, "Make variations…"),
+    one && takesComments(f.frame) && item({ kind: "comment" }, "Comment"),
+  ];
+};
+
+/** The way from it to what is around it, and to its code, which a board's has none of. */
+const reachEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
+  const one = f.count === 1;
+  return [
+    one &&
+      f.parentSelectable &&
+      item({ kind: "selectParent" }, "Select parent", { command: "escape" }),
+    layerEntries(f),
+    one && f.frame.kind !== "board" && item({ kind: "viewCode" }, "View code"),
+  ];
+};
+
+/** What it says, what it is called and where it leads. */
+const contentEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] =>
+  f.count > 1
+    ? []
+    : [
+        f.node.type === "text" &&
+          item({ kind: "editText" }, "Edit text", { command: "editText" }),
+        f.layer !== true && item({ kind: "rename" }, "Rename…"),
+        linkEntries(f),
+      ];
+
+/**
+ * Its place among the others. A page's root, and a layer of an instance (ADR 0015), stay where
+ * they are: the layer is moved in its main component.
+ */
+const structureEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
+  if (isPageRoot(f.node) || f.layer === true) {
+    return [];
+  }
   const first = f.index <= 0;
   const last = f.index >= f.siblings - 1;
-  return tidy<NodeAction>([
-    { kind: "label", label: several ? `${f.count} selected` : headingOf(node) },
-    item({ kind: "ask", newChat: false }, "Add to chat"),
-    item({ kind: "ask", newChat: true }, "Add to a new chat"),
-    !layer && item({ kind: "variations" }, "Make variations…", one),
-    node.type === "text" &&
-      item({ kind: "editText" }, "Edit text", {
-        ...one,
-        command: "editText",
-      }),
-    !layer && item({ kind: "rename" }, "Rename…", one),
-    ...(layer ? [copyAsEntry(f)] : frameEntries(f)),
-    saveSvgEntry(f),
-    ...instanceEntries(f),
-    linkEntries(f),
-    f.parentSelectable &&
-      item({ kind: "selectParent" }, "Select parent", {
-        ...one,
-        command: "escape",
-      }),
-    layerEntries(f),
-    separator,
-    ...addressEntries(f),
-    separator,
-    ...clipboardEntries(f),
-    separator,
-    !root && {
+  return [
+    {
       disabled: !f.wrappable,
       entries: (
         [
@@ -532,24 +496,19 @@ export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] => {
           ["column", "Column"],
         ] as const
       ).map(([into, label]) =>
-        item({ in: into, kind: "wrap" }, label, {
-          command: `wrap:${into}`,
-        })
+        item({ in: into, kind: "wrap" }, label, { command: `wrap:${into}` })
       ),
       id: "wrap",
       kind: "submenu",
       label: "Wrap in",
     },
-    !root && isContainer(node) && item({ kind: "unwrap" }, "Unwrap"),
-    !root && {
-      disabled: several || f.siblings < 2,
+    isContainer(f.node) && item({ kind: "unwrap" }, "Unwrap"),
+    f.count === 1 && {
+      disabled: f.siblings < 2,
       entries: [
-        item({ kind: "arrange", to: "up" }, "Move up", {
-          disabled: first,
-        }),
-        item({ kind: "arrange", to: "down" }, "Move down", {
-          disabled: last,
-        }),
+        item({ kind: "arrange", to: "up" }, "Move up", { disabled: first }),
+        item({ kind: "arrange", to: "down" }, "Move down", { disabled: last }),
+        separator,
         item({ kind: "arrange", to: "top" }, "Move to the top", {
           disabled: first,
         }),
@@ -561,25 +520,70 @@ export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] => {
       kind: "submenu",
       label: "Arrange",
     },
-    item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
-    !root &&
-      item(
-        { kind: "lock", locked: !node.locked },
-        node.locked ? "Unlock" : "Lock"
-      ),
-    item({ kind: "zoomTo" }, "Zoom to selection", {
-      command: "zoomSelection",
-    }),
+  ];
+};
+
+/**
+ * The component it is or could be (ADR 0015): an app component's instance edited or detached, any
+ * instance swapped for another, one at a time and on a page; and part of a page, siblings, made
+ * one of the project's own.
+ */
+const partEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => {
+  const { node } = f;
+  const one = f.count === 1;
+  const app = node.type === "instance" && node.from === APP_FROM;
+  return [
+    one && app && item({ kind: "editComponent" }, "Edit main component"),
+    one &&
+      node.type === "instance" &&
+      f.frame.kind !== "board" &&
+      item({ kind: "swap" }, "Swap component…"),
+    // A nested instance is detached in its main component, never on the page (ADR 0015).
+    app && f.layer !== true && item({ kind: "detach" }, "Detach"),
+    pageOfRef(f.frame) !== null &&
+      f.layer !== true &&
+      !isPageRoot(node) &&
+      item({ kind: "makeApp" }, "Make an app component…", {
+        disabled: !f.wrappable,
+      }),
+  ];
+};
+
+/** Whether it shows, and whether the canvas can pick it up. */
+const visibilityEntries = (f: NodeFacts): (Entry<NodeAction> | false)[] => [
+  item({ hidden: !f.hidden, kind: "hide" }, f.hidden ? "Show" : "Hide"),
+  !isPageRoot(f.node) &&
+    f.layer !== true &&
+    item(
+      { kind: "lock", locked: !f.node.locked },
+      f.node.locked ? "Unlock" : "Lock"
+    ),
+];
+
+export const nodeEntries = (f: NodeFacts): Entry<NodeAction>[] =>
+  tidy<NodeAction>([
+    ...clipboardEntries(f),
+    separator,
+    ...talkEntries(f),
+    separator,
+    ...reachEntries(f),
+    separator,
+    ...contentEntries(f),
+    separator,
+    ...structureEntries(f),
+    separator,
+    ...partEntries(f),
+    separator,
+    ...visibilityEntries(f),
     separator,
     // A layer of an instance is hidden there by Delete (ADR 0015).
-    !isPageRoot(node) &&
+    !isPageRoot(f.node) &&
       item(
         { kind: "delete" },
-        several ? `Delete ${f.count} elements` : "Delete",
+        f.count > 1 ? `Delete ${f.count} elements` : "Delete",
         { command: "delete", destructive: true }
       ),
   ]);
-};
 
 // ---- Pages ----
 
@@ -628,7 +632,6 @@ interface PageFacts {
   count: number;
   /** Where it stands with its code (ADR 0017). */
   implementation: ImplementationItem["status"];
-  name: string;
   /**
    * The canvas is on screen: the presentation has no frames to zoom to, nor any to picture for
    * Copy as › PNG (ADR 0010).
@@ -662,9 +665,9 @@ const isBasePage = (f: PageFacts) => f.state === undefined;
 const drawingEntries = (f: PageFacts): Entry<PageAction>[] =>
   isBasePage(f)
     ? [
-        item<PageAction>({ kind: "newVariation" }, "New variation", {
-          disabled: f.count > 1,
-        }),
+        ...(f.count === 1
+          ? [item<PageAction>({ kind: "newVariation" }, "New variation")]
+          : []),
         {
           entries: tidy<PageAction>([
             ...f.statesFree.map((v) =>
@@ -688,12 +691,10 @@ const drawingEntries = (f: PageFacts): Entry<PageAction>[] =>
 const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
   if (f.count > 1) {
     return [
-      item({ kind: "readyAll" }, `Mark ${f.count} pages ready to implement`),
-      item(
-        { kind: "adopt" },
-        `Find the code of ${f.count} pages with an agent`
-      ),
-      item({ kind: "updateFromCode" }, `Update ${f.count} pages from code`),
+      item({ kind: "readyAll" }, `Mark ${f.count} pages ready`),
+      separator,
+      item({ kind: "adopt" }, "Find their code with an agent"),
+      item({ kind: "updateFromCode" }, "Update them from code"),
     ];
   }
   const bound = isBound(f.implementation);
@@ -702,6 +703,7 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
     !bound && item({ kind: "adopt" }, "Find its code with an agent"),
     // As the Code tab's ⋯ menu has it (ADR 0017): a page whose code changed has its button there.
     !bound && item({ kind: "updateFromCode" }, "Update from code"),
+    separator,
     (f.implementation === "draft" || f.implementation === "exploration") &&
       item({ kind: "ready", ready: true }, "Mark ready to implement"),
     f.implementation === "ready" &&
@@ -716,20 +718,33 @@ const codeEntries = (f: PageFacts): (Entry<PageAction> | false)[] => {
   ];
 };
 
-export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
-  const pages = f.count === 1 ? "page" : `${f.count} pages`;
-  return tidy<PageAction>([
-    {
-      kind: "label",
-      label: `${f.name}${f.state ? ` · ${f.state}` : ""} · ${f.route ?? "draft"}`,
-    },
+/** The page put elsewhere: on the clipboard, beside itself or in a file. */
+const pageCopyEntries = (f: PageFacts): (Entry<PageAction> | false)[] => [
+  item({ kind: "duplicate" }, "Duplicate"),
+  f.onCanvas &&
+    item({ kind: "paste" }, "Paste", {
+      command: "paste",
+      disabled: !f.canPaste,
+    }),
+  // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in the
+  // element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
+  // keyboard); its code has its own items. One frame makes one picture.
+  f.onCanvas
+    ? copyAsOf<PageAction>({
+        parts: [item({ kind: "copyLink" }, "Link")],
+        pictured: f.pictured,
+        pngDisabled: f.count > 1,
+      })
+    : item({ kind: "copyLink" }, "Copy link"),
+  item({ kind: "exportScreens" }, "Export screens…"),
+];
+
+export const pageEntries = (f: PageFacts): Entry<PageAction>[] =>
+  tidy<PageAction>([
+    ...pageCopyEntries(f),
+    separator,
     item({ kind: "goTo" }, f.route ? `Go to ${f.route}` : "Go to page"),
     f.onCanvas && item({ kind: "zoomTo" }, "Zoom to page"),
-    f.onCanvas &&
-      item({ kind: "paste" }, "Paste into page", {
-        command: "paste",
-        disabled: !f.canPaste,
-      }),
     f.onCanvas && {
       entries: viewportPresets.map((p) =>
         item<PageAction>({ kind: "preset", preset: p.value }, p.label, {
@@ -741,40 +756,41 @@ export const pageEntries = (f: PageFacts): Entry<PageAction>[] => {
       label: "Viewport",
     },
     separator,
+    f.onCanvas &&
+      f.count === 1 &&
+      item({ kind: "variations" }, "Make variations…"),
+    ...drawingEntries(f),
+    f.onCanvas && item({ kind: "comment" }, "Comment"),
+    {
+      entries: tidy(codeEntries(f)),
+      id: "code",
+      kind: "submenu",
+      label: "Code",
+    },
+    separator,
     isBasePage(f) && item({ kind: "rename" }, "Rename…"),
     item({ kind: "setUrl" }, f.route ? "Change route…" : "Give it a route…"),
     f.route !== undefined && item({ kind: "removeUrl" }, "Remove route"),
-    item({ kind: "duplicate" }, "Duplicate page"),
-    f.onCanvas &&
-      item({ kind: "variations" }, "Make variations…", {
-        disabled: f.count > 1,
-      }),
-    ...drawingEntries(f),
+    separator,
     {
       entries: canvasTargets(false, f),
       id: "copyTo",
       kind: "submenu",
-      label: `Copy ${pages} to canvas`,
+      label: "Copy to canvas",
     },
     {
       entries: canvasTargets(true, f),
       id: "moveTo",
       kind: "submenu",
-      label: `Move ${pages} to canvas`,
+      label: "Move to canvas",
     },
     separator,
-    ...codeEntries(f),
-    f.onCanvas && item({ kind: "comment" }, "Add a comment"),
-    item({ kind: "copyLink" }, "Copy link to page"),
-    // The page's root is the page (ADR 0011): its picture is copied here, as an element's is in
-    // the element's Copy as, wherever the menu opens (its frame, its title, the Layers panel, the
-    // keyboard); its code has its own items. One frame makes one picture.
-    f.onCanvas && copyAsOf<PageAction>([], f.count > 1, f.pictured),
-    item({ kind: "exportScreens" }, "Export screens…"),
-    separator,
-    item({ kind: "delete" }, "Delete page", { destructive: true }),
+    item(
+      { kind: "delete" },
+      f.count > 1 ? `Delete ${f.count} pages` : "Delete",
+      { destructive: true }
+    ),
   ]);
-};
 
 // ---- Canvases ----
 
@@ -807,18 +823,26 @@ export const canvasListEntries = (
   tidy<CanvasEntryAction>([
     !f.current && item({ kind: "openCanvas" }, "Open"),
     item({ kind: "rename" }, "Rename…"),
+    separator,
     item({ kind: "duplicate" }, "Duplicate…"),
     item({ kind: "duplicateWithAgent" }, "Duplicate with an agent…"),
-    separator,
-    item({ kind: "readyAll" }, "Mark every page ready to implement"),
-    item({ kind: "adopt" }, "Find the pages' code with an agent"),
-    item({ kind: "updateFromCode" }, "Update its pages from code"),
     item({ kind: "exportScreens" }, "Export screens…"),
+    {
+      entries: [
+        item({ kind: "readyAll" }, "Mark every page ready"),
+        separator,
+        item({ kind: "adopt" }, "Find their code with an agent"),
+        item({ kind: "updateFromCode" }, "Update them from code"),
+      ],
+      id: "code",
+      kind: "submenu",
+      label: "Code",
+    },
     separator,
     item({ by: -1, kind: "move" }, "Move up", { disabled: f.first }),
     item({ by: 1, kind: "move" }, "Move down", { disabled: f.last }),
     separator,
-    item({ kind: "delete" }, "Delete canvas", {
+    item({ kind: "delete" }, "Delete", {
       destructive: true,
       disabled: f.only,
     }),
@@ -857,8 +881,6 @@ export const canvasEntries = (f: CanvasFacts): Entry<CanvasAction>[] =>
       f.commentsVisible ? "Hide comments" : "Show comments"
     ),
     commandItem("grid", f.gridVisible ? "Hide grid" : "Show grid"),
-    commandItem("tool:text", "Text tool"),
-    commandItem("tool:group", "Group tool"),
   ]);
 
 // ---- The points of an open vector ----
@@ -916,7 +938,9 @@ interface CommentFacts {
 export const commentEntries = (f: CommentFacts): Entry<CommentAction>[] =>
   tidy<CommentAction>([
     item({ kind: "open" }, "Open"),
-    f.hasElement && item({ kind: "selectElement" }, "Select the element"),
+    f.hasElement && item({ kind: "selectElement" }, "Select element"),
+    item({ kind: "copyText" }, "Copy text"),
+    separator,
     item(
       { kind: "resolve", resolved: !f.resolved },
       f.resolved ? "Reopen" : "Resolve"
@@ -939,7 +963,6 @@ export const commentEntries = (f: CommentFacts): Entry<CommentAction>[] =>
       kind: "submenu",
       label: "Send to an agent",
     },
-    item({ kind: "copyText" }, "Copy text"),
     separator,
     item({ kind: "delete" }, "Delete…", { destructive: true }),
   ]);
@@ -965,7 +988,6 @@ interface ComponentFacts {
   app: boolean;
   /** Its code changed since it was implemented: its board's menu offers Update from code too (ADR 0017). */
   codeChanged: boolean;
-  name: string;
   onCanvas: boolean;
   /** A system component whose look the project made its own; an app component's is always. */
   ownLook: boolean;
@@ -986,9 +1008,10 @@ export const componentEntries = (f: ComponentFacts): Entry<ComponentAction>[] =>
     f.onCanvas && item({ kind: "insertCanvas" }, "Insert on the canvas"),
     separator,
     item({ kind: "openBoard" }, "Open board"),
+    item({ kind: "copyName" }, "Copy name"),
+    separator,
     item({ kind: "implement" }, "Implement"),
     f.codeChanged && item({ kind: "updateFromCode" }, "Update from code"),
-    item({ kind: "copyName" }, `Copy ${f.name}`),
     separator,
     lastEntry(f),
   ]);
@@ -1022,12 +1045,10 @@ interface ThreadFacts {
   /** Opened on a row of the chat list, where Rename… and Mark unread apply. */
   inList: boolean;
   running: boolean;
-  title: string;
 }
 
 export const threadEntries = (f: ThreadFacts): Entry<ThreadAction>[] =>
   tidy<ThreadAction>([
-    { kind: "label", label: f.title },
     item({ kind: "open" }, "Open in chat"),
     item(
       { follow: !f.following, kind: "follow" },
@@ -1038,5 +1059,5 @@ export const threadEntries = (f: ThreadFacts): Entry<ThreadAction>[] =>
     f.inList && item({ kind: "rename" }, "Rename…"),
     f.inList && item({ kind: "markUnread" }, "Mark unread"),
     separator,
-    item({ kind: "delete" }, "Delete thread…", { destructive: true }),
+    item({ kind: "delete" }, "Delete…", { destructive: true }),
   ]);

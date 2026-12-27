@@ -16,15 +16,7 @@ import {
   savedOf,
 } from "@ultrapaint/design-document/animation-run";
 import { findNode, nodeLabel } from "@ultrapaint/design-document/tree";
-import {
-  Clapperboard,
-  Ellipsis,
-  File,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Clapperboard, Ellipsis, File, Plus, X } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
@@ -320,10 +312,7 @@ const SavedRows = ({
             <Ellipsis />
           </MenuTrigger>
           <MenuContent align="end" className="w-44">
-            <MenuItem onSelect={() => askRename(item)}>
-              <Pencil />
-              Rename…
-            </MenuItem>
+            <MenuItem onSelect={() => askRename(item)}>Rename…</MenuItem>
             <MenuItem
               onSelect={() => {
                 if (deleteSavedAnimation(animation.id) && open) {
@@ -332,7 +321,6 @@ const SavedRows = ({
               }}
               variant="destructive"
             >
-              <Trash2 />
               Delete
             </MenuItem>
           </MenuContent>

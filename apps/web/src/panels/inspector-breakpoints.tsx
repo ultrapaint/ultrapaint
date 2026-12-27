@@ -74,7 +74,7 @@ const ruleOf = (value: string): Visibility => {
 };
 
 /**
- * The rules a node can be shown by, each with the class the code writes for it: every width,
+ * The rules a node can be shown by: every width,
  * none, and from or below each breakpoint. A rule the select cannot write (an agent's range) is
  * listed as Custom while it holds.
  */
@@ -83,19 +83,13 @@ const visibilityOptions = (
   current: Visibility
 ): SelectOption[] => [
   { label: "Every width", value: "every" },
-  {
-    description: "hidden",
-    label: "Hidden everywhere",
-    value: "none",
-  },
+  { label: "Hidden everywhere", value: "none" },
   ...breakpoints.map((b) => ({
-    description: `max-${b.name}:hidden`,
     group: "From a breakpoint up",
     label: `From ${b.name} up (${b.min}px)`,
     value: `from:${b.name}`,
   })),
   ...breakpoints.map((b) => ({
-    description: `${b.name}:hidden`,
     group: "Below a breakpoint",
     label: `Below ${b.name} (${b.min}px)`,
     value: `below:${b.name}`,

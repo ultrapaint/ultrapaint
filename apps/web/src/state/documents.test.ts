@@ -13,6 +13,9 @@ import {
   applyEdits,
   belongsTo,
   drawnRootOf,
+  endTrial,
+  settleEdits,
+  tryEdits,
   useDocuments,
 } from "./documents.ts";
 import { boardFrameOf } from "./frame-ref.ts";
@@ -309,5 +312,60 @@ describe("a board's frame", () => {
       [frame]: { doc: frame, hash: "x", root: pageOf("Not a page") },
     };
     expect(drawnRootOf(docs, "", frame)).toBeNull();
+  });
+});
+
+describe("an edit tried", () => {
+  const retitle = (title: string) => () =>
+    applyEdits([
+      { doc: HOME, ops: [{ id: "t", op: "update", set: { text: title } }] },
+    ]);
+
+  beforeEach(() => {
+    fakeApi.reset();
+    useDocuments.setState({
+      canvas: "",
+      docs: { [HOME]: stateAt("h1", "One") },
+    });
+  });
+
+  it("is drawn and not sent, each over the document as it was", () => {
+    tryEdits(retitle("Two"));
+    tryEdits(retitle("Three"));
+    expect(held()?.root).toEqual(pageOf("Three"));
+    expect(fakeApi.calls).toEqual([]);
+    endTrial();
+    expect(held()).toEqual(stateAt("h1", "One"));
+  });
+
+  it("is sent once when it is settled, and stays drawn until it is answered", async () => {
+    let answer: () => void = () => undefined;
+    fakeApi.respond(
+      "documents.apply",
+      () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              changes: [retitled("h1", "h2", "Two")],
+              created: [],
+            });
+        })
+    );
+    tryEdits(retitle("Two"));
+    settleEdits(retitle("Two"));
+    await fakeApi.requested("documents.apply");
+    expect(fakeApi.calls).toHaveLength(1);
+    expect(held()?.root).toEqual(pageOf("Two"));
+    answer();
+    await vi.waitFor(() => expect(held()).toEqual(stateAt("h2", "Two")));
+  });
+
+  it("is taken back when the server refuses it", async () => {
+    fakeApi.respond("documents.apply", () => {
+      throw new Error("no");
+    });
+    tryEdits(retitle("Two"));
+    settleEdits(retitle("Two"));
+    await vi.waitFor(() => expect(held()).toEqual(stateAt("h1", "One")));
   });
 });

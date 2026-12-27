@@ -8,6 +8,7 @@
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { asTokenValue } from "@ultrapaint/contracts/nearest-token";
+import { parseColor } from "@ultrapaint/contracts/token-value";
 import {
   isOffSystem,
   type OffSystemKind,
@@ -20,10 +21,12 @@ import {
   useWaysOnto,
   type WaysOnto,
 } from "../lib/new-token.ts";
-import type { FieldTokenKind } from "../lib/token-options.tsx";
+import { type FieldTokenKind, useColorOf } from "../lib/token-options.tsx";
 import { displayOf, type ValueWriting } from "../lib/value-writing.ts";
 import { makeTokenFor } from "../state/design-system.ts";
+import { endTrial, settleEdits, tryEdits } from "../state/documents.ts";
 import { ensureEditable } from "../state/setup.ts";
+import { Picker } from "./color-pick.tsx";
 import { NewTokenPopover } from "./new-token-popover.tsx";
 import { StyleCombobox, type StyleOption } from "./style-combobox.tsx";
 
@@ -124,12 +127,39 @@ export const isOutsideDesignSystem = (
   );
 };
 
+/**
+ * The Custom tab of a colour field's list: the colour the field comes to, a token's too, to pick
+ * another from. One it cannot read (`currentColor`, a gradient) starts it at its own.
+ */
+const CustomColor = ({
+  onPreview,
+  onSet,
+  value,
+}: {
+  onPreview: (color: string | undefined) => void;
+  onSet: (color: string) => void;
+  value: JsonValue | undefined;
+}) => {
+  const css = useColorOf(value)?.trim();
+  return (
+    <Picker
+      label="Custom colour"
+      onCancel={() => onPreview(undefined)}
+      onPreview={onPreview}
+      onSet={onSet}
+      swatches={false}
+      value={css && parseColor(css) ? css : undefined}
+    />
+  );
+};
+
 export const ValueField = ({
   plainPixels = false,
   autoOpen,
   clearable = true,
   colors,
   kind,
+  live = false,
   value,
   options,
   onChange,
@@ -159,6 +189,11 @@ export const ValueField = ({
    * token and a new token made from it (ADR 0013), and a spacing is on the system as the checks say.
    */
   kind?: FieldTokenKind;
+  /**
+   * Its changes are edits of nodes and nothing else, so a colour is drawn on the canvas while it is
+   * dragged in the picker, before it is set.
+   */
+  live?: boolean;
   value: JsonValue | undefined;
   options: readonly StyleOption[];
   onChange: (value: JsonValue) => void;
@@ -210,6 +245,24 @@ export const ValueField = ({
       () => onChange(tokenRef(token))
     );
   };
+  const previewColor = (color: string | undefined) => {
+    if (live) {
+      if (color === undefined) {
+        endTrial();
+      } else {
+        tryEdits(() => onChange(color));
+      }
+    }
+    onPreview?.(color);
+  };
+  const setColor = (color: string) => {
+    if (live) {
+      settleEdits(() => onChange(color));
+      return;
+    }
+    onChange(color);
+    onPreview?.(undefined);
+  };
   return (
     <>
       <StyleCombobox
@@ -243,6 +296,17 @@ export const ValueField = ({
         options={withUnset}
         outside={(option) =>
           !plainPixels && isOutsideDesignSystem(option, options, ways?.field)
+        }
+        picker={
+          kind === "color"
+            ? () => (
+                <CustomColor
+                  onPreview={previewColor}
+                  onSet={setColor}
+                  value={value}
+                />
+              )
+            : undefined
         }
         textOf={writing && ((option) => writing.text(parseValue(option)))}
         title={title}

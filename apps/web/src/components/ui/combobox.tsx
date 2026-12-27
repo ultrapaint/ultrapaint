@@ -34,7 +34,7 @@ const ComboboxCell = ItemPrimitive;
 function ComboboxContent({
   className,
   side = "bottom",
-  sideOffset = 6,
+  sideOffset = 4,
   align = "start",
   ...props
 }: Styled<typeof ContentPrimitive>) {

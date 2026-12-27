@@ -14,7 +14,7 @@ import { defaultTheme, valueInTheme } from "@ultrapaint/contracts/themes";
 import { tokenKindOf, tokenOf } from "@ultrapaint/contracts/token-table";
 import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
-import { Ellipsis, LayoutGrid, Palette, Trash2 } from "lucide-react";
+import { Ellipsis, LayoutGrid, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { OVERVIEW } from "../boards/library-boards.ts";
@@ -135,7 +135,6 @@ const PickMenu = ({ ds, picked }: { ds: DesignSystem; picked: Picked }) => {
           }}
           variant="destructive"
         >
-          <Trash2 />
           {remove.label}
         </MenuItem>
       </MenuContent>

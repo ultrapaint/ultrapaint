@@ -35,7 +35,7 @@ const look = partsLook<CommandPrimitive>({
   empty: listNoteClass,
   "group-label": groupLabelClass,
   input:
-    "h-full w-full min-w-0 flex-1 bg-transparent font-body outline-none placeholder:text-muted-foreground",
+    "h-full w-full min-w-0 flex-1 bg-transparent font-body outline-none placeholder:text-faint-foreground",
   item: cn(
     rowClass,
     rowIconGapClass,

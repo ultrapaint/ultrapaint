@@ -37,7 +37,6 @@ describe("the viewport presets", () => {
       canvases: [],
       count: 1,
       implementation: "draft" as const,
-      name: "Home",
       onCanvas: true,
       preset: "custom",
       statesFree: [],

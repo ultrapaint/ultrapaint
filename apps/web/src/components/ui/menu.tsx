@@ -232,7 +232,7 @@ function MenuShortcut({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "ml-auto font-body-small text-muted-foreground group-focus/menu-item:text-accent-foreground",
+        "ml-auto pl-6 font-body-small text-faint-foreground group-focus/menu-item:text-muted-foreground",
         className
       )}
       data-slot="menu-shortcut"

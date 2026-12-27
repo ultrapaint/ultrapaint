@@ -602,7 +602,7 @@ export const ThreadList = () => {
                 <Search className="size-3.5 shrink-0" />
                 <input
                   aria-label="Search chats"
-                  className="min-w-0 flex-1 bg-transparent font-field text-foreground outline-none placeholder:text-muted-foreground"
+                  className="min-w-0 flex-1 bg-transparent font-field text-foreground outline-none placeholder:text-faint-foreground"
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Escape" && query) {

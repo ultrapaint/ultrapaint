@@ -21,14 +21,24 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { splitPalettes } from "../lib/token-options.tsx";
+import {
+  ColorTabs,
+  itemsOnTab,
+  useColorTabs,
+  useTabThroughList,
+} from "./color-tabs.tsx";
 import { CutText } from "./cut-text.tsx";
 import { useFieldName } from "./field-name.tsx";
 
 export interface StyleOption {
-  /** Muted text after the label, e.g. the size the step resolves to. */
+  /** One muted fact after the label that the label does not say: the size a step comes to. */
   description?: string;
+  /** What the option is of, `Semantic`: searched, and told by a line where the next one begins. */
+  group?: string;
   /** Its value is the editor's own (Clear's), so the list neither shows it nor searches it. */
   internal?: boolean;
+  /** Other words that find it, never shown. */
+  keywords?: string;
   label: string;
   preview?: React.ReactNode;
   /**
@@ -52,8 +62,6 @@ interface Item extends StyleOption {
   custom?: boolean;
   /** A palette's place at a step it has no shade at: kept, unseen, so the steps line up. */
   empty?: boolean;
-  /** What a way's token comes to, after its name: `#2563eb`. */
-  shown?: string;
   /** A way onto the design system for the value outside it, drawn at the top (ADR 0013). */
   way?: "nearest" | "new";
 }
@@ -62,8 +70,6 @@ interface Item extends StyleOption {
 export interface NearestRow {
   /** What it is called: `primary`, `spacing-4.5`. */
   readonly name: string;
-  /** What it comes to: `#2563eb`, `18px`. */
-  readonly shown: string;
   /** What picking it sets, as an option's value does. */
   readonly value: string;
 }
@@ -86,7 +92,6 @@ export const waysFor = (
           label: "Use nearest",
           value: nearest.value,
           way: "nearest" as const,
-          ...(nearest.shown !== nearest.name && { shown: nearest.shown }),
         },
       ]
     : []),
@@ -142,20 +147,16 @@ const emptyText = (typed: boolean, query: string) => {
   return query ? "Not a value this field takes" : "Type a value";
 };
 
-/** Whether a query finds an option: by its label, its description, or a value the list shows. */
+/** Whether a query finds an option: by what it shows, its value, its group or its other words. */
 export const matches = (o: StyleOption, q: string) =>
-  `${o.label} ${o.internal ? "" : o.value} ${o.description ?? ""}`
+  [o.label, o.internal ? "" : o.value, o.description, o.group, o.keywords]
+    .join(" ")
     .toLowerCase()
     .includes(q);
 
-/**
- * The muted text after an option's label: its description, then its value when that says more,
- * which it never does where the field writes its values itself (`textOf`).
- */
-export const hintsOf = (o: StyleOption, written = false): string[] => [
-  ...(o.description ? [o.description] : []),
-  ...(o.internal || written || o.description === o.value ? [] : [o.value]),
-];
+/** The one muted fact after an option's label, left out where the label already says it. */
+export const hintOf = (o: StyleOption): string | undefined =>
+  o.description === o.label ? undefined : o.description;
 
 /**
  * The list for a query: the options it finds, and the value it types, when it can be one: first
@@ -227,9 +228,11 @@ interface StyleComboboxProps {
   options: readonly StyleOption[];
   /** Whether a value is outside the design system, marked so; none is when it is left out. */
   outside?: (value: string) => boolean;
+  /** A colour field's own picker, which its list has a tab for (ADR 0024). */
+  picker?: (() => React.ReactNode) | undefined;
   /**
    * How the field writes a value, where it is not shown as it is saved (`40%` for `0.4`): what is
-   * typed is then offered so, and no option shows the value it saves beside its label.
+   * typed is then offered so.
    */
   textOf?: ((value: string) => string) | undefined;
   /** What the system tooltip over it shows: its name, unless `name` says it. */
@@ -262,7 +265,7 @@ export const StyleCombobox = (props: StyleComboboxProps) => {
 };
 
 const INPUT_CLASS =
-  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-muted-foreground focus:cursor-text disabled:cursor-not-allowed";
+  "h-full min-w-0 flex-1 cursor-default bg-transparent px-2 font-field tabular-nums outline-none placeholder:text-faint-foreground focus:cursor-text disabled:cursor-not-allowed";
 const TRIGGER_CLASS =
   "flex size-5 @max-[11rem]/fields:-mx-0.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none";
 
@@ -319,12 +322,10 @@ const IdleCombobox = ({
           value={selected?.label ?? display}
         />
         <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-          {hint && !selected ? (
-            <CutText className="min-w-0 max-w-24 truncate font-body-small">
-              {hint}
-            </CutText>
-          ) : null}
-          {current && outside?.(current) ? <ArbitraryDot /> : null}
+          <FieldTail
+            arbitrary={current ? (outside?.(current) ?? false) : false}
+            hint={selected ? null : hint}
+          />
           <button
             aria-label={openLabel(name)}
             className={TRIGGER_CLASS}
@@ -340,6 +341,29 @@ const IdleCombobox = ({
     </NamedGroup>
   );
 };
+
+const focusFieldIn = (group: HTMLElement | null) =>
+  group
+    ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
+    ?.focus();
+
+/** Before the chevron: what an inherited value resolves to, and the dot of one of its own. */
+const FieldTail = ({
+  arbitrary,
+  hint,
+}: {
+  arbitrary: boolean;
+  hint: string | null | undefined;
+}) => (
+  <>
+    {hint ? (
+      <CutText className="min-w-0 max-w-24 truncate font-body-small">
+        {hint}
+      </CutText>
+    ) : null}
+    {arbitrary ? <ArbitraryDot /> : null}
+  </>
+);
 
 /** The combobox itself, once the field is in use: focused, and open when it was clicked. */
 const ActiveCombobox = ({
@@ -358,41 +382,53 @@ const ActiveCombobox = ({
   onPreview,
   options,
   outside,
+  picker,
   textOf,
   title,
 }: StyleComboboxProps & { activated: Activation }) => {
   const [open, setOpen] = useState(activated === "open");
   const group = useRef<HTMLDivElement>(null);
   // It takes the place of the field that was focused or clicked: the focus goes on to it.
-  useEffect(() => {
-    group.current
-      ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
-      ?.focus();
-  }, []);
+  useEffect(() => focusFieldIn(group.current), []);
   const [query, setQuery] = useState("");
   const selected = options.find((o) => o.value === current) ?? null;
   const arbitrary = current ? (outside?.(current) ?? false) : false;
 
+  const typing = query.trim() !== "";
   const ways =
-    open && arbitrary && query.trim() === ""
+    open && arbitrary && !typing
       ? waysFor(nearest?.() ?? null, onNewToken !== undefined)
       : [];
-  // While nothing is typed, a colour field's palettes are rows of swatches (ADR 0024).
-  const swatches = query.trim() === "" ? swatchGridOf(ways, options) : null;
-  const items = swatches
-    ? swatches.flatMap((row) => row.cells)
+  // While nothing is typed, a colour field's list is one tab at a time (ADR 0024).
+  const { chooseTab, tab, tabs } = useColorTabs({
+    options,
+    outside: arbitrary,
+    picker: picker !== undefined,
+    selected,
+    typing,
+  });
+  const listed = tab
+    ? itemsOnTab<Item>(tab, options, ways)
     : [...ways, ...itemsFor(options, query, custom, textOf)];
+  const swatches = tab === "palettes" ? swatchGridOf(listed) : null;
+  const items = swatches ? swatches.flatMap((row) => row.cells) : listed;
   // The list goes by keys: Use nearest and its token's swatch share a value.
   const itemOf = (key: string | null) =>
     items.find((item) => keyOf(item) === key) ?? null;
   // The item the keyboard or the pointer is on: a swatch is read under the palettes.
   const [highlighted, setHighlighted] = useState<Item | null>(null);
   const [list] = useState(createComboboxController<string>);
+  const { intoList, onListKeyDown, popup } = useTabThroughList(() =>
+    focusFieldIn(group.current)
+  );
   /**
    * The arrow keys go through the palettes by row and step, which the list's own cannot: to it
    * the swatches are items one after another.
    */
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (open && intoList(e)) {
+      return;
+    }
     const next =
       swatches && highlighted && goneTo(swatches, highlighted, e.key);
     if (next && list.highlight(keyOf(next))) {
@@ -404,13 +440,14 @@ const ActiveCombobox = ({
     setOpen(next);
     if (!next) {
       setQuery("");
+      chooseTab(null);
       onPreview?.(null);
     }
   };
   const onHighlight = (key: string | null) => {
     const item = itemOf(key);
     setHighlighted(item);
-    onPreview?.(item && item.way !== "new" ? item.value : null);
+    onPreview?.(previewOf(item));
   };
   const onQueryChange = (v: string, details: { reason: string }) => {
     if (details.reason === "input-change") {
@@ -467,12 +504,7 @@ const ActiveCombobox = ({
             placeholder={selected?.label ?? display}
           />
           <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>
-            {hint && !selected ? (
-              <CutText className="min-w-0 max-w-24 truncate font-body-small">
-                {hint}
-              </CutText>
-            ) : null}
-            {arbitrary ? <ArbitraryDot /> : null}
+            <FieldTail arbitrary={arbitrary} hint={selected ? null : hint} />
             <ComboboxTrigger
               aria-label={openLabel(name)}
               className={TRIGGER_CLASS}
@@ -484,75 +516,112 @@ const ActiveCombobox = ({
         </InputGroup>
       </NamedGroup>
       <ComboboxContent
-        // A palette is wider than its field, at the window's right: it keeps to the field's end.
-        align={swatches ? "end" : "start"}
-        className="w-auto min-w-[max(10rem,var(--anchor-width))]"
+        // A colour's list is wider than its field, at the window's right: it keeps to its end.
+        align={tab ? "end" : "start"}
+        anchor={group.current ?? undefined}
+        className={
+          tab ? "w-76" : "w-auto min-w-[max(10rem,var(--anchor-width))]"
+        }
+        onKeyDown={onListKeyDown}
+        ref={popup}
       >
-        <ComboboxEmpty>
-          {emptyText(custom !== undefined, query.trim().toLowerCase())}
-        </ComboboxEmpty>
-        <ComboboxList>
-          {swatches
-            ? swatches.map((row, i) =>
-                row.palette ? (
-                  <Fragment key={`palette:${row.palette}`}>
-                    <PaletteSwatches row={row} />
-                    {swatches[i + 1]?.palette ? null : (
-                      <SwatchReadout
-                        swatch={
-                          highlighted?.shade
-                            ? highlighted
-                            : (selected?.shade && selected) || null
-                        }
-                      />
-                    )}
-                  </Fragment>
-                ) : (
-                  row.cells.map((item) => (
-                    <ListItem
-                      item={item}
-                      key={keyOf(item)}
-                      outside={outside}
-                      written={textOf !== undefined}
-                    />
-                  ))
-                )
-              )
-            : items.map((item) => (
-                <ListItem
-                  item={item}
-                  key={keyOf(item)}
-                  outside={outside}
-                  written={textOf !== undefined}
-                />
-              ))}
-        </ComboboxList>
+        <ColorTabs
+          onChange={(next) => {
+            chooseTab(next);
+            onPreview?.(null);
+          }}
+          onPress={() => focusFieldIn(group.current)}
+          tab={tab}
+          tabs={tabs}
+        />
+        <ListBody
+          empty={emptyText(custom !== undefined, query.trim().toLowerCase())}
+          items={items}
+          outside={outside}
+          picker={tab === "custom" ? picker : undefined}
+          shown={highlighted?.shade ? highlighted : selected}
+          swatches={swatches}
+          typing={typing}
+        />
       </ComboboxContent>
     </Combobox>
   );
 };
+
+/** Under the tabs: the colour picker on its own tab, then the items, or the palettes' grid. */
+const ListBody = ({
+  empty,
+  items,
+  outside,
+  picker,
+  shown,
+  swatches,
+  typing,
+}: {
+  empty: string;
+  items: readonly Item[];
+  outside: ((value: string) => boolean) | undefined;
+  picker: (() => React.ReactNode) | undefined;
+  shown: Item | null;
+  swatches: readonly GridRow[] | null;
+  typing: boolean;
+}) => (
+  <>
+    {picker ? (
+      <div className="flex flex-col p-3">{picker()}</div>
+    ) : (
+      <ComboboxEmpty>{empty}</ComboboxEmpty>
+    )}
+    <ComboboxList className={cn(picker && "border-t data-empty:hidden")}>
+      {swatches ? (
+        <SwatchGrid outside={outside} rows={swatches} shown={shown} />
+      ) : (
+        items.map((item, i) => (
+          <Fragment key={keyOf(item)}>
+            {isSetOff(items[i - 1], item, typing) ? <ItemLine /> : null}
+            <ListItem item={item} outside={outside} />
+          </Fragment>
+        ))
+      )}
+    </ComboboxList>
+  </>
+);
+
+/** What an item draws before it is picked: its value, none for New token from this value…. */
+const previewOf = (item: Item | null) =>
+  item && item.way !== "new" ? item.value : null;
 
 const keyOf = (item: Item) => (item.way ? `way:${item.way}` : item.value);
 
 interface ItemRowProps {
   item: Item;
   outside: ((value: string) => boolean) | undefined;
-  /** Whether the field writes its values itself, so that a label says all there is to say. */
-  written: boolean;
 }
 
+/** What a list draws a line between: the ways onto the system, a group, a value typed, Clear. */
+const partOf = (item: Item) => {
+  if (item.way) {
+    return "way";
+  }
+  if (item.internal) {
+    return "internal";
+  }
+  return item.custom ? "custom" : (item.group ?? "");
+};
+
+/** Whether an item starts another part of the list; what a query finds is one part. */
+const isSetOff = (before: Item | undefined, item: Item, typing: boolean) =>
+  before !== undefined &&
+  (typing
+    ? (before.custom ?? false) !== (item.custom ?? false)
+    : partOf(before) !== partOf(item));
+
+const ItemLine = () => <div aria-hidden className="mx-2 my-1 h-px bg-border" />;
+
 /** One row of the list: an option, a way onto the system, or the value typed. */
-const ListItem = ({ item, outside, written }: ItemRowProps) => (
-  <ComboboxItem
-    className={cn(
-      "pr-7",
-      item.custom && "border-t border-dashed first:border-t-0",
-      item.way === "new" && "border-b"
-    )}
-    label={item.label}
-    value={keyOf(item)}
-  >
-    <ItemRow item={item} outside={outside} written={written} />
+const ListItem = ({ item, outside }: ItemRowProps) => (
+  <ComboboxItem className="pr-7" label={item.label} value={keyOf(item)}>
+    <ItemRow item={item} outside={outside} />
   </ComboboxItem>
 );
 
@@ -566,22 +635,12 @@ interface GridRow {
 }
 
 /**
- * A colour field's items laid out as the grid draws them, or null when it has no palette: the
- * ways onto the system and the other options a row each, the palettes, then Clear. Its items in
- * order are the combobox's.
+ * The Palettes tab's items laid out as its grid draws them: a row per palette, then Clear. Its
+ * items in order are the combobox's.
  */
-const swatchGridOf = (
-  ways: readonly Item[],
-  options: readonly StyleOption[]
-): readonly GridRow[] | null => {
+const swatchGridOf = (options: readonly StyleOption[]): readonly GridRow[] => {
   const { list, palettes } = splitPalettes(options);
-  if (palettes.length === 0) {
-    return null;
-  }
-  const rowOf = (item: Item): GridRow => ({ cells: [item] });
   return [
-    ...ways.map(rowOf),
-    ...list.filter((o) => !o.internal).map(rowOf),
     ...palettes.map((palette) => ({
       cells: palette.shades.map(
         (shade, i) =>
@@ -593,9 +652,37 @@ const swatchGridOf = (
       ),
       palette: palette.name,
     })),
-    ...list.filter((o) => o.internal).map(rowOf),
+    ...list.map((item) => ({ cells: [item] })),
   ];
 };
+
+/** The Palettes tab: a row of swatches a palette, the one it is on read under them, then Clear. */
+const SwatchGrid = ({
+  outside,
+  rows,
+  shown,
+}: {
+  outside: ((value: string) => boolean) | undefined;
+  rows: readonly GridRow[];
+  shown: Item | null;
+}) =>
+  rows.map((row, i) =>
+    row.palette ? (
+      <Fragment key={`palette:${row.palette}`}>
+        <PaletteSwatches row={row} />
+        {rows[i + 1]?.palette ? null : (
+          <SwatchReadout swatch={shown?.shade ? shown : null} />
+        )}
+      </Fragment>
+    ) : (
+      row.cells.map((item) => (
+        <Fragment key={keyOf(item)}>
+          <ItemLine />
+          <ListItem item={item} outside={outside} />
+        </Fragment>
+      ))
+    )
+  );
 
 /**
  * Where up or down goes from an item when it leaves or enters a palette, or null to leave it to
@@ -708,42 +795,30 @@ const SwatchReadout = ({ swatch }: { swatch: StyleOption | null }) => (
   </div>
 );
 
-const Option = ({ item, written }: { item: Item; written: boolean }) => (
-  <>
-    {item.preview}
-    <span className="truncate">{item.label}</span>
-    <span className="ml-auto flex items-center gap-1.5 pl-3 font-body-small text-muted-foreground">
-      {hintsOf(item, written).map((hint) => (
-        <span key={hint}>{hint}</span>
-      ))}
-    </span>
-  </>
-);
+const Option = ({ item }: { item: Item }) => {
+  const hint = hintOf(item);
+  return (
+    <>
+      {item.preview}
+      <span className="truncate">{item.label}</span>
+      {hint ? (
+        <span className="ml-auto shrink-0 pl-3 font-body-small text-muted-foreground">
+          {hint}
+        </span>
+      ) : null}
+    </>
+  );
+};
 
-/** One item of the list as it is drawn: a way onto the system, a value typed, or an option. */
-const ItemRow = ({ item, outside, written }: ItemRowProps) => {
-  if (item.way) {
-    return <WayItem item={item} />;
-  }
+/** One item of the list as it is drawn: a value typed, or an option. */
+const ItemRow = ({ item, outside }: ItemRowProps) => {
   if (item.custom) {
     return (
       <ArbitraryItem arbitrary={outside?.(item.value) ?? false} item={item} />
     );
   }
-  return <Option item={item} written={written} />;
+  return <Option item={item} />;
 };
-
-const WayItem = ({ item }: { item: Item }) => (
-  <>
-    <span className="truncate">{item.label}</span>
-    {item.way === "nearest" ? (
-      <span className="ml-auto flex items-center gap-1.5 pl-3 font-body-small text-muted-foreground">
-        <span>{item.description}</span>
-        {item.shown ? <span>{item.shown}</span> : null}
-      </span>
-    ) : null}
-  </>
-);
 
 const ArbitraryItem = ({
   arbitrary,

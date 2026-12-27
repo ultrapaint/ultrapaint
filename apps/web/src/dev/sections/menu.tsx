@@ -1,4 +1,3 @@
-import { CopyIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { Button } from "../../components/ui/button.tsx";
 import {
   Menu,
@@ -28,14 +27,10 @@ export default () => (
         <MenuTrigger render={<Button variant="outline" />}>Page</MenuTrigger>
         <MenuContent>
           <MenuItem onSelect={noop}>
-            <PencilIcon />
             Rename
             <MenuShortcut>F2</MenuShortcut>
           </MenuItem>
-          <MenuItem disabled>
-            <CopyIcon />
-            Duplicate
-          </MenuItem>
+          <MenuItem disabled>Duplicate</MenuItem>
           <MenuSub>
             <MenuSubTrigger inset>Move to</MenuSubTrigger>
             <MenuSubContent>
@@ -44,10 +39,7 @@ export default () => (
             </MenuSubContent>
           </MenuSub>
           <MenuSeparator />
-          <MenuItem variant="destructive">
-            <Trash2Icon />
-            Delete
-          </MenuItem>
+          <MenuItem variant="destructive">Delete</MenuItem>
         </MenuContent>
       </Menu>
     </Specimen>

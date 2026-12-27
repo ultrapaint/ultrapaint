@@ -155,8 +155,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     id: "color-preset",
     section: "appearance",
     terms:
-      "colour color preset theme palette accent primary background contrast custom accessibility readable project team everyone me",
+      "colour color preset theme palette accent primary background contrast custom project team everyone me",
     title: "Colours",
+  },
+  {
+    id: "contrast",
+    section: "appearance",
+    terms: "accessibility readable high text edges",
+    title: "Contrast",
   },
   {
     id: "grid",
@@ -180,7 +186,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     id: "component-click",
     section: "canvas",
     terms: "components library insert place open board preview",
-    title: "Clicking a component",
+    title: "Clicking a component in the Library",
   },
   {
     id: "text-size",

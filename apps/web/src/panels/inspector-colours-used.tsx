@@ -126,6 +126,7 @@ const ColourUsedField = ({
       clearable={false}
       kind="color"
       leading={<Swatch color={swatch} />}
+      live
       name={name}
       onChange={change}
       options={options}

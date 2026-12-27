@@ -128,14 +128,7 @@ describe("the node menu", () => {
     const got = kinds(
       nodeEntries(facts({ node: page, parentSelectable: false }))
     );
-    for (const id of [
-      "copy",
-      "cut",
-      "duplicate",
-      "wrap",
-      "arrange",
-      "delete",
-    ]) {
+    for (const id of ["copy", "duplicate", "wrap", "arrange", "delete"]) {
       expect(got).not.toContain(id);
     }
     expect(got).toContain("paste");
@@ -246,7 +239,7 @@ describe("the node menu", () => {
       expect(onBoard, kind).not.toContain(kind);
     }
     expect(onBoard).toEqual(
-      expect.arrayContaining(["rename", "wrap", "hide", "zoomTo", "delete"])
+      expect.arrayContaining(["rename", "wrap", "hide", "delete"])
     );
   });
 
@@ -280,48 +273,58 @@ describe("Copy as", () => {
       ? entry.entries.map((e) => ("label" in e ? e.label : e.kind))
       : [];
 
-  it("follows View code", () => {
+  it("sits with Copy, Paste and Duplicate", () => {
     const order = kinds(nodeEntries(facts()));
-    expect(order.indexOf("copyAs")).toBe(order.indexOf("viewCode") + 1);
+    expect(order.slice(0, 4)).toEqual(["copy", "paste", "duplicate", "copyAs"]);
   });
 
-  it("holds Code, then PNG at 1×, 2×, 3× and 4×", () => {
+  it("holds the code, the pictures, then what finds or repeats the element", () => {
     const copyAs = find(nodeEntries(facts()), "copyAs");
     expect(copyAs).toMatchObject({ kind: "submenu", label: "Copy as" });
     expect(labelsIn(copyAs)).toEqual([
-      "Code",
+      "JSX with Tailwind classes",
+      "HTML with Tailwind classes",
+      "separator",
       "PNG 1×",
       "PNG 2×",
       "PNG 3×",
       "PNG 4×",
+      "separator",
+      "Style",
+      "Link",
+      "Element ID",
     ]);
-    expect(inside(copyAs)).toEqual(["submenu", ...PNGS]);
-  });
-
-  it("has in Code the choices Copy as code had: JSX or HTML in Tailwind classes", () => {
-    const code = find(nodeEntries(facts()), "code");
-    expect(labelsIn(code)).toEqual([
-      "JSX with Tailwind classes",
-      "HTML with Tailwind classes",
-    ]);
-    expect(inside(code)).toEqual([
+    expect(inside(copyAs)).toEqual([
       { format: "tsx", kind: "copyCode" },
       { format: "html", kind: "copyCode" },
+      "separator",
+      ...PNGS,
+      "separator",
+      { kind: "copyStyle" },
+      { kind: "copyLink" },
+      { kind: "copyRef" },
     ]);
   });
 
   it("copies several as it copies one", () => {
     const several = nodeEntries(facts({ count: 3 }));
-    expect(find(several, "code")).not.toMatchObject({ disabled: true });
+    expect(find(several, "copyCode")).not.toMatchObject({ disabled: true });
     expect(pngsGreyed(several)).toEqual([false, false, false, false]);
   });
 
-  it("holds PNG alone on a board's node, which has no code, and on an instance's layer, whose code is its main component's", () => {
-    for (const f of [board, layer]) {
-      const menu = nodeEntries(f);
-      expect(inside(find(menu, "copyAs"))).toEqual(PNGS);
-      expect(kinds(menu)).not.toContain("code");
-    }
+  it("holds no code for a board's node, which has none, nor for an instance's layer, whose code is its main component's", () => {
+    expect(inside(find(nodeEntries(board), "copyAs"))).toEqual([
+      ...PNGS,
+      "separator",
+      { kind: "copyStyle" },
+    ]);
+    expect(inside(find(nodeEntries(layer), "copyAs"))).toEqual([
+      ...PNGS,
+      "separator",
+      { kind: "copyStyle" },
+      { kind: "copyLink" },
+      { kind: "copyRef" },
+    ]);
   });
 
   const sizesOf = (f: NodeFacts) =>
@@ -384,15 +387,14 @@ describe("Copy as", () => {
 describe("the node menu, several selected", () => {
   const several = nodeEntries(facts({ count: 3, node: text }));
 
-  it("says how many it acts on", () => {
-    expect(several[0]).toEqual({ kind: "label", label: "3 selected" });
+  it("says how many it deletes", () => {
     expect(find(several, "delete")).toMatchObject({
       destructive: true,
       label: "Delete 3 elements",
     });
   });
 
-  it("greys out what is about one node only", () => {
+  it("leaves out what is about one node only", () => {
     for (const id of [
       "editText",
       "rename",
@@ -403,7 +405,7 @@ describe("the node menu, several selected", () => {
       "copyRef",
       "arrange",
     ]) {
-      expect(find(several, id)).toMatchObject({ disabled: true });
+      expect(find(several, id), id).toBeUndefined();
     }
   });
 
@@ -412,7 +414,6 @@ describe("the node menu, several selected", () => {
       { kind: "ask", newChat: false },
       { kind: "ask", newChat: true },
       "copy",
-      "cut",
       "duplicate",
       "wrap",
       "hide",
@@ -430,9 +431,7 @@ describe("the node menu, several selected", () => {
 
   it("is the menu it was for one node", () => {
     const one = nodeEntries(facts());
-    expect(one[0]).toMatchObject({ kind: "label" });
-    expect(one[0]).not.toMatchObject({ label: "1 selected" });
-    expect(find(one, "rename")).toMatchObject({ disabled: false });
+    expect(find(one, "rename")).toMatchObject({ label: "Rename…" });
     expect(find(one, "delete")).toMatchObject({ label: "Delete" });
   });
 });
@@ -443,7 +442,6 @@ describe("the page menu", () => {
     canvases: [{ id: "", name: "App" }],
     count: 1,
     implementation: "draft" as const,
-    name: "Home",
     onCanvas: true,
     preset: "mobile" as const,
     route: "/",
@@ -451,21 +449,23 @@ describe("the page menu", () => {
     variantsFree: ["bold"],
   };
 
-  it("offers Copy as › PNG alone, at each scale, before Export screens…, wherever its menu opens on the canvas", () => {
+  it("offers in Copy as its PNG at each scale and its link, before Export screens…", () => {
     const menu = pageEntries(base);
-    expect(inside(find(menu, "copyAs"))).toEqual(PNGS);
+    expect(inside(find(menu, "copyAs"))).toEqual([
+      ...PNGS,
+      "separator",
+      { kind: "copyLink" },
+    ]);
     const order = kinds(menu);
-    expect(order.indexOf("exportScreens")).toBe(
-      order.lastIndexOf("copyPng") + 1
-    );
+    expect(order.indexOf("exportScreens")).toBe(order.indexOf("copyLink") + 1);
   });
 
-  it("offers no Copy as off the canvas, where no frame draws the page", () => {
-    for (const kind of ["copyAs", "code", "copyCode", "copyPng"]) {
-      expect(kinds(pageEntries({ ...base, onCanvas: false }))).not.toContain(
-        kind
-      );
+  it("offers its link alone off the canvas, where no frame draws the page", () => {
+    const got = kinds(pageEntries({ ...base, onCanvas: false }));
+    for (const kind of ["copyAs", "copyCode", "copyPng"]) {
+      expect(got).not.toContain(kind);
     }
+    expect(got).toContain("copyLink");
   });
 
   it("greys Copy as › PNG out for several pages, which are several frames", () => {
@@ -500,7 +500,7 @@ describe("the page menu", () => {
 
   it("copies and moves into the other canvases, the root one among them", () => {
     const copy = find(pageEntries(base), "copyTo");
-    expect(copy).toMatchObject({ label: "Copy page to canvas" });
+    expect(copy).toMatchObject({ label: "Copy to canvas" });
     expect(inside(copy)).toEqual([
       { canvas: "", kind: "copyTo", move: false },
       "separator",
@@ -512,7 +512,7 @@ describe("the page menu", () => {
       move: true,
     });
     expect(find(pageEntries({ ...base, count: 3 }), "moveTo")).toMatchObject({
-      label: "Move 3 pages to canvas",
+      label: "Move to canvas",
     });
   });
 
@@ -536,10 +536,10 @@ describe("the page menu", () => {
     ).not.toContain("adopt");
     const several = pageEntries({ ...base, count: 3 });
     expect(find(several, "readyAll")).toMatchObject({
-      label: "Mark 3 pages ready to implement",
+      label: "Mark 3 pages ready",
     });
     expect(find(several, "adopt")).toMatchObject({
-      label: "Find the code of 3 pages with an agent",
+      label: "Find their code with an agent",
     });
     expect(kinds(several)).not.toContain("implement");
     expect(kinds(several)).not.toContain("markImplemented");
@@ -548,7 +548,7 @@ describe("the page menu", () => {
   it("updates several pages from their code, beside finding it (ADR 0017)", () => {
     expect(
       find(pageEntries({ ...base, count: 3 }), "updateFromCode")
-    ).toMatchObject({ label: "Update 3 pages from code" });
+    ).toMatchObject({ label: "Update them from code" });
   });
 
   it("updates one page not linked yet from its code, as its Code tab's menu does (ADR 0017)", () => {
@@ -590,16 +590,16 @@ describe("the menu of a canvas in the list", () => {
 
   it("brings every page of a canvas in: ready, or linked to its code by an agent", () => {
     expect(find(canvasListEntries(base), "readyAll")).toMatchObject({
-      label: "Mark every page ready to implement",
+      label: "Mark every page ready",
     });
     expect(find(canvasListEntries(base), "adopt")).toMatchObject({
-      label: "Find the pages' code with an agent",
+      label: "Find their code with an agent",
     });
   });
 
   it("updates its pages from their code (ADR 0017)", () => {
     expect(find(canvasListEntries(base), "updateFromCode")).toMatchObject({
-      label: "Update its pages from code",
+      label: "Update them from code",
     });
   });
 
@@ -611,7 +611,7 @@ describe("the menu of a canvas in the list", () => {
 
   it("deletes at once, with nothing asked first for its name to announce", () => {
     expect(find(canvasListEntries(base), "delete")).toMatchObject({
-      label: "Delete canvas",
+      label: "Delete",
     });
   });
 
@@ -716,20 +716,18 @@ describe("the Library's menu", () => {
     const got = componentEntries({
       app: true,
       codeChanged: false,
-      name: "Card",
       onCanvas: true,
       ownLook: true,
       target: null,
     });
     expect(find(got, "insert")).toMatchObject({ disabled: true });
-    expect(find(got, "copyName")).toMatchObject({ label: "Copy Card" });
+    expect(find(got, "copyName")).toMatchObject({ label: "Copy name" });
   });
 
   it("opens the component's board, as its row's chevron does under the pointer", () => {
     const got = componentEntries({
       app: true,
       codeChanged: false,
-      name: "Card",
       onCanvas: false,
       ownLook: true,
       target: "the page",
@@ -740,7 +738,6 @@ describe("the Library's menu", () => {
   it("offers Update from code for a component whose code changed, as its board's menu does (ADR 0017)", () => {
     const card = {
       app: true,
-      name: "Card",
       onCanvas: false,
       ownLook: true,
       target: "the page",
@@ -756,7 +753,6 @@ describe("the Library's menu", () => {
   it("is the board's menu too, with Implement, and ends on deleting an app component or the look a system component keeps (ADR 0017)", () => {
     const base = {
       codeChanged: false,
-      name: "Button",
       onCanvas: false,
       target: "the page",
     };
@@ -831,6 +827,62 @@ describe("Swap component… (ADR 0015)", () => {
   it("swaps one instance at a time", () => {
     expect(
       find(nodeEntries(facts({ count: 2, node: instance })), "swap")
-    ).toMatchObject({ disabled: true });
+    ).toBeUndefined();
+  });
+});
+
+describe("a menu's groups (ADR 0016)", () => {
+  /** What each group between two dividers offers, by its words. */
+  const groups = (entries: readonly Entry[]) => {
+    const out: string[][] = [[]];
+    for (const e of entries) {
+      if (e.kind === "separator") {
+        out.push([]);
+      } else {
+        out.at(-1)?.push(e.label);
+      }
+    }
+    return out;
+  };
+
+  it("run from the clipboard to Delete on an element", () => {
+    expect(groups(nodeEntries(facts({ node: text })))).toEqual([
+      ["Copy", "Paste", "Duplicate", "Copy as"],
+      ["Add to chat", "Make variations…", "Comment"],
+      ["Select parent", "View code"],
+      ["Edit text", "Rename…", "Link to"],
+      ["Wrap in", "Arrange"],
+      ["Make an app component…"],
+      ["Hide", "Lock"],
+      ["Delete"],
+    ]);
+  });
+
+  it("hold five entries at most", () => {
+    const menus: readonly Entry[][] = [
+      nodeEntries(facts({ canPaste: true, canPasteStyle: true })),
+      nodeEntries(facts({ count: 3 })),
+      canvasListEntries({
+        current: false,
+        first: false,
+        last: false,
+        only: false,
+      }),
+      pageEntries({
+        canPaste: true,
+        canvases: [],
+        count: 1,
+        implementation: "draft",
+        onCanvas: true,
+        preset: null,
+        route: "/",
+        statesFree: [],
+      }),
+    ];
+    for (const menu of menus) {
+      for (const group of groups(menu)) {
+        expect(group.length, group.join(", ")).toBeLessThanOrEqual(5);
+      }
+    }
   });
 });

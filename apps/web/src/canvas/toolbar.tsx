@@ -1,23 +1,14 @@
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { ShapeKind } from "@ultrapaint/contracts/document";
 import { isDarkTheme } from "@ultrapaint/contracts/themes";
-import {
-  type ElementId,
-  newInstance,
-} from "@ultrapaint/design-document/factories";
+import { newInstance } from "@ultrapaint/design-document/factories";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { SHAPE_LABELS } from "@ultrapaint/design-document/tree";
 import {
-  ArrowDown,
-  ArrowRight,
   ChevronDown,
   Circle,
   Command as CommandIcon,
-  Component,
-  Grid3x3,
   Hand,
-  Image,
-  Maximize,
   MessageCircle,
   Moon,
   MousePointer2,
@@ -26,7 +17,6 @@ import {
   Pentagon,
   Plus,
   Pointer,
-  Scan,
   Scissors,
   Slash,
   Spline,
@@ -35,8 +25,6 @@ import {
   Star,
   Sun,
   Type,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import type * as React from "react";
 import { type MouseEvent as ReactMouseEvent, useEffect } from "react";
@@ -389,22 +377,18 @@ const ZoomMenu = () => {
       >
         <MenuGroup>
           <MenuItem onSelect={zoomIn}>
-            <ZoomIn />
             Zoom in
             <MenuShortcut>{keysOf("zoomIn")}</MenuShortcut>
           </MenuItem>
           <MenuItem onSelect={zoomOut}>
-            <ZoomOut />
             Zoom out
             <MenuShortcut>{keysOf("zoomOut")}</MenuShortcut>
           </MenuItem>
           <MenuItem onSelect={zoomFit}>
-            <Maximize />
             Zoom to fit
             <MenuShortcut>{keysOf("zoomFit")}</MenuShortcut>
           </MenuItem>
           <MenuItem onSelect={zoomSelection}>
-            <Scan />
             Zoom to selection
             <MenuShortcut>{keysOf("zoomSelection")}</MenuShortcut>
           </MenuItem>
@@ -418,7 +402,6 @@ const ZoomMenu = () => {
         <MenuSeparator />
         <MenuGroup>
           <MenuItem onSelect={toggleGrid}>
-            <Grid3x3 />
             {grid ? "Hide grid" : "Show grid"}
             <MenuShortcut>{keysOf("grid")}</MenuShortcut>
           </MenuItem>
@@ -426,13 +409,6 @@ const ZoomMenu = () => {
       </MenuContent>
     </Menu>
   );
-};
-
-const ELEMENT_ICONS: Partial<Record<ElementId, React.ReactNode>> = {
-  column: <ArrowDown />,
-  image: <Image />,
-  paragraph: <Type />,
-  row: <ArrowRight />,
 };
 
 /** The elements, inserted into the selection as the Library inserts a component. */
@@ -447,7 +423,6 @@ const InsertItems = () => {
           key={element.id}
           onSelect={() => insertElement(element.id)}
         >
-          {ELEMENT_ICONS[element.id]}
           {element.name}
         </MenuItem>
       ))}
@@ -473,10 +448,7 @@ const InsertComponents = () => {
     );
   return (
     <MenuSub>
-      <MenuSubTrigger disabled={target === null}>
-        <Component />
-        Component
-      </MenuSubTrigger>
+      <MenuSubTrigger disabled={target === null}>Component</MenuSubTrigger>
       <MenuSubContent className="max-h-80 w-44 overflow-y-auto">
         {listed.map((c) => (
           <MenuItem

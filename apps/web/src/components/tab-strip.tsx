@@ -19,7 +19,6 @@ import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuTrigger,
@@ -283,7 +282,6 @@ const NewTab = ({
         {recent.length > 0 ? (
           <>
             <MenuGroup>
-              <MenuGroupLabel>Recent</MenuGroupLabel>
               {recent.map((project) => (
                 <RecentItem
                   key={project.id}

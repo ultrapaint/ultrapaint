@@ -83,10 +83,9 @@ const skillsBriefings = [
 
 /** What a design thread is told, for each way of telling the skills. */
 const briefingDescriptions: Record<SkillsBriefing, string> = {
-  full: "The core and every reference, about 145,000 characters up front.",
-  router:
-    "The core’s rules and steps, about 22,000 characters; references as needed.",
-  summaries: "Each skill’s summary; a skill is read whole before its work.",
+  full: "About 145,000 characters up front.",
+  router: "About 22,000 characters up front; references are read as needed.",
+  summaries: "The least up front; a skill is read whole before its work.",
 };
 
 /** The settings' skills with one changed, absent when they say only what is the default. */
@@ -431,7 +430,7 @@ const OutsideAgentsGroup = () => {
             is: the hub connects it already.
           </p>
         }
-        note="Connect an agent once, or run its line yourself. An agent in a terminal or another app then designs in the project of the folder it works in."
+        note="A connected agent designs in the project of the folder it works in."
         title="Agents outside the editor"
       >
         {OUTSIDE_AGENTS.map((line) => {
@@ -742,7 +741,7 @@ export const SkillsGroup = ({
       <section data-setting="skills">
         <Group
           message={message}
-          note="Told to every chat in this project before it designs."
+          note="Told to every chat before it designs."
           title="Design skill"
         >
           {shipped.map(row)}
@@ -782,7 +781,7 @@ export const SkillsGroup = ({
       </section>
       <section data-setting="project-skills">
         <Group
-          note="Skills found in this project. One turned on is told to every new chat here, after Ultrapaint’s."
+          note="One turned on is told to every new chat, after Ultrapaint’s."
           title="In this project"
         >
           {own.length > 0 ? (
@@ -828,15 +827,8 @@ const InstallSkillGroup = () => {
   const { problem, save, saving } = useSkillSave();
   return (
     <section data-setting="install-skill">
-      <Group
-        note="Ultrapaint tells its own skill to its chats. To use it with agents outside Ultrapaint, install it, or save a copy in this repository."
-        title="Use it outside Ultrapaint"
-      >
-        <Row
-          description="With the open skills installer, for the agents you pick."
-          layout="field"
-          title="Install"
-        >
+      <Group title="Use it outside Ultrapaint">
+        <Row layout="field" title="Install">
           <CopyLine command={SKILL_INSTALL_COMMAND} label="install" />
         </Row>
         <Row
@@ -897,7 +889,6 @@ export const ChatGroupingRow = () => {
     usePreferences.getState().set("chatGrouping", next as ChatGrouping);
   return (
     <Row
-      description={GROUPING_NOTES[value]}
       htmlFor="settings-chat-grouping"
       onReset={
         value === DEFAULT_PREFERENCES.chatGrouping
@@ -916,15 +907,6 @@ export const ChatGroupingRow = () => {
       />
     </Row>
   );
-};
-
-/** What each grouping does to the list, under its row. Settled chats are last in each. */
-const GROUPING_NOTES: Record<ChatGrouping, string> = {
-  day: "Today, then earlier chats. Settled chats last.",
-  none: "One list, newest first. Settled chats last.",
-  page: "Under the page each chat works on. Settled chats last.",
-  state:
-    "What needs you or finished first, then working chats, then settled ones.",
 };
 
 /** Kept in this browser rather than the settings file, so it applies at once and to every project. */
@@ -1089,7 +1071,7 @@ export const ChatDefaultsGroup = () => {
   const mode = modes.find((m) => m.id === modeId);
   return (
     <Group
-      note="What a new chat in this project starts with. A chat can change each in its model menu."
+      note="Each chat can change these in its model menu."
       title="New chats"
     >
       <Row htmlFor="settings-chat-agent" setting="chat-agent" title="Agent">
@@ -1435,7 +1417,7 @@ const ServerAgents = () => {
   }, []);
   return (
     <section data-setting="machine-agents">
-      <Group note="The agents Ultrapaint starts on this computer. Install or sign in to one in a terminal, then start a new chat.">
+      <Group note="Install or sign in to an agent in a terminal, then start a new chat.">
         {agents.map((agent) => (
           <div className="flex items-center gap-3 px-4 py-3" key={agent.id}>
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">

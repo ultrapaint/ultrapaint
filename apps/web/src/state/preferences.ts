@@ -15,12 +15,18 @@ import {
   type ColorPresetId,
   colorPresetOf,
   DEFAULT_COLOR_PRESET,
+  EDITOR_CONTRAST,
   editorColorsCss,
   keptColorPresetOf,
 } from "../lib/editor-theme.ts";
 
 /** The editor's colours: one of the colour presets it offers, or the person's own. */
 export type ColorPresetChoice = ColorPresetId | "custom";
+/**
+ * How far the editor's text and edges stand off its surfaces: as the computer asks, at the colour
+ * preset's own contrast, or high.
+ */
+export type Contrast = "system" | "standard" | "high";
 export type TextSize = "small" | "default" | "large";
 export type Motion = "system" | "reduced" | "full";
 /** How an agent's work is marked on the canvas: a light passing through it, or a still outline. */
@@ -41,6 +47,7 @@ export interface Preferences {
   chatGrouping: ChatGrouping;
   colorPreset: ColorPresetChoice;
   componentClick: ComponentClick;
+  contrast: Contrast;
   /** The person's own colour preset, each theme's background, accent and contrast: none until made. */
   customColorPreset: ColorPreset | null;
   /**
@@ -59,6 +66,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   chatGrouping: "state",
   colorPreset: DEFAULT_COLOR_PRESET,
   componentClick: "open",
+  contrast: "system",
   customColorPreset: null,
   everyStep: false,
   motion: "system",
@@ -80,6 +88,7 @@ const CHOICES: { [K in keyof Choices]: readonly Choices[K][] } = {
   chatGrouping: CHAT_GROUPINGS.map((g) => g.value),
   colorPreset: [...COLOR_PRESETS.map((l) => l.id), "custom"],
   componentClick: ["open", "insert"],
+  contrast: ["system", "standard", "high"],
   everyStep: [false, true],
   motion: ["system", "reduced", "full"],
   notifications: NotificationsChoice.literals,
@@ -95,43 +104,27 @@ const OLDER_ACCENTS: Readonly<Record<string, readonly [string, string]>> = {
   teal: ["oklch(50% 0.1 195)", "oklch(50% 0.1 195)"],
 };
 
-/** The contrast an older version's Increase contrast stood for. */
-const MORE_CONTRAST = 70;
-
 /**
- * An older version's accent and Increase contrast, as the person's own colour preset on the default's
- * backgrounds: none when they were the defaults.
+ * An older version's accent, as the person's own colour preset on the default's backgrounds: none
+ * when it was the default.
  */
-const olderColorPresetOf = (
-  parsed: Record<string, unknown>
-): ColorPreset | null => {
+const olderColorPresetOf = (accent: unknown): ColorPreset | null => {
   const accents =
-    typeof parsed.accent === "string"
-      ? OLDER_ACCENTS[parsed.accent]
-      : undefined;
-  const contrast = parsed.contrast === true ? MORE_CONTRAST : undefined;
-  if (!(accents || contrast !== undefined)) {
+    typeof accent === "string" ? OLDER_ACCENTS[accent] : undefined;
+  if (!accents) {
     return null;
   }
   const base = colorPresetOf(DEFAULT_COLOR_PRESET);
   return keptColorPresetOf({
-    dark: {
-      ...base.dark,
-      accent: accents?.[1] ?? base.dark.accent,
-      contrast: contrast ?? base.dark.contrast,
-    },
-    light: {
-      ...base.light,
-      accent: accents?.[0] ?? base.light.accent,
-      contrast: contrast ?? base.light.contrast,
-    },
+    dark: { ...base.dark, accent: accents[1] },
+    light: { ...base.light, accent: accents[0] },
   });
 };
 
 /**
  * Preferences from what was kept (the browser's or the profile's), each value checked against its
- * choices: anything else is the default. An older version's accent or Increase contrast becomes
- * the person's own colour preset.
+ * choices: anything else is the default. An older version's accent becomes the person's own colour
+ * preset, its Increase contrast High.
  */
 export const preferencesOf = (value: unknown): Preferences => {
   const parsed: Record<string, unknown> =
@@ -149,10 +142,13 @@ export const preferencesOf = (value: unknown): Preferences => {
     }
   }
   const older =
-    parsed.colorPreset === undefined ? olderColorPresetOf(parsed) : null;
+    parsed.colorPreset === undefined ? olderColorPresetOf(parsed.accent) : null;
   if (older) {
     out.colorPreset = "custom";
     out.customColorPreset = older;
+  }
+  if (parsed.contrast === true) {
+    out.contrast = "high";
   }
   if (out.colorPreset === "custom" && !out.customColorPreset) {
     out.colorPreset = DEFAULT_COLOR_PRESET;
@@ -231,12 +227,46 @@ export const settingOf = (
 ): ColorPresetSetting | null =>
   scope === "everywhere" ? p : colorPresets[scope];
 
-/** The colour preset drawn now, of the scope in force. */
-export const colorPresetInForce = (
+const MORE_CONTRAST = "(prefers-contrast: more)";
+
+/** Whether the computer asks for more contrast; no answer where there is no media query. */
+const systemWantsContrast = () =>
+  typeof matchMedia !== "undefined" && matchMedia(MORE_CONTRAST).matches;
+
+/**
+ * Whether the colours drawn are the person's own Custom, whose contrast they set for each theme:
+ * the Contrast preference leaves it as it is, and is not offered.
+ */
+export const ownContrast = (
   p: ColorPresetSetting,
   colorPresets: ProjectColorPresets
-): ColorPreset =>
-  colorPresetNow(settingOf(scopeInForce(colorPresets), p, colorPresets) ?? p);
+) => {
+  const scope = scopeInForce(colorPresets);
+  return (
+    scope !== "project" &&
+    settingOf(scope, p, colorPresets)?.colorPreset === "custom"
+  );
+};
+
+/** The colour preset drawn now: that of the scope in force, at the contrast the person asks for. */
+export const colorPresetInForce = (
+  p: ColorPresetSetting & Pick<Preferences, "contrast">,
+  colorPresets: ProjectColorPresets
+): ColorPreset => {
+  const drawn = colorPresetNow(
+    settingOf(scopeInForce(colorPresets), p, colorPresets) ?? p
+  );
+  const high =
+    p.contrast === "high" || (p.contrast === "system" && systemWantsContrast());
+  if (!high || ownContrast(p, colorPresets)) {
+    return drawn;
+  }
+  const raised = (t: ColorPreset["light"]) => ({
+    ...t,
+    contrast: Math.max(t.contrast, EDITOR_CONTRAST.high),
+  });
+  return { dark: raised(drawn.dark), light: raised(drawn.light) };
+};
 
 /** What the browser kept, as text: unreadable, the defaults. */
 export const readPreferences = (raw: string | null): Preferences => {
@@ -314,6 +344,7 @@ const valuesOf = (s: PreferencesStore): Preferences => ({
   chatGrouping: s.chatGrouping,
   colorPreset: s.colorPreset,
   componentClick: s.componentClick,
+  contrast: s.contrast,
   customColorPreset: s.customColorPreset,
   everyStep: s.everyStep,
   motion: s.motion,
@@ -344,15 +375,29 @@ export const usePreferences = create<PreferencesStore>((set, get) => {
 /** The preferences now, as they are kept. */
 export const preferencesNow = () => valuesOf(usePreferences.getState());
 
+/** Hears the computer's answer to a media query change. */
+const followMedia = (media: string) => (listener: () => void) => {
+  if (typeof matchMedia === "undefined") {
+    return () => undefined;
+  }
+  const query = matchMedia(media);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+
 /**
  * Draws the kept preferences as the editor starts, and the colours again whenever the open
- * project's colour presets change. Returns what stops it.
+ * project's colour presets or the computer's contrast change. Returns what stops it.
  */
 export const followPreferences = () => {
-  applyPreferences(valuesOf(usePreferences.getState()));
-  return useProjectColorPresets.subscribe(() =>
-    applyPreferences(valuesOf(usePreferences.getState()))
-  );
+  const draw = () => applyPreferences(preferencesNow());
+  draw();
+  const stopPresets = useProjectColorPresets.subscribe(draw);
+  const stopContrast = followMedia(MORE_CONTRAST)(draw);
+  return () => {
+    stopPresets();
+    stopContrast();
+  };
 };
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -361,15 +406,7 @@ const REDUCE = "(prefers-reduced-motion: reduce)";
 const systemReduces = () =>
   typeof matchMedia !== "undefined" && matchMedia(REDUCE).matches;
 
-/** Hears the computer's setting change. */
-const followSystemMotion = (listener: () => void) => {
-  if (typeof matchMedia === "undefined") {
-    return () => undefined;
-  }
-  const query = matchMedia(REDUCE);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
-};
+const followReduce = followMedia(REDUCE);
 
 /** Whether motion is reduced under this choice: by the person's, or by the computer's under System. */
 const reducedUnder = (motion: Motion, systemReducesMotion: boolean) =>
@@ -391,6 +428,6 @@ export const agentSweeps = (
 
 /** `agentSweeps` now, redrawn when the person's choices or the computer's setting change. */
 export const useAgentSweeps = () => {
-  const system = useSyncExternalStore(followSystemMotion, systemReduces);
+  const system = useSyncExternalStore(followReduce, systemReduces);
   return usePreferences((s) => agentSweeps(s, system));
 };

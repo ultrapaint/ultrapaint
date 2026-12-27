@@ -1,12 +1,11 @@
 import type { Comment, CommentReply } from "@ultrapaint/contracts/comments";
 import { isBusy } from "@ultrapaint/contracts/threads";
-import { Bot, MessageSquarePlus, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
   MenuContent,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuTrigger,
@@ -17,7 +16,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { cn } from "@/lib/cn";
 import { openChat } from "../lib/thread-actions.ts";
 import { useAgents } from "../state/agents.ts";
 import { tagsAgent } from "../state/comment-tag.ts";
@@ -126,31 +124,16 @@ export const SendToAgent = ({
       </Tooltip>
       <MenuContent align="end" className="w-64">
         <MenuGroup>
-          <MenuGroupLabel>
-            {whole
-              ? "Send the comment and its replies to"
-              : "Send this comment to"}
-          </MenuGroupLabel>
           <MenuItem
             disabled={!current || busy}
             onSelect={() =>
               current && sendComment(sent, { threadId: current.id }, reply)
             }
           >
-            <MessageSquarePlus />
-            <span className="flex min-w-0 flex-col">
-              <span>Current chat</span>
-              <span
-                className={cn(
-                  "truncate font-body text-muted-foreground",
-                  busy && "text-warning"
-                )}
-              >
-                {current
-                  ? `${current.title}${busy ? " · still working" : ""}`
-                  : "No chat yet"}
-              </span>
-            </span>
+            <span className="flex-1">Current chat</span>
+            {busy ? (
+              <span className="font-body-small">Still working</span>
+            ) : null}
           </MenuItem>
         </MenuGroup>
         <MenuSeparator />
@@ -158,7 +141,6 @@ export const SendToAgent = ({
           <MenuItem
             onSelect={() => sendComment(sent, { newThread: true }, reply)}
           >
-            <Bot />
             New chat
           </MenuItem>
         </MenuGroup>

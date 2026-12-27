@@ -300,6 +300,7 @@ const ColorValue = ({
   autoOpen,
   extra = [],
   leading,
+  live = true,
   name,
   onChange,
   title,
@@ -310,6 +311,8 @@ const ColorValue = ({
   /** Options offered after the design system's colours. */
   extra?: readonly StyleOption[];
   leading?: ReactNode;
+  /** Whether its change is an edit alone; a layer still to be added also closes its row. */
+  live?: boolean;
   name?: string;
   onChange: (value: JsonValue) => void;
   title?: string;
@@ -324,6 +327,7 @@ const ColorValue = ({
       colors="background"
       kind="color"
       leading={leading}
+      live={live}
       name={name}
       onChange={onChange}
       options={[...colors, ...extra]}
@@ -336,7 +340,6 @@ const ColorValue = ({
 
 /** The colour a stop fades out to, which is no value off the system (ADR 0009). */
 const TRANSPARENT: StyleOption = {
-  description: "No colour",
   label: "transparent",
   preview: <Swatch color="transparent" />,
   value: "transparent",
@@ -891,6 +894,7 @@ export const FillSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
                 <ColorValue
                   accept={acceptsBackground}
                   autoOpen
+                  live={false}
                   name={numbered("Fill colour", { index: 0, of: rows })}
                   onChange={(value) => {
                     add(false);

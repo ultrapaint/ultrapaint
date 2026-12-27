@@ -507,6 +507,7 @@ export const NodeValueField = ({
       colors={field.colors}
       kind={field.options}
       leading={leading}
+      live
       onChange={(v) => setField(field, v)}
       options={options}
       {...shownAs(sharedField(field, nodes), placeholder)}
