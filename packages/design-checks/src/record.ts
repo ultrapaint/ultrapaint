@@ -124,6 +124,12 @@ export interface RecordedElement {
    * of them shows.
    */
   readonly unseen?: "maybe" | "surely";
+  /**
+   * Whether its box does not say how large what it draws is built: a picture with room of its own
+   * around it, what is cut to a shape, or what a transform or an animation, its own or one of what
+   * holds it, may show larger or smaller than it is.
+   */
+  readonly unsized?: true;
   readonly width: number;
   /**
    * Where its own words sit: absent when it shows none, but for a field a person writes in and a
@@ -230,6 +236,12 @@ export const recordInBrowser = (
     range: "slider",
   };
 
+  const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
+  // How far in from a side what a box holds starts: its border and its padding there.
+  const spaceAt = (style: CSSStyleDeclaration, side: (typeof SIDES)[number]) =>
+    (Number.parseFloat(style[`border${side}Width`]) || 0) +
+    (Number.parseFloat(style[`padding${side}`]) || 0);
+
   // The corners from the top left one around: 999 one that is fully round.
   const cornersOf = (style: CSSStyleDeclaration, w: number, h: number) =>
     [
@@ -250,7 +262,7 @@ export const recordInBrowser = (
   const bordersOf = (style: CSSStyleDeclaration) => {
     let widest = 0;
     let border: string | undefined;
-    const lines = (["Top", "Right", "Bottom", "Left"] as const).map((side) => {
+    const lines = SIDES.map((side) => {
       const width = Number.parseFloat(style[`border${side}Width`]) || 0;
       const drawn = style[`border${side}Style`] !== "none";
       const seen = colourOf(style[`border${side}Color`]);
@@ -477,12 +489,12 @@ export const recordInBrowser = (
         ["Bottom", 0],
         ["Left", keptLeft],
       ] as const
-    ).map(
-      ([side, kept]) =>
-        kept +
-        (Number.parseFloat(style[`border${side}Width`]) || 0) +
-        (Number.parseFloat(style[`padding${side}`]) || 0)
-    ) as [number, number, number, number];
+    ).map(([side, kept]) => kept + spaceAt(style, side)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
     const inside = rect.width / scale - left - right;
     const indented = Number.parseFloat(style.textIndent) || 0;
     const indent = style.textIndent.endsWith("%")
@@ -820,6 +832,10 @@ export const recordInBrowser = (
         };
   };
 
+  // Whether an image its styles draw at `size` fills its box.
+  const isWhole = (size: string) =>
+    /^(contain|cover|100%( 100%)?)$/g.test(size);
+
   // What its styles draw it from: an image, with the part they show where that is not all of it,
   // or a sign.
   const styledFrom = (style: CSSStyleDeclaration): Glyph | undefined => {
@@ -837,9 +853,8 @@ export const recordInBrowser = (
     const [size, position] = maskImage.includes("url(")
       ? [style.maskSize, style.maskPosition]
       : [style.backgroundSize, style.backgroundPosition];
-    const isWhole = /^(contain|cover|100%( 100%)?)$/g.test(size);
     const picture = pictureAt(address);
-    return picture && !isWhole
+    return picture && !isWhole(size)
       ? { ...picture, at: `${picture.at ?? ""} ${size} ${position}` }
       : picture;
   };
@@ -857,6 +872,17 @@ export const recordInBrowser = (
         .join(" ")
         .trim()
     );
+
+  // Whether its own styles draw a box larger or smaller than it is laid out.
+  const isScaled = (style: CSSStyleDeclaration) => {
+    if (style.transform === "none" && style.scale === "none") {
+      return false;
+    }
+    const { a, b, c, d } = turnIn(style);
+    return [Math.hypot(a, b), Math.hypot(c, d)].some(
+      (size) => Math.abs(size - 1) > 0.01
+    );
+  };
 
   // How an element and all that holds it are turned or mirrored.
   const turns = new Map<Element, DOMMatrix>();
@@ -1268,7 +1294,7 @@ export const recordInBrowser = (
     ) {
       return false;
     }
-    return (["Top", "Right", "Bottom", "Left"] as const).some((side) => {
+    return SIDES.some((side) => {
       const isClear = colourOf(style[`border${side}Color`]) === undefined;
       const edge = isClear
         ? Number.parseFloat(style[`border${side}Width`]) || 0
@@ -1838,6 +1864,32 @@ export const recordInBrowser = (
     };
   };
 
+  // Whether the picture an element shows may leave room around itself in its box.
+  const hasRoom = (tag: string, style: CSSStyleDeclaration) => {
+    if (["img", "svg"].includes(tag)) {
+      return (
+        ["none", "scale-down"].includes(style.objectFit) ||
+        SIDES.some((side) => spaceAt(style, side) > 0)
+      );
+    }
+    return [
+      [style.maskImage, style.maskSize],
+      [style.backgroundImage, style.backgroundSize],
+    ].some(
+      ([image = "", size = ""]) => image.includes("url(") && !isWhole(size)
+    );
+  };
+
+  // What is drawn larger or smaller than it is built, or may be now, with all it holds.
+  const resized = new Set<Element>();
+  const noteResized = (el: Element, style: CSSStyleDeclaration) => {
+    animated ??= animatedNow();
+    const isIn = !!el.parentElement && resized.has(el.parentElement);
+    if (isIn || (el !== root && (isScaled(style) || animated.has(el)))) {
+      resized.add(el);
+    }
+  };
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -1876,6 +1928,9 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
+      ...(resized.has(el) || style.clipPath !== "none" || hasRoom(tag, style)
+        ? { unsized: true }
+        : {}),
       ...unreadOf(el, tag, style, box, around),
       ...meaningOf(el, tag),
     };
@@ -1914,6 +1969,7 @@ export const recordInBrowser = (
     if (records.length >= limit || hidden(tag, style, rect)) {
       return;
     }
+    noteResized(el, style);
     const opacity = faded * Number(style.opacity);
     const { around, shown, within } = clipsAt(el, style, rect, held);
     let here = parent;

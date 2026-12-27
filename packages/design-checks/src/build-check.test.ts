@@ -4417,14 +4417,20 @@ describe.skipIf(CHROME === undefined)(
       part(
         `width:16px;height:16px;border:1px solid #18181b;border-radius:4px;background:#ffffff;${css}`
       );
-    /** A switch's track, with its thumb at the end of it. */
-    const track = (css = "", thumb = "", inside = "") =>
+    /** A switch's track, with `inside` for its thumb. */
+    const bareTrack = (inside: string, css = "") =>
       part(
         `position:relative;width:36px;height:20px;border-radius:999px;background:#18181b;${css}`,
+        inside
+      );
+    /** A switch's track, with its thumb at the end of it. */
+    const track = (css = "", thumb = "", inside = "") =>
+      bareTrack(
         part(
           `position:absolute;left:18px;top:2px;width:16px;height:16px;border-radius:999px;background:#ffffff;${thumb}`,
           inside
-        )
+        ),
+        css
       );
     const BOX = "1. *Control* (control): a box in it, 16×16 at 0, 4: ";
     const TRACK = "1. *Control* (control): a box in it, 36×20 at 0, 2: ";
@@ -4842,10 +4848,10 @@ describe.skipIf(CHROME === undefined)(
       ".marked::before { content:''; position:absolute; left:4px; top:4px; width:6px; height:6px; background:#ffffff }";
     const MARKED = '<span class="marked"';
     /** The box of a radio that is chosen. */
-    const dotted = (css: string) =>
+    const dotted = (css: string, size = 6) =>
       box(css).replace(
         "</span>",
-        '<i style="display:block;width:6px;height:6px;margin:4px;border-radius:999px;background:#2563eb"></i></span>'
+        `<i style="display:block;width:${size}px;height:${size}px;margin:${(14 - size) / 2}px;border-radius:999px;background:#2563eb"></i></span>`
       );
     /** What lies over the first 24 px of a control. */
     const COVER =
@@ -5473,6 +5479,544 @@ describe.skipIf(CHROME === undefined)(
       ],
     ])(
       "is not listed where the build draws %s",
+      async (_, drawn, built, ...lines) => {
+        assert.deepStrictEqual(await heldTo(drawn, built), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** The place of an icon 24 px wide, with `inside` in the middle of it. */
+    const seat = (inside: string) =>
+      part(
+        "display:flex;align-items:center;justify-content:center;width:24px;height:24px",
+        inside
+      );
+    /** A person's round picture, and the dot in its corner. */
+    const badged = (css = "") =>
+      part(
+        "position:relative;width:24px;height:24px;border-radius:999px;background:#d4d4d8",
+        part(
+          `position:absolute;right:0;bottom:0;width:8px;height:8px;border-radius:999px;background:#16a34a;${css}`
+        )
+      );
+    /** The handle of a slider, and the halo around it. */
+    const handle = (css = "", halo = "") =>
+      part(
+        "position:relative;width:24px;height:24px",
+        part(
+          `position:absolute;left:0;top:0;width:24px;height:24px;border-radius:999px;background:#dbeafe;${halo}`
+        ) +
+          part(
+            `position:absolute;left:4px;top:4px;width:16px;height:16px;border-radius:999px;background:#2563eb;${css}`
+          )
+      );
+    /** An instance 24 px wide and high, with `inside` in the middle of it. */
+    const square = (inside: string, css = "") =>
+      `<div data-ed-node="control" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;${css}">${inside}</div>`;
+    const disc = (size: number, css = "", inside = "") =>
+      part(
+        `display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:999px;background:#2563eb;${css}`,
+        inside
+      );
+    /** A dot `size` px wide, in the middle of its place. */
+    const dot = (size: number) =>
+      part(
+        "display:flex;align-items:center;justify-content:center;width:16px;height:16px",
+        part(
+          `width:${size}px;height:${size}px;border-radius:999px;background:#18181b`
+        )
+      );
+    const dots = (sizes: number[]) =>
+      part(
+        "display:flex;align-items:center;gap:4px;width:80px",
+        sizes.map(dot).join("")
+      );
+    /** Two instances side by side, each a dot of its size. */
+    const dotLayers = (first: number, last: number, more = "") =>
+      `<div data-ed-node="group" style="display:flex;align-items:center;gap:8px;width:80px"><div data-ed-node="avatar">${dot(first)}</div><div data-ed-node="banner" style="${more}">${dot(last)}</div></div>`;
+    /** An icon, and a smaller one alike over it. */
+    const doubled = (over: string) =>
+      seat(
+        part(
+          "position:relative;display:flex",
+          drawing("") +
+            (over && drawing("", `position:absolute;left:4px;top:4px;${over}`))
+        )
+      );
+    /** The icon of `drawing`, `size` px wide in the middle of the box it is cut from. */
+    const masked = (wide: number, size: number) =>
+      part(
+        `width:${wide}px;height:${wide}px;background:#71717a;mask:url(&quot;${SAIL}&quot;) center/${size}px ${size}px no-repeat`
+      );
+    const DOTTED = "1. *Control* (control): a box in it, 6×6 at 5, 9: ";
+    const TICKED = "1. *Control* (control): a picture in it, 12×12 at 2, 6: ";
+    const SEATED = "1. *Control* (control): a picture in it, 16×16 at 4, 4: ";
+    const BADGE = "1. *Control* (control): a box in it, 8×8 at 16, 16: ";
+    const squared = (size: number, css = "") =>
+      `width:${size}px;height:${size}px;${css}`;
+    /** The space around an icon in the middle of its seat, which its size changes. */
+    const spaced = (more: number) => [
+      `   - follows from it: *Control* (control): inset top 4 → ${4 + more}`,
+      `   - follows from it: *Control* (control): inset right 180 → ${180 + more}`,
+      `   - follows from it: *Control* (control): inset bottom 4 → ${4 + more}`,
+      `   - follows from it: *Control* (control): inset left 4 → ${4 + more}`,
+    ];
+
+    it.each<[string, string, string, ...string[]]>([
+      ...[11, 10, 8, 6].map((size): [string, string, string, string] => [
+        `a thumb ${size} px wide`,
+        track(),
+        track("", squared(size)),
+        `${THUMB}size 16×16 → ${size}×${size}`,
+      ]),
+      [
+        "a thumb half as large, in the middle of its height at the end of its track",
+        track(),
+        track("", squared(8, "left:26px;top:6px")),
+        `${THUMB}size 16×16 → 8×8`,
+      ],
+      [
+        "a thumb half as large in an element of its place",
+        track(),
+        track("", "background:none", part(`${squared(8)};background:#ffffff`)),
+        `${THUMB}size 16×16 → 8×8`,
+      ],
+      [
+        "a thumb larger than its track",
+        track(),
+        track("", squared(24, "left:14px;top:-2px")),
+        `${THUMB}size 16×16 → 24×24`,
+      ],
+      [
+        "a whole switch half as large",
+        track(),
+        track(
+          "width:18px;height:10px",
+          "left:9px;top:1px;width:8px;height:8px"
+        ),
+        `${TRACK}size 36×20 → 18×10`,
+        "   - follows from it: *Control* (control): a box in it, 16×16 at 18, 4: size 16×16 → 8×8",
+        "   - follows from it: *Control* (control): inset top 2 → 7",
+        "   - follows from it: *Control* (control): inset right 164 → 182",
+        "   - follows from it: *Control* (control): inset bottom 2 → 7",
+      ],
+      [
+        "the dot of a radio twice as large",
+        dotted("border-radius:999px"),
+        dotted("border-radius:999px", 12),
+        `${DOTTED}size 6×6 → 12×12`,
+      ],
+      [
+        "a tick half as large",
+        ticked(),
+        ticked().replace(
+          "width:12px;height:12px;margin:1px",
+          "width:6px;height:6px;margin:4px"
+        ),
+        `${TICKED}size 12×12 → 6×6`,
+      ],
+      [
+        "an icon half as large",
+        seat(drawing("")),
+        seat(drawing("", squared(8))),
+        `${SEATED}size 16×16 → 8×8`,
+        ...spaced(4),
+      ],
+      [
+        "an icon half as large again",
+        seat(drawing("")),
+        seat(drawing("", squared(24))),
+        `${SEATED}size 16×16 → 24×24`,
+        ...spaced(-4),
+      ],
+      [
+        "an icon as large as the button it is in",
+        square(drawing(""), "background:#e4e4e7"),
+        square(drawing("", squared(24)), "background:#e4e4e7"),
+        "1. *Control* (control): a picture in it, 16×16 at 4, 4: size 16×16 → 24×24",
+        "   - follows from it: *Control* (control): inset top 4 → 0",
+        "   - follows from it: *Control* (control): inset right 4 → 0",
+        "   - follows from it: *Control* (control): inset bottom 4 → 0",
+        "   - follows from it: *Control* (control): inset left 4 → 0",
+      ],
+      [
+        "a dot half as large in the corner of what it is on",
+        badged(),
+        badged(squared(4)),
+        `${BADGE}size 8×8 → 4×4`,
+      ],
+      [
+        "a handle half as large in its halo",
+        handle(),
+        handle(squared(8, "left:8px;top:8px")),
+        "1. *Control* (control): a box in it, 16×16 at 4, 4: size 16×16 → 8×8",
+      ],
+      [
+        "a handle as large as its halo was, in a larger halo",
+        handle(),
+        handle(
+          squared(24, "left:0;top:0"),
+          "left:-3px;top:-3px;width:30px;height:30px"
+        ),
+        "1. *Control* (control): a box in it, 24×24 at 0, 0: size 24×24 → 30×30",
+        "   - follows from it: *Control* (control): inset top 0 → -3",
+        "   - follows from it: *Control* (control): inset right 176 → 173",
+        "   - follows from it: *Control* (control): inset bottom 0 → -3",
+        "   - follows from it: *Control* (control): inset left 0 → -3",
+        "2. *Control* (control): a box in it, 16×16 at 4, 4: size 16×16 → 24×24",
+      ],
+      [
+        "a thumb half as large, drawn by two elements",
+        track(),
+        track(
+          "",
+          squared(8),
+          part("width:100%;height:100%;border-radius:999px;background:#ffffff")
+        ),
+        `${THUMB}size 16×16 → 8×8`,
+      ],
+      [
+        "a disc as large as its wrapper, under an icon",
+        seat(disc(16, "", drawing("", squared(8)))),
+        seat(disc(24, "", drawing("", squared(8)))),
+        "1. *Control* (control): a box in it, 16×16 at 4, 4: size 16×16 → 24×24",
+        ...spaced(-4),
+      ],
+      [
+        "a dot as large as one of another layer, which is larger",
+        dotLayers(12, 6, "padding:4px"),
+        dotLayers(6, 6, "padding:4px"),
+        "1. *Avatar* (avatar): a box in it, 12×12 at 2, 2: size 12×12 → 6×6",
+        "   - follows from it: *Avatar* (avatar): inset top 2 → 5",
+        "   - follows from it: *Avatar* (avatar): inset right 2 → 5",
+        "   - follows from it: *Avatar* (avatar): inset bottom 2 → 5",
+        "   - follows from it: *Avatar* (avatar): inset left 2 → 5",
+      ],
+      [
+        "a thumb half as large and in another fill",
+        track(),
+        track("", squared(8, "background:#dc2626")),
+        `${THUMB}fill #ffffff → #dc2626`,
+        `${THUMB.replace("1.", "2.")}size 16×16 → 8×8`,
+      ],
+      [
+        "an icon half as large again and in another colour",
+        seat(drawing("")),
+        seat(drawing("", squared(24)).replace("#71717a", "#dc2626")),
+        `${SEATED}colour #71717a → #dc2626`,
+        ...spaced(-4),
+        `${SEATED.replace("1.", "2.")}size 16×16 → 24×24`,
+      ],
+    ])(
+      "is listed once, with both sizes, however far they are apart: %s",
+      async (_, drawn, built, ...lines) => {
+        assert.deepStrictEqual(await heldTo(drawn, built), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const LOST_THUMB = `${THUMB.slice(0, -2)}, is missing`;
+    /** A small dot on a track, `css` saying where. */
+    const speck = (css: string) =>
+      part(
+        `position:absolute;width:6px;height:6px;border-radius:999px;background:#ffffff;${css}`
+      );
+    it.each<[string, string, string, ...string[]]>([
+      [
+        "a dot elsewhere on the track",
+        track(),
+        bareTrack(speck("left:4px;top:7px")),
+        LOST_THUMB,
+        "2. *Control* (control): a box in it, 6×6 at 4, 9, fill #ffffff, is not in the design",
+      ],
+      [
+        "a box twice as large, which the check calls missing",
+        part(`${squared(8)};border:1px solid #18181b;background:#ffffff`),
+        part(`${squared(16)};border:1px solid #18181b;background:#ffffff`),
+        "1. *Control* (control): a box in it, 8×8 at 0, 8, is missing",
+      ],
+      [
+        "an icon under the lost one, that has its own place",
+        doubled(squared(8)),
+        doubled(""),
+      ],
+      [
+        "a dot off its corners and its middle",
+        track(),
+        bareTrack(speck("left:21px;top:5px")),
+      ],
+      [
+        "two dots in its corners",
+        track(),
+        bareTrack(speck("left:18px;top:2px") + speck("left:28px;top:12px")),
+      ],
+      [
+        "a line at its side",
+        track(),
+        bareTrack(speck("left:18px;top:2px;width:2px;height:16px")),
+      ],
+      [
+        "an icon in its middle",
+        track(),
+        bareTrack(
+          drawing(
+            "",
+            "position:absolute;left:22px;top:6px;width:8px;height:8px"
+          )
+        ),
+        "1. *Control* (control): a picture in it, 8×8 at 22, 8, is not in the design",
+      ],
+      [
+        "another icon in its middle",
+        seat(drawing("")),
+        seat(drawing("", squared(24)).replace("M4 6l4 4 4-4", "M3 8l4 4 6-8")),
+      ],
+      [
+        "a dot on a plate the design has not",
+        track(),
+        bareTrack(
+          part(
+            "position:absolute;left:4px;top:2px;width:30px;height:16px;background:#dc2626",
+            speck("left:19px;top:5px")
+          )
+        ),
+      ],
+      [
+        "a dot with an icon in it",
+        track(),
+        bareTrack(
+          speck("left:18px;top:2px;width:12px;height:12px").replace(
+            "</span>",
+            `${drawing("", squared(8))}</span>`
+          )
+        ),
+        "1. *Control* (control): a picture in it, 8×8 at 18, 4, is not in the design",
+      ],
+      [
+        "a plate around what is beside it",
+        control(disc(12) + drawing("", squared(8))),
+        control(
+          disc(
+            24,
+            "background:#dc2626",
+            drawing("", squared(8, "margin-left:14px"))
+          )
+        ),
+        "1. *Control* (control): a box in it, 12×12 at 0, 6, is missing",
+        "   - follows from it: *Control* (control): inset right 172 → 177",
+        "   - follows from it: *Control* (control): inset left 20 → 15",
+        "2. *Control* (control): a box in it, 24×24 at 0, 0, fill #dc2626, is not in the design",
+      ],
+      [
+        "a disc as large as the instance",
+        square(disc(16)),
+        square(disc(24)),
+        "1. *Control* (control): fill none → #2563eb",
+      ],
+      [
+        "a wrapper with the fill of the instance",
+        square(disc(16), "background:#fef3c7"),
+        square(part("width:24px;height:24px;background:#fef3c7")),
+        "1. *Control* (control): a box in it, 16×16 at 4, 4, is missing",
+      ],
+      [
+        "a dot at its place, where one of two like it may be the part, which moved",
+        track("width:140px"),
+        bareTrack(
+          speck("left:80px;top:2px;width:16px;height:16px") +
+            speck("left:110px;top:2px;width:16px;height:16px") +
+            speck("left:23px;top:7px"),
+          "width:140px"
+        ),
+        "1. *Control* (control): a box in it, 16×16 at 110, 4, fill #ffffff, is not in the design",
+      ],
+      [
+        "a plate around the dot beside it",
+        control(disc(12) + disc(6, "background:#dc2626")),
+        control(
+          disc(
+            16,
+            "background:#e4e4e7",
+            disc(6, "background:#dc2626;margin-left:8px")
+          )
+        ),
+        "1. *Control* (control): inset right 174 → 185",
+        "2. *Control* (control): inset left 20 → 9",
+      ],
+      [
+        "a disc in the middle of the side of a ticked box",
+        ticked(),
+        disc(8, "margin-left:8px"),
+      ],
+      [
+        "a dot in a halo the design has not",
+        track(),
+        track(
+          "",
+          "left:14px;top:-2px;width:24px;height:24px;background:#dbeafe",
+          speck("left:8px;top:8px;width:8px;height:8px")
+        ),
+      ],
+      [
+        "a handle as large as its halo",
+        handle(),
+        handle(squared(24, "left:0;top:0")),
+        "1. *Control* (control): a box in it, 24×24 at 0, 0: fill #dbeafe → #2563eb",
+      ],
+      [
+        "a dot that may be either of the two parts it lost",
+        handle(),
+        part(
+          "position:relative;width:24px;height:24px",
+          part(
+            "position:absolute;left:8px;top:8px;width:8px;height:8px;border-radius:999px;background:#2563eb"
+          )
+        ),
+      ],
+    ])(
+      "takes no stranger near its place for a lost one: %s",
+      async (_, drawn, built, ...lines) => {
+        assert.deepStrictEqual(await heldTo(drawn, built), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, string, string, ...string[]]>([
+      [
+        "an icon in a drawing with more room around it",
+        seat(drawing("")),
+        seat(drawing("", squared(24)).replace("0 0 16 16", "-4 -4 24 24")),
+      ],
+      [
+        "an icon with padding of its own",
+        seat(drawing("")),
+        seat(drawing("", squared(24, "box-sizing:border-box;padding:4px"))),
+      ],
+      [
+        "an icon without the padding the design's has",
+        seat(drawing("", squared(24, "box-sizing:border-box;padding:4px"))),
+        seat(drawing("")),
+      ],
+      [
+        "an icon drawn half as large as it is built",
+        seat(drawing("")),
+        seat(drawing("", "transform:scale(0.5)")),
+      ],
+      [
+        "an icon in a button drawn half as large as it is built",
+        square(seat(drawing(""))),
+        square(seat(drawing("")).replace("display", "scale:0.5;display")),
+      ],
+      [
+        "a thumb that is growing",
+        track(),
+        `<style>@keyframes grow { from { width:8px } to { width:8.1px } }</style>${track("", "height:8px;animation:grow 99s")}`,
+      ],
+      [
+        "a thumb cut to a disc",
+        track(),
+        track(
+          "",
+          "left:12px;top:-4px;width:28px;height:28px;clip-path:circle(8px)"
+        ),
+      ],
+      [
+        "an icon with room around it in the box it is a mask of",
+        seat(masked(16, 16)),
+        seat(masked(24, 16)),
+      ],
+      [
+        "a thumb with a halo as its border",
+        track(),
+        track(
+          "",
+          "left:14px;top:-2px;width:24px;height:24px;box-sizing:border-box;border:4px solid #a1a1aa"
+        ),
+      ],
+      [
+        "a radio that is chosen",
+        disc(16, "background:#d4d4d8", disc(14, "background:#ffffff")),
+        disc(16, "", disc(6, "background:#ffffff")),
+        "1. *Control* (control): a box in it, 16×16 at 0, 4: fill #d4d4d8 → #2563eb",
+      ],
+      [
+        "an icon in an element of the size of its place",
+        control(drawing("", "margin:4px")),
+        control(seat(drawing(""))),
+      ],
+      [
+        "a larger icon turned the other way, as one that is open",
+        seat(drawing("")),
+        seat(drawing("", squared(24, "transform:rotate(180deg)"))),
+      ],
+      [
+        "the browser's own checkbox, ticked",
+        ticked(),
+        `<input type="checkbox" checked style="width:16px;height:16px;margin:0">`,
+      ],
+      [
+        "the browser's own radio, chosen",
+        dotted("border-radius:999px"),
+        `<input type="radio" checked style="width:16px;height:16px;margin:0">`,
+      ],
+      [
+        "a switch that is off",
+        track(),
+        track("background:#e4e4e7", "left:2px"),
+      ],
+      ["a thumb on its way", track(), track("", "left:10px")],
+      [
+        "a thumb that is pressed, and wider",
+        track(),
+        track("", "left:10px;width:24px"),
+      ],
+      ["a thumb of its styles", track(), styledTrack("background:#18181b")],
+      [
+        "a halo behind the thumb",
+        track(),
+        track().replace(
+          part(
+            "position:absolute;left:18px;top:2px;width:16px;height:16px;border-radius:999px;background:#ffffff;"
+          ),
+          (thumb) =>
+            part(
+              "position:absolute;left:14px;top:-2px;width:24px;height:24px;border-radius:999px;background:#dbeafe"
+            ) + thumb
+        ),
+        "1. *Control* (control): a box in it, 24×24 at 14, 0, fill #dbeafe, is not in the design",
+      ],
+      [
+        "a spinner for the tick",
+        ticked(),
+        box("position:relative;background:#18181b").replace(
+          "</span>",
+          `${part("position:absolute;left:4px;top:4px;width:6px;height:6px;border:1px solid #ffffff;border-radius:999px")}</span>`
+        ),
+      ],
+      [
+        "a bar at another value, about as long as it is high",
+        rail("", "width:12px"),
+        rail("", "width:7px"),
+      ],
+      [
+        "another of the dots as the large one",
+        dots([12, 6, 6, 6]),
+        dots([6, 6, 12, 6]),
+        "1. *Control* (control): inset left 2 → 5",
+        "2. *Control* (control): order span, span, span → span, span, span (the stretch that moved, 3 of 4 children)",
+      ],
+      [
+        "none of the dots as the large one",
+        dots([12, 6, 6, 6]),
+        dots([6, 6, 6, 6]),
+      ],
+      [
+        "the other of two dots as the large one, each an instance",
+        dotLayers(12, 6),
+        dotLayers(6, 12),
+      ],
+    ])(
+      "is no size told of where the build draws %s",
       async (_, drawn, built, ...lines) => {
         assert.deepStrictEqual(await heldTo(drawn, built), lines);
       },
