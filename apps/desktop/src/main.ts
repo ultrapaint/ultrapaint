@@ -12,8 +12,12 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { NodeServices } from "@effect/platform-node";
+import { APP_SCHEME } from "@ultrapaint/contracts/app-link";
 import { keptPaint, type SplashStroke } from "@ultrapaint/contracts/opening";
-import type { StateName } from "@ultrapaint/contracts/shell-bridge";
+import type {
+  LinkedRemote,
+  StateName,
+} from "@ultrapaint/contracts/shell-bridge";
 import { userFolderLocationFile } from "@ultrapaint/contracts/user-folder";
 import { Effect, Layer, ManagedRuntime, Option, Schema } from "effect";
 import {
@@ -37,7 +41,6 @@ import { AgentSettings } from "./agent-settings.ts";
 import { Agents } from "./agents.ts";
 import {
   APP_EDITOR_URL,
-  APP_SCHEME,
   atPlace,
   nextPage,
   onOrigin,
@@ -64,6 +67,7 @@ import {
   dataDirsOf,
   editionOf,
   folderArgument,
+  linkArgument,
   RELEASE_NAME,
   RESTART_EXIT_CODE,
 } from "./edition.ts";
@@ -174,6 +178,7 @@ const shared: BridgeStates = {
 /** What a view of no project is told of one: nothing. */
 const NO_PROJECT: BridgeStates = {
   editorServer: null,
+  "link.place": null,
   opening: null,
   projectId: null,
   shellStatus: null,
@@ -186,10 +191,14 @@ let windowControls = ownTitleBar
   ? { fullScreen: false, inset: CONTROLS_INSET }
   : undefined;
 
+/** The folder on another machine an app link asked for, until the strip offers it. */
+let linkedRemote: LinkedRemote | null = null;
+
 /** The states a view's page reads as it loads. */
 const statesOf = (from: AppView): BridgeStates => ({
   ...shared,
   ...NO_PROJECT,
+  "link.remote": from.kind === "strip" ? linkedRemote : null,
   ...(from.kind === "project"
     ? { ...projectStates.get(from.id), projectId: from.id }
     : {}),
@@ -636,6 +645,13 @@ const ElectronShell = Layer.succeed(
       }),
     drop: (id) => Effect.sync(() => dropProjectView(id)),
     focused: Effect.sync(() => window?.isFocused() === true),
+    linkPlace: (id, place) =>
+      Effect.sync(() => tellProject(id, "link.place", place)),
+    linkRemote: (remote) =>
+      Effect.sync(() => {
+        linkedRemote = remote;
+        sendTo(strip, "link.remote", remote);
+      }),
     load: (id, view) => Effect.sync(() => loadProjectView(id, view)),
     notice: (notice) => Effect.sync(() => tellAll("projectNotice", notice)),
     opening: (id, opening) =>
@@ -975,6 +991,33 @@ const makeViews = (over: BrowserWindow) => {
   layout();
 };
 
+/**
+ * An app link the system opened the app for (ADR 0005): kept until the app has started, which
+ * opens it then; nothing is kept after.
+ */
+let startLink = linkArgument(process.argv, edition);
+let started = false;
+
+/** Opens what a link leads to, in the window brought forward. */
+const followLink = (link: string) => {
+  bringForward();
+  runtime
+    // A project that does not open says why on its splash.
+    .runPromise(Effect.ignore(OpenProjects.use((o) => o.openLink(link))))
+    // Fails only once the runtime is let go, as the app quits.
+    .catch(() => undefined);
+};
+
+// How macOS opens a link, before the app is ready when it was not running.
+app.on("open-url", (event, link) => {
+  event.preventDefault();
+  if (started) {
+    followLink(link);
+  } else {
+    startLink = link;
+  }
+});
+
 const start = async () => {
   await app.whenReady();
   protocol.handle(APP_SCHEME, serveWeb);
@@ -988,18 +1031,29 @@ const start = async () => {
     });
   }
   const folder = folderArgument(process.argv, edition);
+  started = true;
   await runtime.runPromise(
-    OpenProjects.use((o) => o.start(folder ? path.resolve(folder) : undefined))
+    OpenProjects.use((o) =>
+      o.start({
+        folder: folder ? path.resolve(folder) : undefined,
+        link: startLink,
+      })
+    )
   );
 };
 
-// One app at a time: a second start brings the first forward, with the folder it was given.
+// One app at a time: a second start brings the first forward, with the folder or link it was given.
 if (app.requestSingleInstanceLock()) {
   app.on("second-instance", (_event, argv, workingDirectory) => {
     if (window?.isMinimized()) {
       window.restore();
     }
     window?.focus();
+    const link = linkArgument(argv, edition);
+    if (link) {
+      followLink(link);
+      return;
+    }
     const folder = folderArgument(argv, edition);
     if (folder) {
       runtime

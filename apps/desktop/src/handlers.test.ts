@@ -184,6 +184,20 @@ describe("the bridge's handlers", () => {
   );
 
   it.effect(
+    "open a folder over SSH where the link that asked for it leads",
+    () =>
+      withHandlers((handlers, recorded) =>
+        Effect.gen(function* () {
+          yield* handlers["projects.addRemote"](
+            { host: "devbox", path: "~/site" },
+            "/?route=%2Fvibe"
+          );
+          assert.strictEqual(recorded.views.at(-1)?.at, "/?route=%2Fvibe");
+        })
+      )
+  );
+
+  it.effect(
     "give a remote project's wrong fields back as the problem, and open a right one",
     () =>
       withHandlers((handlers, recorded) =>
@@ -951,6 +965,36 @@ describe("the splash's paint (ADR 0005)", () => {
             Effect.provide(Caller.layer(null))
           );
           assert.deepStrictEqual(left, [["shop", 1]]);
+        })
+      )
+  );
+});
+
+describe("an app link's place, done (ADR 0005)", () => {
+  it.effect("is forgotten for the project whose page went there", () =>
+    withHandlers((handlers, recorded) =>
+      Effect.gen(function* () {
+        yield* handlers["link.taken"]().pipe(
+          Effect.provide(Caller.layer("shop"))
+        );
+        assert.deepStrictEqual(recorded.linkPlaces, [
+          { place: null, project: "shop" },
+        ]);
+        assert.deepStrictEqual(recorded.linkRemotes, []);
+      })
+    )
+  );
+
+  it.effect(
+    "is the folder on another machine, for the strip that offers it",
+    () =>
+      withHandlers((handlers, recorded) =>
+        Effect.gen(function* () {
+          yield* handlers["link.taken"]().pipe(
+            Effect.provide(Caller.layer(null))
+          );
+          assert.deepStrictEqual(recorded.linkRemotes, [null]);
+          assert.deepStrictEqual(recorded.linkPlaces, []);
         })
       )
   );

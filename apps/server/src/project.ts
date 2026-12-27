@@ -437,6 +437,7 @@ export class ProjectManager extends Context.Service<
                 ...(target.mode === "file" ? { project: target.stateDir } : {}),
                 user: userDir,
               },
+              machine: config.machine.name,
               ...(settings === null ? {} : { settings }),
               storage: yield* storage.info,
             };

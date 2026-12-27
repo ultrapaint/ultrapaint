@@ -26,6 +26,7 @@ import { provideCanvasDefaults } from "./canvas/specimens.ts";
 import { CanvasStatus } from "./canvas/status.tsx";
 import { Toolbar } from "./canvas/toolbar.tsx";
 import { WordsLinkPopover } from "./canvas/words-link.tsx";
+import { AppOffer } from "./components/app-offer.tsx";
 import { BackToCanvas } from "./components/back-to-canvas.tsx";
 import { ComponentPicker } from "./components/component-picker.tsx";
 import { ContextMenuHost } from "./components/context-menu-host.tsx";
@@ -104,6 +105,7 @@ import { reportError, useProject } from "./state/project.ts";
 import { bindScreenshots } from "./state/screenshots.ts";
 import { startSelectionReport } from "./state/selection-report.ts";
 import { followServer } from "./state/server-data.ts";
+import { useLinkedPlace } from "./state/shell-link.ts";
 import { useSurface } from "./state/surface.ts";
 import { useSync } from "./state/sync.ts";
 import { loadVariations } from "./state/variations.ts";
@@ -709,6 +711,7 @@ export const App = () => {
   const rightCover = hasRight ? EDGE + rightWidth + EDGE : 0;
   useKeymap();
   useOpenNodeLink();
+  useLinkedPlace();
 
   // The server's data, read at every connection open and followed in between.
   useEffect(() => followServer({ report: reportError }), []);
@@ -832,6 +835,7 @@ export const App = () => {
             >
               {workspace === "presentation" && <Presentation />}
               <ShellNotices />
+              <AppOffer />
               <CanvasStatus />
               <SnapshotBanner />
             </div>

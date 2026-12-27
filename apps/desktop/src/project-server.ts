@@ -9,6 +9,8 @@
  * While no editor is open, the server asks here, on its stdout, for a picture window of the app's
  * to draw its pictures in (ADR 0008).
  */
+
+import { APP_ORIGIN } from "@ultrapaint/contracts/app-link";
 import {
   type PictureWindowRequest,
   readPictureWindowLine,
@@ -27,7 +29,6 @@ import {
   Stream,
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { APP_ORIGIN } from "./app-editor.ts";
 import { ServerStartError } from "./errors.ts";
 import { OpeningReport } from "./opening-report.ts";
 import { watchReadyLine } from "./ready-line.ts";

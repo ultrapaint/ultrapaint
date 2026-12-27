@@ -64,8 +64,8 @@ const NODE_ID_RE = /^[\w-]+$/;
  */
 const LINK_RE = /^(?:https?|ultrapaint):\/\/[^\s?#]+\?([^\s#]*)(?:#\S*)?$/;
 
-/** A query's parameters, decoded; null when one cannot be. */
-const queryOf = (query: string): Map<string, string> | null => {
+/** The parameters of an address's query, without its `?`, decoded; null when one cannot be. */
+export const queryOf = (query: string): Map<string, string> | null => {
   const params = new Map<string, string>();
   for (const pair of query.split("&")) {
     const [key = "", value = ""] = pair.split("=");

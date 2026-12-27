@@ -80,14 +80,15 @@ export const copyNodeRef = async (target: Selection) => {
   }
 };
 
-export const copyNodeLink = async (target: Selection) => {
+/** The link to a node of a frame. */
+export const linkOfNode = (target: Selection) => {
   const page = pageOfSelection(target);
-  await copyLink(
-    linkToNode({
-      canvas: refOfSelection(target).canvas,
-      nodeId: target.nodeId,
-      page: page?.route === undefined ? (page?.id ?? null) : null,
-      route: page?.route ?? null,
-    })
-  );
+  return linkToNode({
+    canvas: refOfSelection(target).canvas,
+    nodeId: target.nodeId,
+    page: page?.route === undefined ? (page?.id ?? null) : null,
+    route: page?.route ?? null,
+  });
 };
+
+export const copyNodeLink = (target: Selection) => copyLink(linkOfNode(target));

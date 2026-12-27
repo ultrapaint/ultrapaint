@@ -428,6 +428,17 @@ export const InstalledCommand = Schema.Struct({
 });
 export type InstalledCommand = typeof InstalledCommand.Type;
 
+/** A folder on a machine no project of the list names, which an app link asked for (ADR 0005). */
+export const LinkedRemote = Schema.Struct({
+  /** The machine as the browser reached it, or its own name; empty when the link names none. */
+  host: Schema.String,
+  /** The project's folder there, absolute. */
+  path: Schema.String,
+  /** Where in the project the link leads: the path and query of an editor's address. */
+  place: Schema.String,
+});
+export type LinkedRemote = typeof LinkedRemote.Type;
+
 /** The folders this machine's app keeps the person's things in (ADR 0004), each absolute. */
 export const ShellFolders = Schema.Struct({
   /** Where the start screen makes a new project: `~/Ultrapaint` unless changed. */
@@ -520,6 +531,19 @@ export const SHELL_BRIDGE = {
    */
   installUpdate: invoke([], Schema.Void),
   /**
+   * Where an app link leads in the calling view's project while its editor is open already
+   * (ADR 0005): the path and query of an editor's address. The editor goes there, then says so
+   * (`link.taken`); null once it did.
+   */
+  "link.place": state(Schema.NullOr(Schema.String)),
+  /**
+   * The folder on another machine an app link asked for and no project of the list is: the tab
+   * strip shows Open over SSH filled with it, then says so (`link.taken`); null otherwise.
+   */
+  "link.remote": state(Schema.NullOr(LinkedRemote)),
+  /** The calling page did what `link.place` or `link.remote` asked: a reload does not again. */
+  "link.taken": invoke([], Schema.Void),
+  /**
    * Writes a new design, telling the listener how each step goes, then opens it in a new tab.
    * Answers with the step that failed, when one does: what the steps before it did stays.
    */
@@ -577,11 +601,12 @@ export const SHELL_BRIDGE = {
   /** Adds a project, through the shell's own dialog, and opens it in a new tab. */
   "projects.add": invoke([], Schema.Void),
   /**
-   * Adds a folder on another machine and opens it in a new tab. What is wrong with the input
+   * Adds a folder on another machine and opens it in a new tab, at the place an app link asked
+   * for it at when one did (`link.remote`). What is wrong with the input
    * comes back as `problem`; a project that could not be opened says why on its splash.
    */
   "projects.addRemote": invoke(
-    [RemoteProjectRequest],
+    [RemoteProjectRequest, Schema.optional(Schema.String)],
     Schema.Struct({ problem: Schema.optional(Schema.String) })
   ),
   /**

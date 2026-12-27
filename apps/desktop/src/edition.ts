@@ -6,6 +6,7 @@
  * says which by a variable, read once as the app starts. Free of Electron.
  */
 import path from "node:path";
+import { APP_SCHEME } from "@ultrapaint/contracts/app-link";
 import { Schema } from "effect";
 
 /** The variable the runner sets: the checkout it runs, as JSON (`DevRun`). */
@@ -85,10 +86,21 @@ export const dataDirsOf = (
 };
 
 /**
- * A folder named on the command line: after the executable, and after the app's own path where
+ * What the command line asks the app for: after the executable, and after the app's own path where
  * Electron is given one (Ultrapaint Dev, run from its build).
  */
-export const folderArgument = (argv: readonly string[], edition: Edition) =>
+const askedOf = (argv: readonly string[], edition: Edition) =>
   argv
     .slice(edition._tag === "Dev" ? 2 : 1)
-    .find((arg) => !arg.startsWith("-"));
+    .filter((arg) => !arg.startsWith("-"));
+
+/** An address under the app's scheme, as Linux gives the link the app is opened for (ADR 0005). */
+const isLink = (arg: string) => arg.startsWith(`${APP_SCHEME}:`);
+
+/** A folder named on the command line. */
+export const folderArgument = (argv: readonly string[], edition: Edition) =>
+  askedOf(argv, edition).find((arg) => !isLink(arg));
+
+/** The app link the command line opens the app for (`@ultrapaint/contracts/app-link`). */
+export const linkArgument = (argv: readonly string[], edition: Edition) =>
+  askedOf(argv, edition).find(isLink);

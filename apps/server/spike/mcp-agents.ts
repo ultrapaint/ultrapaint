@@ -9,7 +9,7 @@
  * A question the agent puts to the user is answered with the first option of each, so a prompt
  * that makes it ask runs to the end on its own.
  */
-import { homedir, tmpdir } from "node:os";
+import { homedir, hostname, tmpdir } from "node:os";
 import path from "node:path";
 import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { UltrapaintRpcs } from "@ultrapaint/contracts/rpc";
@@ -54,6 +54,7 @@ const program = Effect.gen(function* () {
             )
           ),
           home: homedir(),
+          name: hostname(),
           path: process.env.PATH ?? "",
           platform: process.platform,
           tmpdir: tmpdir(),

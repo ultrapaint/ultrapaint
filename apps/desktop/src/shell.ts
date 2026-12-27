@@ -8,6 +8,7 @@
 import type { Opening } from "@ultrapaint/contracts/opening";
 import type { Notifications } from "@ultrapaint/contracts/settings";
 import type {
+  LinkedRemote,
   ProjectNotice,
   ShellStatus,
   ShellTab,
@@ -76,6 +77,19 @@ export class Shell extends Context.Service<
     readonly focused: Effect.Effect<boolean>;
     /** Lets go of the project view of a closing tab; nothing without. */
     readonly drop: (project: string) => Effect.Effect<void>;
+    /**
+     * Tells a project view where an app link leads in its editor (`link.place`), which goes there
+     * from the page it has; `null` once it did.
+     */
+    readonly linkPlace: (
+      project: string,
+      place: string | null
+    ) => Effect.Effect<void>;
+    /**
+     * Tells the tab strip the folder on another machine an app link asks for (`link.remote`), which
+     * it offers to connect to; `null` once it does.
+     */
+    readonly linkRemote: (remote: LinkedRemote | null) => Effect.Effect<void>;
     /** Loads a view in a project view, making it when it has none. */
     readonly load: (project: string, view: View) => Effect.Effect<void>;
     /**

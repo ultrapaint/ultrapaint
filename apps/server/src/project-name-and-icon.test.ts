@@ -141,6 +141,14 @@ describe("the project's name (ADR 0005)", () => {
   );
 });
 
+describe("the project's machine (ADR 0005)", () => {
+  inProject("is the one its server runs on, which an app link names", () =>
+    Effect.gen(function* () {
+      assert.strictEqual((yield* info).machine, "test-machine");
+    })
+  );
+});
+
 describe("the project's icon (ADR 0005)", () => {
   inProject("is the icon of the set it was given, in its colour", () =>
     Effect.gen(function* () {

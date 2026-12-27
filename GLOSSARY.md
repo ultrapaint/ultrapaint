@@ -849,6 +849,13 @@ The file is longer than one read, so search it for a term's bold name or read it
   copied before ADR 0021 may say a page variant (`variant=bold`): it opens its page with its
   variations laid out and that one in the preview; a reference to a page variant's file
   (`vibe@bold.page.json#c_1`) names its page (`pageNamed`).
+- **App link**: the address a browser hands a project over to the desktop app with
+  (`ultrapaint://app/?canvas=…&route=…&project=…&machine=…&host=…`, contracts' `appLink`,
+  `readAppLink`): an editor link under the app's scheme that also says which machine the project is
+  on, and the host the browser reached it at (ADR 0005). Its `place` is where in the project it
+  leads, the path and query of an editor's address, and not the **project's place**.
+  The app opens it at its **link target** (`linkTarget`): a project of its list, a folder of this
+  machine to ask about, or a folder on another machine to connect to.
 - **Outside agent**: an agent not started by the editor (a terminal's, another app's), which reaches
   a project through **`ultrapaint mcp`**, a stdio command it starts, or a hub starts for it: the
   folder it works in, which every tool takes as `cwd` (or a project named by an editor link),
@@ -1449,8 +1456,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Title row**: the top of the left card, the same in the desktop app and in a browser (ADR
   0005): the mark, which opens nothing, a thin vertical rule, and the project's icon and
   name opening the **project menu** (Project settings, in the desktop app Edit connection… or
-  Change folder…, Show in Finder where the folder is on this machine, Copy path), which opens no
-  project and closes none, an edited place opening the same project again
+  Change folder…, Show in Finder where the folder is on this machine, Copy path, in a browser Open in the desktop
+  app), which opens no other project and closes none, an edited place opening the same project again
   (`apps/web/src/components/title-bar.tsx`, `apps/web/src/components/project-menu.tsx`).
 - **Shell bridge**: the desktop shell's capabilities, one table the web's `Platform` is typed
   from (ADR 0005).

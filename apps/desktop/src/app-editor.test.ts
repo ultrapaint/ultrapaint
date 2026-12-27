@@ -1,7 +1,7 @@
+import { APP_ORIGIN } from "@ultrapaint/contracts/app-link";
 import { describe, expect, it } from "vitest";
 import {
   APP_EDITOR_URL,
-  APP_ORIGIN,
   atPlace,
   nextPage,
   onOrigin,

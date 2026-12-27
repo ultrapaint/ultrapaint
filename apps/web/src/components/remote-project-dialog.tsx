@@ -8,7 +8,11 @@
  * The same dialog edits a project's connection (ADR 0005), filled with what it has now: from its
  * failed splash, its project menu and Recent. Saved, a project open in a tab opens again there
  * from its new place ("Save and open"); one in Recent is only kept ("Save").
+ *
+ * An app link to a folder on a machine no project of the list names (ADR 0005) opens it too,
+ * filled with the host and the folder the link says, for the person to correct and open.
  */
+import type { LinkedRemote } from "@ultrapaint/contracts/shell-bridge";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { create } from "zustand";
@@ -49,16 +53,29 @@ interface Editing {
 const useRemoteProject = create<{
   /** The project edited; none while a folder is added. */
   editing: Editing | null;
+  /** The folder an app link asked for, which the dialog is filled with; none otherwise. */
+  linked: LinkedRemote | null;
   shown: boolean;
-}>(() => ({ editing: null, shown: false }));
+}>(() => ({ editing: null, linked: null, shown: false }));
 
 /** Opens the dialog, where the shell reaches other machines. */
 export const openRemoteProject = () =>
-  useRemoteProject.setState({ editing: null, shown: true });
+  useRemoteProject.setState({ editing: null, linked: null, shown: true });
+
+/**
+ * Opens the dialog filled with the folder an app link asked for (ADR 0005). One the person opened
+ * stays as it is: a page in their browser does not take away what they are filling in.
+ */
+export const connectLinked = (linked: LinkedRemote) => {
+  const now = useRemoteProject.getState();
+  if (!now.shown || now.linked) {
+    useRemoteProject.setState({ editing: null, linked, shown: true });
+  }
+};
 
 /** Opens the dialog on a project over SSH, filled with its connection (ADR 0005). */
 export const editRemoteProject = (editing: Editing) =>
-  useRemoteProject.setState({ editing, shown: true });
+  useRemoteProject.setState({ editing, linked: null, shown: true });
 
 /** Closes the dialog, as its Cancel does. */
 export const closeRemoteProject = () =>
@@ -73,31 +90,33 @@ export const canAddRemoteProjects = () => platform().projects !== undefined;
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-/** The fields a project over SSH fills the dialog with; empty while a folder is added. */
-const fieldsOf = (editing: Editing | null) => {
+/** What the dialog is filled with: a project's connection, or the folder of an app link. */
+const fieldsOf = (editing: Editing | null, linked: LinkedRemote | null) => {
   const place = editing?.project.place;
   return place && "host" in place
     ? { command: place.command ?? "", host: place.host, path: place.path }
-    : { command: "", host: "", path: "" };
+    : { command: "", host: linked?.host ?? "", path: linked?.path ?? "" };
 };
 
 const Form = ({
   editing,
+  linked,
   projects,
 }: {
   editing: Editing | null;
+  linked: LinkedRemote | null;
   projects: ShellProjects;
 }) => {
-  const [host, setHost] = useState(() => fieldsOf(editing).host);
-  const [path, setPath] = useState(() => fieldsOf(editing).path);
-  const [command, setCommand] = useState(() => fieldsOf(editing).command);
+  const before = fieldsOf(editing, linked);
+  const [host, setHost] = useState(before.host);
+  const [path, setPath] = useState(before.path);
+  const [command, setCommand] = useState(before.command);
   const [hosts, setHosts] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Opened with a field left empty: the empty ones say so.
   const [tried, setTried] = useState(false);
   const suggestions = useId();
-  const before = fieldsOf(editing);
   useUnsent(
     host !== before.host || path !== before.path || command !== before.command
   );
@@ -130,11 +149,12 @@ const Form = ({
         }
         // Not saved, with no problem: the person would rather the agents there went on.
       } else {
-        const result = await projects.addRemote(fields);
+        const result = await projects.addRemote(fields, linked?.place);
         if (result.problem) {
           setProblem(result.problem);
-        } else {
-          // Opened in a tab of its own, or saying why on its splash there.
+        } else if (useRemoteProject.getState().linked === linked) {
+          // Opened in a tab of its own, or saying why on its splash there. Another link's folder,
+          // asked for meanwhile, stays.
           useRemoteProject.setState({ shown: false });
         }
       }
@@ -169,8 +189,9 @@ const Form = ({
       <DialogHeader>
         <DialogTitle>{words.title}</DialogTitle>
         <DialogDescription>
-          The editor runs on the other machine, with its Node.js and agents,
-          through your ssh setup and keys.
+          {linked
+            ? "A link in your browser asks for this folder. The editor runs on its machine, through your ssh setup and keys, so check the host first."
+            : "The editor runs on the other machine, with its Node.js and agents, through your ssh setup and keys."}
         </DialogDescription>
       </DialogHeader>
       <FieldGroup className="gap-4">
@@ -255,6 +276,7 @@ const Form = ({
 export const RemoteProjectDialog = () => {
   const shown = useRemoteProject((s) => s.shown);
   const editing = useRemoteProject((s) => s.editing);
+  const linked = useRemoteProject((s) => s.linked);
   const { projects } = platform();
   if (!projects) {
     return null;
@@ -269,8 +291,16 @@ export const RemoteProjectDialog = () => {
       open={shown}
     >
       <DialogContent className="gap-5">
-        {/* Mounted with the dialog: each opening starts from a fresh form. */}
-        {shown ? <Form editing={editing} projects={projects} /> : null}
+        {/* Mounted with the dialog: each opening starts from a fresh form, and so does a link
+            to another folder that comes while it is open. */}
+        {shown ? (
+          <Form
+            editing={editing}
+            key={linked ? `${linked.host}:${linked.path}` : ""}
+            linked={linked}
+            projects={projects}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

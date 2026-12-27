@@ -2,8 +2,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
+import { APP_ORIGIN } from "@ultrapaint/contracts/app-link";
 import { Effect, Exit, FileSystem, Layer, Option, Scope } from "effect";
-import { APP_ORIGIN } from "./app-editor.ts";
 import {
   agentsOf,
   ProjectServer,

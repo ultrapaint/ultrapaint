@@ -8,6 +8,7 @@
  * The workspace rides along as `?mode=presentation`, so a reload comes back to the same one, and a
  * board view (ADR 0016) as `?view=system&item=color`, beside the canvas and the page it left.
  */
+import { appLink } from "@ultrapaint/contracts/app-link";
 import { normaliseRoute } from "@ultrapaint/shared/route";
 
 interface UrlState {
@@ -196,6 +197,31 @@ export const linkToNode = (target: {
   return `${url.origin}${url.pathname}?${params.toString()}`;
 };
 
+/** The names a browser reaches its own machine by. */
+const OWN_MACHINE = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * The app link that opens this project in the desktop app (ADR 0005), at `link`'s place, an
+ * editor link, or where the editor is; null while the project is saved nowhere the app would find
+ * it. `machine` is the name of the server's machine, and the link says too how the browser
+ * reached it when it is another one.
+ */
+export const linkToApp = (from: {
+  link?: string | undefined;
+  machine: string | undefined;
+}): string | null => {
+  if (!linkProject) {
+    return null;
+  }
+  const { hostname, search } = window.location;
+  return appLink({
+    host: OWN_MACHINE.includes(hostname) ? undefined : hostname,
+    machine: from.machine,
+    project: linkProject,
+    search: from.link === undefined ? search : new URL(from.link).search,
+  });
+};
+
 /**
  * Records the board view open and its item, or that none is (ADR 0016). Opening one from the
  * page is a navigation (`push`), which back walks; going from item to item replaces it.
@@ -247,6 +273,15 @@ export const writeUrl = (
     push,
     stepsOf(push, presenting)
   );
+
+/**
+ * Goes to an editor's address given from outside, its path and query, as the browser's forward
+ * would: an entry of the history, which back leaves.
+ */
+export const openAddress = (address: string) => {
+  window.history.pushState(null, "", address);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+};
 
 export const onUrlChange = (listener: (state: UrlRead) => void) => {
   const handle = () => listener(readUrl());
