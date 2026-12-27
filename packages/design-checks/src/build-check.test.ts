@@ -5518,6 +5518,12 @@ describe.skipIf(CHROME === undefined)(
         `display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:999px;background:#2563eb;${css}`,
         inside
       );
+    /** What clips `inside` at its sides alone. */
+    const narrow = (inside: string) =>
+      part(
+        "display:flex;align-items:center;justify-content:center;overflow:hidden;width:20px;height:32px",
+        inside
+      );
     /** A dot `size` px wide, in the middle of its place. */
     const dot = (size: number) =>
       part(
@@ -5674,6 +5680,35 @@ describe.skipIf(CHROME === undefined)(
           part("width:100%;height:100%;border-radius:999px;background:#ffffff")
         ),
         `${THUMB}size 16×16 → 8×8`,
+      ],
+      [
+        "a thumb in a track that clips, which cuts nothing of it",
+        track("overflow:hidden"),
+        track("overflow:hidden", squared(8)),
+        `${THUMB}size 16×16 → 8×8`,
+      ],
+      [
+        "a thumb higher than its track, which clips it",
+        track("overflow:hidden"),
+        track("overflow:hidden", squared(24, "left:10px;top:-2px")),
+        `${THUMB}size 16×16 → 24×24`,
+      ],
+      [
+        "a disc wider than what holds it, which clips it",
+        narrow(disc(16)),
+        narrow(disc(24)),
+        "1. *Control* (control): a box in it, 16×16 at 2, 4: size 16×16 → 24×24",
+        "   - follows from it: *Control* (control): inset top 4 → 0",
+        "   - follows from it: *Control* (control): inset right 182 → 178",
+        "   - follows from it: *Control* (control): inset bottom 4 → 0",
+        "   - follows from it: *Control* (control): inset left 2 → -2",
+      ],
+      [
+        "an icon turned by a right angle",
+        seat(drawing("", "transform:rotate(90deg)")),
+        seat(drawing("", squared(24, "transform:rotate(90deg)"))),
+        "1. *Control* (control): a picture in it, 16×16 at 4, 4: size 16×16 → 24×24",
+        ...spaced(-4),
       ],
       [
         "a disc as large as its wrapper, under an icon",
@@ -5919,6 +5954,33 @@ describe.skipIf(CHROME === undefined)(
           "",
           "left:12px;top:-4px;width:28px;height:28px;clip-path:circle(8px)"
         ),
+      ],
+      [
+        "a thumb cut to a disc by a mask that fades",
+        track(),
+        track(
+          "",
+          "left:12px;top:-4px;width:28px;height:28px;mask-image:radial-gradient(circle 8px,#000000 98%,transparent)"
+        ),
+      ],
+      ...[
+        "overflow:hidden;width:12px;height:12px",
+        "clip-path:inset(6px)",
+        "mask-image:radial-gradient(circle 6px,#000000 98%,transparent)",
+      ].map((css): [string, string, string] => [
+        `a disc cut by what holds it, by its ${css.split(":")[0]}`,
+        seat(disc(12)),
+        seat(part(`flex:none;${css}`, disc(24))),
+      ]),
+      [
+        "a thumb turned by the half of a right angle",
+        track(),
+        track("", "transform:rotate(45deg)"),
+      ],
+      [
+        "a disc in a box turned so",
+        seat(disc(12)),
+        seat(part("rotate:45deg", disc(12))),
       ],
       [
         "an icon with room around it in the box it is a mask of",
