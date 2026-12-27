@@ -27,8 +27,10 @@ export interface RecordedElement {
   /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
   readonly border?: string;
   /**
-   * Whether none of its box is seen, for what is around it hides what stands out of it: a slide
-   * beside the one shown, what a closed section folds away. What a person scrolls to is not that.
+   * Whether none of its box is seen: what is around it hides what stands out of it (a slide beside
+   * the one shown, what a closed section folds away), it is above or beside the page, or it is
+   * in something fixed under the window (a panel waiting there). What a person scrolls to, in a box
+   * or down the page, is not that.
    */
   readonly clipped?: true;
   readonly color: string;
@@ -90,6 +92,14 @@ export interface RecordedElement {
    * marker, what styles draw before or after it, a gradient over its fill, a tree of its own.
    */
   readonly unread?: readonly RecordedPlace[];
+  /**
+   * Whether nobody sees its own words, for the same reasons as `clipped`: `surely`, or `maybe`
+   * where they may be seen after all. They are then moving or moved inside the box that hides them
+   * (a banner, a slider), cut from a line or a text cut short that is seen, past the end of a page
+   * that scrolls sideways or under the window in something fixed there that is seen, or less than
+   * half a letter of them shows.
+   */
+  readonly unseen?: "maybe" | "surely";
   readonly width: number;
   /**
    * Where its own words sit: absent when it shows none, but for a field a person writes in and a
@@ -482,12 +492,8 @@ export const recordInBrowser = (
     };
   };
 
-  // The lines its own words take: the words' extent across, and each line's height down, as the
-  // words' glyphs sit centred in their line.
-  const wordsOf = (el: Element, style: CSSStyleDeclaration) => {
-    if (isField(el)) {
-      return fieldWordsOf(el, style);
-    }
+  // The lines of its own words, as the browser lays them out.
+  const linesOf = (el: Element) => {
     const range = document.createRange();
     let rects: DOMRect[] = [];
     for (const node of el.childNodes) {
@@ -497,6 +503,19 @@ export const recordInBrowser = (
           (r) => r.width > 0 && r.height > 0
         );
       }
+    }
+    return rects;
+  };
+
+  // The place its own words take: their extent across, and each line's height down, as the words'
+  // glyphs sit centred in their line.
+  const wordsOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rects: readonly DOMRect[]
+  ) => {
+    if (isField(el)) {
+      return fieldWordsOf(el, style);
     }
     if (rects.length === 0) {
       return;
@@ -531,6 +550,15 @@ export const recordInBrowser = (
     style.visibility === "hidden" ||
     Number(style.opacity) === 0 ||
     (rect.width <= 1 && rect.height <= 1 && style.overflow !== "visible");
+
+  // Whether the browser draws nothing of what it holds, as of a closed `<details>`, all but its
+  // summary.
+  const isFolded = (el: Element, style: CSSStyleDeclaration) =>
+    style.contentVisibility === "hidden" ||
+    (el instanceof HTMLDetailsElement &&
+      !el.open &&
+      getComputedStyle(el, "::details-content").contentVisibility !==
+        "visible");
 
   // How it looks: its fill, border, corners and the face of its words. The paper a frame lays a
   // page with no fill on is the editor's: such a page has none, its background the application's.
@@ -1059,6 +1087,338 @@ export const recordInBrowser = (
       : undefined;
   };
 
+  /** What is left of a box once what is around it hides what stands out of it, by its edges. */
+  interface Shown {
+    readonly bottom: number;
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+  }
+  /** What is around an element, and what of the page is seen where nothing around it scrolls. */
+  interface Around extends Shown {
+    readonly page?: Shown;
+  }
+  // What is around an element hides it as it is placed: in the flow, by what it is positioned in,
+  // or on the window. `isLineSeen` is whether some of the line it stands in is, and `isCutShort`
+  // whether it is in a text cut short, of which some is.
+  interface Clips {
+    readonly fixed: Around;
+    readonly flow: Around;
+    readonly isCutShort: boolean;
+    readonly isLineSeen: boolean;
+    readonly placed: Around;
+  }
+  const ALL: Shown = {
+    bottom: Number.POSITIVE_INFINITY,
+    left: Number.NEGATIVE_INFINITY,
+    right: Number.POSITIVE_INFINITY,
+    top: Number.NEGATIVE_INFINITY,
+  };
+  const NOTHING: Shown = { bottom: 0, left: 0, right: 0, top: 0 };
+  const FOLDED: Clips = {
+    fixed: NOTHING,
+    flow: NOTHING,
+    isCutShort: false,
+    isLineSeen: false,
+    placed: NOTHING,
+  };
+
+  const cutBy = (box: Shown, shown: Shown): Shown => ({
+    bottom: Math.min(box.bottom, shown.bottom),
+    left: Math.max(box.left, shown.left),
+    right: Math.min(box.right, shown.right),
+    top: Math.max(box.top, shown.top),
+  });
+  const isNone = (box: Shown) => box.right <= box.left || box.bottom <= box.top;
+
+  // The page hides what is above it and beside it. It is as wide as its window, and goes on past
+  // it only at the end of its lines, where a person can scroll it sideways; what is fixed does not
+  // scroll with it.
+  const pageClips = (): Clips => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    // Its body may be what scrolls, in place of the window.
+    const { scrollLeft, scrollTop } = document.body;
+    const start = -window.scrollX - scrollLeft;
+    const across = inFrame
+      ? { left: origin.left, right: origin.right }
+      : { left: start, right: start + clientWidth };
+    const top = inFrame ? origin.top : -window.scrollY - scrollTop;
+    const page = { ...ALL, ...across, top };
+    const scrolls =
+      !inFrame &&
+      scrollWidth > clientWidth &&
+      [document.documentElement, document.body].every(
+        (el) => !hides(getComputedStyle(el).overflowX)
+      );
+    const end =
+      getComputedStyle(document.body).direction === "rtl" ? "left" : "right";
+    const flow = { ...page, page, ...(scrolls ? { [end]: ALL[end] } : {}) };
+    const bottom = inFrame ? origin.bottom : window.innerHeight;
+    const fixed = {
+      ...ALL,
+      ...(inFrame ? across : { left: 0, right: clientWidth }),
+      page: { ...ALL, bottom },
+      top: inFrame ? top : 0,
+    };
+    return {
+      fixed,
+      flow,
+      isCutShort: false,
+      isLineSeen: true,
+      placed: flow,
+    };
+  };
+
+  const hides = (overflow: string) => ["clip", "hidden"].includes(overflow);
+  const scrollsIn = (overflow: string) => ["auto", "scroll"].includes(overflow);
+
+  const clipOf = (style: CSSStyleDeclaration, clips: Clips): Around => {
+    if (style.position === "fixed") {
+      return clips.fixed;
+    }
+    return style.position === "absolute" ? clips.placed : clips.flow;
+  };
+
+  // The box an element hides what stands out of, inside its border, on the sides it does;
+  // undefined for one that hides nothing: in a line, or a table's row, or with a margin around it
+  // where it still shows. A page's own overflow is the window's.
+  const holderOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect
+  ): Shown | undefined => {
+    const isBox =
+      style.display !== "inline" &&
+      !["row", "column", "header", "footer"].some((part) =>
+        style.display.startsWith(`table-${part}`)
+      );
+    const { overflowX, overflowY } = style;
+    const showsAround =
+      [overflowX, overflowY].includes("clip") &&
+      !["", "0px"].includes(style.overflowClipMargin);
+    if (
+      !isBox ||
+      showsAround ||
+      el === document.body ||
+      style.overflow === "visible"
+    ) {
+      return;
+    }
+    const [top, right, bottom, left] = (
+      ["Top", "Right", "Bottom", "Left"] as const
+    ).map(
+      (side) => (Number.parseFloat(style[`border${side}Width`]) || 0) * scale
+    ) as [number, number, number, number];
+    return {
+      ...ALL,
+      ...(overflowX !== "visible" && {
+        left: rect.left + left,
+        right: rect.right - right,
+      }),
+      ...(overflowY !== "visible" && {
+        bottom: rect.bottom - bottom,
+        top: rect.top + top,
+      }),
+    };
+  };
+
+  // What an element leaves of what it holds. All that one scrolls to can be seen, where it is
+  // itself seen.
+  const flowIn = (
+    style: CSSStyleDeclaration,
+    around: Around,
+    holder: Shown | undefined
+  ): Around => {
+    if (!holder) {
+      return around;
+    }
+    const { overflowX, overflowY } = style;
+    const rest = cutBy(holder, around);
+    if (isNone(rest)) {
+      return NOTHING;
+    }
+    const reached = {
+      ...rest,
+      ...(scrollsIn(overflowX) && { left: ALL.left, right: ALL.right }),
+      ...(scrollsIn(overflowY) && { bottom: ALL.bottom, top: ALL.top }),
+    };
+    const isScrolled = [overflowX, overflowY].some(scrollsIn);
+    if (!(isScrolled && around.page)) {
+      return { ...reached, page: around.page };
+    }
+    return isNone(cutBy(rest, around.page))
+      ? { ...reached, page: NOTHING }
+      : reached;
+  };
+  const clipsIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    around: Around,
+    clips: Clips
+  ): Clips => {
+    const isSeen = !(isNone(rect) || isClipped(rect, around));
+    // What is fixed under the window, all of it, is nowhere a person scrolls to.
+    const { page } = around;
+    const isUnder = !!page && !isNone(rect) && rect.top >= page.bottom;
+    const flow = flowIn(
+      style,
+      isUnder ? cutBy(around, page) : around,
+      holderOf(el, style, rect)
+    );
+    const isHeld = holdsPlaced(style);
+    const isShort =
+      style.textOverflow === "ellipsis" ||
+      !["", "none"].includes(style.webkitLineClamp);
+    return {
+      fixed: isHeld ? flow : clips.fixed,
+      flow,
+      isCutShort: clips.isCutShort || (isShort && isSeen),
+      isLineSeen:
+        isSeen || (style.display.startsWith("inline") && clips.isLineSeen),
+      placed: isHeld || style.position !== "static" ? flow : clips.placed,
+    };
+  };
+
+  const isClipped = (box: Shown, around: Around) => {
+    const rest = cutBy(box, around);
+    return isNone(rest) || (!!around.page && isNone(cutBy(rest, around.page)));
+  };
+
+  // What an animation changes that moves nothing, among the names of its keyframes.
+  const isStill = (name: string) =>
+    ["composite", "computedOffset", "easing", "offset"].includes(name) ||
+    [
+      "background",
+      "color",
+      "fill",
+      "filter",
+      "opacity",
+      "outline",
+      "shadow",
+      "stroke",
+    ].some((part) => name.toLowerCase().includes(part));
+  // What an animation or a transition moves now.
+  let animated: Set<Element> | undefined;
+  const animatedNow = () =>
+    new Set(
+      (inFrame ? root : document)
+        .getAnimations()
+        .flatMap(({ effect, playState }) =>
+          effect instanceof KeyframeEffect &&
+          effect.target &&
+          effect.pseudoElement === null &&
+          playState !== "finished" &&
+          effect
+            .getKeyframes()
+            .flatMap((frame) => Object.keys(frame))
+            .some((name) => !isStill(name))
+            ? [effect.target]
+            : []
+        )
+    );
+
+  const isShifted = ({ transform, translate }: CSSStyleDeclaration) =>
+    !(
+      ["", "none"].includes(translate) &&
+      ["", "matrix(1, 0, 0, 1, 0, 0)", "none"].includes(transform)
+    );
+
+  // Whether the words at `places`, hidden now, are on their way: moved inside the box that hides
+  // them, as a banner's or a slider's are, or in a box that is opening or closing.
+  const isOnItsWay = (el: Element, places: readonly DOMRect[]) => {
+    animated ??= animatedNow();
+    let isMoved = false;
+    for (let at: Element | null = el; at; at = at.parentElement) {
+      const style = getComputedStyle(at);
+      if (isFolded(at, style)) {
+        return false;
+      }
+      const holder = holderOf(at, style, at.getBoundingClientRect());
+      if (animated.has(at)) {
+        return true;
+      }
+      if (holder && places.every((place) => isNone(cutBy(place, holder)))) {
+        // A grid closes the box that is its row.
+        return (
+          isMoved || (!!at.parentElement && animated.has(at.parentElement))
+        );
+      }
+      if (style.position === "fixed") {
+        return false;
+      }
+      isMoved ||= isShifted(style);
+    }
+    return false;
+  };
+
+  // Whether the words at `places`, its own, are out of sight, by what is `around` them.
+  const unseenOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    places: readonly DOMRect[],
+    around: Around,
+    { isCutShort, isLineSeen }: Clips
+  ): RecordedElement["unseen"] => {
+    if (around === NOTHING && !isOnItsWay(el, places)) {
+      return "surely";
+    }
+    if (places.length === 0) {
+      return;
+    }
+    const isShown = (place: DOMRect) => {
+      const rest = cutBy(place, around);
+      const letter = Math.min(place.width, place.height) / 2;
+      return (
+        !(around.page && isNone(cutBy(rest, around.page))) &&
+        rest.right - rest.left >= letter &&
+        rest.bottom - rest.top >= place.height / 2
+      );
+    };
+    if (places.some(isShown)) {
+      return;
+    }
+    const isAway = places.every((place) => isNone(cutBy(place, around)));
+    const isCut =
+      isCutShort || (style.display.startsWith("inline") && isLineSeen);
+    return isAway && !isCut && !isOnItsWay(el, places) ? "surely" : "maybe";
+  };
+
+  // Whether what is around an element clips it away, and how much is seen of one that is faded.
+  const seenIn = (
+    rect: DOMRect,
+    around: Around,
+    opacity: number
+  ): Pick<RecordedElement, "clipped" | "opacity"> => ({
+    ...(opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}),
+    ...(!isNone(rect) && isClipped(rect, around) ? { clipped: true } : {}),
+  });
+
+  // What it says itself: its words as they are shown, where they are, and whether they are seen.
+  const wordingOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    around: Around,
+    within: Clips
+  ): Pick<RecordedElement, "text" | "unseen" | "words"> => {
+    const { textTransform } = wordsStyleOf(el, style);
+    const text = shownText(ownText(el), textTransform);
+    if (!(text !== "" || isWritten(el) || showsOption(el))) {
+      return { text };
+    }
+    const lines = isField(el) ? [] : linesOf(el);
+    const words = wordsOf(el, style, lines);
+    // A field's words are where its box is.
+    const unseen = isField(el)
+      ? unseenOf(el, style, [el.getBoundingClientRect()], around, within)
+      : unseenOf(el, style, lines, within.flow, within);
+    return {
+      text,
+      ...(unseen ? { unseen } : {}),
+      ...(words ? { words } : {}),
+    };
+  };
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -1066,7 +1426,7 @@ export const recordInBrowser = (
     rect: DOMRect,
     parent: number,
     depth: number
-  ): RecordedElement => {
+  ): Omit<RecordedElement, "text"> => {
     const box = {
       height: round(rect.height / scale),
       width: round(rect.width / scale),
@@ -1076,9 +1436,6 @@ export const recordInBrowser = (
     const { height, width } = box;
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
-    const text = shownText(ownText(el), wordsStyle.textTransform);
-    const hasPlace = text !== "" || isWritten(el) || showsOption(el);
-    const words = hasPlace ? wordsOf(el, style) : undefined;
     const looks = looksOf(el, style, wordsStyle, width, height);
     const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;
@@ -1094,89 +1451,36 @@ export const recordInBrowser = (
       ...(cutOut ? { cutOut: true } : {}),
       ...(isPicture(el, tag, style) ? { picture: true } : {}),
       ...unreadOf(el, tag, style, box),
-      text,
-      ...(words ? { words } : {}),
       ...meaningOf(el, tag),
     };
   };
 
-  /** What is left of a box once what is around it hides what stands out of it, by its edges. */
-  interface Shown {
-    readonly bottom: number;
-    readonly left: number;
-    readonly right: number;
-    readonly top: number;
-  }
-  // What is around an element hides it as it is placed: in the flow, by what it is positioned in,
-  // or on the window.
-  interface Clips {
-    readonly fixed: Shown;
-    readonly flow: Shown;
-    readonly placed: Shown;
-  }
-  const ALL: Shown = {
-    bottom: Number.POSITIVE_INFINITY,
-    left: Number.NEGATIVE_INFINITY,
-    right: Number.POSITIVE_INFINITY,
-    top: Number.NEGATIVE_INFINITY,
-  };
-
-  const clipOf = (style: CSSStyleDeclaration, clips: Clips): Shown => {
-    if (style.position === "fixed") {
-      return clips.fixed;
-    }
-    return style.position === "absolute" ? clips.placed : clips.flow;
-  };
-
-  // What an element leaves of what it holds. A page's own overflow is the window's.
-  const clipsIn = (
+  const onPage = pageClips();
+  // An open dialog or popover is drawn over the page, out of all that is around it.
+  const isOnTop = (el: Element) => el.matches(":modal, :popover-open");
+  // What is `around` an element, what it leaves of all it holds, and what of that is `shown` where
+  // it is folded.
+  const clipsAt = (
     el: Element,
     style: CSSStyleDeclaration,
     rect: DOMRect,
-    clips: Clips
-  ): Clips => {
-    const hides = (overflow: string) =>
-      ["clip", "hidden"].includes(overflow) && el !== document.body;
+    held: Clips
+  ) => {
+    const clips = isOnTop(el) ? onPage : held;
     const around = clipOf(style, clips);
-    const across = hides(style.overflowX) ? rect : ALL;
-    const down = hides(style.overflowY) ? rect : ALL;
-    const flow = {
-      bottom: Math.min(around.bottom, down.bottom),
-      left: Math.max(around.left, across.left),
-      right: Math.min(around.right, across.right),
-      top: Math.max(around.top, down.top),
-    };
-    const isHeld = holdsPlaced(style);
-    return {
-      fixed: isHeld ? flow : clips.fixed,
-      flow,
-      placed: isHeld || style.position !== "static" ? flow : clips.placed,
-    };
+    const shown =
+      style.display === "contents"
+        ? clips
+        : clipsIn(el, style, rect, around, clips);
+    return { around, shown, within: isFolded(el, style) ? FOLDED : shown };
   };
-
-  const isClipped = (rect: DOMRect, shown: Shown) =>
-    Math.min(rect.right, shown.right) <= Math.max(rect.left, shown.left) ||
-    Math.min(rect.bottom, shown.bottom) <= Math.max(rect.top, shown.top);
-
-  // Whether what is around an element clips it away, and how much is seen of one that is faded.
-  const seenIn = (
-    rect: DOMRect,
-    shown: Shown,
-    opacity: number
-  ): Pick<RecordedElement, "clipped" | "opacity"> => ({
-    ...(opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}),
-    ...(rect.width > 0 && rect.height > 0 && isClipped(rect, shown)
-      ? { clipped: true }
-      : {}),
-  });
-
   const records: RecordedElement[] = [];
   const visit = (
     el: Element,
     parent: number,
     depth: number,
-    clips: Clips,
-    around: number
+    held: Clips,
+    faded: number
   ) => {
     const tag = el.tagName.toLowerCase();
     const style = getComputedStyle(el);
@@ -1184,13 +1488,15 @@ export const recordInBrowser = (
     if (records.length >= limit || hidden(tag, style, rect)) {
       return;
     }
-    const opacity = around * Number(style.opacity);
+    const opacity = faded * Number(style.opacity);
+    const { around, shown, within } = clipsAt(el, style, rect, held);
     let here = parent;
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
       records.push({
         ...recordOf(el, tag, style, rect, parent, depth),
-        ...seenIn(rect, clipOf(style, clips), opacity),
+        ...wordingOf(el, style, around, within),
+        ...seenIn(rect, around, opacity),
       });
       here = records.length - 1;
     }
@@ -1198,19 +1504,18 @@ export const recordInBrowser = (
       return;
     }
     const inner = here === parent ? depth : depth + 1;
-    const within =
-      style.display === "contents" ? clips : clipsIn(el, style, rect, clips);
     for (const child of el.children) {
-      visit(child, here, inner, within, opacity);
+      // What is folded away leaves its summary.
+      const isLeft = child.tagName === "SUMMARY";
+      visit(child, here, inner, isLeft ? shown : within, opacity);
     }
   };
-  const unclipped: Clips = { fixed: ALL, flow: ALL, placed: ALL };
   if (root instanceof ShadowRoot) {
     for (const child of root.children) {
-      visit(child, -1, 0, unclipped, 1);
+      visit(child, -1, 0, onPage, 1);
     }
   } else {
-    visit(root, -1, 0, unclipped, 1);
+    visit(root, -1, 0, onPage, 1);
   }
   return records;
 };

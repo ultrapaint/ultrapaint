@@ -158,6 +158,21 @@ compares them (`build-check.ts`); the records are `record.ts`'s, read the same w
   counts as found when a text it holds is; one that holds no text counts as not found, as a button
   around an icon does, and nothing is listed for it. One that draws a fill or a border is a box, and
   is compared as one.
+- **A text counts when it is seen.** A page may keep more than it shows: the text of a closed
+  section, a menu waiting beside the page. What of that the design hides is not asked of the build,
+  and counts as found; what the build hides stands for nothing, so it is no text the build adds,
+  and one the design shows is missing: `Text "Keep a light on at night" is missing`. Hidden is a
+  text none of whose lines is inside every box around it that clips, that is above or beside the
+  page, that is in something fixed under the window, or that is in a closed `<details>`. An open
+  dialog or popover is out of every box around it. The box that held a hidden text is compared by
+  what is left in it. What can be reached is not hidden: what a box scrolls to, one that clips it
+  further on, or what is under the first screen. A text a box cuts short is seen. Where a text the
+  build hides may be seen after all (`unseen: "maybe"`) it is compared as any other when the design
+  shows it, so a slow drawer or a long name is not told its text is missing: it is moving, or moved
+  inside the box that hides it as a slider's is, it is cut from a line or a text that is seen, less
+  than half a letter of it shows, the page scrolls sideways to it, or it runs on under the window in
+  something fixed that is seen. A text the design hides and the build shows is compared with it, and
+  is not one the build adds.
 - **An input is read as what it shows.** One a person writes in shows its value, or its placeholder
   when it is empty; a button shows the label it is given (the browser's own "Submit" is not read).
   Any other (a box to tick, a slider, a date, a file) is read as having no words and is compared as
