@@ -11610,6 +11610,345 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
         LAYERS
       );
     });
+
+    /** The button `id` around the icon of `other`. */
+    const showing = (id: Id, other: Id, css = "") =>
+      around(id, WAYS.drawing(`${id}_icon`, ICON_OF[other]), css);
+    const shows = (name: string, id: Id, other: string) =>
+      `*${name} icon* (${id}_icon): picture its own → that of ${other}`;
+    const OF_BIN = "*Bin icon* (bin_icon)";
+    const OF_SAVE = "*Save icon* (save_icon)";
+
+    describe("and stands in the place of one beside it", () => {
+      const THREE = inRow(BIN + NEXT + PLUS);
+      const YELLOW = "background:#fef08a";
+      const ROUND = "border-radius:999px";
+      const plain = (id: Id) => iconButton(id, "border:0");
+      const FILLED_BIN = iconButton("bin", `border:0;${YELLOW}`);
+      lists(
+        [
+          [
+            "is listed once with it, by their order in a row",
+            "end",
+            inRow(BIN + PLUS),
+            inRow(PLUS + BIN),
+            "1. *Row* (row): order Bin, Save → Save, Bin",
+          ],
+          [
+            "is listed once with it, by their order in a column",
+            "end",
+            panel(TEXT + BIN + PLUS),
+            panel(TEXT + PLUS + BIN),
+            "1. *Panel* (panel): order Bin, Save → Save, Bin (the stretch that moved, 2 of 3 children)",
+          ],
+          [
+            "is listed once with it, each in a wrapper that draws nothing",
+            "end",
+            inRow(inWrap("bin") + inWrap("save")),
+            inRow(inWrap("save") + inWrap("bin")),
+            "1. *Row* (row): order Bin wrap, Save wrap → Save wrap, Bin wrap",
+          ],
+          [
+            "is listed once with two others, all three turned round",
+            "end",
+            THREE,
+            inRow(NEXT + PLUS + BIN),
+            "1. *Row* (row): order Bin, Next, Save → Next, Save, Bin",
+          ],
+          [
+            "is listed once where the looks of its button came with it",
+            "end",
+            inRow(BIN + iconButton("save", YELLOW)),
+            inRow(iconButton("save", YELLOW) + BIN),
+            "1. *Row* (row): order Bin, Save → Save, Bin",
+          ],
+          [
+            "is listed on each icon where the looks of the buttons stayed",
+            "end",
+            inRow(BIN + iconButton("save", YELLOW)),
+            inRow(showing("bin", "save") + showing("save", "bin", YELLOW)),
+            `1. ${shows("Bin", "bin", OF_SAVE)}`,
+            `2. ${shows("Save", "save", OF_BIN)}`,
+          ],
+          [
+            "is listed on each icon where the corners of the buttons stayed",
+            "end",
+            inRow(BIN + iconButton("save", ROUND)),
+            inRow(showing("bin", "save") + showing("save", "bin", ROUND)),
+            `1. ${shows("Bin", "bin", OF_SAVE)}`,
+            `2. ${shows("Save", "save", OF_BIN)}`,
+          ],
+          [
+            "is listed once where the corners of its button came with it",
+            "end",
+            inRow(BIN + iconButton("save", ROUND)),
+            inRow(iconButton("save", ROUND) + BIN),
+            "1. *Row* (row): order Bin, Save → Save, Bin",
+          ],
+          [
+            "is listed once with it where it alone is filled among bare ones",
+            "end",
+            inRow(FILLED_BIN + plain("next") + plain("save")),
+            inRow(plain("next") + FILLED_BIN + plain("save")),
+            "1. *Row* (row): order Bin, Next → Next, Bin (the stretch that moved, 2 of 3 children)",
+          ],
+          [
+            "is not told of where two that show one icon may be either",
+            "end",
+            inRow(showing("bin", "save") + PLUS + NEXT),
+            inRow(NEXT + showing("bin", "save") + PLUS),
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    describe("and shows the icon of another", () => {
+      /** An icon as another library draws it. */
+      const foreign = (id: Id, path: string) =>
+        around(
+          id,
+          `<svg data-ed-node="${id}_icon" viewBox="0 0 16 16" style="${SQUARE};color:#71717a"><path d="${path}" fill="currentColor"/></svg>`
+        );
+      const FOREIGN_BIN = foreign("bin", "M3 3h10v12H3z");
+      const FOREIGN_PLUS = foreign("save", "M6 1h4v14H6z");
+      const TWO = inRow(BIN + PLUS);
+      lists(
+        [
+          [
+            "is listed once, by whose it is",
+            "end",
+            TWO,
+            inRow(showing("bin", "save") + PLUS),
+            `1. ${shows("Bin", "bin", OF_SAVE)}`,
+          ],
+          [
+            "is listed once beside one from another library",
+            "end",
+            inRow(BIN + NEXT + PLUS),
+            inRow(showing("bin", "next") + NEXT + FOREIGN_PLUS),
+            `1. ${shows("Bin", "bin", "*Next icon* (next_icon)")}`,
+          ],
+          [
+            "is no difference where all are another library's",
+            "end",
+            TWO,
+            inRow(FOREIGN_BIN + FOREIGN_PLUS),
+          ],
+          [
+            "is no difference where all are a sprite's",
+            "end",
+            TWO,
+            inRow(
+              iconButton("bin", "", "sprite") + iconButton("save", "", "sprite")
+            ),
+          ],
+          [
+            "is no difference where all are a font's",
+            "end",
+            TWO,
+            inRow(
+              iconButton("bin", "", "sign") + iconButton("save", "", "sign")
+            ),
+          ],
+          [
+            "is not told of where the other shows one the design has not",
+            "end",
+            TWO,
+            inRow(showing("bin", "save") + foreign("save", "M8 0l8 16H0z")),
+          ],
+          [
+            "is not told of where its own is only turned",
+            "end",
+            TWO,
+            inRow(
+              around(
+                "bin",
+                WAYS.drawing("bin_icon", "bin").replace(
+                  'style="',
+                  'style="transform:rotate(180deg);'
+                )
+              ) + PLUS
+            ),
+          ],
+          [
+            "is not told of where two show the icon it has",
+            "end",
+            inRow(BIN + showing("next", "save") + PLUS),
+            inRow(showing("bin", "save") + showing("next", "save") + PLUS),
+          ],
+        ],
+        LAYERS
+      );
+    });
+
+    // Nothing is at these addresses: the files are told by their names.
+    describe("and is a photo", () => {
+      const shot = (id: string, address: string) =>
+        `<img data-ed-node="${id}" alt="" src="http://127.0.0.1:9/${address}" style="flex:none;display:block;width:40px;height:40px">`;
+      const PHOTOS: DesignLayers = {
+        crane: { name: "Crane photo", type: "image" },
+        pier: { name: "Pier photo", type: "image" },
+      };
+      const served = (name: string) =>
+        `api/asset?canvas=shop&src=assets%2F${name}`;
+      const SERVED_TWO = inRow(
+        shot("pier", served("pier.png")) + shot("crane", served("crane.png"))
+      );
+      const TURNED =
+        "1. *Row* (row): order Pier photo, Crane photo → Crane photo, Pier photo";
+      lists(
+        [
+          [
+            "is listed once with the one whose place it took",
+            "end",
+            inRow(shot("pier", "pier.png") + shot("crane", "crane.png")),
+            inRow(shot("crane", "crane.png") + shot("pier", "pier.png")),
+            TURNED,
+          ],
+          [
+            "is listed once with it where the editor serves the design's",
+            "end",
+            SERVED_TWO,
+            inRow(shot("crane", "crane.png") + shot("pier", "pier.png")),
+            TURNED,
+          ],
+          [
+            "is listed once with it where an image server sizes the build's",
+            "end",
+            SERVED_TWO,
+            inRow(
+              shot("crane", "sized?url=%2Fphotos%2Fcrane.png&w=96") +
+                shot("pier", "sized?url=%2Fphotos%2Fpier.png&w=96")
+            ),
+            TURNED,
+          ],
+          [
+            "is no difference where one file is in both places",
+            "end",
+            SERVED_TWO,
+            inRow(shot("pier", "pier.png") + shot("crane", "pier.png")),
+          ],
+          [
+            "is no difference in its place, a digest in its name",
+            "end",
+            SERVED_TWO,
+            inRow(
+              shot("pier", "pier-B1cD2eF3.png") +
+                shot("crane", "crane-C4dE5fG6.png")
+            ),
+          ],
+          [
+            "is no difference in its place where its address names no file",
+            "end",
+            SERVED_TWO,
+            inRow(shot("pier", "image/8812") + shot("crane", "image/8813")),
+          ],
+          [
+            "is no difference where several share one placeholder",
+            "end",
+            SERVED_TWO,
+            inRow(shot("pier", "person.png") + shot("crane", "person.png")),
+          ],
+        ],
+        PHOTOS
+      );
+
+      describe("or an SVG file a component draws", () => {
+        const holding = (address: string, side: number) =>
+          inRow(
+            around(
+              "save",
+              shot("", address).replace(
+                "width:40px;height:40px",
+                `width:${side}px;height:${side}px`
+              )
+            )
+          );
+        const DRAWN = holding(served("plus.svg"), 16);
+        lists(
+          [
+            [
+              "is no difference as large",
+              "end",
+              DRAWN,
+              holding("plus.svg", 16),
+            ],
+            [
+              "is listed with its size where the editor serves the design's",
+              "end",
+              DRAWN,
+              holding("plus.svg", 22),
+              "1. *Save* (save): a picture in it, 16×16 at 8, 8: size 16×16 → 22×22",
+              ...["top", "right", "bottom", "left"].map(
+                (side) =>
+                  `   - follows from it: *Save* (save): inset ${side} 8 → 5`
+              ),
+            ],
+          ],
+          {
+            save: { height: 32, name: "Save", type: "instance", width: 32 },
+          }
+        );
+      });
+
+      /** A card of each photo over its words. */
+      const cards = (...shots: string[]) =>
+        inRow(
+          shots
+            .map(
+              (picture, at) =>
+                `<div data-ed-node="card_${at}" style="flex:none;display:flex;flex-direction:column;gap:8px">${picture}<span style="${FACE}">Berth ${at + 1}</span></div>`
+            )
+            .join("")
+        );
+      /** A photo as wide as the panel, over a row that starts with a small one. */
+      const heroOver = (large: string, small: string) =>
+        panel(
+          shot("pier", large).replace("width:40px;height:40px", LARGE) +
+            row(shot("crane", small) + TEXT, TO_START),
+          "height:auto"
+        );
+      const LARGE = "width:248px;height:120px";
+      const EACH_OTHERS = [
+        "1. *Pier photo* (pier): picture its own → that of *Crane photo* (crane)",
+        "2. *Crane photo* (crane): picture its own → that of *Pier photo* (pier)",
+      ] as const;
+      lists(
+        [
+          [
+            "is listed on each photo where two cards show each other's",
+            "start",
+            cards(
+              shot("pier", served("pier.png")),
+              shot("crane", served("crane.png"))
+            ),
+            cards(shot("crane", "crane.png"), shot("pier", "pier.png")),
+            ...EACH_OTHERS,
+          ],
+          [
+            "is listed on each photo where a large one and a small one traded",
+            "start",
+            heroOver(served("pier.png"), served("crane.png")),
+            heroOver("crane.png", "pier.png"),
+            ...EACH_OTHERS,
+          ],
+          [
+            "is no difference where a small one is the large one's file",
+            "start",
+            heroOver(served("pier.png"), served("pier-small.png")),
+            heroOver("pier.png", "pier.png"),
+          ],
+          [
+            "is no difference where the build gives one's name to another",
+            "start",
+            heroOver(served("cover.png"), served("pier.png")),
+            heroOver("hero.png", "cover.png"),
+          ],
+        ],
+        PHOTOS
+      );
+    });
   });
 
   describe("is no difference", () => {
