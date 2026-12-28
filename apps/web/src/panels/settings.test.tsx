@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import "../testing/fake-browser.ts";
+import type { PagePngsState } from "@ultrapaint/contracts/pages";
 import { defaultSettings, type Settings } from "@ultrapaint/contracts/settings";
 import { REPOSITORY_CODE } from "@ultrapaint/contracts/sources";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDesignSystem } from "../state/design-system.ts";
+import { usePagePngs } from "../state/page-pngs.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { problemRow, SettingsPage } from "./settings.tsx";
@@ -18,6 +20,18 @@ vi.mock(
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
+
+const initialPngs = usePagePngs.getState();
+
+/** The pages' PNGs with `written` of Ultrapaint's in all. */
+const pngs = (written: number): PagePngsState => ({
+  earlier: 0,
+  others: [],
+  redrawing: null,
+  upToDate: 0,
+  waiting: 0,
+  written,
+});
 
 const initialDesignSystem = useDesignSystem.getState();
 
@@ -73,7 +87,7 @@ describe("the settings save as they change (ADR 0004)", () => {
     fakeApi.respond("project.info", () => info);
     fakeApi.respond("pages.list", () => ({ canvases: [], pages: [] }));
     fakeApi.respond("edit.state", () => ({ canRedo: false, canUndo: false }));
-    fakeApi.respond("pages.companions", () => ({ brief: 0, png: 0 }));
+    fakeApi.respond("pages.companions", () => ({ brief: 0, png: pngs(0) }));
     useProject.setState({
       info,
       loaded: true,
@@ -92,16 +106,19 @@ describe("the settings save as they change (ADR 0004)", () => {
   afterEach(() => {
     act(() => mounted.unmount());
     container.remove();
+    usePagePngs.setState(initialPngs, true);
   });
 
   it("a switch saves at once, with no Save button", async () => {
     fakeApi.respond("settings.set", () => ({ ok: true, problems: [] }));
-    const toggle = container.querySelector<HTMLElement>("#settings-page-pngs");
+    const toggle = container.querySelector<HTMLElement>(
+      "#settings-page-briefs"
+    );
     act(() => toggle?.click());
     await act(async () => {
       await fakeApi.requested("settings.set");
     });
-    expect(sets()).toEqual([{ ...settings, pagePngs: true }]);
+    expect(sets()).toEqual([{ ...settings, pageBriefs: true }]);
     const buttons = [...container.querySelectorAll("button")].map(
       (b) => b.textContent
     );
@@ -114,13 +131,19 @@ describe("the settings save as they change (ADR 0004)", () => {
     useProject.setState({
       settings: { ...settings, ignoredProblems: ["DESIGN.md:colors:x"] },
     });
-    const toggle = container.querySelector<HTMLElement>("#settings-page-pngs");
+    const toggle = container.querySelector<HTMLElement>(
+      "#settings-page-briefs"
+    );
     act(() => toggle?.click());
     await act(async () => {
       await fakeApi.requested("settings.set");
     });
     expect(sets()).toEqual([
-      { ...settings, ignoredProblems: ["DESIGN.md:colors:x"], pagePngs: true },
+      {
+        ...settings,
+        ignoredProblems: ["DESIGN.md:colors:x"],
+        pageBriefs: true,
+      },
     ]);
   });
 
@@ -243,8 +266,9 @@ describe("the settings save as they change (ADR 0004)", () => {
 
   describe("the files kept beside each design (ADR 0009)", () => {
     const buttonOf = (id: string) =>
-      row(id)?.querySelector<HTMLButtonElement>("button:not([role=switch])") ??
-      null;
+      row(id)?.querySelector<HTMLButtonElement>(
+        "button:not([role=switch], [role=combobox])"
+      ) ?? null;
 
     /** The window comes back, which reads how many there are again. */
     const comesBack = () =>
@@ -257,7 +281,7 @@ describe("the settings save as they change (ADR 0004)", () => {
       });
 
     it("are not offered for removal while their setting is on", async () => {
-      fakeApi.respond("pages.companions", () => ({ brief: 2, png: 3 }));
+      fakeApi.respond("pages.companions", () => ({ brief: 2, png: pngs(3) }));
       act(() =>
         useProject.setState({ settings: { ...settings, pageBriefs: true } })
       );
@@ -268,7 +292,10 @@ describe("the settings save as they change (ADR 0004)", () => {
 
     it("are removed together once their setting is off, and the focus stays in the row", async () => {
       let briefs = 2;
-      fakeApi.respond("pages.companions", () => ({ brief: briefs, png: 0 }));
+      fakeApi.respond("pages.companions", () => ({
+        brief: briefs,
+        png: pngs(0),
+      }));
       fakeApi.respond("pages.removeCompanions", () => {
         briefs = 0;
         return { left: 0, removed: 2 };
@@ -297,7 +324,10 @@ describe("the settings save as they change (ADR 0004)", () => {
 
     it("that couldn't all be removed are counted, and the focus stays on the button", async () => {
       let png = 2;
-      fakeApi.respond("pages.companions", () => ({ brief: 0, png }));
+      fakeApi.respond("pages.companions", () => ({
+        brief: 0,
+        png: pngs(png),
+      }));
       fakeApi.respond("pages.removeCompanions", () => {
         png = 1;
         return { left: 1, removed: 1 };
@@ -318,7 +348,7 @@ describe("the settings save as they change (ADR 0004)", () => {
     });
 
     it("say under their row why they weren't removed", async () => {
-      fakeApi.respond("pages.companions", () => ({ brief: 0, png: 1 }));
+      fakeApi.respond("pages.companions", () => ({ brief: 0, png: pngs(1) }));
       fakeApi.respond("pages.removeCompanions", () =>
         Promise.reject(new Error("The folder can’t be written."))
       );
@@ -342,13 +372,13 @@ describe("the settings save as they change (ADR 0004)", () => {
       problems: ["Settings were set in the meantime."],
     }));
     act(() =>
-      container.querySelector<HTMLElement>("#settings-page-pngs")?.click()
+      container.querySelector<HTMLElement>("#settings-page-briefs")?.click()
     );
     await act(async () => {
       await fakeApi.requested("settings.set");
     });
     expect(
-      row("settings-page-pngs")?.querySelector("[role=alert]")?.textContent
+      row("settings-page-briefs")?.querySelector("[role=alert]")?.textContent
     ).toBe("Couldn’t save this change.Settings were set in the meantime.");
   });
 });

@@ -45,9 +45,9 @@ The agent's own slash commands are listed after these.
 | The inspector → **Code** → **Implement** | `/implement` for that page |
 | The composer → the **Review** chip | This design's review level ([Agents](agents.md#designs-are-reviewed)) |
 | The ⚠ beside the project's name | Save the settings to `ultrapaint.config.json` |
-| A ⚠ on **Design system** and **Problems** on the rail | Something in the design system needs fixing: a step Sync waits on (settings to fix, drift to describe, Figma tokens to take), a file that doesn't read, or what `DESIGN.md`'s linter warns of |
+| A ⚠ on **Design system** and **Problems** on the rail | Something in the design system needs fixing: a step Sync waits on (settings to fix, drift to describe, Figma tokens to take), a file that doesn't read, or what `DESIGN.md`'s linter warns of. **Problems** also has the PNGs of your designs from an earlier version, or not saved by Ultrapaint |
 | **Settings** › **Design system** › **Ignored problems** | The warnings ignored for you or for the project, with **Show again** |
-| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…**, **Save a PNG of every design** and **Save a brief of every design**; your code, its applications and component folders, and code in other folders, added with **Add code**; the references agents read, folders, GitHub repositories, S3-compatible buckets and MCP servers, added with **Add source**, with **Refresh** for a repository or a bucket, and your key for each server or bucket that needs one |
+| **Settings** › **Sources** | The project file and who gets it; where the designs are, with **Move…**, **PNG of every design** with **Redraw all**, and **Save a brief of every design**; your code, its applications and component folders, and code in other folders, added with **Add code**; the references agents read, folders, GitHub repositories, S3-compatible buckets and MCP servers, added with **Add source**, with **Refresh** for a repository or a bucket, and your key for each server or bucket that needs one |
 | **Settings** › **Design system** | The design system and `DESIGN.md`, with an agent to set them up or update them; the stylesheets Sync reads and writes |
 | **Settings** › **Preferences** | The editor's **Theme**, your **Display name** (for comments when git has none), the **Send key**, and **Keep findings** |
 | **Settings** › **Agents** | In the desktop app, **On this computer**; **New chats** (the agent, model, effort and permissions a chat starts with), **Review**, and **Design skills** |
@@ -69,7 +69,8 @@ The agent's own slash commands are listed after these.
 | `styleSystem` | What the tokens are written in: `tailwind-v4` (the default, and the only one today) |
 | `codeTokens` | `auto` to write a token changed in the design to the code at once; `manual` (the default) leaves it waiting in Sync for an export |
 | `ignoredProblems` | The warnings the team left as they are in **Problems**, by id; written by **Ignore for the project** and **Show again**, not by hand |
-| `pagePngs` | `true` to keep a PNG of every page beside its file (off by default) |
+| `pagePngs` | `true` to keep a PNG of every page in the repository, beside its file (off by default) |
+| `localPagePngs` | `true` to keep a PNG of every page on this computer only, in Ultrapaint's folder, which git ignores (off by default); `pagePngs` wins when both are `true` |
 | `pageBriefs` | `true` to keep a brief of every page beside its file, for agents that work without Ultrapaint (off by default) |
 | `review` | How designs are reviewed: `on`, `reviewModels` (each an `agentId`, a `model`, and optionally the `name` the agent gives it, by which it is found again when an update gives it another `model` value, and an `effort`, in the order they take turns), `eachRound` (`one`, `rotate` or `all`), `approval` (`all` or `one`) and a `goal`. Absent, Standard with the strongest model of each agent signed in |
 | `skills.disabled` | Design skills agents are not told: `ultrapaint` for the design skill, a project file's name for its own |

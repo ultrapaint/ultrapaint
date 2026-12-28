@@ -68,8 +68,9 @@ repository, the folder alone, and the person changes it. `save_setup` answers wi
 added to.
 
 With `pageBriefs: true` (ADR 0004) the server keeps a **page brief**, `<name>.page.md`, beside each
-page file, as it keeps the PNGs (ADR 0009): the page's picture when PNGs are kept, with the width
-and theme it shows, its route, widths and themes, the project's `DESIGN.md` when it has one, its
+page file, as it keeps the PNGs (ADR 0009): the page's picture when PNGs are kept in the
+repository, with the width and theme it shows (one kept on this computer is not named, as the file
+reads the same in every clone), its route, widths and themes, the project's `DESIGN.md` when it has one, its
 behaviour notes and open comments, its states, the tokens it relies on with their value in each
 theme, the components it places, where it leads, its outline (the one a large page's Implement
 task has) and the command that checks the build. A page without a URL may be a state of another

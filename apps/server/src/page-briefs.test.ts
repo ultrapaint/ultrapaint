@@ -765,6 +765,17 @@ describe("page briefs", () => {
     }).pipe(withProject({ settings: { pageBriefs: true, pagePngs: true } }))
   );
 
+  it.effect(
+    "show no picture while PNGs are kept on this computer, where a clone has none (ADR 0017)",
+    () =>
+      Effect.gen(function* () {
+        yield* refreshed;
+        assert.notInclude(yield* textOf("home.page.md"), ".page.png");
+      }).pipe(
+        withProject({ settings: { localPagePngs: true, pageBriefs: true } })
+      )
+  );
+
   it.effect("say the picture's width alone where the page has no other", () =>
     Effect.gen(function* () {
       yield* refreshed;
@@ -873,18 +884,12 @@ describe("page briefs", () => {
         yield* fs.writeFileString(`${repo}/designs/notes.page.md`, "# Mine\n");
         yield* refreshed;
         yield* reopen({ pageBriefs: undefined });
-        assert.deepStrictEqual(yield* client["pages.companions"](), {
-          brief: 2,
-          png: 0,
-        });
+        assert.strictEqual((yield* client["pages.companions"]()).brief, 2);
         assert.deepStrictEqual(
           yield* client["pages.removeCompanions"]({ kind: "brief" }),
           { left: 0, removed: 2 }
         );
-        assert.deepStrictEqual(yield* client["pages.companions"](), {
-          brief: 0,
-          png: 0,
-        });
+        assert.strictEqual((yield* client["pages.companions"]()).brief, 0);
         assert.isTrue(yield* fs.exists(`${repo}/designs/notes.page.md`));
         assert.isTrue(yield* fs.exists(`${repo}/designs/home.page.json`));
       }).pipe(inAProject({ files: FILES, settings: { pageBriefs: true } }))

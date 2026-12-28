@@ -40,7 +40,9 @@ While something in the design system needs fixing, **Problems** is on the rail, 
 from, the steps Sync waits on, a file that does not read, what `design.tokens.json` left out, and
 the warnings and errors of `DESIGN.md`'s linter (not its information, such as how many tokens
 there are), each said with what it costs ("No primary colour: agents can't
-tell which colour marks an action"). **Review** opens a step in Sync; **Fix with agent** opens a
+tell which colour marks an action"). It also lists the PNGs of your designs that are from an earlier
+version or not saved by Ultrapaint, with **Redraw all**
+([A PNG of every design](designs.md#a-png-of-every-design)). **Review** opens a step in Sync; **Fix with agent** opens a
 new chat with the problem written in its composer, for you to send; **Fix all with agent**, there
 while two or more problems have **Fix with agent**, puts all of those in one chat (a Sync step is
 answered in Sync, so it is not among them). A problem's **⋯** menu has **Show in file**, which opens the file

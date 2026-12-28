@@ -33,7 +33,7 @@ export const inspectPng = Effect.fnUntraced(function* (
   const text = readPngText(bytes, LAYERS_CHUNK);
   if (text === null) {
     return yield* new NotInspected({
-      message: `${file} does not say where its layers are. The PNGs Ultrapaint keeps beside the pages do (orders.page.png, with Settings › Sources › Save a PNG of every design on); one drawn by an earlier version does once the page is drawn again.`,
+      message: `${file} does not say where its layers are. A PNG Ultrapaint keeps of a design (orders.page.png) does; Redraw all in Settings › Sources gives it to one an earlier version drew.`,
     });
   }
   const map = layerMapIn(text);

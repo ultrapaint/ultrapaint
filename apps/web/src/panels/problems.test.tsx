@@ -15,6 +15,7 @@ import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";
 import { useDocuments } from "../state/documents.ts";
+import { usePagePngs } from "../state/page-pngs.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { setIgnored, usePersonalIgnores } from "../state/problems.ts";
 import { useProject } from "../state/project.ts";
@@ -71,6 +72,7 @@ const initialDesignSystem = useDesignSystem.getState();
 const initialSync = useSync.getState();
 const initialSetup = useDesignSystemSetup.getState();
 const initialProject = useProject.getState();
+const initialPngs = usePagePngs.getState();
 const initialIgnores = usePersonalIgnores.getState();
 
 let mounted: Root;
@@ -101,6 +103,7 @@ afterEach(() => {
   useDesignSystemSetup.setState(initialSetup, true);
   useProject.setState(initialProject, true);
   usePersonalIgnores.setState(initialIgnores, true);
+  usePagePngs.setState(initialPngs, true);
   container.remove();
   vi.clearAllMocks();
 });
@@ -304,6 +307,57 @@ describe("Problems › a problem's menu (ADR 0016)", () => {
         (row) => row.textContent
       )
     ).toEqual(["Show in file"]);
+  });
+
+  /** A project with PNGs in its repository, three from an earlier version, and its Problems. */
+  const withOlderPngs = async () => {
+    fakeApi.respond("pages.companions", () => ({
+      brief: 0,
+      png: {
+        earlier: 3,
+        others: [],
+        redrawing: null,
+        upToDate: 1,
+        waiting: 0,
+        written: 4,
+      },
+    }));
+    useProject.setState({
+      settings: { ...defaultSettings("/repo"), pagePngs: true },
+    });
+    panelWith([]);
+    await act(() => fakeApi.requested("pages.companions"));
+  };
+
+  it("redraws the PNGs from an earlier version, and says under them why some were not (ADR 0009)", async () => {
+    await withOlderPngs();
+    expect(rows()).toEqual(["3 PNGs from an earlier version"]);
+    fakeApi.respond("pages.redrawPngs", () => ({
+      drawn: 0,
+      left: 3,
+      reason: "No editor is open to draw them.",
+    }));
+    await act(() => {
+      button("Redraw all")[0]?.click();
+      return fakeApi.requested("pages.redrawPngs");
+    });
+    expect(
+      fakeApi.calls.filter((c) => c.method === "pages.redrawPngs")
+    ).toHaveLength(1);
+    expect(
+      container.querySelector('section[aria-label="PNGs"] [role=alert]')
+        ?.textContent
+    ).toBe("Couldn’t redraw 3 of 3 PNGs. No editor is open to draw them.");
+    expect(button("Fix all with agent")).toEqual([]);
+  });
+
+  it("leaves the PNGs from an earlier version as they are once ignored", async () => {
+    await withOlderPngs();
+    await pick("Ignore for me");
+    expect(rows()).toEqual([]);
+    expect(usePersonalIgnores.getState().byProject["/repo"]).toEqual([
+      "PNGs:earlier",
+    ]);
   });
 });
 

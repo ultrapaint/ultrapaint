@@ -52,13 +52,59 @@ export const PageList = Schema.Struct({
 });
 export type PageList = typeof PageList.Type;
 
-/** A file the editor keeps beside each page when a setting says so: its brief, or its PNG. */
+/** A file the editor keeps of each page when a setting says so: its brief, or its PNG. */
 export const PageCompanion = Schema.Literals(["brief", "png"]);
 export type PageCompanion = typeof PageCompanion.Type;
 
-/** How many of each there are, those the editor wrote, whatever the settings say now. */
-export const PageCompanions = Schema.Record(PageCompanion, Schema.Number);
+/**
+ * A PNG under a page's name that Ultrapaint did not save (ADR 0009), which only the person's yes
+ * replaces: that file, as it was `seen`, and no other put there since.
+ */
+export const OtherPng = Schema.Struct({
+  file: Schema.String,
+  seen: Schema.String,
+});
+export type OtherPng = typeof OtherPng.Type;
+
+/** How far a Redraw all is. */
+export const PagePngsProgress = Schema.Struct({
+  done: Schema.Number,
+  total: Schema.Number,
+});
+export type PagePngsProgress = typeof PagePngsProgress.Type;
+
+/** The pages' PNGs as they are where the settings keep them (ADR 0009); none while they are off. */
+export const PagePngsState = Schema.Struct({
+  /** How many are from an earlier version: an earlier drawing's, or without their layer map. */
+  earlier: Schema.Number,
+  others: Schema.Array(OtherPng),
+  /** How far the Redraw all under way is; null when none runs. */
+  redrawing: Schema.NullOr(PagePngsProgress),
+  /** How many are the page as it is, drawn by this version. */
+  upToDate: Schema.Number,
+  /** How many pages changed, or have no PNG yet, and wait to be drawn. */
+  waiting: Schema.Number,
+  /** How many the editor wrote, wherever they are and whatever the settings say now. */
+  written: Schema.Number,
+});
+export type PagePngsState = typeof PagePngsState.Type;
+
+/** The companions there are: how many briefs the editor wrote, and the PNGs. */
+export const PageCompanions = Schema.Struct({
+  brief: Schema.Number,
+  png: PagePngsState,
+});
 export type PageCompanions = typeof PageCompanions.Type;
+
+/** What Redraw all did (ADR 0009). */
+export const PagePngsRedrawn = Schema.Struct({
+  drawn: Schema.Number,
+  /** How many were to be drawn and were not, the files there were left as they were. */
+  left: Schema.Number,
+  /** Why, for the first of them. */
+  reason: Schema.optional(Schema.String),
+});
+export type PagePngsRedrawn = typeof PagePngsRedrawn.Type;
 
 export const ViewportPreset = Schema.Literals([
   "mobile",

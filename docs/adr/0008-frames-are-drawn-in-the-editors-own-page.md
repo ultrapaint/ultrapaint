@@ -284,4 +284,5 @@ fit the MCP tool budget (ADR 0003). Each file is marked (a PNG text chunk, `ultr
 and a file of the same name without the mark is never written over. `get_screenshot` stays a
 read, so a client that asks before every non-read tool does not ask before every picture; the
 cost is that a read-only client lets an agent write export PNGs into the repository.
-`pagePngs` is apart: a picture kept beside each page file, the repository's history, at 1×.
+The PNG of every page (ADR 0009) is apart: one picture a page at 1×, kept in the repository or on
+this computer and redrawn when its page changes.

@@ -1,10 +1,11 @@
 /**
- * Problems (ADR 0016) as the stores have them now: the design system's files as read, and the
- * sync's plan, worked out in `lib/problems.ts`; less the ones left as they are, for the project
+ * Problems (ADR 0016) as the stores have them now: the design system's files as read, the
+ * sync's plan and the pages' PNGs, worked out in `lib/problems.ts`; less the ones left as they are, for the project
  * (its settings, `ignoredProblems`, shared with the team) or for the person alone (their
  * profile, by project). The rail and the panel ask for the ones to fix;
  * Settings lists the ones left.
  */
+import { pagePngsPlace } from "@ultrapaint/contracts/settings";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -16,6 +17,7 @@ import { useComponents } from "./components.ts";
 import { api } from "./connection.ts";
 import { useDesignSystem } from "./design-system.ts";
 import { useDocuments } from "./documents.ts";
+import { usePagePngs } from "./page-pngs.ts";
 import { reportError, useProject } from "./project.ts";
 import { useSync } from "./sync.ts";
 
@@ -83,6 +85,8 @@ const useAllProblems = (): readonly Problem[] => {
   );
   const designsDir = useProject((s) => s.settings?.designsDir ?? "");
   const plan = useSync((s) => s.plan);
+  const place = useProject((s) => pagePngsPlace(s.settings ?? {}));
+  const pngState = usePagePngs((s) => s.companions?.png);
   const components = useComponents((s) => s.components);
   const docs = useDocuments((s) => s.docs);
   const pages = useProject((s) => s.pages);
@@ -113,6 +117,7 @@ const useAllProblems = (): readonly Problem[] => {
         missingRoles,
         notes,
         plan,
+        pngs: pngState && { place, state: pngState },
         problem,
         removedMembers,
       }),
@@ -123,7 +128,9 @@ const useAllProblems = (): readonly Problem[] => {
       faces,
       missingRoles,
       notes,
+      place,
       plan,
+      pngState,
       problem,
       removedMembers,
     ]

@@ -59,10 +59,13 @@ import {
   Canvas,
   CanvasLayout,
   FrameLayout,
+  OtherPng,
   Page,
   PageCompanion,
   PageCompanions,
   PageList,
+  PagePngsProgress,
+  PagePngsRedrawn,
   PlaceInput,
   SavedAnimation,
   UploadAssetInput,
@@ -336,10 +339,19 @@ const requestRpcs = [
     error: PagesError,
     payload: { ids: Schema.Array(Schema.String) },
   }),
-  /** The briefs and PNGs the editor has written beside the pages (ADR 0009). */
+  /** The pages' briefs and PNGs as they are (ADR 0009). */
   Rpc.make("pages.companions", { error: PagesError, success: PageCompanions }),
   /**
-   * Removes the briefs, or the PNGs, the editor wrote beside the pages, and no file it did not:
+   * Draws every page's PNG that is not up to date again (ADR 0009), saying how far it is with
+   * `pagePngs`. A PNG Ultrapaint did not save stays unless `replace` names it as it still is.
+   */
+  Rpc.make("pages.redrawPngs", {
+    error: PagesError,
+    payload: { replace: Schema.Array(OtherPng) },
+    success: PagePngsRedrawn,
+  }),
+  /**
+   * Removes the briefs, or the PNGs, the editor wrote of the pages, and no file it did not:
    * for a setting turned off. Answers with how many went, and how many could not be removed.
    */
   Rpc.make("pages.removeCompanions", {
@@ -1214,6 +1226,8 @@ const eventSchemas = {
   /** A binding, a design or a bound file changed (ADR 0017). */
   implementation: ImplementationList,
   log: LogLine,
+  /** Some of the pages' PNGs changed, or how far a Redraw all is, null when none runs (ADR 0009). */
+  pagePngs: Schema.Struct({ redrawing: Schema.NullOr(PagePngsProgress) }),
   pages: PageList,
   /** A pattern's file changed (ADR 0014). */
   patterns: PatternList,

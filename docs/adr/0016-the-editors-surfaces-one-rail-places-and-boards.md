@@ -148,10 +148,12 @@ bottom centre is covered while it is open.
 ## Problems lists everything that needs fixing, each with its fix
 
 Problems (`problems`, `apps/web/src/panels/problems.tsx`) gathers the sync's waiting steps, design
-system files that do not read, what `design.tokens.json` left out, and DESIGN.md's linter warnings
-and errors (`@google/design.md`; information is not listed). The linter is said again in
+system files that do not read, what `design.tokens.json` left out, DESIGN.md's linter warnings
+and errors (`@google/design.md`; information is not listed), and the pages' PNGs in the repository
+from an earlier version, or not saved by Ultrapaint in either place (ADR 0009). The linter is said again in
 Ultrapaint's words (`apps/web/src/lib/problems.ts`, `findingWords`); a message it does not know is
-kept as written. A sync step's fix is **Review**; every other one's is **Fix with agent**, a chat
+kept as written. A sync step's fix is **Review** and the PNGs' is **Redraw all**, as in Settings ›
+Sources; every other one's is **Fix with agent**, a chat
 drafted for the person to send (ADR 0002), with **Fix all with agent** for several.
 
 **Show in file** opens the file at the line in the person's code editor on the server's machine
@@ -159,7 +161,8 @@ drafted for the person to send (ADR 0002), with **Fix all with agent** for sever
 refused, as the server has none to give it. A warning can be ignored **for me**
 (`ignoredProblems:<repository>` in the profile) or **for the project** (`ignoredProblems` in
 `ultrapaint.config.json`); errors and sync steps cannot. A problem is ignored by an id that holds
-its words, so one whose words change is listed again. Settings › Design system lists what is
+its words, so one whose words change is listed again; the PNGs' two hold no count, which changes with
+every page edited. Settings › Design system lists what is
 ignored, and Show again.
 
 ## Components is found, opened or placed, and a click is the person's choice

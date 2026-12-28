@@ -55,15 +55,12 @@ agents learn.
 
 ## A PNG of every page, drawn as `get_screenshot` draws, only when it changed
 
-With `pagePngs: true` the server keeps `<name>.page.png` beside each page file, so a pull request
-shows a screen. It is drawn as `get_screenshot` draws a picture: by an open editor's frame, else by
+The server keeps a PNG of every page, `<name>.page.png`, in the repository or on this computer
+only, as the project's settings say (the next section). It is drawn as `get_screenshot` draws a picture: by an open editor's frame, else by
 the server's browser (ADR 0008). Each PNG carries a key of what it was drawn from (the page's file,
 the components it draws as they look, the design system, the faces and weights it could not have,
-the frame's size, the theme) in a `tEXt` chunk, and only pages whose key differs are redrawn, so an
-unchanged page never shows as a change in git. For a page in the design system's default theme
-because neither it nor its canvas names one (ADR 0011), the key says that theme only where the
-picture differs from the one in `light`, as version 1.0.0 drew it; and it says the dark paper of a
-page with no fill, and the text colour of a theme, only where they change the picture. A PNG drawn without a face, or
+the frame's size, the theme its frame names) in a `tEXt` chunk, and only pages whose key differs
+are redrawn, so an unchanged page never shows as a change in git. A PNG drawn without a face, or
 one of its weights, is drawn again once it is had (ADR 0013); one drawn in all of them is kept when
 one is lost, or a clone with nothing installed yet would write every PNG over in the fallback.
 
@@ -81,22 +78,71 @@ server first looks at it, on each start, so a rule written while no server runs 
 until something else of the page changes; and a rule that is not told (one naming no file of the
 repository, or in a stylesheet another imports) draws no PNG again.
 
-A PNG carrying no key of Ultrapaint's is never written over or removed. The costs: a page changed
-when nothing can draw it, no editor open and no browser to be had, keeps its old picture until one
-can; PNGs are binary files in git history.
+A PNG carrying no key of Ultrapaint's is written over or removed by nothing but Redraw all, after
+the person's yes. The costs: a page changed when nothing can draw it, no editor open and no browser
+to be had, keeps its old picture until one can; PNGs kept in the repository are binary files in its
+history.
 
 Each PNG also carries its picture's layer map (ADR 0008) in a `tEXt` chunk of its own, compressed.
 `ultrapaint inspect <png> <x,y | node id>` answers from it with the file alone: the layers at a
 point, or where a layer is. No file is written beside the PNG, which any viewer shows as before.
 
 The PNG and the **page brief** (`pageBriefs`, ADR 0017) are a page's **companions**: files the
-server keeps beside the page's own. Each is told from a file someone else put under that name by
+server keeps of a page, a brief always beside the page's own. Each is told from a file someone else put under that name by
 what is written in it (the PNG's key, the brief's first line), and only the server's own are written
 over or removed. A brief stays as it is while a file it says something of does not read: one written
 without the notes would say there are none. One goes when its page does. Turning the setting off leaves them, as they may be
 committed: the setting's row then offers to remove them together (`pages.removeCompanions`, which answers how
 many went and how many could not). The history (ADR 0018) keeps none, as each is made again from the
 page it restores; a file of someone else's under a brief's name it keeps as any other.
+
+## A page's PNG is in the repository or on this computer, and an older one is redrawn when asked
+
+The project's settings name one of three places (`pagePngsPlace`), chosen in Settings › Sources:
+
+- **In the repository** (`pagePngs: true`): beside the page's file, so a pull request shows a
+  screen.
+- **On this computer** (`localPagePngs: true`): in the state directory (ADR 0004), under
+  `page-pngs/`, which mirrors the designs folder. That directory ignores itself in git, so nothing
+  is written in the repository and nothing is added to the person's `.gitignore`. Each clone draws
+  its own.
+- **Off**, neither, which is the default. The files left stay until the row's Remove.
+
+Where both are true `pagePngs` wins, and the editor writes only one. They are two booleans because
+version 1.0.0 cannot read a string in `pagePngs`, and a settings file that cannot be read stops its
+server; `localPagePngs` it drops, and has the PNGs off.
+
+**A change of place moves the PNGs.** The service that opens in one place brings there the PNGs with
+Ultrapaint's key it finds in the other: each is written at its new place before the old one is
+removed, unchanged, so one up to date is not drawn again, and one that could not be moved is tried
+again by the next pass. Where both places have one of a page, the later drawing stays. The PNG of a
+page that is gone goes once every page has one: until then it may be the only picture of a page
+renamed while nothing could draw. A session not saved yet leaves the repository's where they are,
+neither counted nor replaced, until it is saved, as its state directory may go with it. Ultrapaint runs no git command: committing the
+removals is the person's.
+
+**A PNG is one of four things.** Two are told from the file alone (`page-png.ts`): **from an earlier
+version** (Ultrapaint's key, with an earlier drawing or no layer map) and **not saved by
+Ultrapaint** (no key, under the name of a page). The others are told from its page too: **up to
+date**, or **waiting to be drawn**, changed since or with no PNG yet. The drawing, `DRAWING`, is bumped when the same
+page is drawn otherwise than before, and is said in a `tEXt` chunk of its own, not in the key. So
+an upgrade writes no PNG over in the repository: one from an earlier version is taken as drawn from
+its page as it is when the server first looks at it, on each start, and is drawn again once that
+page changes. On this computer, where no one reviews them, they are drawn again by themselves.
+
+**Redraw all** (`pages.redrawPngs`), in the row and in Problems (ADR 0016), draws every PNG that is
+not up to date. It asks first about those not saved by Ultrapaint, by name; a no keeps them and
+draws the others. The yes is for the files it named, as they were then (`OtherPng.seen`): one added
+or changed since is left. On this computer, a file the person said yes to beside the page is removed
+once the page has its own PNG there. It says how far it is (`pagePngs`), and how many it could not
+draw and why; those keep their old picture. It stops at an editor that says no layers, one left
+open from an earlier version: its PNGs would be from an earlier version again.
+
+The costs: a page changed while no server ran keeps its PNG from an earlier version until Redraw
+all, counted as such meanwhile; and version 1.0.0 draws a repository's PNGs again in its own way, so
+a team upgrades together. Ruled out: the drawing in the key, which made every PNG of a repository a
+change on the first start after an upgrade; a list of the keys earlier versions wrote; a line in
+`.gitignore`, a file the person's own rules live in, for a folder that could ignore itself.
 
 ## A fill is one CSS background, read as layers
 
