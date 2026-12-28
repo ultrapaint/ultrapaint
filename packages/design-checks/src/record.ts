@@ -20,6 +20,15 @@ export interface RecordedPlace {
 }
 
 /**
+ * Where something is drawn that is no element. What styles draw as a box of one colour about as
+ * large as its element, over it or seen behind it, has that `fill` and its corners.
+ */
+export interface UnreadPlace extends RecordedPlace {
+  readonly corners?: readonly number[];
+  readonly fill?: string;
+}
+
+/**
  * One element the page shows: its box in CSS pixels from the root's top left corner (from the page's
  * in a build, whose body stands for its page), what it looks like, its own words, and what it is to
  * a reader (its role and label, an image's file).
@@ -120,7 +129,7 @@ export interface RecordedElement {
    * draws of a control (a select's arrow, a slider's thumb), the bar it scrolls with, a list's
    * marker, what styles draw before or after it, a gradient over its fill, a tree of its own.
    */
-  readonly unread?: readonly RecordedPlace[];
+  readonly unread?: readonly UnreadPlace[];
   /**
    * Whether nobody sees its own words, for the same reasons as `clipped`: `surely`, or `maybe`
    * where they may be seen after all. They are then moving or moved inside the box that hides them
@@ -1195,6 +1204,75 @@ export const recordInBrowser = (
     );
   };
 
+  // Whether what it holds is drawn within it, however far behind: over its fill, not under it.
+  const isolates = (el: Element) => {
+    const style = getComputedStyle(el);
+    const isItem = ["flex", "grid"].some((of) =>
+      getComputedStyle(el.parentElement ?? el).display.endsWith(of)
+    );
+    return (
+      el === document.documentElement ||
+      holdsPlaced(style) ||
+      style.isolation === "isolate" ||
+      Number(style.opacity) < 1 ||
+      style.mixBlendMode !== "normal" ||
+      ["fixed", "sticky"].includes(style.position) ||
+      (style.zIndex !== "auto" && (style.position !== "static" || isItem))
+    );
+  };
+
+  // Whether what styles draw on one side of an element, `zIndex` high, is under all it holds that is
+  // seen. Below 0, it is under all that is not placed.
+  const isUnderContent = (
+    el: Element,
+    side: "::after" | "::before",
+    zIndex: number
+  ) =>
+    [...el.childNodes].every((node) => {
+      if (!(node instanceof Element)) {
+        return (
+          zIndex < 0 ||
+          node.nodeType !== Node.TEXT_NODE ||
+          !node.nodeValue?.trim()
+        );
+      }
+      const style = getComputedStyle(node);
+      const own = Number(style.zIndex) || 0;
+      return (
+        style.display === "none" ||
+        ((zIndex < 0 || style.position !== "static" || isolates(node)) &&
+          (side === "::before" ? own >= zIndex : own > zIndex))
+      );
+    });
+
+  // Whether what styles draw before or after an element is seen as a box with it: where it is
+  // `inside` it, over its fill and under all it holds, or else around it, behind the element and
+  // over what is painted there.
+  const isSeenBeside = (
+    el: Element,
+    side: "::after" | "::before",
+    zIndex: number,
+    inside: boolean
+  ) => {
+    const isBehind = zIndex < 0 && !isolates(el);
+    if (inside) {
+      return !isBehind && isUnderContent(el, side, zIndex);
+    }
+    if (!isBehind) {
+      return false;
+    }
+    for (
+      let at = el.parentElement;
+      at && !isolates(at);
+      at = at.parentElement
+    ) {
+      if (isPainted(getComputedStyle(at))) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   // What an element placed by its styles is placed in: the nearest one around it that is placed.
   const placedIn = (el: Element): Element => {
     let at = el;
@@ -1214,7 +1292,7 @@ export const recordInBrowser = (
     el: Element,
     side: "::after" | "::before",
     box: RecordedPlace
-  ): { readonly line?: string; readonly place?: RecordedPlace } => {
+  ): { readonly line?: string; readonly place?: UnreadPlace } => {
     if (!drawnBeside(el, side)) {
       return {};
     }
@@ -1235,9 +1313,21 @@ export const recordInBrowser = (
     const rect = around.getBoundingClientRect();
     const border = borderOf(style);
     const [thick = "0", line] = border?.split(" ") ?? [];
-    const { e, f } = new DOMMatrixReadOnly(
+    const { a, b, c, d, e, f } = new DOMMatrixReadOnly(
       style.transform === "none" ? "" : style.transform
     );
+    const isAsPlaced =
+      a === 1 &&
+      b === 0 &&
+      c === 0 &&
+      d === 1 &&
+      [
+        style.scale,
+        style.rotate,
+        style.translate,
+        style.clipPath,
+        style.maskImage,
+      ].every((value) => value === "none");
     const edges = style.boxSizing === "border-box" ? 0 : 2 * Number(thick);
     const place = {
       height: height + edges,
@@ -1245,14 +1335,32 @@ export const recordInBrowser = (
       x: (rect.left - origin.left) / scale + around.clientLeft + left + e,
       y: (rect.top - origin.top) / scale + around.clientTop + top + f,
     };
-    const isHollow =
-      line !== undefined &&
-      style.content.replace(/["\s\u200B]/g, "") === "" &&
-      !isPainted(style);
+    const isEmpty = style.content.replace(/["\s\u200B]/g, "") === "";
     const isAround =
       Math.abs(place.width - box.width) <= 12 &&
       Math.abs(place.height - box.height) <= 12;
-    return isHollow && isAround ? { line } : { place };
+    if (isEmpty && isAround && line !== undefined && !isPainted(style)) {
+      return { line };
+    }
+    const fill = colourOf(style.backgroundColor);
+    const isBox =
+      isEmpty &&
+      isAround &&
+      isAsPlaced &&
+      fill !== undefined &&
+      line === undefined &&
+      style.backgroundImage === "none" &&
+      style.boxShadow === "none" &&
+      Number(style.opacity) === 1 &&
+      isSeenBeside(
+        el,
+        side,
+        Number(style.zIndex) || 0,
+        place.width < box.width
+      );
+    return isBox
+      ? { place: { ...place, corners: cornersOf(style, width, height), fill } }
+      : { place };
   };
 
   // A line as wide all along the edge of an element, on one side of it, that is not its border.
@@ -1418,7 +1526,8 @@ export const recordInBrowser = (
       ...barPlaces(el, style, box),
       ...markerPlaces(style, box),
       ...beside.flatMap(({ place }) => place ?? []),
-    ].map(({ height, width, x, y }) => ({
+    ].map(({ height, width, x, y, ...looks }) => ({
+      ...looks,
       height: round(height),
       width: round(width),
       x: round(x),

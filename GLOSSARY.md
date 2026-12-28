@@ -718,7 +718,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`); a
   layer that surely shows another's differs in its **picture** (`shownInsteadOf`). A **ring** is a
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
-  records it), read as its border where it looks like one (`readRings`). A photo's **frame** is the
+  records it), read as its border where it looks like one (`readRings`). A **rim** is all that is
+  seen of a filled box around the filled box in it, read as the border of one box where the other
+  side has one there (`readRims`). A photo's **frame** is the
   line around it, whether the photo draws it, the box that holds it alone or one laid over it
   (`readFrames`). What the build **lays over** the page, out of its layout (`placed`), is a text it
   adds and nothing more, unless the page makes room for it, as for an application's own bar
@@ -736,7 +738,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   side's row draws one and it draws none (`cells.ts`). What a text **leaves over** in its row
   (`isLeftOver`) is the space its element or its field has beside its words, which is no gap, but in
   a row that is not full and sets what it holds at its end or in its middle. **Unread** is where
-  something is drawn that the record reads nowhere, as a native select's arrow (`unread`), and
+  something is drawn that the record reads nowhere, as a native select's arrow (`unread`), with its
+  `fill` and `corners` where it is an empty box of one colour that styles draw, and
   **edged** the colours of the lines a shadow or an outline draws (`edged`). A text is **unseen**
   where the page keeps it and shows none of it (`unseen`, `seen.ts`); **clipped** says the same of a
   box (`clipped`). Given a PNG of the build it compares pictures only. Not one of the **design

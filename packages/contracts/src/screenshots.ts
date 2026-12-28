@@ -97,7 +97,9 @@ export const RenderedFinding = Schema.Union([
 ]);
 export type RenderedFinding = typeof RenderedFinding.Type;
 
-const RecordedPlace = Schema.Struct({
+const UnreadPlace = Schema.Struct({
+  corners: Schema.optional(Schema.Array(Schema.Number)),
+  fill: Schema.optional(Schema.String),
   height: Schema.Number,
   width: Schema.Number,
   x: Schema.Number,
@@ -153,7 +155,7 @@ export const RecordedElement = Schema.Struct({
   src: Schema.optional(Schema.String),
   tag: Schema.String,
   text: Schema.String,
-  unread: Schema.optional(Schema.Array(RecordedPlace)),
+  unread: Schema.optional(Schema.Array(UnreadPlace)),
   unseen: Schema.optional(Schema.Literals(["maybe", "surely"])),
   unsized: Schema.optional(Schema.Literal(true)),
   width: Schema.Number,
