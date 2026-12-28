@@ -61,6 +61,10 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 - A fresh copy has no Stage: to explore one, make an animation first, then give the
   address it opens at to `--start`.
 - An exploration edits the designs and starts chats. Walk on a copy that was not explored.
+- **Open app**, in the line over the canvas, and the project menu's **Open in the desktop app** have
+  Chrome ask before it leaves for the desktop app, and without a window nobody answers: every later
+  press is lost. Give the explorer `avoid("[aria-label='Desktop app'] button")` and
+  `avoid("[role=menu].w-70 [role=menuitem]:last-child")`.
 - A new chat starts on Claude Code, which fails here: choose Stand-in before sending.
 - After a reload the left panel is back on **Agents**: press the rail again before looking for what
   was kept.
