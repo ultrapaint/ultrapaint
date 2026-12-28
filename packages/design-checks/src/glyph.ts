@@ -25,14 +25,17 @@ const DIGEST = /^[-.](?=.*(\d|[A-Z].*[A-Z]))[\w-]{8,}$/;
 
 /** Whether `built` is the file named `drawn`, or that file with a bundler's digest in its name. */
 const isSameFile = (built: string, drawn: string) => {
+  // Most files are another by their length alone, and a page of photos compares each with each.
+  if (built.length <= drawn.length) {
+    return built === drawn;
+  }
   const dot = drawn.lastIndexOf(".");
   const [stem, ending] = [drawn.slice(0, dot), drawn.slice(dot)];
   return (
-    built === drawn ||
-    (dot > 0 &&
-      built.startsWith(stem) &&
-      built.endsWith(ending) &&
-      DIGEST.test(built.slice(stem.length, -ending.length)))
+    dot > 0 &&
+    built.startsWith(stem) &&
+    built.endsWith(ending) &&
+    DIGEST.test(built.slice(stem.length, -ending.length))
   );
 };
 

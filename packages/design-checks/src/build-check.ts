@@ -57,6 +57,7 @@ import {
 } from "./cells.ts";
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
 import { isOtherPicture, isSamePicture, isToldByName } from "./glyph.ts";
+import { pairImages } from "./image-pairs.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 
@@ -228,58 +229,54 @@ const isInPadding = (e: RecordedElement) =>
   e.drawn !== undefined &&
   (e.drawn.width !== e.width || e.drawn.height !== e.height);
 
+/** Whether an image is seen by its whole box: it has a frame, or an earlier version recorded it. */
+const isSeenWhole = (e: RecordedElement) =>
+  !isInPadding(e) && (e.unsized || !e.drawn);
+
 /**
- * The elements of `own` side, an image inside its padding by its whole box where the other side's
- * is one seen whole: it has lost the frame that shows it, or has one too many, or an earlier version
- * recorded the other, which says nothing of its padding. That is so where the other side has more
- * images seen whole in that size than this one, and this one more seen where they are drawn.
+ * The elements of the two sides, an image inside its padding by its whole box where the one that
+ * stands for it on the other side is as large and seen whole: it has lost the frame that shows it,
+ * or has one too many, or an earlier version recorded the other, which says nothing of its padding.
  */
-const besideFramed = (
-  own: readonly RecordedElement[],
-  others: readonly RecordedElement[]
-) => {
-  const [mine, theirs] = [own.filter(isImage), others.filter(isImage)];
-  const padded = mine.filter(isInPadding);
-  const framed = theirs.filter(
-    (o) => !isInPadding(o) && (o.unsized || !o.drawn)
-  );
-  if (padded.length === 0 || framed.length === 0) {
-    return own;
+const besideFramed = (sides: {
+  readonly build: readonly RecordedElement[];
+  readonly design: readonly RecordedElement[];
+}) => {
+  const [design, build] = [sides.design, sides.build].map((side) =>
+    side.filter(isImage)
+  ) as [RecordedElement[], RecordedElement[]];
+  const isLost = (e: RecordedElement, other: RecordedElement) =>
+    isInPadding(e) && isSeenWhole(other) && isOfSize(e, other, NEAR);
+  const mayBeLost = (
+    some: readonly RecordedElement[],
+    others: readonly RecordedElement[]
+  ) => {
+    const frames = sizesOf(others.filter(isSeenWhole));
+    return sizesOf(some.filter(isInPadding)).some((size) =>
+      frames.some((frame) => isOfSize(size, frame, NEAR))
+    );
+  };
+  if (!(mayBeLost(design, build) || mayBeLost(build, design))) {
+    return sides;
   }
   const whole = new Set<RecordedElement>();
-  const countWhole = (of: readonly RecordedElement[], size: Size) =>
-    of.filter(
-      (e) => (whole.has(e) || !isInPadding(e)) && isOfSize(e, size, NEAR)
-    ).length;
-  const countDrawn = (of: readonly RecordedElement[], size: Size) =>
-    of.filter(
-      (e) =>
-        !(whole.has(e) || (e.unsized && !isInPadding(e))) &&
-        isOfSize(e.drawn ?? e, size, NEAR)
-    ).length;
-  for (const size of sizesOf(framed)) {
-    const like = padded.filter((e) => !whole.has(e) && isOfSize(e, size, NEAR));
-    const frames = framed.filter((o) => isOfSize(o, size, NEAR));
-    const farFrom = (e: RecordedElement) =>
-      Math.min(...frames.map((o) => Math.abs(o.x - e.x) + Math.abs(o.y - e.y)));
-    for (const drawn of sizesOf(like.flatMap((e) => e.drawn ?? []))) {
-      const lost = Math.min(
-        countWhole(theirs, size) - countWhole(mine, size),
-        countDrawn(mine, drawn) - countDrawn(theirs, drawn)
-      );
-      const nearest = like
-        .filter((e) => !whole.has(e) && isOfSize(e.drawn ?? e, drawn, NEAR))
-        .map((e) => ({ e, far: farFrom(e) }))
-        .toSorted((a, b) => a.far - b.far)
-        .slice(0, Math.max(0, lost));
-      for (const { e } of nearest) {
-        whole.add(e);
-      }
+  const isAsLarge = (a: Size, b: Size) => isOfSize(a, b, NEAR);
+  for (const [d, b] of pairImages(design, build, isAsLarge)) {
+    const [one, other] = [design[d], build[b]] as [
+      RecordedElement,
+      RecordedElement,
+    ];
+    if (isLost(one, other)) {
+      whole.add(one);
+    } else if (isLost(other, one)) {
+      whole.add(other);
     }
   }
-  return own.map((e) =>
-    whole.has(e) ? { ...e, drawn: undefined, unsized: true as const } : e
-  );
+  const seen = (side: readonly RecordedElement[]) =>
+    side.map((e) =>
+      whole.has(e) ? { ...e, drawn: undefined, unsized: true as const } : e
+    );
+  return { build: seen(sides.build), design: seen(sides.design) };
 };
 
 /**
@@ -1275,8 +1272,9 @@ export const checkBuild = (
   layers: DesignLayers
 ): BuildCheck => {
   const inSight = seenRecordsOf(designRecords, buildRecords);
-  const D = nodesOf(besideFramed(inSight.design, inSight.build));
-  const B = nodesOf(besideFramed(inSight.build, inSight.design));
+  const compared = besideFramed(inSight);
+  const D = nodesOf(compared.design);
+  const B = nodesOf(compared.build);
   const dTexts = textsOf(D);
   const bTexts = textsOf(B);
   /** Design element → build element. */

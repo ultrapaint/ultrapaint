@@ -8255,6 +8255,186 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    const FILLED = "background:#e4e4e7;border-radius:6px";
+    const ROW: DesignLayers = {
+      extra: { name: "Extra", type: "image" },
+      icon: { name: "Icon", type: "image" },
+      plate: { name: "Plate", type: "image" },
+      row: { name: "Row", type: "row" },
+    };
+    const SHAPES = { extra: "next", icon: "plus", plate: "bin" };
+    /** `html` drawing a picture of its own for each `name`. */
+    const pictured = (html: string, name: string) =>
+      html
+        .replace("plus", SHAPES[name as keyof typeof SHAPES])
+        .replace("M4 6", `M4 6h${name.charCodeAt(0)}`);
+    /** A picture 24 px large with 4 px of room, `css` its look. */
+    const roomed = (of: typeof drawing, name: string, css = "") =>
+      pictured(
+        of(`data-ed-node="${name}"`, inside(24, `padding:4px;${css}`)),
+        name
+      );
+    const rowOf = (held: readonly string[], css = "") =>
+      `<div data-ed-node="row" style="display:flex;gap:8px;${css}">${held.join("")}</div>`;
+    const rowTo = async (drawn: string, built: string) =>
+      (await against(drawn, unnamed(built), ROW)).slice(1);
+
+    it(
+      "is itself beside one whose fill a box around it draws",
+      async () => {
+        const plain = roomed(drawing, "icon");
+        const filled = rowOf([plain, roomed(drawing, "plate", FILLED)]);
+        const wrapped = rowOf([
+          plain,
+          bare(
+            pictured(drawing('data-ed-node="plate"'), "plate"),
+            `padding:4px;${FILLED}`
+          ),
+        ]);
+        assert.deepStrictEqual(await rowTo(filled, wrapped), []);
+        assert.deepStrictEqual(await rowTo(wrapped, filled), [
+          "1. *Plate* (plate) is missing",
+        ]);
+        const earlier = (await recordedWith(wrapped)).map(
+          ({ drawn: _, ...e }): RecordedElement => e
+        );
+        const built = await recordedWith(unnamed(wrapped));
+        assert.deepStrictEqual(reported(earlier, built, ROW).slice(1), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is held to the one it stands for where a frame is lost: %s",
+      async (_, of) => {
+        const [one, two, three] = [
+          roomed(of, "icon"),
+          roomed(of, "plate"),
+          roomed(of, "extra"),
+        ];
+        const drawn = rowOf([one, roomed(of, "plate", FILLED), three]);
+        const lost = [
+          "1. *Plate* (plate): fill #e4e4e7 → none",
+          "2. *Plate* (plate): radius 6 → 0",
+        ];
+        assert.deepStrictEqual(
+          await rowTo(drawn, rowOf([roomed(of, "icon", FILLED), two, three])),
+          [
+            "1. *Icon* (icon): fill none → #e4e4e7",
+            "2. *Plate* (plate): fill #e4e4e7 → none",
+            "3. *Plate* (plate): radius 6 → 0",
+          ]
+        );
+        assert.deepStrictEqual(
+          await rowTo(drawn, rowOf([one, two, three], "margin-left:32px")),
+          [...lost, "3. *Page* (root): inset left 24 → 56"]
+        );
+        assert.deepStrictEqual(await rowTo(drawn, rowOf([three, two, one])), [
+          ...lost,
+          "3. *Row* (row): order Icon, Plate, Extra → Extra, Plate, Icon",
+        ]);
+        const framedFirst = rowOf([roomed(of, "plate", FILLED), one, three]);
+        assert.includeMembers(
+          await rowTo(framedFirst, rowOf([one, three, two])),
+          lost
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is held to the one it stands for where another is missing: %s",
+      async (_, of) => {
+        const [plate, extra] = [roomed(of, "plate"), roomed(of, "extra")];
+        const filled = roomed(of, "plate", FILLED);
+        const lost = [
+          "*Plate* (plate): fill #e4e4e7 → none",
+          "*Plate* (plate): radius 6 → 0",
+        ];
+        const linesOf = async (drawn: string[], built: string[]) =>
+          (await rowTo(rowOf(drawn), rowOf(built)))
+            .filter((line) => !line.startsWith(" "))
+            .map((line) => line.slice(line.indexOf("*")));
+        assert.deepStrictEqual(
+          await linesOf([roomed(of, "icon"), filled, extra], [plate, extra]),
+          ["*Icon* (icon) is missing", ...lost]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is the one with the frame where several rows have one picture: %s",
+      async (_, of) => {
+        const said = (name: string, words: string, css = "") =>
+          `<div style="display:flex;gap:8px">${of(`data-ed-node="${name}"`, inside(24, `padding:4px;${css}`))}<span style="font:14px/20px sans-serif">${words}</span></div>`;
+        const [quay, pier, dock] = [
+          said("icon", "Quay"),
+          said("plate", "Pier", FILLED),
+          said("extra", "Dock"),
+        ];
+        const above = await rowTo(pier + dock, quay + pier + dock);
+        const below = await rowTo(dock + pier, dock + pier + quay);
+        for (const lines of [above, below]) {
+          assert.include(lines[0], 'Text "Quay" is not in the design');
+          assert.notInclude(lines.join(), "Plate");
+          assert.notInclude(lines.join(), "Extra");
+        }
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is held to its own size where one picture is there in many: %s",
+      async (_, of) => {
+        const rowIn = (sizes: readonly number[], css: string) =>
+          rowOf(
+            sizes.map((size, at) =>
+              of(
+                `data-ed-node="${["icon", "plate", "extra"][at] ?? `more${at}`}"`,
+                inside(size, `padding:4px;${css}`)
+              )
+            )
+          );
+        const shrinking = [80, 72, 64, 56, 48, 40, 32, 24];
+        const lines = await rowTo(
+          rowIn(shrinking, "background:#e4e4e7"),
+          rowIn(shrinking, "")
+        );
+        assert.lengthOf(lines, 1);
+        assert.include(lines[0], "fill #e4e4e7 → none");
+        const [three, four] = [
+          [40, 40, 40],
+          [40, 40, 40, 24],
+        ];
+        const added = await rowTo(
+          rowIn(three, "background:#e4e4e7"),
+          rowIn(four, "")
+        );
+        assert.include(added[0], "and 2 more like it");
+        assert.include(added[0], "fill #e4e4e7 → none");
+        assert.notInclude(added.join(), "size");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is itself where it is turned beside one whose frame is lost: %s",
+      async (_, of) => {
+        const turned = of('data-ed-node="icon"', "rotate:30deg;margin:4px");
+        const drawn = rowOf([turned, roomed(of, "plate", FILLED)]);
+        const built = rowOf([
+          of('data-ed-node="icon"', inside(24, "padding:4px;rotate:30deg")),
+          roomed(of, "plate"),
+        ]);
+        assert.deepStrictEqual(await rowTo(drawn, built), [
+          "1. *Plate* (plate): fill #e4e4e7 → none",
+          "2. *Plate* (plate): radius 6 → 0",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "is a photo whose frame is held to the design's",
       async () => {

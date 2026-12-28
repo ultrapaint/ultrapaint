@@ -389,8 +389,10 @@ same way on both sides.
   drawing that draws nothing else is as large and stands where it is drawn, inside its padding and
   its clear border, on both sides and as a layer too: an icon of 16 px in an `<svg>` of 20 with 2 px
   of padding is the design's of 16. With a fill, a line or a shadow of its own its whole box is
-  seen, and compared, as is one a mask or a background draws; and where only one side has such a
-  frame, both are compared by their whole boxes, so that a lost frame is told of by itself. A box
+  seen, and compared, as is one a mask or a background draws; and where the image that stands for it
+  on the other side is as large and has such a frame, both are compared by their whole boxes, so
+  that a lost frame is told of by itself. Which image stands for which is read before anything else
+  is paired: the same picture, in the order of the page, and then the one nearest in size. A box
   with a component's words in it, a button's or a badge's, is a part too; where several of one layer
   that write their words themselves are wrong alike, the one line for them all names none. One that
   has moved is told of nowhere, and neither is one the build may draw another way (below), nor one
