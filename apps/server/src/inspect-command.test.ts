@@ -114,11 +114,11 @@ describe("ultrapaint inspect", () => {
     })
   );
 
-  it.effect("says of a picture with no layer map which ones have one", () =>
+  it.effect("says of a picture with no layer map what gives it one", () =>
     Effect.gen(function* () {
       assert.include(
         yield* inspected(PLAIN, "12,12"),
-        "Save a PNG of every design"
+        "Redraw all in Settings › Sources gives it"
       );
     })
   );

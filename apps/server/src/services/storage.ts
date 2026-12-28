@@ -6,12 +6,16 @@ import { ServerConfig, type StorageTarget } from "../config.ts";
 import { STATE_DIR_NAME } from "../storage-resolve.ts";
 import { runGit } from "./git.ts";
 
+/** Where in the state directory the pages' PNGs kept on this computer are (ADR 0009). */
+export const PAGE_PNGS_DIR = "page-pngs";
+
 /** What moves with the state when an unsaved session is saved: directories, and the run file. */
 const STATE_SUBDIRS = [
   "threads",
   "chat",
   "thumbnails",
   "imports",
+  PAGE_PNGS_DIR,
   "design-system-setup",
   "design-system-sync",
   "store",

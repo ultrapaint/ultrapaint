@@ -145,8 +145,7 @@ page or the board. An element on the canvas by itself, and its variations, lie o
 ground and keep the root's.
 The default look has dark colours for a theme named `dark` alone; on the paper of
 another dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a
-page with a fill there keeps the look's light ones. A page's PNG says either in its key only where
-it changes the picture, so no other is drawn again.
+page with a fill there keeps the look's light ones.
 
 `set_frame` takes views as strings (`"390 dark"`) because an object would cost the MCP tool budget
 (ADR 0003), and views given as widths alone leave the themed views as they are (`sizeFrame`). The

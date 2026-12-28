@@ -47,7 +47,7 @@ export const ScreenshotRequest = Schema.Struct({
   root: DesignNode,
   /**
    * Image pixels to a CSS pixel: 2 for the screens a person exports (ADR 0008). Absent for the
-   * frame's own, 1 for a whole page, as an agent's picture, the review's and `pagePngs` take.
+   * frame's own, 1 for a whole page, as an agent's picture, the review's and a page's PNG take.
    */
   scale: Schema.optional(Schema.Number),
   /**

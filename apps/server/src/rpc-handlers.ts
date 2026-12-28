@@ -300,10 +300,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
             pageBriefs((s) => s.written),
             (files) => files.length
           ),
-          png: Effect.map(
-            pagePngs((s) => s.written),
-            (files) => files.length
-          ),
+          png: pagePngs((s) => s.state),
         }),
       "pages.copyTo": ({ ids, move, target }) =>
         pages((s) => s.copyTo(ids, target, move)),
@@ -315,6 +312,7 @@ export const RpcHandlers = UltrapaintRpcs.toLayer(
       "pages.duplicate": ({ id }) => pages((s) => s.duplicate(id)),
 
       "pages.list": () => pages((s) => s.list),
+      "pages.redrawPngs": ({ replace }) => pagePngs((s) => s.redraw(replace)),
       "pages.removeCompanions": ({ kind }) =>
         Effect.map(
           kind === "brief"

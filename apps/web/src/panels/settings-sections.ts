@@ -276,8 +276,9 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: "page-pngs",
     section: "sources",
-    terms: "png image diffs pull requests",
-    title: "Save a PNG of every design",
+    terms:
+      "png picture image diffs pull requests off on this computer in the repository gitignore redraw all",
+    title: "PNG of every design",
   },
   {
     id: "page-briefs",

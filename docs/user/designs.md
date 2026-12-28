@@ -18,35 +18,7 @@ gives an agent the format's rules and the list of its parts, and the JSON Schema
 
 A page file is JSON written one node per line: a node's own fields on its line, its children
 indented below it. A change in the inspector is a change to one line, and a reviewer reads the tree
-from the indentation. With `pagePngs` on (**Settings** › **Sources** › **Save a PNG of every
-design**), every page also gets a PNG beside its file, `orders.page.png`, drawn at the size of the
-page's frame by the editor's preview, or by the server's browser when no editor is open. It is drawn again only when the page, its frame, a
-component on it or the design system changes, so anyone browsing the repository sees the screens and a pull request shows
-them as image diffs. In the desktop app, that browser is a hidden window of the app's own. Otherwise
-it is your Chrome or Chromium; with neither installed, the first picture downloads a headless Chrome
-of about 130 MB, once. Without one, a page changed while
-no editor is open keeps its old picture until one opens.
-
-Each PNG also knows which layer is where. `ultrapaint inspect <png> <x,y>` prints the layers at a
-point of it, in the picture's own pixels, the deepest first; with a layer's id in place of the
-point, it prints where that layer is. It reads the file alone, so it needs no editor and no server
-running:
-
-```console
-$ ultrapaint inspect docs/designs/shop/orders.page.png 120,40
-At 120,40 of /orders at 1440px wide (1440×900 px), deepest first:
-- save Button "Save", instance of Button, 80×36: variant=default; fill $color-primary; radius $radius-md; text 0.875rem 500 $color-primary-foreground
-- orders Orders, page, 1440×900
-```
-
-For agents that work without Ultrapaint, **Save a brief of every design** (`pageBriefs`, off by
-default) keeps a page in words beside its file, `orders.page.md`: its picture when PNGs are saved
-too, with the width and theme it shows, its widths and states, its behaviour notes and open
-comments, the tokens it uses with their value in each theme, its components, its links and its
-outline. It also names your `DESIGN.md`, if you have one. It changes when one of them does, so a
-new value for a color changes the brief of every page that uses it. Turning either switch off
-leaves the files, as you may have committed them; its row then has **Remove 12 briefs**, or
-**PNGs**. Only the files Ultrapaint wrote are removed.
+from the indentation. Ultrapaint can also keep [a PNG of every page](#a-png-of-every-design).
 
 **Settings** › **Sources** › **Move…**, on the designs, moves them somewhere else, and the
 project file goes with them. Choose a folder inside the project, and only the designs move.
@@ -117,6 +89,73 @@ Tailwind v4 classes, each system component your application's own component for 
 its library's way where it has none). The right card's **Code** tab shows the same translation
 for the selected element, written by the server through the project's style system.
 
+## A PNG of every design
+
+Ultrapaint can keep a picture of every page, `orders.page.png`. Choose where in **Settings** ›
+**Sources** › **PNG of every design**:
+
+- **In the repository**: beside each design. Anyone browsing the repository sees the screens, and a
+  pull request shows them as image diffs.
+- **On this computer**: in Ultrapaint's own folder, which git ignores, so your repository gets no
+  images. Your agents read them there, and each clone of the project draws its own.
+- **Off**, the default.
+
+The choice is the project's, saved in its settings file. When you change it, the PNGs Ultrapaint
+saved move to the new place without being drawn again; when they leave the repository, commit the
+removals yourself. Turned off, the files stay, and the row offers **Remove 12 PNGs**.
+
+A page is drawn at the size of its frame by the editor's preview, or by the server's browser when no
+editor is open. It is drawn again only when the page, its frame, a component on it or the design
+system changes. In the desktop app, that browser is a hidden window of the app's own. Otherwise it is
+your Chrome or Chromium; with neither installed, the first picture downloads a headless Chrome of
+about 130 MB, once. Without one, a page changed while no editor is open keeps its old picture until
+one opens.
+
+### Bring older PNGs up to date
+
+A new version of Ultrapaint may draw a page a little differently, or save more in its PNG. The PNGs in
+your repository don't change when you upgrade: each is redrawn when its page changes, so a pull
+request shows only what you worked on. To bring them all up to date in one change:
+
+1. Open **Settings** › **Sources**. Under **PNG of every design** are the PNGs up to date, those from
+   an earlier version and those not saved by Ultrapaint, such as a screenshot you put under a page's
+   name.
+2. Press **Redraw all**, there or in **Problems**. If some were not saved by Ultrapaint, it lists them
+   and asks before it replaces them. **Keep them** leaves those as they are and redraws the others.
+3. Commit the PNGs.
+
+A page nothing could draw keeps its old PNG, and the row says how many and why. To leave the older
+ones as they are, ignore them in **Problems**. PNGs on this computer are redrawn after an upgrade by
+themselves. Upgrade everyone on the project together: version 1.0.0 redraws the repository's PNGs in
+its own way.
+
+### Find a layer in a PNG
+
+Each PNG also knows which layer is where. `ultrapaint inspect <png> <x,y>` prints the layers at a
+point of it, in the picture's own pixels, the deepest first; with a layer's id in place of the
+point, it prints where that layer is. It reads the file alone, so it needs no editor and no server
+running:
+
+```console
+$ ultrapaint inspect docs/designs/shop/orders.page.png 120,40
+At 120,40 of /orders at 1440px wide (1440×900 px), deepest first:
+- save Button "Save", instance of Button, 80×36: variant=default; fill $color-primary; radius $radius-md; text 0.875rem 500 $color-primary-foreground
+- orders Orders, page, 1440×900
+```
+
+A PNG from an earlier version may not know its layers: **Redraw all** gives it them.
+
+## A brief of every design
+
+For agents that work without Ultrapaint, **Save a brief of every design** (`pageBriefs`, off by
+default) keeps a page in words beside its file, `orders.page.md`: its picture when its PNG is in
+the repository, with the width and theme it shows, its widths and states, its behaviour notes and open
+comments, the tokens it uses with their value in each theme, its components, its links and its
+outline. It also names your `DESIGN.md`, if you have one. It changes when one of them does, so a
+new value for a color changes the brief of every page that uses it. Turning the switch off leaves the
+files, as you may have committed them; its row then has **Remove 12 briefs**. Only the files
+Ultrapaint wrote are removed, as with the PNGs.
+
 ## Designs and the code that implements them
 
 The design is what the UI looks like and which states it has; the code is what it does
@@ -180,5 +219,5 @@ The design is what the UI looks like and which states it has; the code is what i
   designs to another folder, and change the folder it names.
   An agent with no connection to Ultrapaint reads the page's brief and its picture, builds the
   page, and runs `ultrapaint check docs/designs/orders.page.json --url <address>` until it exits 0.
-  The editor need not be open. Turn on **Save a brief of every design** and **Save a PNG of every
-  design** for it, and commit them.
+  The editor need not be open. For it, turn on **Save a brief of every design**, keep the **PNG of
+  every design** in the repository, and commit them.

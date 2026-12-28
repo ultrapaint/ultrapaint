@@ -1,8 +1,9 @@
 /**
  * Problems' panel (ADR 0016): what the design system's files and the sync say needs fixing, and
- * the instances of a variant member a look takes out (ADR 0015), grouped by where it is read from,
- * each with what it costs and its fix: a chat drafted to fix it, the Sync for a step that waits
- * there, or the instances moved to a member the look offers; its menu shows it in its file, or leaves a warning
+ * the instances of a variant member a look takes out (ADR 0015) and the pages' PNGs that are not
+ * up to date (ADR 0009), grouped by where it is read from, each with what it costs and its fix: a
+ * chat drafted to fix it, the Sync for a step that waits there, the instances moved to a member
+ * the look offers, or Redraw all; its menu shows it in its file, or leaves a warning
  * as it is, for the person or the project. Fix all drafts one chat for every problem an agent
  * can fix. The rail shows its item only while there is something here, so none is said only when
  * the last one was fixed with the panel open.
@@ -40,9 +41,16 @@ import { startPrompt } from "../lib/start-thread.ts";
 import { api } from "../state/connection.ts";
 import { useDesignSystemSetup } from "../state/design-system-setup.ts";
 import { applyEdits } from "../state/documents.ts";
+import {
+  redrawAll,
+  redrawingWords,
+  useCompanionsRead,
+  usePagePngs,
+} from "../state/page-pngs.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { setIgnored, useProblemIds, useProblems } from "../state/problems.ts";
 import { reportError } from "../state/project.ts";
+import { RowMessage } from "./settings-group.tsx";
 
 const QUOTED = /`([^`]+)`/;
 
@@ -167,6 +175,21 @@ const MoveTo = ({ move }: { move: RemovedMember }) => (
   </Menu>
 );
 
+/** Redraw all (ADR 0009), saying how far it is. */
+const Redraw = () => {
+  const redrawing = usePagePngs((s) => s.companions?.png.redrawing);
+  return (
+    <Button
+      disabled={Boolean(redrawing)}
+      onClick={redrawAll}
+      size="sm"
+      variant="secondary"
+    >
+      {redrawing ? redrawingWords(redrawing) : "Redraw all"}
+    </Button>
+  );
+};
+
 /** A problem's fix: the Sync's review, its instances moved, or a chat drafted for an agent. */
 const Fix = ({ problem }: { problem: Problem }) => {
   if (problem.fix === "sync") {
@@ -178,6 +201,9 @@ const Fix = ({ problem }: { problem: Problem }) => {
   }
   if (problem.fix === "member" && problem.move) {
     return <MoveTo move={problem.move} />;
+  }
+  if (problem.fix === "redraw") {
+    return <Redraw />;
   }
   return (
     <Button onClick={() => fix([problem])} size="sm" variant="secondary">
@@ -216,7 +242,24 @@ const Row = ({ problem }: { problem: Problem }) => (
   </li>
 );
 
-/** A group's name over its rows: the file it is read from, or Sync. */
+/** What Redraw all says under the PNGs' problems: why the last one left some as they were. */
+const RedrawSaid = () => {
+  const { companions, problem } = usePagePngs();
+  return (
+    <>
+      <span className="sr-only" role="status">
+        {companions?.png.redrawing ? "Redrawing" : ""}
+      </span>
+      {problem ? (
+        <div className="mx-4 mt-1">
+          <RowMessage kind="error">{problem}</RowMessage>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+/** A group's name over its rows: the file it is read from, Sync or PNGs. */
 const Heading = ({ source }: { source: ProblemSource }) => (
   <h3 className="flex h-9 items-end px-4 pb-1 font-body-small text-muted-foreground">
     {source}
@@ -240,6 +283,7 @@ const groupsOf = (problems: readonly Problem[]) => {
 export const Problems = () => {
   const problems = useProblems();
   const fixable = problems.filter((p) => p.fix === "agent");
+  useCompanionsRead();
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-11 shrink-0 items-center gap-1.5 pr-2 pl-4">
@@ -252,8 +296,9 @@ export const Problems = () => {
       </div>
       {problems.length === 0 ? (
         <PanelEmpty icon={<CircleCheck />} title="No problems">
-          The design system’s files read, the sync waits for nothing, and no
-          instance keeps a variant its look took out.
+          The design system’s files read, the sync waits for nothing, no
+          instance keeps a variant its look took out, and no PNG needs Redraw
+          all.
         </PanelEmpty>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto pb-2">
@@ -265,6 +310,7 @@ export const Problems = () => {
                   <Row key={problem.id} problem={problem} />
                 ))}
               </ul>
+              {group.source === "PNGs" ? <RedrawSaid /> : null}
             </section>
           ))}
         </div>

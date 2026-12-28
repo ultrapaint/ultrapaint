@@ -1267,7 +1267,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         <CompanionRows
           draft={draft}
           message={messageAt}
-          onChange={(key, on) => change({ [key]: on || undefined }, key, "now")}
+          onChange={(patch, key) => change(patch, key, "now")}
         />
       </Group>
       <CodeGroup

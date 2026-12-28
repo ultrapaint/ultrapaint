@@ -2,6 +2,7 @@ import type {
   DesignDocument,
   DesignFinding,
 } from "@ultrapaint/contracts/design-system";
+import type { PagePngsPlace } from "@ultrapaint/contracts/settings";
 import type { SyncPlan } from "@ultrapaint/contracts/sync";
 import { describe, expect, it } from "vitest";
 import {
@@ -325,5 +326,27 @@ describe("Problems › where each is written, and which can be left (ADR 0016)",
       ["DESIGN.md", "warning", true],
       ["DESIGN.md", "error", false],
     ]);
+  });
+
+  it("lists the PNGs in the repository that are not up to date, each kind to be ignored by itself (ADR 0009)", () => {
+    const state = {
+      earlier: 12,
+      others: [{ file: "docs/designs/orders.page.png", seen: "1" }],
+      redrawing: null,
+      upToDate: 20,
+      waiting: 1,
+      written: 33,
+    };
+    const listed = (place: PagePngsPlace) =>
+      problemsOf({ ...nothing, pngs: { place, state } });
+    expect(
+      listed("repository").map((p) => [p.id, p.title, p.fix, ignorable(p)])
+    ).toEqual([
+      ["PNGs:earlier", "12 PNGs from an earlier version", "redraw", true],
+      ["PNGs:others", "1 PNG not saved by Ultrapaint", "redraw", true],
+    ]);
+    // On this computer older ones are drawn again by themselves.
+    expect(listed("computer").map((p) => p.id)).toEqual(["PNGs:others"]);
+    expect(listed("off")).toEqual([]);
   });
 });

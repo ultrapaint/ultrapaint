@@ -85,6 +85,11 @@ const common = {
    * longer listed in Problems for anyone on the project. A problem that changes is a new one.
    */
   ignoredProblems: Schema.optional(Schema.Array(Schema.String)),
+  /**
+   * Keeps a PNG of every page on this computer only, in the project's state directory, drawn
+   * again as `pagePngs` says, which wins where both are true (ADR 0009). Off when absent.
+   */
+  localPagePngs: Schema.optional(Schema.Boolean),
   /** The project's name on its tab and in the sidebar (ADR 0005); its folder's when absent. */
   name: Schema.optional(Schema.String),
   /**
@@ -95,8 +100,8 @@ const common = {
    */
   pageBriefs: Schema.optional(Schema.Boolean),
   /**
-   * Writes a PNG of every page beside its file (`orders.page.png`), drawn again whenever the page,
-   * its frame or the design system changes. Off when absent.
+   * Keeps a PNG of every page in the repository, beside its file (`orders.page.png`), drawn again
+   * whenever the page, its frame or the design system changes (ADR 0009). Off when absent.
    */
   pagePngs: Schema.optional(Schema.Boolean),
   /**
@@ -197,6 +202,29 @@ const fromHostCss = (designsDir: string, spec: string): string => {
 export const stylesheetsOf = (config: ProjectConfig): readonly string[] =>
   config.stylesheets ??
   (config.hostCss ?? []).map((spec) => fromHostCss(config.designsDir, spec));
+
+/** Where the PNG of every page is kept (ADR 0009). */
+export type PagePngsPlace = "computer" | "off" | "repository";
+
+/** The place the settings name: the repository where they name both. */
+export const pagePngsPlace = ({
+  localPagePngs,
+  pagePngs,
+}: Pick<ProjectConfig, "localPagePngs" | "pagePngs">): PagePngsPlace => {
+  if (pagePngs === true) {
+    return "repository";
+  }
+  return localPagePngs === true ? "computer" : "off";
+};
+
+/**
+ * The settings that name the place: one of the two, and neither when off. This computer has one
+ * of its own, so version 1.0.0, which does not know it, opens the project with PNGs off.
+ */
+export const pagePngsSettings = (place: PagePngsPlace) => ({
+  localPagePngs: place === "computer" ? true : undefined,
+  pagePngs: place === "repository" ? true : undefined,
+});
 
 /**
  * The code sources a configuration names (ADR 0028): its `code`, or else the repository's, with

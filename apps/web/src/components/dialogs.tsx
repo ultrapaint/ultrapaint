@@ -30,6 +30,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useUnsent } from "../state/unsent-forms.ts";
 
 interface ConfirmOptions {
+  /** What answering no does, when that is not nothing. */
+  cancelLabel?: string;
   confirmLabel?: string;
   description?: string;
   destructive?: boolean;
@@ -168,7 +170,9 @@ export const DialogHost = () => {
             ) : null}
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>
+              {confirm?.cancelLabel ?? "Cancel"}
+            </AlertDialogCancel>
             <AlertDialogAction
               // What destroys something is the person's to press, not an agent's.
               data-agent-confirm={

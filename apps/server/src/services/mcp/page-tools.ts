@@ -19,6 +19,7 @@ import { Effect, Schema } from "effect";
 import { Tool, Toolkit } from "effect/ai";
 import { DocumentService } from "../documents.ts";
 import { EditorSelection } from "../editor-selection.ts";
+import { PagePngs, type PngsKept } from "../page-pngs.ts";
 import { PagesService } from "../pages.ts";
 import { ProjectPaths } from "../project-paths.ts";
 import { VariationRounds } from "../variation-rounds.ts";
@@ -74,7 +75,7 @@ export const GetContext = Tool.make("get_context", {
     canvases: Schema.Array(CanvasSummary),
     designsDir: Schema.String,
     pageCount: Schema.Number,
-    /** Whether a PNG is kept beside each page file, and what it is for when it is not (ADR 0008). */
+    /** Whether a PNG of each page is kept, and in which folder (ADR 0009). */
     pagePngs: Schema.String,
     resolveFrom: Schema.String,
     root: Schema.String,
@@ -103,6 +104,16 @@ export const ListPages = Tool.make("list_pages", {
     pages: Schema.Array(PageSummary),
   }),
 }).annotateMerge(doing("read"));
+
+/** Where a picture of every page is, for a person who wants them kept rather than exported once. */
+const pngsKept = (kept: PngsKept) => {
+  if (kept.place === "off") {
+    return "off; on (Settings › Sources), it keeps a PNG of each page in the repository or on this computer, redrawn when its page changes";
+  }
+  return kept.place === "repository"
+    ? `on, in the repository: a PNG beside each page file in ${kept.folder}, redrawn when its page changes`
+    : `on, on this computer only: a PNG of each page in ${kept.folder}, at the page file's path in the designs directory, redrawn when its page changes`;
+};
 
 /** A view `set_frame` asks for: a width, or a width and a theme, `"390 dark"` (ADR 0011). */
 const VIEW_WIDTH = { max: 8000, min: 200 } as const;
@@ -377,10 +388,11 @@ export const PageToolsLive = PageTools.toLayer(
           })),
           designsDir: paths.settings.designsDir,
           pageCount: pages.pages.length,
-          // For a person who wants pictures kept up to date rather than exported once (ADR 0008).
-          pagePngs: paths.settings.pagePngs
-            ? "on: a PNG beside each page file, kept up to date"
-            : "off; on (Settings › Sources), it keeps a PNG beside each page file, up to date",
+          pagePngs: pngsKept(
+            yield* reported(
+              project.use(Effect.flatMap(PagePngs, (pngs) => pngs.kept))
+            )
+          ),
           resolveFrom:
             mainApplication(paths.settings) ?? paths.settings.designsDir,
           root: paths.root,

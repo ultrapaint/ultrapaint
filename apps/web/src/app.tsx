@@ -100,6 +100,7 @@ import {
 import { followLook } from "./state/look.ts";
 import { useOpening } from "./state/opening.ts";
 import { canvasDefaults } from "./state/page-layout.ts";
+import { usePagePngs } from "./state/page-pngs.ts";
 import { usePanels, useRightSubject } from "./state/panels.ts";
 import { reportError, useProject } from "./state/project.ts";
 import { bindScreenshots } from "./state/screenshots.ts";
@@ -734,6 +735,8 @@ export const App = () => {
       provideCanvasDefaults(canvasDefaults);
       // The rail's Design system button says when the sync has something waiting.
       useSync.getState().load();
+      // Problems lists the PNGs an earlier version drew and those not saved by Ultrapaint.
+      usePagePngs.getState().load();
     }
   }, [configured]);
 

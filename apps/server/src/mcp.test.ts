@@ -4499,12 +4499,34 @@ describe("get_context", () => {
   );
 
   inAProject(
-    "says pagePngs keeps a PNG beside each page, for a person who wants them kept up to date (ADR 0008)",
+    "says PNGs of the pages are off and where to turn them on, for a person who wants them kept up to date (ADR 0009)",
     () =>
       Effect.gen(function* () {
-        const context = yield* tool("get_context", {});
-        assert.include(context.pagePngs, "off");
-        assert.include(context.pagePngs, "a PNG beside each page file");
+        const { pagePngs } = yield* tool("get_context", {});
+        assert.include(pagePngs, "off");
+        assert.include(pagePngs, "Settings › Sources");
+      })
+  );
+
+  toolTest({ settings: { pagePngs: true } })(
+    "says PNGs kept in the repository are beside the page files, and their folder",
+    () =>
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const { pagePngs } = yield* tool("get_context", {});
+        assert.include(pagePngs, "a PNG beside each page file");
+        assert.include(pagePngs, `${repo}/designs`);
+      })
+  );
+
+  toolTest({ settings: { localPagePngs: true } })(
+    "says PNGs kept on this computer are there only, and their folder",
+    () =>
+      Effect.gen(function* () {
+        const { home } = yield* ProjectFixture;
+        const { pagePngs } = yield* tool("get_context", {});
+        assert.include(pagePngs, "on this computer only");
+        assert.include(pagePngs, `${home}/page-pngs`);
       })
   );
 });

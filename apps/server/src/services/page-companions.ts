@@ -1,6 +1,6 @@
 /**
- * A page's companions (ADR 0009): the files the server keeps beside a page's own when a setting
- * says so, its PNG and its brief. Each is told from a file of the same name someone else put
+ * A page's companions (ADR 0009): the files the server keeps of each page when a setting says so,
+ * its PNG and its brief. Each is told from a file of the same name someone else put
  * there by what is written in it, and only the server's own are ever written over or removed.
  */
 import type { DesignNode } from "@ultrapaint/contracts/document";
@@ -18,6 +18,7 @@ import { EventBus } from "../events.ts";
 import { makeStamp } from "../file-stamp.ts";
 import { makeExists } from "../fs-exists.ts";
 import { makeWalk } from "../fs-walk.ts";
+import { toPosix } from "../hash.ts";
 import { DocumentService } from "./documents.ts";
 import { ProjectPaths } from "./project-paths.ts";
 
@@ -26,7 +27,7 @@ const PAGE_SUFFIX = ".page.json";
 export const PNG_SUFFIX = ".page.png";
 export const BRIEF_SUFFIX = ".page.md";
 
-/** `orders.page.json` has `orders.page.png` and `orders.page.md` beside it. */
+/** `orders.page.json` has `orders.page.png` and `orders.page.md`, whichever folder each is in. */
 export const companionOf = (pageFile: string, suffix: string) =>
   `${pageFile.slice(0, -PAGE_SUFFIX.length)}${suffix}`;
 
@@ -46,26 +47,43 @@ export const keepOnly = <A>(
   }
 };
 
-/** What a removal did: the files gone, from the repository's root, and how many are still there. */
+/** What a removal did: the files gone, and how many are still there. */
 export interface CompanionsRemoved {
   readonly left: number;
   readonly removed: readonly string[];
 }
 
-/** The companions of one suffix there are in the designs directory, `isOurs` telling whose. */
+/**
+ * The companions of one suffix there are, `isOurs` telling whose: beside the pages in the designs
+ * directory, or in a `folder` of their own outside the repository that mirrors it.
+ */
 export const makeCompanions = Effect.fnUntraced(function* (
   suffix: string,
-  isOurs: (abs: string) => Effect.Effect<boolean>
+  isOurs: (abs: string) => Effect.Effect<boolean>,
+  folder?: Effect.Effect<string>
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const walk = makeWalk(fs, yield* Path.Path);
+  const path = yield* Path.Path;
+  const walk = makeWalk(fs, path);
   const paths = yield* ProjectPaths;
   const exists = makeExists(fs);
 
+  /** Where the page's companion goes, by its absolute path. */
+  const at = (page: Page) =>
+    folder === undefined
+      ? paths.resolve(companionOf(page.file, suffix))
+      : Effect.map(folder, (dir) =>
+          path.join(dir, companionOf(page.id, suffix))
+        );
+
+  /** A companion as it is told of: from the repository's root, or whole outside it. */
+  const nameOf = (abs: string) =>
+    folder === undefined ? paths.relative(abs) : toPosix(abs);
+
   /** Every file of the suffix, whoever wrote it, by its absolute path. */
   const found = Effect.gen(function* () {
-    const designsDir = yield* paths.resolve(paths.settings.designsDir);
-    return yield* walk(designsDir, {
+    const dir = yield* folder ?? paths.resolve(paths.settings.designsDir);
+    return yield* walk(dir, {
       includeFile: (name) => name.endsWith(suffix),
       skipDir: (name) => name.startsWith(".") || name === "node_modules",
     });
@@ -81,7 +99,7 @@ export const makeCompanions = Effect.fnUntraced(function* (
 
   /**
    * Removes those the server wrote, but the `wanted` ones: every file of the suffix there was,
-   * the ones gone, from the repository's root, and how many could not be removed.
+   * the ones gone, and how many could not be removed.
    */
   const removeBut = Effect.fnUntraced(function* (wanted: ReadonlySet<string>) {
     const there = yield* found;
@@ -89,6 +107,10 @@ export const makeCompanions = Effect.fnUntraced(function* (
     let left = 0;
     for (const abs of there) {
       if (wanted.has(abs) || !(yield* isOurs(abs))) {
+        continue;
+      }
+      // A canvas that is a link is walked under its own name and wanted under the real one.
+      if (folder === undefined && wanted.has(yield* paths.resolve(abs))) {
         continue;
       }
       // One gone meanwhile is removed all the same.
@@ -102,7 +124,7 @@ export const makeCompanions = Effect.fnUntraced(function* (
         )
       );
       if (gone) {
-        removed.push(paths.relative(abs));
+        removed.push(nameOf(abs));
       } else {
         left += 1;
       }
@@ -111,7 +133,10 @@ export const makeCompanions = Effect.fnUntraced(function* (
   });
 
   return {
+    at,
+    found,
     isTheirs,
+    nameOf,
     remove: Effect.map(
       removeBut(new Set()),
       ({ left, removed }): CompanionsRemoved => ({ left, removed })

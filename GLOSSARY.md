@@ -690,10 +690,16 @@ The file is longer than one read, so search it for a term's bold name or read it
   sticky, or is a filled or bordered band across the page at its parent's top or bottom), and a
   block made only of such blocks, as set apart by its edges, and measures it against no neighbour
   (`LaidBlock`, UP-219).
-- **Page companion**: a file the server keeps beside a page's own while a setting says so (ADR
-  0009; `page-companions`): its PNG (`<name>.page.png`, `pagePngs`) and its **page brief**. The
-  server knows its own from another's by what is written in it, and writes over and removes only
-  those.
+- **Page companion**: a file the server keeps of a page while a setting says so (ADR 0009;
+  `page-companions`): its PNG (`<name>.page.png`, `PagePngs`) and its **page brief**. The server
+  knows its own from another's by what is written in it, and writes over and removes only those.
+- **In the repository**, **On this computer**: the two places a page's PNG is kept (ADR 0009;
+  `pagePngsPlace`): beside the page's file (`pagePngs`), or in the project's state directory, which
+  git ignores (`localPagePngs`). _Avoid_: local, committed.
+- **Up to date**, **waiting to be drawn**, **from an earlier version**, **not saved by Ultrapaint**:
+  what a page's PNG is (ADR 0009; `PagePngsState`), the last two told from the file alone
+  (`page-png`). **Redraw all** (`pages.redrawPngs`) draws the PNGs of the other three, those of the
+  last only after the person's yes.
 - **Page brief**: `<name>.page.md`, a page in words for an agent with a shell and the repository
   only (ADR 0017; `PageBriefs`, `briefOf`), kept while `pageBriefs` is on: among the rest, the
   values of the tokens it relies on, as the design system's own files hold them (`inFiles`).
@@ -1069,7 +1075,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   (`exportScreens`, `zipOf`); an agent writes them into a folder of the repository with
   `get_screenshot`'s `saveTo`. A picture request's **scale** is the image pixels to a CSS pixel it
   is drawn at (`ScreenshotRequest.scale`). _Avoid_: export alone, which is the design system's
-  values written to code; `pagePngs` and `pageBriefs`, which keep a page's **companions** beside its file.
+  values written to code; `pagePngs`, `localPagePngs` and `pageBriefs`, which keep a page's **companions**.
 - **The design's look**: the project's components and the stylesheet drawn from them and the
   design system (`designCss`), set once on the preview (`setLook`, which `followLook` keeps
   current) and shared by every frame; a board's own `css` is the only other stylesheet a frame
@@ -1322,8 +1328,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   `apps/web/src/panels/problems.tsx`): the sync's waiting steps, a file that does not read, what the
   tokens file left out, DESIGN.md's linter findings in Ultrapaint's words, and the instances of a
   **removed member** (ADR 0015, `apps/web/src/lib/removed-members.ts`), and the status roles a
-  placed member needs that the design system lacks (ADR 0015, `apps/web/src/lib/missing-roles.ts`);
-  each with its fix (Review, Fix with agent, Move to…), and Fix all with agent. A warning can be
+  placed member needs that the design system lacks (ADR 0015, `apps/web/src/lib/missing-roles.ts`),
+  and the pages' PNGs **from an earlier version** or **not saved by Ultrapaint** (ADR 0009); each
+  with its fix (Review, Fix with agent, Move to…, Redraw all), and Fix all with agent. A warning can be
   **ignored** for the person or for the project (`ignoredProblems`), listed in Settings › Design
   system with Show again.
 - **Editor theme**: light, dark or the system's, the person's pick kept in the browser (ADR 0016;
@@ -1562,8 +1569,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   _Avoid_: RepoPaths.
 - **Source**: where something of the project is kept (ADR 0028): a **storage provider** and a
   place in it.
-  The project has three kinds. Its **designs** are a folder (`designsDir`, with `pagePngs`
-  and `pageBriefs`). Its
+  The project has three kinds. Its **designs** are a folder (`designsDir`, with `pagePngs`,
+  `localPagePngs` and `pageBriefs`). Its
   **code sources** (`code`, contracts' `sources`) are folders of the repository, `.` the
   repository itself, each with its applications, the first the main one, and the folders of its
   components and its stylesheets, all from the code source's own folder; others are named

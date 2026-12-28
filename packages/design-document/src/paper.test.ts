@@ -3,13 +3,7 @@ import {
   emptyDesignSystem,
 } from "@ultrapaint/contracts/design-system";
 import { describe, expect, it } from "vitest";
-import {
-  darkNeutrals,
-  givesRole,
-  onDarkPaper,
-  paperIn,
-  roleIn,
-} from "./paper.ts";
+import { darkNeutrals, onDarkPaper, paperIn } from "./paper.ts";
 
 /** A design system of these themes and one group of tokens, each its default's and its others'. */
 const system = (
@@ -98,28 +92,6 @@ describe("the paper's colour (ADR 0011)", () => {
       );
     }
   );
-});
-
-describe("the text colour of a theme", () => {
-  const text = {
-    name: "color-foreground",
-    value: "#1f2430",
-    values: { dark: "#e8e2d0" },
-  };
-
-  it("is the design's in that theme", () => {
-    const own = system(["light", "dark"], [text]);
-    expect(givesRole(own, "color-foreground")).toBe(true);
-    expect(roleIn(own, "color-foreground", "light")).toBe("#1f2430");
-    expect(roleIn(own, "color-foreground", "dark")).toBe("#e8e2d0");
-  });
-
-  it("is the default look's where the design has none", () => {
-    const bare = system(["light", "dark"]);
-    expect(givesRole(bare, "color-foreground")).toBe(false);
-    expect(roleIn(bare, "color-foreground", "light")).toBe("#09090b");
-    expect(roleIn(bare, "color-foreground", "dark")).toBe("#fafafa");
-  });
 });
 
 describe("the default look's dark colours on the paper of a dark theme of another name", () => {

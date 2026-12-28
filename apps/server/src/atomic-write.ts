@@ -14,8 +14,13 @@ export const makeWriteAtomic = (fs: FileSystem.FileSystem, path: Path.Path) =>
     yield* fs.makeDirectory(path.dirname(file), { recursive: true });
     const suffix = (yield* Random.nextIntBetween(0, 2 ** 31)).toString(36);
     const tmp = `${file}.${suffix}.tmp`;
-    yield* typeof content === "string"
-      ? fs.writeFileString(tmp, content, options)
-      : fs.writeFile(tmp, content, options);
-    yield* fs.rename(tmp, file);
+    yield* (
+      typeof content === "string"
+        ? fs.writeFileString(tmp, content, options)
+        : fs.writeFile(tmp, content, options)
+    ).pipe(
+      Effect.andThen(fs.rename(tmp, file)),
+      // A full disk leaves no half-written file beside the one it was for.
+      Effect.onError(() => Effect.ignore(fs.remove(tmp, { force: true })))
+    );
   });

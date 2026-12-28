@@ -1,8 +1,8 @@
 /**
  * Problems (ADR 0016), worked out from what the editor reads: what the design system's files and
  * the sync say needs fixing, the faces it names that the editor cannot load (ADR 0013), the instances of a variant member a look takes out (ADR 0015),
- * and the status roles a placed member draws with that the design system lacks (ADR 0015), in
- * one list the rail opens wherever the main area is. DESIGN.md's linter (`@google/design.md`) speaks for its own
+ * the status roles a placed member draws with that the design system lacks (ADR 0015), and the
+ * pages' PNGs that Redraw all is for (ADR 0009), in one list the rail opens wherever the main area is. DESIGN.md's linter (`@google/design.md`) speaks for its own
  * tools, so its findings are said again here in Ultrapaint's words, each with what it costs and
  * the raw message kept for the agent asked to fix it. Information is not a problem; a waiting sync
  * step is, and the Sync is where it is answered.
@@ -14,6 +14,8 @@ import type {
   DesignFinding,
   FaceProblem,
 } from "@ultrapaint/contracts/design-system";
+import type { PagePngsState } from "@ultrapaint/contracts/pages";
+import type { PagePngsPlace } from "@ultrapaint/contracts/settings";
 import type { SyncPlan, SyncStep } from "@ultrapaint/contracts/sync";
 import { plural } from "@ultrapaint/shared/text";
 import type { MemberLackingRoles } from "./missing-roles.ts";
@@ -25,7 +27,8 @@ export type ProblemSource =
   | "Components"
   | "DESIGN.md"
   | "design-system.json"
-  | "design.tokens.json";
+  | "design.tokens.json"
+  | "PNGs";
 
 export interface Problem {
   /** What the agent asked to fix it is told: the file's own words, where it says. */
@@ -39,9 +42,9 @@ export interface Problem {
   readonly file: { readonly at: string | null; readonly path: string } | null;
   /**
    * `sync`: answered in the Sync. `agent`: a chat drafted to fix it. `member`: its instances moved
-   * to another member, as `move` says.
+   * to another member, as `move` says. `redraw`: the pages' PNGs, by Redraw all.
    */
-  readonly fix: "agent" | "sync" | "member";
+  readonly fix: "agent" | "sync" | "member" | "redraw";
   /**
    * A stable name for it, whose words are the file's: a problem whose words change (a contrast
    * that moved) is a new one, and an ignored one comes back.
@@ -62,6 +65,7 @@ const SOURCES: readonly ProblemSource[] = [
   "design-system.json",
   "design.tokens.json",
   "DESIGN.md",
+  "PNGs",
 ];
 
 /** The steps that wait for the person: Problems lists them under Sync (ADR 0016). */
@@ -257,7 +261,7 @@ export const reasonOf = (problem: string) =>
 const ENDS_A_SENTENCE = /[.!?]$/;
 
 /** A reason as a sentence: capitalised, ending in a full stop. */
-const sentence = (text: string) => {
+export const sentence = (text: string) => {
   const trimmed = text.trim();
   const capital = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
   return ENDS_A_SENTENCE.test(capital) ? capital : `${capital}.`;
@@ -332,6 +336,11 @@ export interface ProblemsInput {
   readonly missingRoles?: readonly MemberLackingRoles[];
   readonly notes: readonly string[];
   readonly plan: SyncPlan | null;
+  /** The pages' PNGs, and where the settings keep them (ADR 0009). */
+  readonly pngs?: {
+    readonly place: PagePngsPlace;
+    readonly state: PagePngsState;
+  };
   readonly problem: string | undefined;
   /** The instances of each member a look takes out (`removedMembersOf`). */
   readonly removedMembers?: readonly RemovedMember[];
@@ -401,6 +410,51 @@ const removedMemberProblem = (
   };
 };
 
+/**
+ * The pages' PNGs that wait for the person's Redraw all (ADR 0009): those in the repository an
+ * earlier version drew, and those Ultrapaint did not save. Two problems, so a team that keeps
+ * pictures of its own ignores those and still hears of the first; neither's id has its count,
+ * which changes with every page edited. On this computer older ones are drawn again by themselves.
+ */
+const pngProblems = ({ pngs }: ProblemsInput): readonly Problem[] => {
+  if (pngs === undefined || pngs.place === "off") {
+    return [];
+  }
+  const { earlier, others } = pngs.state;
+  const problem = (id: string, title: string, detail: string): Problem => ({
+    brief: title,
+    detail,
+    file: null,
+    fix: "redraw",
+    id: `PNGs:${id}`,
+    severity: "warning",
+    source: "PNGs",
+    title,
+  });
+  return [
+    ...(earlier > 0 && pngs.place === "repository"
+      ? [
+          problem(
+            "earlier",
+            `${plural(earlier, "PNG")} from an earlier version`,
+            "Redraw all brings every one up to date, as one change to commit."
+          ),
+        ]
+      : []),
+    ...(others.length > 0
+      ? [
+          problem(
+            "others",
+            `${plural(others.length, "PNG")} not saved by Ultrapaint`,
+            others.length === 1
+              ? "It stays as it is when its page changes. Redraw all asks before it replaces it."
+              : "They stay as they are when their pages change. Redraw all asks before it replaces them."
+          ),
+        ]
+      : []),
+  ];
+};
+
 /** Everything that needs fixing, grouped by where it is read from, in the order they are listed. */
 export const problemsOf = (input: ProblemsInput): readonly Problem[] => {
   const all: Problem[] = [
@@ -468,17 +522,19 @@ export const problemsOf = (input: ProblemsInput): readonly Problem[] => {
       removedMemberProblem(r, input.designsDir)
     )
   );
+  all.push(...pngProblems(input));
   return all.sort(
     (a, b) => SOURCES.indexOf(a.source) - SOURCES.indexOf(b.source)
   );
 };
 
 /**
- * Whether a problem can be left as it is: a warning an agent would fix. An error breaks what
- * agents read, and a sync step is answered in the Sync.
+ * Whether a problem can be left as it is: a warning an agent or Redraw all would fix. An error
+ * breaks what agents read, and a sync step is answered in the Sync.
  */
 export const ignorable = (problem: Problem) =>
-  problem.severity === "warning" && problem.fix === "agent";
+  problem.severity === "warning" &&
+  (problem.fix === "agent" || problem.fix === "redraw");
 
 /** Whether any of them is an error: the rail's sign is red then, amber otherwise. */
 export const worstOf = (problems: readonly Problem[]) =>

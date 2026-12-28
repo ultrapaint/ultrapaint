@@ -1,6 +1,12 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { codeOf, ProjectConfig, stylesheetsOf } from "./settings.ts";
+import {
+  codeOf,
+  ProjectConfig,
+  pagePngsPlace,
+  pagePngsSettings,
+  stylesheetsOf,
+} from "./settings.ts";
 import {
   applicationsOf,
   codeStylesheetsOf,
@@ -26,6 +32,43 @@ describe("a configuration file", () => {
       theme: "dark",
     });
     expect(config).toEqual({ designsDir: "docs/designs" });
+  });
+});
+
+describe("where a configuration keeps the PNG of every page (ADR 0009)", () => {
+  const read = Schema.decodeUnknownSync(ProjectConfig);
+
+  it("is nowhere when it says neither", () => {
+    expect(pagePngsPlace(read({ designsDir: "designs" }))).toBe("off");
+  });
+
+  it("is the repository for the setting version 1.0.0 wrote, whatever the other says", () => {
+    const old = { designsDir: "designs", pagePngs: true };
+    expect(pagePngsPlace(read(old))).toBe("repository");
+    expect(pagePngsPlace(read({ ...old, localPagePngs: true }))).toBe(
+      "repository"
+    );
+  });
+
+  it("is this computer in a setting of its own, so version 1.0.0 reads PNGs as off", () => {
+    const config = read({ designsDir: "designs", localPagePngs: true });
+    expect(pagePngsPlace(config)).toBe("computer");
+    expect(config.pagePngs).toBeUndefined();
+  });
+
+  it("is written as one of the two settings, and neither when off", () => {
+    expect(pagePngsSettings("repository")).toEqual({
+      localPagePngs: undefined,
+      pagePngs: true,
+    });
+    expect(pagePngsSettings("computer")).toEqual({
+      localPagePngs: true,
+      pagePngs: undefined,
+    });
+    expect(pagePngsSettings("off")).toEqual({
+      localPagePngs: undefined,
+      pagePngs: undefined,
+    });
   });
 });
 

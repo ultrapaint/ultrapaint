@@ -25,14 +25,12 @@ export const TEXT_COLOR = "$color-foreground";
 /** What lies under a design in a light theme, whatever the design's background is. */
 export const LIGHT_PAPER = "#ffffff";
 
-type GroundRole = "color-background" | "color-foreground";
+/** The colour of the paper in a dark theme, by its role. */
+const BACKGROUND = "color-background";
 
-/** The default look's colour for a role: `dark` alone, by name, has its dark ones. */
-const defaultLookIn = (role: GroundRole, dark: boolean): string =>
-  NEUTRAL_COLORS.find((c) => c.name === role)?.[dark ? "dark" : "light"] ?? "";
-
-/** The default look's text colour in every theme but `dark`. */
-export const LIGHT_TEXT = defaultLookIn("color-foreground", false);
+/** The default look's dark colour for a variable, where it has one. */
+const darkNeutral = (variable: string) =>
+  NEUTRAL_COLORS.find((c) => variableOf(c.name) === variable)?.dark;
 
 const isNamedDark = (theme: string) => themeWord(theme) === "dark";
 
@@ -46,10 +44,6 @@ const tokenOf = (ds: DesignSystem | null, role: string) =>
       )
     : undefined;
 
-/** Whether a design system gives a role a value: the default look's stands in for one it does not. */
-export const givesRole = (ds: DesignSystem | null, role: GroundRole): boolean =>
-  tokenOf(ds, role) !== undefined;
-
 /**
  * Whether the frames declare the design's colours for a theme: its default, one it lists or has a
  * value in (`designTokenCss`). In any other, the default look's for `dark` win over the design's.
@@ -61,48 +55,26 @@ const declares = (ds: DesignSystem, theme: string) =>
   allTokens(ds).some((t) => t.values?.[theme] !== undefined);
 
 /**
- * A role's colour in `theme`: the design's, else the default look's, its dark one where `dark`. A
- * design's that names a colour only the look has is the look's; one that names none there is, the
- * role's own.
+ * The background in a dark theme: the design's, else the default look's dark one. A design's that
+ * names a colour only the look has is the look's; one that names none there is, the look's
+ * background.
  */
-const colourIn = (
-  ds: DesignSystem | null,
-  role: GroundRole,
-  theme: string,
-  dark: boolean
-): string => {
-  const token = tokenOf(ds, role);
+const darkBackground = (ds: DesignSystem | null, theme: string): string => {
+  const token = tokenOf(ds, BACKGROUND);
   const value =
     ds && token !== undefined && declares(ds, theme)
       ? valueInTheme(ds, token, theme, { follow: true })
       : undefined;
   const found =
-    value === undefined
-      ? undefined
-      : resolveVars(
-          value,
-          (variable) =>
-            NEUTRAL_COLORS.find((c) => variableOf(c.name) === variable)?.[
-              dark ? "dark" : "light"
-            ]
-        );
+    value === undefined ? undefined : resolveVars(value, darkNeutral);
   return found === undefined || found.includes("var(")
-    ? defaultLookIn(role, dark)
+    ? (darkNeutral(variableOf(BACKGROUND)) ?? "")
     : found;
 };
 
-/** A role's colour as a frame in `theme` has it: the design's, else the default look's. */
-export const roleIn = (
-  ds: DesignSystem | null,
-  role: GroundRole,
-  theme: string
-): string => colourIn(ds, role, theme, isNamedDark(theme));
-
 /** The colour of the paper in `theme`: the design's background in a dark one, else white. */
 export const paperIn = (ds: DesignSystem | null, theme: string): string =>
-  isDarkTheme(theme)
-    ? colourIn(ds, "color-background", theme, true)
-    : LIGHT_PAPER;
+  isDarkTheme(theme) ? darkBackground(ds, theme) : LIGHT_PAPER;
 
 /**
  * What is declared for a design drawn on the dark paper of a theme that is not `dark` by name
