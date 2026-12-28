@@ -3904,6 +3904,544 @@ describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
 });
 
 describe.skipIf(CHROME === undefined)(
+  "a box and the text that fills it",
+  () => {
+    const FACE = "box-sizing:border-box;margin:0;font:14px/20px sans-serif";
+    const CORNERS = "border-radius:8px";
+    const EDGE = `border:1px solid #d4d4d8;${CORNERS}`;
+    const FILL = `background:#f4f4f5;${CORNERS}`;
+    const RED = EDGE.replace("#d4d4d8", "#dc2626");
+    const SPACE = `<div style="height:6px"></div>`;
+    const LAYERS: DesignLayers = {
+      card: { name: "Card", type: "instance" },
+      foot: { name: "Foot", type: "text" },
+      q: { name: "Question", type: "text" },
+    };
+    /** The card's title, 12 px from its edges but for what `css` says. */
+    const title = (css = "") =>
+      `<p data-ed-node="q" style="${FACE};padding:12px;${css}">How deep is it?</p>`;
+    /** A card 300 px wide drawn as `css` says, a line of text under it. */
+    const box = (css: string, inside = title()) =>
+      `<div data-ed-node="card" style="box-sizing:border-box;width:300px;${css}">${inside}</div><p data-ed-node="foot" style="${FACE};margin-top:16px">Quay office</p>`;
+    /** The same card and its title built as one element drawn as `css` says. */
+    const one = (css: string) =>
+      box("", title(`width:300px;${css}`)).replaceAll(/<\/?div[^>]*>/g, "");
+    /** The card of `drawn`, without the line of text under it, in a box drawn as `css` says. */
+    const within = (css: string, drawn: string) => {
+      const foot = drawn.indexOf('<p data-ed-node="foot"');
+      return `<div style="${css}">${drawn.slice(0, foot)}</div>${drawn.slice(foot)}`;
+    };
+    const page = (inside: string) =>
+      recorded(
+        `<!doctype html><body class="ed-host" style="margin:0"><div data-ed-node="root" style="box-sizing:border-box;width:1440px;min-height:900px;padding:24px">${inside}</div></body>`,
+        undefined
+      );
+    /** What the check lists of a build drawing `built` for `drawn`. */
+    const listed = async (drawn: string, built: string) =>
+      reported(await page(drawn), await page(unnamed(built)), LAYERS).slice(1);
+
+    it.each([
+      ["an empty box", EDGE, SPACE, ["1. *Card* (card): inset bottom 13 → 19"]],
+      [
+        "a section closed to its first pixels",
+        EDGE,
+        `<div style="height:4px;overflow:hidden"><p style="${FACE}">Ask the harbour</p></div>`,
+        ["1. *Card* (card): inset bottom 13 → 17"],
+      ],
+      [
+        "a bar of colour",
+        EDGE,
+        `<div style="height:4px;background:#22c55e"></div>`,
+        [
+          "1. *Card* (card): a box in it, 298×4 at 1, 45, fill #22c55e, is not in the design",
+          "   - follows from it: *Card* (card): inset bottom 13 → 17",
+        ],
+      ],
+      [
+        "an empty box, the card with a fill",
+        FILL,
+        SPACE,
+        ["1. *Card* (card): inset bottom 12 → 18"],
+      ],
+    ])(
+      "is told of what is under the text on the box alone: %s",
+      async (_, css, under, told) => {
+        assert.deepStrictEqual(
+          await listed(box(css), box(css, title() + under)),
+          told
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["no line", EDGE, "", ["border 1 #d4d4d8 → none", "radius 8 → 0"]],
+      ["another colour", EDGE, RED, ["border 1 #d4d4d8 → 1 #dc2626"]],
+      [
+        "a wider line",
+        EDGE,
+        EDGE.replace("1px", "2px"),
+        ["border 1 #d4d4d8 → 2 #d4d4d8"],
+      ],
+      ["square corners", EDGE, EDGE.replace(CORNERS, ""), ["radius 8 → 0"]],
+      ["no fill", FILL, "", ["fill #f4f4f5 → none", "radius 8 → 0"]],
+      [
+        "another fill",
+        FILL,
+        FILL.replace("#f4f4f5", "#bfdbfe"),
+        ["fill #f4f4f5 → #bfdbfe"],
+      ],
+    ])(
+      "is told of the box's looks on the box, once: %s",
+      async (_, css, built, told) => {
+        const lines = await listed(box(css), box(built, title() + SPACE));
+        assert.deepStrictEqual(
+          lines.filter((line) => !line.includes("inset bottom")),
+          told.map((what, k) => `${k + 1}. *Card* (card): ${what}`)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "in a wrapper of its own",
+        box(EDGE),
+        box(EDGE, `<div>${title()}</div>`),
+      ],
+      [
+        "with its line as a ring",
+        box(EDGE),
+        box(
+          `box-shadow:inset 0 0 0 1px #d4d4d8;${CORNERS}`,
+          title("padding:13px")
+        ),
+      ],
+      [
+        "with its fill on the text and its line around it",
+        box(`${EDGE};background:#f4f4f5`),
+        box(EDGE, title("background:#f4f4f5;border-radius:7px")),
+      ],
+      [
+        "with its padding, drawn on the text, on the box",
+        box(EDGE),
+        box(`${EDGE};padding:12px`, title("padding:0")),
+      ],
+      [
+        "with its padding, drawn on the box, on the text",
+        box(`${EDGE};padding:12px`, title("padding:0")),
+        box(EDGE),
+      ],
+    ])(
+      "is the box and the text a build draws another way: %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await listed(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["the card and its text one element", one(EDGE), []],
+      ["the same with a fill", one(FILL), [], FILL],
+      [
+        "the same in a wrapper as wide as the page",
+        one(EDGE).replace("<p", "<div><p").replace("</p>", "</p></div>"),
+        [],
+      ],
+      [
+        "one element with another line",
+        one(RED),
+        ["1. *Card* (card): border 1 #d4d4d8 → 1 #dc2626"],
+      ],
+      [
+        "one element with no line",
+        one("padding:13px"),
+        [
+          "1. *Card* (card): border 1 #d4d4d8 → none",
+          "2. *Card* (card): radius 8 → 0",
+        ],
+      ],
+      [
+        "one element with its line as a ring around it",
+        within(
+          "padding:1px",
+          one("width:298px;border-radius:7px;box-shadow:0 0 0 1px #d4d4d8")
+        ),
+        [],
+      ],
+    ])(
+      "is held to the one element a build draws both with: %s",
+      async (_, built, told, css = EDGE) => {
+        assert.deepStrictEqual(await listed(box(css), built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["right", one(`${EDGE};background:#f4f4f5`), []],
+      [
+        "in another fill",
+        one(`${EDGE};background:#bfdbfe`),
+        ["1. *Question* (q): fill #f4f4f5 → #bfdbfe"],
+      ],
+      [
+        "with no line",
+        one(`padding:13px;${CORNERS};background:#f4f4f5`),
+        ["1. *Card* (card): border 1 #d4d4d8 → none"],
+      ],
+      [
+        "with more padding",
+        one(`padding:16px;${EDGE};background:#f4f4f5`),
+        [
+          "1. *Card* (card): inset top 13 → 17",
+          "2. *Card* (card): inset bottom 13 → 17",
+          "3. *Card* (card): inset left 13 → 17",
+        ],
+      ],
+    ])(
+      "is told of the fill of the text apart from its own line, both one element in the build: %s",
+      async (_, built, told) => {
+        const drawn = box(EDGE, title("background:#f4f4f5;border-radius:7px"));
+        assert.deepStrictEqual(await listed(drawn, built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["the padding on the frame", "padding:12px", "padding:0"],
+      ["the padding on the text", "", ""],
+    ])(
+      "is one element with the text and a bare frame between them: %s",
+      async (_, frame, words) => {
+        const drawn = box(EDGE, `<div style="${frame}">${title(words)}</div>`);
+        assert.deepStrictEqual(await listed(drawn, one(EDGE)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the space beside words at its right measured there",
+      async () => {
+        const drawn = box(EDGE, title("text-align:right"));
+        const built = box(EDGE, title("text-align:right;padding-right:20px"));
+        assert.deepStrictEqual(await listed(drawn, built), [
+          "1. *Card* (card): inset right 13 → 21",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe.each([
+      ["a line", "border:1px solid #d4d4d8;border-radius:12px"],
+      ["a fill", "background:#f4f4f5;border-radius:12px"],
+    ])("close in a panel with %s", (_, look) => {
+      const panel = (pad: number, inside: string) =>
+        within(
+          `box-sizing:border-box;width:340px;padding:${pad}px;${look}`,
+          inside
+        );
+
+      it.each([2, 6])(
+        "is one element with its text: %i px in",
+        async (pad) => {
+          const drawn = panel(pad, box(EDGE));
+          assert.deepStrictEqual(
+            await listed(drawn, panel(pad, one(EDGE))),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        [2, "two elements", box("", title("padding:13px"))],
+        [2, "one element", one("padding:13px")],
+        [6, "two elements", box("", title("padding:13px"))],
+        [6, "one element", one("padding:13px")],
+      ])(
+        "is told of its lost line on itself: %i px in, as %s",
+        async (pad, _built, built) => {
+          const drawn = panel(pad, box(EDGE));
+          assert.deepStrictEqual(await listed(drawn, panel(pad, built)), [
+            "1. *Card* (card): border 1 #d4d4d8 → none",
+            "2. *Card* (card): radius 8 → 0",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+  }
+);
+
+describe.skipIf(CHROME === undefined)("the edge of a text", () => {
+  const LAYERS: DesignLayers = {
+    foot: { name: "Foot", type: "text" },
+    q: { name: "Question", type: "text" },
+    tag: { name: "Tag", type: "instance" },
+  };
+  const FACE = "box-sizing:border-box;margin:0;font:14px/20px sans-serif";
+  const line = (width: number, colour = "#e4e4e7") =>
+    `border:${width}px solid ${colour};border-radius:6px`;
+  const foot = `<p data-ed-node="foot" style="${FACE};margin-top:16px">Quay office</p>`;
+  /** A text 8 px over and under its words and 13 px beside them, but for what `css` says. */
+  const text = (css: string) =>
+    `<p data-ed-node="q" style="${FACE};width:200px;padding:8px 13px;${css}">How deep is it?</p>`;
+  const own = (width: number, css = "") =>
+    text(`padding:${8 - width}px ${13 - width}px;${line(width)};${css}`);
+  /** The text in a box that has the line, as wide as the text and the line are. */
+  const around = (width: number, inside: number, css = line(width), id = "") =>
+    `<div ${id} style="box-sizing:border-box;width:200px;${css}">${text(`width:${200 - 2 * width}px;padding:${8 - inside}px ${13 - inside}px`)}</div>`;
+  const listed = async (drawn: string, built: string) => {
+    const [design, build] = [drawn, built].map((inside) =>
+      recorded(
+        `<!doctype html><body class="ed-host" style="margin:0"><div data-ed-node="root" style="box-sizing:border-box;width:1440px;min-height:900px;padding:24px">${inside}${foot}</div></body>`,
+        undefined
+      )
+    ) as [ReturnType<typeof recorded>, ReturnType<typeof recorded>];
+    return reported(await design, await build, LAYERS).slice(1);
+  };
+  it.each([
+    [
+      "a wider line",
+      around(3, 3),
+      ["1. *Question* (q): border 1 #e4e4e7 → 3 #e4e4e7"],
+    ],
+    [
+      "a wider line of another colour",
+      around(3, 3, line(3, "#dc2626")),
+      ["1. *Question* (q): border 1 #e4e4e7 → 3 #dc2626"],
+    ],
+    [
+      "a wider line, which makes it larger",
+      around(3, 1, `${line(3)};width:204px`).replace("194px", "198px"),
+      ["1. *Question* (q): border 1 #e4e4e7 → 3 #e4e4e7"],
+    ],
+    [
+      "none",
+      around(0, 0, ""),
+      [
+        "1. *Question* (q): border 1 #e4e4e7 → none",
+        "2. *Question* (q): radius 6 → 0",
+      ],
+    ],
+  ])(
+    "is compared with that of the box a build draws around it: %s",
+    async (_, built, told) => {
+      assert.deepStrictEqual(await listed(own(1), unnamed(built)), told);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["drawn by the text, built around it", own(3), around(3, 3)],
+    [
+      "drawn around the text, built on it",
+      around(3, 3, line(3), 'data-ed-node="tag"'),
+      own(3),
+    ],
+    [
+      "a fill, the build's padding on the box around the words",
+      text("background:#18181b;color:#ffffff;border-radius:6px"),
+      `<div style="box-sizing:border-box;width:200px;padding:8px 13px;background:#18181b;color:#ffffff;border-radius:6px"><span style="${FACE}">How deep is it?</span></div>`,
+    ],
+  ])(
+    "is the same on the text and on a box around it: %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await listed(drawn, unnamed(built)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("a box that fills another", () => {
+  const GREY = "#e4e4e7";
+  const RED = "#dc2626";
+  const LAYERS: DesignLayers = {
+    inner: { name: "Inner", type: "instance" },
+    outer: { name: "Outer", type: "instance" },
+    words: { name: "Words", type: "text" },
+  };
+  const border = (colour: string) => `border:1px solid ${colour};`;
+  const inset = (colour: string) =>
+    `box-shadow:inset 0 0 0 1px ${colour};padding:1px;`;
+  const around = (colour: string) =>
+    `border-radius:7px;box-shadow:0 0 0 1px ${colour};`;
+  /** A line around the outer box, which is that much smaller. */
+  const outerAround = (colour: string) =>
+    `${around(colour)}width:198px;margin:1px;`;
+  const ROOM = "padding:1px;";
+  /** Two boxes, the one inside the line of the other, each drawn as it is told, `inside` in them. */
+  const two = (outer: string, inner: string, inside: string) =>
+    `<div data-ed-node="outer" style="box-sizing:border-box;width:200px;border-radius:8px;${outer}"><div data-ed-node="inner" style="box-sizing:border-box;display:flow-root;border-radius:8px;font:14px/20px sans-serif;${inner}">${inside}</div></div>`;
+  const text = (words: string, css = "") =>
+    `<p data-ed-node="words" style="margin:0;${css}">${words}</p>`;
+  const FILLING = text("Tide", "padding:12px");
+  const SPACED = text("Tide", "margin:12px");
+  /** What the two boxes hold in the design, and in the build. */
+  const HELD = {
+    "a text that fills them": [FILLING, FILLING],
+    "a text with space around it": [SPACED, SPACED],
+    "a text with space around it, the inner box's own in the build": [
+      SPACED,
+      "Tide",
+    ],
+    "two texts": [
+      text("Anchor") + text("Beacon"),
+      text("Anchor") + text("Beacon"),
+    ],
+  };
+  const listed = async (outer: string, inner: string) => {
+    const under = async ([drawn = "", built = ""]: readonly string[]) => {
+      const space = inner.includes("padding:1px") ? 13 : 12;
+      const css = built === "Tide" ? `${inner}padding:${space}px;` : inner;
+      const design = two(border(GREY), border(GREY), drawn);
+      const build = unnamed(two(outer, css, built));
+      return (await against(design, build, LAYERS)).slice(1);
+    };
+    const all = Object.entries(HELD).map(
+      async ([held, sides]) => [held, await under(sides)] as const
+    );
+    return Object.fromEntries(await Promise.all(all));
+  };
+  const always = (lines: readonly string[]) =>
+    Object.fromEntries(Object.keys(HELD).map((held) => [held, lines]));
+  const told = (name: string, line: string) =>
+    `*${name}* (${name.toLowerCase()}): border 1 ${GREY} → ${line}`;
+
+  it.each([
+    ["both right", border(GREY), border(GREY), []],
+    ["both right, as rings", inset(GREY), inset(GREY), []],
+    [
+      "the outer in another colour",
+      border(RED),
+      border(GREY),
+      [`1. ${told("Outer", `1 ${RED}`)}`],
+    ],
+    [
+      "the inner in another colour",
+      border(GREY),
+      border(RED),
+      [`1. ${told("Inner", `1 ${RED}`)}`],
+    ],
+    [
+      "the outer ring in another colour",
+      inset(RED),
+      inset(GREY),
+      [`1. ${told("Outer", `1 ${RED}`)}`],
+    ],
+    [
+      "the inner ring in another colour",
+      inset(GREY),
+      inset(RED),
+      [`1. ${told("Inner", `1 ${RED}`)}`],
+    ],
+    [
+      "the outer without one",
+      "padding:1px;",
+      border(GREY),
+      [`1. ${told("Outer", "none")}`],
+    ],
+    [
+      "both right, as rings around them",
+      `${outerAround(GREY)}${ROOM}`,
+      around(GREY),
+      [],
+    ],
+    [
+      "the ring around the outer in another colour",
+      `${outerAround(RED)}${ROOM}`,
+      around(GREY),
+      [`1. ${told("Outer", `1 ${RED}`)}`],
+    ],
+    [
+      "the ring around the inner in another colour",
+      `${outerAround(GREY)}${ROOM}`,
+      around(RED),
+      [`1. ${told("Inner", `1 ${RED}`)}`],
+    ],
+    [
+      "a ring around the outer alone, in another colour",
+      outerAround(RED),
+      border(GREY),
+      [`1. ${told("Outer", `1 ${RED}`)}`],
+    ],
+    [
+      "a ring around the inner alone, the outer in another colour",
+      `${border(RED)}${ROOM}`,
+      around(GREY),
+      [`1. ${told("Outer", `1 ${RED}`)}`],
+    ],
+  ])(
+    "has its own line compared, and the other its own: %s",
+    async (_, outer, inner, lines) => {
+      assert.deepStrictEqual(await listed(outer, inner), always(lines));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has its line held to a ring at its place, not to the line of a box inside that",
+    async () => {
+      const drawn = two(border(GREY), border(GREY), FILLING);
+      const built = `<div style="${border(RED)}">${FILLING}</div>`;
+      const build = unnamed(
+        two(`${border(GREY)}${ROOM}`, around("#2563eb"), built)
+      );
+      assert.include(
+        (await against(drawn, build, LAYERS)).join("\n"),
+        told("Inner", "1 #2563eb")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told to have lost its line, and its corners where the text that fills it shows them",
+    async () => {
+      const lost = `1. ${told("Inner", "none")}`;
+      assert.deepStrictEqual(await listed(border(GREY), ROOM), {
+        ...always([lost]),
+        "a text that fills them": [lost, "2. *Inner* (inner): radius 8 → 0"],
+      });
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const FILLED = `${border(GREY)}background:#f4f4f5;`;
+  it(
+    "has its own fill and corners compared around one that is as large as its text",
+    async () => {
+      const design = two(FILLED, border(GREY), FILLING);
+      const build = two(
+        `${border(GREY)}background:#fecaca;border-radius:0;`,
+        border(GREY),
+        FILLING
+      );
+      assert.deepStrictEqual(
+        (await against(design, unnamed(build), LAYERS)).slice(1),
+        [
+          "1. *Outer* (outer): fill #f4f4f5 → #fecaca",
+          "2. *Outer* (outer): radius 8 → 0",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has nothing listed where it is as large as its text and built as it is drawn",
+    async () => {
+      const design = two(FILLED, border(GREY), FILLING);
+      assert.deepStrictEqual(
+        (await against(design, unnamed(design), LAYERS)).slice(1),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)(
   "a part of a component a build leaves out",
   () => {
     it(

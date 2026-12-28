@@ -243,16 +243,26 @@ same way on both sides.
   read by itself. One whose own button is shown is read by the elements in that button.
 - **Comparing what shows.** Looks (fill, border, radius; a text's colour, size, weight and face) are
   compared on an element together with the wrappers drawn at its place, so other tags and extra
-  wrappers match. An empty field shows its placeholder, so its words take the placeholder's looks,
-  not the field's own. A page with no fill leaves its background to the application, so that is not
-  compared. A line drawn all around an edge is a border however it is written: a **ring**, a shadow
-  or an outline with no blur and no offset, as wide on all four sides, on an element with no border
-  of its own, is read as its border, in the design as in the build, and one in another colour or
-  width is one `border` line with both values. Of several rings it is the thinnest that no other
-  covers. One outside its box, held to a line that is drawn in the other side's box, counts to the
-  size, the place and the corners of its own, as far as that line is wide. A ring is no border, and
-  nothing is said of it, where:
-  - it is a mark beside one: its element has a border, or a box at the same place has;
+  wrappers match. A box a text fills is a layer of its own: where the build has a box for it, what
+  it draws is compared there and told on it, and the text answers for it only where the build has
+  none. A box and its text drawn as one element are both, and a text that fills its box and draws an
+  edge too is read together with it. A box in the build that is nearer to another box of the
+  design's around the same texts is that one's, unless it is drawn as the farther one alone is. Of
+  several lines at one place, a box filling another with a line on each, each is held to the one on
+  its own box, or to the one most like it where one side has fewer, and two places that show the
+  same colours as wide are the same, whichever boxes draw them. The edge a text draws itself may be
+  on a wrapper of the build's, larger or smaller by the width of its line or its padding. An empty
+  field shows its placeholder, so its words take the placeholder's looks, not the field's own. A
+  page with no fill leaves its background to the application, so that is not compared. A line drawn
+  all around an edge is a border however it is written: a **ring**, a shadow or an outline with no
+  blur and no offset, as wide on all four sides, on an element with no border of its own, is read as
+  its border, in the design as in the build, and one in another colour or width is one `border` line
+  with both values. Of several rings it is the thinnest that no other covers. One outside its box,
+  held to a line that is drawn in the other side's box, counts to the size, the place and the
+  corners of its own, as far as that line is wide. A ring is no border, and nothing is said of it,
+  where:
+  - it is a mark beside one: its element has a border, or a box at the same place has and the other
+    side has no line for it;
   - it says where the page's focus is, in its element or in the field its element frames;
   - it is not seen: its holder clips it away, or it is in the colour beside it;
   - the other side draws the same line another way: as an edge that is no border (`edged`), or
@@ -270,32 +280,32 @@ same way on both sides.
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
   (insets) and the gaps along its direction, so margins standing for a gap match. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
-  mistake. The space beside a text is measured from its words, on the side they are set at: the
-  left, or the right from right to left and where they are aligned there; words in the middle are
-  held where they are seen. How wide the element around them is shows nowhere, so it is no
+  mistake. The padding of a text that fills the box seen around it is that box's space, whichever of
+  the two has it. The space beside a text is measured from its words, on the side they are set at:
+  the left, or the right from right to left and where they are aligned there; words in the middle
+  are held where they are seen. How wide the element around them is shows nowhere, so it is no
   difference on either side, and the space it leaves over is no gap, but in a row that is not full
   and sets what it holds at its end or in its middle: the words, and what stands after that space,
   are each held to their own place in the box, centred words to the middle of what is left between
   the things beside them. Three are measured from the element's own edge: the space beside an
   element as wide as the design's or as much wider than its words, the one after a field on both
-  sides whose words are at the left, and the one beside a text on several lines where that
-  changed. Each thing in a box is held to its own place in it too, as an inset of the box. Across
-  the way the box lays them out, that is the start, the middle or the end, where the layout sets
-  it, and both sides for one that fills the box or is stretched to it. Along it,
-  but in a full row, the last is held to the end where the layout sets things there and all of
-  them together to the middle where it centres them, and each is held to its own place where it
-  sets them apart. The place is the one seen: the words of a text, what a group that draws nothing
-  holds, and the nearest box around that is drawn, so a padding of one may stand for that of
-  another. What wider words explain is no move. One move is one difference: what moved with the
-  rest, with a gap or with a space listed already is not listed again, the space the first or the
-  last leaves at its end of the box by moving alone follows from the gap on its other side, a box
-  that aligns all it holds otherwise is listed once, on the first of them, and a wrong place in a
-  field drawn as one with its box waits until what is wrong in the field is right. Of things set
-  apart, a wrong space beside one moves the others, so one is listed where a single space explains
-  all the gaps, and each that moved where none does, but only the last where that has left its
-  end. Nothing is held along the way beside a layer the build lacks, nor across it where the build
-  breaks the lines of a row elsewhere, nor is a part a component draws, which has no place of its
-  own among the layers.
+  sides whose words are at the left, and the one beside a text on several lines where that changed.
+  Each thing in a box is held to its own place in it too, as an inset of the box. Across the way the
+  box lays them out, that is the start, the middle or the end, where the layout sets it, and both
+  sides for one that fills the box or is stretched to it. Along it, but in a full row, the last is
+  held to the end where the layout sets things there and all of them together to the middle where it
+  centres them, and each is held to its own place where it sets them apart. The place is the one
+  seen: the words of a text, what a group that draws nothing holds, and the nearest box around that
+  is drawn, so a padding of one may stand for that of another. What wider words explain is no move.
+  One move is one difference: what moved with the rest, with a gap or with a space listed already is
+  not listed again, the space the first or the last leaves at its end of the box by moving alone
+  follows from the gap on its other side, a box that aligns all it holds otherwise is listed once,
+  on the first of them, and a wrong place in a field drawn as one with its box waits until what is
+  wrong in the field is right. Of things set apart, a wrong space beside one moves the others, so
+  one is listed where a single space explains all the gaps, and each that moved where none does, but
+  only the last where that has left its end. Nothing is held along the way beside a layer the build
+  lacks, nor across it where the build breaks the lines of a row elsewhere, nor is a part a
+  component draws, which has no place of its own among the layers.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button not built is one

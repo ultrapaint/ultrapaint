@@ -155,6 +155,8 @@ const WHOLE_PAGE = 0.98;
 const BLANK = "\u0000";
 
 interface Node extends RecordedElement {
+  /** How much of the ring around it its box counts, as a box does its border. */
+  grown?: number;
   readonly i: number;
   readonly kids: number[];
   text: string;
@@ -257,9 +259,20 @@ const isPageWide = (page: CheckBox, b: CheckBox) =>
 const isShownThrough = (page: Node, b: Node) =>
   page.fill !== undefined && b.fill === undefined;
 
-/** How wide the ring outside the box of `n` is, 0 where it has none. */
-const ringAround = ({ ring }: Node) =>
-  ring?.side === "outside" ? lineWidthOf(ring.line) : 0;
+/** How wide the ring outside the box of `n` is, but for what the box counts of it. */
+const ringAround = ({ grown = 0, ring }: Node) =>
+  ring?.side === "outside" ? lineWidthOf(ring.line) - grown : 0;
+
+/** The box of `n` out to the ring around it, as far as the border of `other` is wide. */
+const outTo = (n: Node, other: Pick<Node, "border">): CheckBox => {
+  const by = Math.min(ringAround(n), lineWidthOf(other.border));
+  return {
+    height: n.height + 2 * by,
+    width: n.width + 2 * by,
+    x: n.x - by,
+    y: n.y - by,
+  };
+};
 
 type Size = Pick<CheckBox, "height" | "width">;
 
@@ -472,6 +485,12 @@ const onOneLine = (a: CheckBox, b: CheckBox) => {
   return middle >= tall.y && middle <= tall.y + tall.height;
 };
 
+/** Whether `n`, which is no picture, fills `around` up to its border, however wide that is. */
+const fillsInside = (around: Node, n: Node) =>
+  around.border !== undefined &&
+  !isPicture(n) &&
+  sameBox(boxAt(insideOf(around)), n);
+
 /**
  * The elements drawn at `n`'s place showing the same texts: `n`, the wrappers around it, and the
  * one element inside it at that place, outermost first.
@@ -550,6 +569,34 @@ const colourAt = (nodes: readonly Node[], box: CheckBox) => {
     }
   }
   return seen;
+};
+
+/** The colours `lines` show, outermost first, those of one colour after another as one. */
+const bandsOf = (lines: readonly DrawnLine[]) => {
+  const bands: { line: string | undefined; width: number }[] = [];
+  for (const { border, line } of lines) {
+    const last = bands.at(-1);
+    if (last && sameColour(last.line, line)) {
+      last.width += lineWidthOf(border);
+    } else {
+      bands.push({ line, width: lineWidthOf(border) });
+    }
+  }
+  return bands;
+};
+/** Whether two rows of lines, one inside the other, show the same colours as wide. */
+const isDrawnAlike = (
+  mine: readonly DrawnLine[],
+  theirs: readonly DrawnLine[]
+) => {
+  const [a, b] = [bandsOf(mine), bandsOf(theirs)];
+  return (
+    a.length === b.length &&
+    a.every(({ line, width }, k) => {
+      const other = b[k];
+      return sameColour(line, other?.line) && width === other?.width;
+    })
+  );
 };
 
 /** Whether `fill` drawn over the colour `under` leaves that colour seen. */
@@ -1134,6 +1181,11 @@ export const checkBuild = (
   /** Whether `b` has the size of the box `d`, but for words a little wider. */
   const isSizedAs = (d: CheckBox, b: CheckBox) =>
     apart(d, b) <= Math.max(4, (d.width + d.height) * 0.1);
+  /** The elements around `n`, nearest first, but the page's outermost. */
+  const wrappersOf = (nodes: readonly Node[], n: Node) =>
+    ancestors(nodes, n)
+      .map((k) => nodes[k] as Node)
+      .filter((w) => w.parent >= 0);
   /** Whether the build's `first`, holding `d`'s one text, is `d` itself as well. */
   const drawsBox = (d: Node, want: number[], first: Node) => {
     // A build may draw a box and its one text as one element, a button holding its label: that
@@ -1146,6 +1198,49 @@ export const checkBuild = (
       itsText !== undefined &&
       isSizedAs(d, first) &&
       apart(d, first) + 4 < apart(itsText, first)
+    );
+  };
+  /**
+   * Whether the build's box `b` is rather another's of the design's than that of `d`: of one seen
+   * around `d` alone, it is nearer to, unless `b` is drawn as `d` is and not as that one.
+   */
+  const isBoxOfAnother = (d: Node, b: Node) => {
+    const isLike = (n: Node) =>
+      sameBorder(n.border, b.border) && sameColour(n.fill, b.fill);
+    return wrappersOf(D, d).some(
+      (o) =>
+        draws(o) &&
+        sameSet(dTexts[o.i] as Set<number>, dTexts[d.i] as Set<number>) &&
+        apart(outTo(o, b), outTo(b, o)) < apart(outTo(d, b), outTo(b, d)) &&
+        (isLike(o) || !isLike(d))
+    );
+  };
+  /**
+   * Whether the build's `first`, holding the text that fills the box `d`, is `d` itself as well: it
+   * is as large, and what the build has around that text alone is drawn no more than it is, or is
+   * another's box.
+   */
+  const fillsBox = (d: Node, want: number[], first: Node) => {
+    const itsText = D[taken.get(first.i) ?? -1];
+    if (
+      want.length !== 1 ||
+      !itsText ||
+      isField(first) ||
+      !sameBox(d, itsText) ||
+      !draws(lookOf(stackOf(D, dTexts, d))) ||
+      !isSizedAs(d, first)
+    ) {
+      return false;
+    }
+    const around = upTo(
+      ancestors(B, first).map((k) => B[k] as Node),
+      (n) =>
+        [...(bTexts[n.i] as Set<number>)].some(
+          (t) => t !== first.i && taken.has(t)
+        )
+    );
+    return !around.some((n) =>
+      draws(n) ? !isBoxOfAnother(d, n) : !draws(first) && isSizedAs(d, n)
     );
   };
   /**
@@ -1171,11 +1266,6 @@ export const checkBuild = (
   const labels = new Set<number>();
   /** The design's layers at the place of such a box, each with the field in it. */
   const fieldBoxes = new Map<number, number>();
-  /** The elements around `n`, nearest first, but the page's outermost. */
-  const wrappersOf = (nodes: readonly Node[], n: Node) =>
-    ancestors(nodes, n)
-      .map((k) => nodes[k] as Node)
-      .filter((w) => w.parent >= 0);
   /**
    * The design's elements around a field's text `d` that hold no text the build draws outside
    * its `field`. One the build lacks is not outside: it is listed as missing.
@@ -1567,13 +1657,16 @@ export const checkBuild = (
    * How far `b` is from the place of `d`, then from its size as `drawn`. Either page may be the
    * longer one, and of two boxes at the page's place, the page is the one that shows its fill.
    */
-  const offPlace = (d: Node, b: Node, drawn: CheckBox) => {
+  const offPlace = (d: Node, b: Node, drawn: CheckBox, seen: CheckBox) => {
     const isPageLayer = d === pageLayer;
     return [
-      1 - (isPageLayer ? overlap(cutTo(d, b), cutTo(b, d)) : overlap(d, b)),
+      1 -
+        (isPageLayer
+          ? overlap(cutTo(d, b), cutTo(b, d))
+          : overlap(outTo(d, b), seen)),
       isPageLayer && isShownThrough(d, b) ? 1 : 0,
-      1 - overlap(drawn, b),
-      apart(drawn, b),
+      1 - overlap(drawn, seen),
+      apart(drawn, seen),
     ];
   };
   /** The build's box that holds what `d` holds, the closest in texts, place and depth. */
@@ -1585,7 +1678,7 @@ export const checkBuild = (
     if (!first) {
       return;
     }
-    const itself = drawsBox(d, want, first);
+    const itself = drawsBox(d, want, first) || fillsBox(d, want, first);
     const chain = [first.i, ...ancestors(B, first)].map((k) => B[k] as Node);
     // A page may be held to the window's height by an element shorter than what it holds, unless
     // the page itself is painted inside that element.
@@ -1614,12 +1707,15 @@ export const checkBuild = (
     for (const b of options) {
       // Its texts, then its place; a build whose text wraps otherwise moves the box off its
       // place, and its size tells it from the text's own wrappers. A box that is seen, as large
-      // as the design's, is that box wherever it moved in what is around it.
-      const drawn = isHeldBy(b) ? cutTo(d, b) : d;
+      // as the design's, is that box wherever it moved in what is around it, and no other's.
+      const drawn = isHeldBy(b) ? cutTo(d, b) : outTo(d, b);
+      const seen = outTo(b, d);
       const key = [
         (bTexts[b.i]?.size ?? 0) - want.length,
-        draws(d) && draws(b) && isSizedAs(drawn, b) ? 0 : 1,
-        ...offPlace(d, b, drawn),
+        draws(d) && draws(b) && isSizedAs(drawn, seen) && !isBoxOfAnother(d, b)
+          ? 0
+          : 1,
+        ...offPlace(d, b, drawn, seen),
         -b.depth,
       ];
       if (!best || before(key, bestKey)) {
@@ -2684,20 +2780,63 @@ export const checkBuild = (
       .sort((a, b) => apart(d, a) - apart(d, b));
   };
   /**
-   * What the build draws at the place of `b`, without a box around it that is the build's for one
-   * of the design's that held a text too many: with that text missing the two are at one place.
+   * The elements around the build's bare text `b` where the design's draws its own edge: up to one
+   * drawn as large around that text alone, a button with the padding on it, not on its words.
+   */
+  const paddedIn = (b: Node, stack: readonly Node[]): Node[] => {
+    const d = stack.at(-1);
+    if (
+      !(d && d.text !== "" && draws(d)) ||
+      stackOf(B, bTexts, b).some(draws)
+    ) {
+      return [];
+    }
+    const around = upTo(
+      wrappersOf(B, b),
+      (n) => taken.has(n.i) || (bTexts[n.i] as Set<number>).size > 1
+    );
+    const edge = around.findIndex((n) => draws(n) && isSizedAs(d, n));
+    return around.slice(0, edge + 1).reverse();
+  };
+  /**
+   * What the build draws for `stack` at the place of `b` and in the wrappers around it that are its
+   * edge, without a box that is the build's for one of the design's that is not in `stack`: that box
+   * is held to its own.
    */
   const builtAt = (b: Node, stack: readonly Node[]) => {
-    const built = stackOf(B, bTexts, b);
+    const built = [
+      ...new Set([...paddedIn(b, stack), ...stackOf(B, bTexts, b)]),
+    ];
     const last = built.slice(0, built.indexOf(b)).findLastIndex((n) => {
       const d = D[taken.get(n.i) ?? -1];
-      return (
-        d !== undefined &&
-        !stack.includes(d) &&
-        [...(dTexts[d.i] as Set<number>)].some((t) => !pair.has(t))
-      );
+      return d !== undefined && !stack.includes(d);
     });
     return built.slice(last + 1);
+  };
+  /**
+   * What the design draws at the place of `d`, without a box around it that the build has apart
+   * from `b`, its element for `d`: a layer whose own element is around `b` at another place, and
+   * holds no other text of the design's. What that box draws is held to its own element.
+   */
+  const drawnFor = (d: Node, b: Node) => {
+    const stack = stackOf(D, dTexts, d);
+    const inner = stack.indexOf(d);
+    if (inner === 0) {
+      return stack;
+    }
+    const built = stackOf(B, bTexts, b);
+    const last = stack.slice(0, inner).findLastIndex((n) => {
+      const its = B[pair.get(n.i) ?? -1];
+      return (
+        its !== undefined &&
+        !built.includes(its) &&
+        ancestors(B, b).includes(its.i) &&
+        [...(bTexts[its.i] as Set<number>)].every(
+          (t) => !taken.has(t) || dTexts[d.i]?.has(taken.get(t) as number)
+        )
+      );
+    });
+    return stack.slice(last + 1);
   };
   /** The lines drawn at a place on one side, the outermost first. */
   const drawnLinesOf = ({ side: { nodes }, stack }: Drawn): DrawnLine[] =>
@@ -2716,10 +2855,51 @@ export const checkBuild = (
   const partnerOf = (n: Node) =>
     D[n.i] === n ? B[pair.get(n.i) ?? -1] : D[taken.get(n.i) ?? -1];
   /**
+   * The lines of one place side by side, in the order they are drawn. Where one side has more, each
+   * is with the one most like it, then nearest to its box, then that of the element that stands for
+   * its own, and what is left is by itself.
+   */
+  const lineUp = (
+    mine: readonly DrawnLine[],
+    theirs: readonly DrawnLine[]
+  ): (readonly [DrawnLine | undefined, DrawnLine | undefined])[] => {
+    if (mine.length === theirs.length) {
+      return mine.map((m, k) => [m, theirs[k]] as const);
+    }
+    const options = mine
+      .flatMap((m) => theirs.map((t) => [m, t] as const))
+      .map(([m, t]) => {
+        const [a, b] = [outTo(m.n, t.n), outTo(t.n, m.n)];
+        const off = Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        const isOwn = partnerOf(t.n) === m.n;
+        const key = [
+          sameLine(m, t) ? 0 : 1,
+          Math.round(off + apart(a, b)),
+          isOwn ? 0 : 1,
+        ];
+        return { key, m, t };
+      })
+      .sort((a, b) =>
+        before(a.key, b.key) ? -1 : Number(before(b.key, a.key))
+      );
+    const beside = new Map<DrawnLine, DrawnLine>();
+    for (const { m, t } of options) {
+      if (!(beside.has(m) || beside.has(t))) {
+        beside.set(m, t).set(t, m);
+      }
+    }
+    return [
+      ...mine.map((m) => [m, beside.get(m)] as const),
+      ...theirs.flatMap((t) =>
+        beside.has(t) ? [] : [[undefined, t] as const]
+      ),
+    ];
+  };
+  /**
    * Counts the ring outside the box of `mine` to that box, as far as the line of `theirs` is wide:
    * that it is wider is said of the border, once. Its corners are as round as it is seen, or as the
    * other's where they are about that, for who writes a ring rarely says both. A box as large as
-   * the one that stands for it, in the line of another, stays as it is.
+   * the one that stands for it, which has a line too, stays as it is in the line of another.
    */
   const growByRing = (mine: DrawnLine, theirs: DrawnLine) => {
     const { n } = mine;
@@ -2728,19 +2908,22 @@ export const checkBuild = (
     if (
       n.ring?.side !== "outside" ||
       other.ring?.side === "outside" ||
-      (partner && partner !== other && isOfSize(partner, n, 0.5))
+      (partner?.border !== undefined &&
+        partner !== other &&
+        isOfSize(partner, n, 0.5))
     ) {
       return;
     }
     const by = Math.min(lineWidthOf(mine.border), lineWidthOf(theirs.border));
-    const grown = (radius: number) => {
+    const rounded = (radius: number) => {
       const seen = radius === 0 || radius === 999 ? radius : radius + by;
       return Math.abs(seen - other.radius) <= NEAR ? other.radius : seen;
     };
     Object.assign(n, {
-      corners: n.corners?.map(grown),
+      corners: n.corners?.map(rounded),
+      grown: by,
       height: n.height + 2 * by,
-      radius: grown(n.radius),
+      radius: rounded(n.radius),
       width: n.width + 2 * by,
       x: n.x - by,
       y: n.y - by,
@@ -2757,11 +2940,15 @@ export const checkBuild = (
   ) => {
     const alike = new Set<Node>();
     const isBordered = [...mine, ...theirs].some(({ n }) => !n.ring);
-    for (const m of mine) {
-      const t = theirs.find(
-        (o) => !alike.has(o.n) && (m.n.ring || o.n.ring) && sameLine(m, o)
-      );
-      if (!t) {
+    const isOneLine = (m: DrawnLine, o: DrawnLine) =>
+      !(alike.has(m.n) || alike.has(o.n)) &&
+      Boolean(m.n.ring || o.n.ring) &&
+      sameLine(m, o);
+    // The one beside it comes before one that is only like it.
+    const beside = lineUp(mine, theirs);
+    const both = mine.flatMap((m) => theirs.map((t) => [m, t] as const));
+    for (const [m, t] of [...beside, ...both]) {
+      if (!(m && t && isOneLine(m, t))) {
         continue;
       }
       alike.add(m.n).add(t.n);
@@ -2780,7 +2967,7 @@ export const checkBuild = (
   /**
    * Whether the ring `mine`, which no line at its place on the other side is like, is no border at
    * all: it is in the colour beside it; it lies around a box that has its border, as a field's
-   * focus does; or the other side, without a border there, draws an edge that is read as none, draws
+   * focus does, with no line on the other side for it; or the other side, without a border there, draws an edge that is read as none, draws
    * the line around the box it leaves for it, or draws nothing where this one is as faint as the
    * edge of a shadow.
    */
@@ -2790,9 +2977,10 @@ export const checkBuild = (
     theirs: readonly DrawnLine[],
     { side: { nodes }, stack }: Drawn
   ) => {
+    const isBeside = lineUp(own, theirs).some(([m, t]) => m === mine && t);
     if (
       isUnseenLine(mine) ||
-      own.some(({ n }) => n !== mine.n && n.border !== undefined)
+      (!isBeside && own.some(({ n }) => n !== mine.n && n.border !== undefined))
     ) {
       return true;
     }
@@ -2830,24 +3018,25 @@ export const checkBuild = (
           unring(n);
         }
       }
-      return own.find(({ n }) => n.border !== undefined && !alike.has(n));
+      return own.filter(({ n }) => n.border !== undefined && !alike.has(n));
     };
-    const m = leftOf(mine, theirs, build);
-    const t = leftOf(theirs, mine, design);
-    if (m && t) {
-      growByRing(m, t);
-      growByRing(t, m);
+    const left = leftOf(mine, theirs, build);
+    for (const [m, t] of lineUp(left, leftOf(theirs, mine, design))) {
+      if (m && t) {
+        growByRing(m, t);
+        growByRing(t, m);
+      }
     }
   };
   /** What draws the box of `d` on either side, where the build has it. */
-  const drawnAt = (d: Node) => {
+  const drawnAt = (d: Node): { build: Drawn; design: Drawn }[] => {
     const b =
       B[pair.get(d.i) ?? -1] ??
       (draws(d) ? aroundTextsOf(d).find(draws) : undefined);
     if (!b) {
       return [];
     }
-    const stack = stackOf(D, dTexts, d);
+    const stack = drawnFor(d, b);
     const built = builtAt(b, stack);
     return [...stack, ...built].some((n) => n.ring)
       ? [
@@ -2860,7 +3049,9 @@ export const checkBuild = (
   };
   /**
    * Reads as a border each ring the other side has the box of, where it is one: at a place both
-   * sides draw a line first, as the same ring may lie at another too. Any other is an edge.
+   * sides draw a line first, as the same ring may lie at another too, and of boxes that fill one
+   * another the innermost, whose place has the lines of them all. What no place read before has is
+   * then read by itself, where both sides draw a line in it. Any other is an edge.
    */
   const readRings = () => {
     if (![D, B].some((nodes) => nodes.some((n) => n.ring))) {
@@ -2868,21 +3059,31 @@ export const checkBuild = (
     }
     const isLined = ({ stack }: Drawn) =>
       stack.some((n) => n.border !== undefined);
-    const places = D.flatMap(drawnAt);
+    const places = D.flatMap(drawnAt).reverse();
     const isFaced = ({ build, design }: (typeof places)[number]) =>
       isLined(design) && isLined(build);
     const held = new Set<Node>();
-    for (const { build, design } of [
+    const leftIn = (drawn: Drawn): Drawn => ({
+      ...drawn,
+      stack: drawn.stack.filter((n) => !held.has(n)),
+    });
+    const hold = ({ build, design }: (typeof places)[number]) => {
+      const all = [...design.stack, ...build.stack];
+      const isRead = all.some((n) => n.ring && held.has(n));
+      const left = { build: leftIn(build), design: leftIn(design) };
+      if (isRead && !isFaced(left)) {
+        return;
+      }
+      for (const n of all) {
+        held.add(n);
+      }
+      holdRings(isRead ? left.design : design, isRead ? left.build : build);
+    };
+    for (const place of [
       ...places.filter(isFaced),
       ...places.filter((at) => !isFaced(at)),
     ]) {
-      const rings = [...design.stack, ...build.stack].filter((n) => n.ring);
-      if (!rings.some((n) => held.has(n))) {
-        for (const n of rings) {
-          held.add(n);
-        }
-        holdRings(design, build);
-      }
+      hold(place);
     }
     for (const n of [...D, ...B]) {
       if (n.ring && !held.has(n)) {
@@ -3238,8 +3439,8 @@ export const checkBuild = (
   const isCutAway = (d: Node, b: Node) =>
     d.clipped === true || b.clipped === true;
   /**
-   * Whether `on` is words a component draws in a box of their own, which are one part of several,
-   * and whether they are such a part that is cut away.
+   * How a line names the words `on` where a component draws them in a box of their own, which are
+   * one part of several, and whether they are such a part that is cut away.
    */
   const boxedWordsOf = (on: Node, b: Node, stack: readonly Node[]) => {
     const isPart =
@@ -3247,34 +3448,93 @@ export const checkBuild = (
       on.id === undefined &&
       stack.length > 0 &&
       isPartOf(on, layerOf(on));
-    return { isPart, isUnseen: isPart && isCutAway(on, b) };
+    return {
+      isUnseen: isPart && isCutAway(on, b),
+      part: isPart ? partOf(on, b) : undefined,
+    };
   };
-  /** The looks of a stack of the design's against the build's, once, on the layer of `on`. */
-  const compareStack = (
-    on: Node,
-    b: Node,
-    stack = stackOf(D, dTexts, on),
-    built = builtAt(b, stack)
+  /**
+   * The layer a look of `stack` is told on: that of the design's element `m` that draws it, or of
+   * the one the build's `t` stands for, where the build has it; else `at`.
+   */
+  const drawerIn = (
+    stack: readonly Node[],
+    at: number,
+    [m, t]: readonly (Node | undefined)[]
   ) => {
+    const n = m ?? D[taken.get(t?.i ?? -1) ?? -1];
+    if (!(n && stack.includes(n))) {
+      return at;
+    }
+    const by = n.text === "" ? layerOf(n) : n.i;
+    return pair.has(by) && stack.includes(D[by] as Node) ? by : at;
+  };
+  /** What of `nodes` draws the fill seen, the innermost. */
+  const filledIn = (nodes: readonly Node[]) =>
+    nodes.findLast((n) => n.fill !== undefined);
+  /** What of `nodes` draws the roundest corners, the outermost. */
+  const roundedIn = (nodes: readonly Node[]) =>
+    nodes
+      .filter(draws)
+      .reduce<Node | undefined>(
+        (most, n) => (most && most.radius >= n.radius ? most : n),
+        undefined
+      );
+  /**
+   * The lines that differ between a stack of the design's and one of the build's: the outermost of
+   * each, or, where one side draws several, all of them as they line up. Nothing differs where
+   * the two show the same colours as wide, whatever boxes draw them. A field's own is compared apart.
+   */
+  const linesApart = (
+    stack: readonly Node[],
+    built: readonly Node[],
+    ofField: boolean
+  ) => {
+    const mine = drawnLinesOf({ side: inDesign, stack });
+    const theirs = drawnLinesOf({ side: inBuild, stack: built });
+    if (ofField || Math.max(mine.length, theirs.length) < 2) {
+      const [m, t] = [mine[0], theirs[0]];
+      return sameBorder(m?.border, t?.border) ? [] : [[m, t] as const];
+    }
+    const [m, t] = [mine, theirs].map((lines) =>
+      lines.filter((line) => !isUnseenLine(line))
+    ) as [DrawnLine[], DrawnLine[]];
+    return isDrawnAlike(m, t)
+      ? []
+      : lineUp(m, t).filter(([a, b]) => !sameBorder(a?.border, b?.border));
+  };
+  const readAsOne = (built: readonly Node[]) => {
     for (const n of built) {
       readTogether.add(n.i);
     }
-    if (stack.some((n) => looked.has(n.i))) {
-      return;
-    }
-    const { corners, ink, mine, theirs } = heldLooks(stack, built);
-    const at = on.text === "" ? layerOf(on) : on.i;
-    const { isPart, isUnseen } = boxedWordsOf(on, b, stack);
-    const looks: Looks = { mine, theirs };
+  };
+  const keepLooks = (stack: readonly Node[], looks: Looks) => {
     for (const n of stack) {
       looked.set(n.i, looks);
     }
-    if (isUnseen) {
-      return;
-    }
-    const differs = (what: string, design = "none", build = "none"): Found => {
+  };
+  /**
+   * Tells what differs between a stack and the build's for it: on the layer of `stack` that draws
+   * it, else on `at`, as the part of a component it is there.
+   */
+  const tellerOf =
+    (
+      stack: readonly Node[],
+      at: number,
+      b: Node,
+      part?: ReturnType<typeof partOf>
+    ) =>
+    (
+      what: string,
+      design = "none",
+      build = "none",
+      drawn: readonly (Node | undefined)[] = []
+    ): Found => {
+      const by = drawerIn(stack, at, drawn);
       const f: Found = {
-        ...(isPart ? partOf(on, b) : { at, buildAt: b.i }),
+        at: by,
+        buildAt: b.i,
+        ...(by === at ? part : undefined),
         build,
         design,
         kind: "look",
@@ -3283,18 +3543,92 @@ export const checkBuild = (
       found.push(f);
       return f;
     };
+  const compareFill = (
+    differs: ReturnType<typeof tellerOf>,
+    at: number,
+    stack: readonly Node[],
+    built: readonly Node[],
+    { mine, theirs }: Looks
+  ) => {
     if (!sameFill(at, built[0] as Node, mine.fill, theirs.fill)) {
-      differs("fill", mine.fill, theirs.fill);
+      differs("fill", mine.fill, theirs.fill, [stack, built].map(filledIn));
     }
+  };
+  /** The lines of a stack against the build's and, where it draws a box, its `corners`. */
+  const compareEdges = (
+    differs: ReturnType<typeof tellerOf>,
+    stack: readonly Node[],
+    built: readonly Node[],
+    looks: Looks,
+    corners: boolean,
+    ofField = false
+  ) => {
+    for (const [m, t] of linesApart(stack, built, ofField)) {
+      looks.border = differs("border", m?.border, t?.border, [m?.n, t?.n]);
+    }
+    const [mine, theirs] = [looks.mine.radius, looks.theirs.radius];
+    if (corners && Math.abs(mine - theirs) > 0.5) {
+      const drawn = [stack, built].map(roundedIn);
+      differs("radius", round(mine), round(theirs), drawn);
+    }
+  };
+  /**
+   * What the boxes of `whole` that no stack compared before had draw, against those of the build's
+   * that none had: of boxes that fill one another, each a line smaller than the one around it, the
+   * outermost is at the place of the next and not at that of the innermost. A fill that another
+   * covers is not compared, nor the corners of a box that is not drawn.
+   */
+  const compareLeft = (
+    on: Node,
+    b: Node,
+    whole: readonly Node[],
+    built: readonly Node[]
+  ) => {
+    const stack = whole.filter((n) => !looked.has(n.i));
+    if (stack.length === 0 || built.length === 0) {
+      return;
+    }
+    const at = layerOf(on);
+    const looks: Looks = { mine: lookOf(stack), theirs: lookOf(built) };
+    keepLooks(stack, looks);
+    const differs = tellerOf(stack, at, b);
+    if (filledIn(whole) === filledIn(stack)) {
+      compareFill(differs, at, stack, built, looks);
+    }
+    const corners = draws(looks.mine) && draws(looks.theirs);
+    compareEdges(differs, stack, built, looks, corners);
+  };
+  /** The looks of a stack of the design's against the build's, once, each on what draws it. */
+  const compareStack = (
+    on: Node,
+    b: Node,
+    stack = drawnFor(on, b),
+    built = builtAt(b, stack),
+    ofField = false
+  ) => {
+    const unread = built.filter((n) => !readTogether.has(n.i));
+    readAsOne(built);
+    if (stack.some((n) => looked.has(n.i))) {
+      if (!ofField) {
+        compareLeft(on, b, stack, unread);
+      }
+      return;
+    }
+    const { corners, ink, mine, theirs } = heldLooks(stack, built);
+    const at = on.text === "" ? layerOf(on) : on.i;
+    const { isUnseen, part } = boxedWordsOf(on, b, stack);
+    const looks: Looks = { mine, theirs };
+    keepLooks(stack, looks);
+    if (isUnseen) {
+      return;
+    }
+    // A field and its box are one: what either draws is told on the box.
+    const differs = tellerOf(ofField ? [] : stack, at, b, part);
+    compareFill(differs, at, stack, built, looks);
     if (ink && !sameColour(ink.design, ink.build)) {
       differs(ink.what, ink.design, ink.build);
     }
-    if (!sameBorder(mine.border, theirs.border)) {
-      looks.border = differs("border", mine.border, theirs.border);
-    }
-    if (corners && Math.abs(mine.radius - theirs.radius) > 0.5) {
-      differs("radius", round(mine.radius), round(theirs.radius));
-    }
+    compareEdges(differs, stack, built, looks, corners, ofField);
   };
   /**
    * All that is drawn at the place of a field's box, outermost first: a wrapper there shows
@@ -3325,7 +3659,7 @@ export const checkBuild = (
       // What stands for another layer of the design's is compared there.
       upTo(wrappersOf(B, theirs[0] as Node), (n) => taken.has(n.i))
     );
-    compareStack(box, edge, stack, built);
+    compareStack(box, edge, stack, built, true);
     // A border inside the box's own is seen beside it: the field's, where the two are one.
     const [outer, inner] = stack.flatMap((n) => n.border ?? []);
     const [bOuter, bInner] = built.flatMap((n) => n.border ?? []);
@@ -3349,9 +3683,13 @@ export const checkBuild = (
       if (d.text !== "") {
         compareFaces(d, b);
       }
-      // A text drawn with its box has its box's looks compared on the box.
+      // A text drawn with its box has its box's looks compared on the box, unless it fills that box
+      // and is drawn too: the two are then read together, and each told of its own.
+      const isDrawnOn =
+        draws(d) &&
+        stackOf(D, dTexts, d).some((n) => n !== d && pair.get(n.i) === bi);
       const stacked =
-        d.text === "" ? d.id !== undefined : !drawnWithBox.has(di);
+        d.text === "" ? d.id !== undefined : isDrawnOn || !drawnWithBox.has(di);
       const one = joined.get(di);
       const held =
         inJoined.has(di) ||
@@ -4427,13 +4765,19 @@ export const checkBuild = (
       : around;
   };
   /**
+   * The box in the build whose edge is that of the text `d`, which draws one itself: `b`, or a
+   * wrapper at its place that is no other layer's.
+   */
+  const edgeAround = (d: Node, b: Node): Node =>
+    builtAt(b, drawnFor(d, b)).find(draws) ?? b;
+  /**
    * The box the words of a text `d` sit in. A build may hold a line's words in an inline element of
-   * their own inside it, whose box ends where the words do. What draws its own edge in both, as a
-   * button does, is that box itself.
+   * their own inside it, whose box ends where the words do. For a text that draws its own edge, as a
+   * button does, it is the box that has that edge.
    */
   const lineBoxOf = (d: Node, b: Node): Node => {
-    if (draws(d) && draws(b)) {
-      return b;
+    if (draws(d)) {
+      return edgeAround(d, b);
     }
     const designAbove = new Set(
       ancestors(D, d).filter((k) => sameBox(D[k] as Node, d))
@@ -4857,7 +5201,9 @@ export const checkBuild = (
     if (!stacked && touching(3).some((n) => n.width < inner && !isField(n))) {
       free.add(3);
     }
-    if (touching(2).some((n) => n.height > n.fontSize * 1.8)) {
+    // A text that fills the box in an edge of its own is as high as its padding makes it.
+    const linesOf = (n: Node) => (draws(n) && sameBox(n, d) ? wordsOf(n) : n);
+    if (touching(2).some((n) => linesOf(n).height > n.fontSize * 1.8)) {
       free.add(2);
     }
     return new Set([...free, ...freeOfLeftOut(kids, du)]);
@@ -5201,6 +5547,30 @@ export const checkBuild = (
         !isHeldByWords(d, kids, s)
       ) {
         listInset(d.i, b.i, s, [mine, theirs]);
+      }
+    }
+  };
+  /**
+   * The space around the words of the text `k`, which fills the box `d`: over them, under them where
+   * they are one line, and on the side they are set at. A build may hold the text's padding on
+   * either of the two, and add to it in the box alone.
+   */
+  const compareFilled = (d: Node, b: Node, k: number) => {
+    const n = D[k] as Node;
+    const words = wordsOf(n);
+    const mine = insetsOf(d, span([words]));
+    const its = seenWordsOf(n, B[pair.get(k) as number] as Node);
+    const theirs = insetsOf(b, span([its]));
+    const free = freeSides(layers[d.id ?? ""]);
+    const isOneLine = words.height <= n.fontSize * 1.8;
+    const side = isAtRight(n) ? 1 : 3;
+    for (const s of [0, ...(isOneLine ? [2] : []), side]) {
+      const [space, built] = [mine[s] as number, theirs[s] as number];
+      if (
+        !(free.has(s) || isHeldByWords(d, [k], s)) &&
+        Math.abs(space - built) > NEAR
+      ) {
+        listInset(d.i, b.i, s, [space, built]);
       }
     }
   };
@@ -6447,18 +6817,61 @@ export const checkBuild = (
     }
     return true;
   };
+  /**
+   * The text that is all the seen box `d` holds, straight in it or in bare boxes that fill it, and
+   * whose padding is that of `d`: it is no field, and draws nothing or is one element with `d` in
+   * the build.
+   */
+  const textFilling = (
+    d: Node,
+    kids: readonly number[]
+  ): number | undefined => {
+    const own = D[kids[0] ?? -1];
+    if (
+      kids.length !== 1 ||
+      !(own && pair.has(own.i) && draws(d)) ||
+      !(fillsInside(d, own) || sameBox(d, own))
+    ) {
+      return;
+    }
+    if (own.text === "") {
+      return isSeen(own) ? undefined : textFilling(d, spacedKids(own));
+    }
+    const isOne = pair.get(own.i) === pair.get(d.i);
+    return (isWordsOnly(own) || isOne) && !isField(own) ? own.i : undefined;
+  };
+  /**
+   * Whether the one child of `d` is drawn at its place and passes the question of the space in it
+   * down, but for what holds nothing itself and draws its own edge, as a button does. One that fills
+   * `d` up to its border and is one element with it in the build always does.
+   */
+  const passesOn = (d: Node, kids: readonly number[]) => {
+    const [only = -1] = kids;
+    const inner = D[only];
+    if (kids.length !== 1 || !inner) {
+      return false;
+    }
+    const isOne = pair.get(only) === pair.get(d.i);
+    return (
+      (isOne && fillsInside(d, inner)) ||
+      (!(leftOut.has(only) || isEdgeOnly(only)) &&
+        sameBox(designPlaceOf(only), d))
+    );
+  };
   /** Space around and between a box's children, and their order. */
   const compareSpacing = (d: Node, b: Node) => {
     const mixed = mixedKids(d);
     const kids = mixed ?? spacedKids(d);
-    const [only = -1] = kids;
-    // A child drawn at the box's own place passes the question down to it, but for what holds
-    // nothing itself and draws its own edge, as a button does.
-    const passed =
-      kids.length === 1 &&
-      !(leftOut.has(only) || isEdgeOnly(only)) &&
-      sameBox(designPlaceOf(only), d);
-    if (kids.length === 0 || passed || (kids.length === 1 && spacedAround(d))) {
+    const filling = textFilling(d, kids);
+    if (filling !== undefined) {
+      compareFilled(d, b, filling);
+      return;
+    }
+    if (
+      kids.length === 0 ||
+      passesOn(d, kids) ||
+      (kids.length === 1 && spacedAround(d))
+    ) {
       return;
     }
     if (leftOut.has(d.i)) {
