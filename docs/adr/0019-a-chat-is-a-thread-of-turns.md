@@ -47,14 +47,23 @@ A turn is a prompt of the person's and all that came of it up to their next
 over it; everything of the agent's stands on the chat's own ground, with no card and no avatar on
 either side. While the agent works, the turn ends in one line: the dots as a mark, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
-the turn is over stands above the answer as "Worked 5m · 9 steps", opening to one line per tool call in
-words. The run's progress, the review's line and the chats the agent started are drawn only when
-the turn has them. **Show every step** (`everyStep`, a preference kept in the browser) draws the
+the turn is over stands above the answer as "Took 5m · 9 steps · review 88–90", opening to one line per
+tool call in words, then the review's rounds. The time runs from the prompt to the end, the person's
+own time to answer included, so it says what the turn took and not how long the agent worked. A review that ended short of what it was for has a
+line of its own, which says why. The run's progress and the chats the agent started are drawn only
+when the turn has them. **Show every step** (`everyStep`, a preference kept in the browser) draws the
 transcript as the agent reported it.
 
 What can be done with a message is icons under it, with the time it was sent or received: under the
 latest answer always, under any other with the pointer or the focus on it (`message-actions`). Their
 room is kept, so nothing moves. They are the same with every step shown. The pages changed are one of those actions, not a line of text.
+
+**A turn that failed says why and offers the way on** (`TurnFailed`). The agent's error is in view
+when it is short and under Details when it is not, and one button follows from what the turn had
+done (`afterFailure`): **Go on** where the agent had begun, **Try again** where it had done nothing,
+and **Edit and send again** where that prompt had attachments: the transcript only names them, so
+its text goes back to the composer for the person to attach them again. Nothing is sent until the
+person presses (ADR 0002).
 
 **A question stays where it was asked.** Its card stands in the transcript where the agent
 asked, what it did before above and what it does after below, one question at a time, with a row for an answer in the person's own words, Skip, and Send; the composer under it stays
@@ -65,27 +74,40 @@ that may not have reached the agent (`undelivered`) say so and ask the person to
 the questions lapse unanswered, `ask_user` tells the agent to carry on with its own choices, say
 each in a line, and not write the questions out.
 
+**A permission stands in the question's frame.** What the agent wants to do, why in its own
+sentence, the command or the input by itself (`permissionDetail`), then every answer at rest, the
+one that allows it once last and primary. A long command is cut at its foot and opens whole with
+**Show all**, as it is what the person allows. Answered or lapsed, it is one line: what was asked and
+what came of it. While a card holds the turn (`waitsForPerson`) the dots leave the message box, and
+its placeholder points at the card: it is the person the chat waits for.
+
 Rejected: the open question over the composer, which hid what it was about and held the composer
 until it was answered.
 
 ## A chat chooses its own design skills
 
-A tray under a design chat's composer holds **Skills** and **Review**, on one line, each by its
-name, a value cut short rather than the line wrapping; what a prompt makes is read from its words
+**Skills** and **Review** are rows of the composer's model menu, each with its value and a menu of
+its own, as they are set once and not at every prompt. A chat that has other skills or another
+review than its project says which beside Attach (`ChangedSkills`, `ChangedReview`), and that opens
+the same menu; one that has the project's says nothing. What a prompt makes is read from its words
 (ADR 0021). A chat's skills are `Thread.skills` (`threads.setSkills`): `ultrapaint` and project
 skills by their files; null, or a choice equal to the project's defaults, is the defaults. The briefing tells exactly the chosen
 skills, and a change after it went out leads the next prompt with a note (`Thread.toldSkills` is
-what was told). **No design skill** is briefed as a chat told no design method, and sets the chat's
+what was told). **No skills** is briefed as a chat told no design method, and sets the chat's
 review to Off; picking a skill again gives the review back to the project. A chat that writes code
-has no tray.
+has neither.
+
+Rejected: a tray under the composer with both always in view, which said the project's own defaults
+in every chat.
 
 ## A chat's row is its title, its state and where it works
 
 A row is the title (a pen before it while the composer holds an unsent draft), the row's state at
-its right, and below, muted, the node and page it works on. The state is one word, the most urgent
+its right, and below, muted, the node and page it works on, or nothing when it works on none. The state is one word, the most urgent
 first (`rowState`): Your turn, Not responding (ADR 0002), Working or Reviewing with the time since
 the person's last prompt (`summary.since`), Stopped until opened, Done until opened, else the age.
-Search still finds a chat by the agent's last line.
+By state, the chats that ask for the person come first, then those not responding, then those that
+stopped, then the rest by age. Search still finds a chat by the agent's last line.
 
 **A settled chat is put aside and comes back when it needs the person.** `Thread.settledAt` is set
 by `threads.settle` and cleared by a prompt sent to the chat, a question or permission card, or a
@@ -116,9 +138,11 @@ considered; the per-thread JSON files stay.
 
 ## A queued prompt is sent now, edited or reordered
 
-A prompt sent while the agent works waits in the thread's `queued` list, shown as dashed bubbles
-with Send now, Edit and Remove, in the order the person drags them (`threads.moveQueued`). The
-turn's end sends the first, unless the turn was stopped or failed, or a prompt is being edited.
+A prompt sent while the agent works waits in the thread's `queued` list, docked on the
+composer's top edge: a line each, cut short, with Send now, Edit and Remove, in the order the person
+drags them (`threads.moveQueued`); past three it folds to the first two and any being edited. A prompt on its way to the agent reads
+**Sent**, one open in a composer **Editing**. The transcript holds only
+what was sent. The turn's end sends the first, unless the turn was stopped or failed, or a prompt is being edited.
 
 **Send now** (`threads.sendQueued`, `ThreadSession.sendNow`) steers when a turn runs: the prompt
 goes into it through ACP's `_session/steering`, for an agent whose `initialize` says it steers,

@@ -34,6 +34,11 @@ export const holdingQuestionOf = (items: readonly ThreadItem[]) =>
       i.kind === "question" && isOpenQuestion(i) && answeredInTurn(i)
   ) ?? null;
 
+/** Whether the agent holds its turn for the person: a question, or a permission not yet given. */
+export const waitsForPerson = (items: readonly ThreadItem[]) =>
+  holdingQuestionOf(items) !== null ||
+  items.some((i) => i.kind === "permission" && i.decision === null);
+
 /** An answer typed for a number question that is not one. */
 export const notANumber = (question: QuestionOf, typed: string) => {
   if (question.value !== "number" && question.value !== "integer") {

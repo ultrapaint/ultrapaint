@@ -140,7 +140,7 @@ describe("a row of the chat list", () => {
     ).toBeNull();
   });
 
-  it("says where a chat works under its title", async () => {
+  it("says under a title where the chat works, and nothing where it works on no page", async () => {
     useProject.setState({
       pages: [
         {
@@ -162,7 +162,7 @@ describe("a row of the chat list", () => {
     };
     await show([thread, chat("t2", "Pricing hero", "idle", undefined)]);
     expect(row("Signup form")?.textContent).toContain("Questions? · /pricing");
-    expect(row("Pricing hero")?.textContent).toContain("Nothing attached");
+    expect(row("Pricing hero")?.textContent).not.toContain("Nothing attached");
   });
 });
 

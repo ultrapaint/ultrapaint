@@ -200,8 +200,8 @@ const useStarters = (threadId: string): readonly Starter[] => {
 };
 
 /**
- * A new thread's ways to start, as the chat list offers its own: quiet filled buttons, each as
- * wide as its words, stacked on the composer's edge just above it. They are drawn only while
+ * A new thread's ways to start: quiet rows across the panel, their words on the composer's text
+ * edge, just above it. They are drawn only while
  * nothing is typed, so a starter never takes the place of a draft; the space they had stays, so
  * the composer keeps its place at the panel's foot.
  */
@@ -209,17 +209,17 @@ export const ChatStarters = ({ thread }: { thread: Thread }) => {
   const starters = useStarters(thread.id);
   const typed = useDraft(thread.id).trim() !== "";
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pt-4 pb-6">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto px-2 pt-4 pb-2">
       {typed ? null : (
-        <ul aria-label="Ways to start" className="mt-auto flex flex-col gap-2">
+        <ul aria-label="Ways to start" className="mt-auto flex flex-col">
           {starters.map((starter) => (
             <li className="flex min-w-0" key={starter.label}>
               <Button
-                className="min-w-0 max-w-full"
+                className="min-w-0 flex-1 justify-start px-3 font-body text-base-foreground"
                 onClick={() =>
                   showLeftPanel({ chat: thread.id, draft: starter.prompt })
                 }
-                variant="secondary"
+                variant="ghost"
               >
                 <CutText className="min-w-0 truncate">{starter.label}</CutText>
               </Button>

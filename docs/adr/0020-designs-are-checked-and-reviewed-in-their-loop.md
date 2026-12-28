@@ -32,7 +32,7 @@ names the usual settings: Off, Quick (the first model looks and approves alone),
 models look in turn, all approve), Thorough (all look every round); anything else is Custom
 (`levelOf`, `withLevel`). `ReviewSettings` holds `reviewModels`, `eachRound`, `approval`, `goal`,
 `on` and `findingsLog`; the project's live under `review` in `ultrapaint.config.json`, a design's in
-`Thread.review` (the composer's Review chip), and the narrower wins field by field
+`Thread.review` (**Review** in the composer's model menu), and the narrower wins field by field
 (`reviewSettingsOf`, defaults in `DEFAULT_REVIEW`).
 
 With no models chosen, the strongest model of each signed-in agent reviews, and one the account

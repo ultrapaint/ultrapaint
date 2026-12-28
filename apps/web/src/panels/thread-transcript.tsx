@@ -523,13 +523,13 @@ const Plan = ({ item }: { item: PlanItem }) => (
 );
 
 /**
- * A line across the thread: an agent switched to, or a chat started from this one (a Fresh
+ * A notice between turns, centred and quiet: an agent switched to, or a chat started from this one (a Fresh
  * round's, ADR 0021), which the line opens while the chat is there.
  */
 const StatusLine = ({ chat, text }: { chat?: string; text: string }) => {
   const known = useAgents((s) => s.threads.some((t) => t.id === chat));
   return (
-    <Marker className="py-1" variant="separator">
+    <Marker className="justify-center text-center">
       <MarkerContent>
         {chat !== undefined && known ? (
           <button
@@ -664,7 +664,7 @@ export const Item = ({
       // from, so the person never takes them for their own.
       return (
         <Message align="end" className="pl-8">
-          <MessageContent className="gap-1">
+          <MessageContent className="gap-0.5">
             {item.from ? <SentBy from={item.from} /> : null}
             <SentAttachments labels={item.attachments} />
             <Bubble
@@ -676,7 +676,7 @@ export const Item = ({
                 {item.text}
               </BubbleContent>
             </Bubble>
-            <MessageActions className="-mb-3 self-end">
+            <MessageActions className="-mb-4 self-end">
               {/* Sent into the turn under way rather than starting one (ADR 0019). */}
               {item.steer ? (
                 <Tooltip>

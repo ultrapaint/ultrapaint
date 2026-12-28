@@ -11,6 +11,7 @@ import type {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { useAgents } from "../state/agents.ts";
 import { useAnswers } from "../state/answers.ts";
 import { type Chip, useAttachments } from "../state/attachments.ts";
@@ -372,7 +373,7 @@ describe("Send", () => {
     });
     const alert = container.querySelector("[role='alert']");
     expect(alert?.textContent).toContain("The agent is gone");
-    // Right over the composer and its tray, which stay where they were.
+    // Right over the composer, which stays where it was.
     expect(
       container.querySelector("[data-composer-stack]")?.previousElementSibling
     ).toBe(alert);
@@ -418,8 +419,8 @@ describe("Force stop", () => {
   });
 });
 
-/** The Review chip's words: its name, then its level. */
-const REVIEW_NAMED_RE = /^Review./;
+/** The review's row in the model menu: its name, then its level. */
+const REVIEW_ROW_RE = /^Review./;
 
 /** The labels of the buttons under `selector`, up to their colon. */
 const buttonNames = (selector: string) =>
@@ -437,69 +438,83 @@ describe("the composer's bar", () => {
     ]);
   });
 
-  it("hangs a tray under it with the chat's design skills, then its review, each by its name, and nothing else (ADR 0021)", () => {
+  /** The menu the model button opens, read as its rows. */
+  const openMenu = async (label: string) => {
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>(`button[aria-label^='${label}']`)
+        ?.click();
+      await Promise.resolve();
+    });
+    return [...document.querySelectorAll("[role^='menuitem']")].map(
+      (row) => row.textContent
+    );
+  };
+  const skill = (name: string, enabled = false): Skill => ({
+    enabled,
+    file: `.claude/skills/${name}/SKILL.md`,
+    name,
+    source: "project",
+    summary: `What ${name} does`,
+    text: `# ${name}`,
+    title: name,
+  });
+
+  it("keeps the chat's skills and review in the model's menu, each with its value (ADR 0021)", async () => {
     act(() => useSkills.setState({ loaded: true, skills: [designSkill] }));
     show(idle);
-    const tray = "[data-composer-stack] > :last-child button[aria-label]";
-    expect(buttonNames(tray)).toEqual(["Skills", "Review"]);
-    const words = [...container.querySelectorAll(tray)].map(
-      (b) => b.textContent
-    );
-    expect(words).toEqual([
+    const rows = await openMenu("Agent and model");
+    expect(rows.slice(-2)).toEqual([
       "SkillsUltrapaint",
-      expect.stringMatching(REVIEW_NAMED_RE),
+      expect.stringMatching(REVIEW_ROW_RE),
     ]);
   });
 
-  it("names every chosen skill, and lists them a line each, the others' summaries a level down", async () => {
-    const skill = (name: string, enabled = false): Skill => ({
-      enabled,
-      file: `.claude/skills/${name}/SKILL.md`,
-      name,
-      source: "project",
-      summary: `What ${name} does`,
-      text: `# ${name}`,
-      title: name,
-    });
+  it("names the skills beside Attach once they are not the project's, and lists them a line each", async () => {
     act(() =>
       useSkills.setState({
         loaded: true,
         skills: [designSkill, skill("voice", true), skill("grilling")],
       })
     );
-    show(idle);
-    const trigger = container.querySelector<HTMLButtonElement>(
-      "button[aria-label^='Skills']"
+    show({ ...idle, skills: ["ultrapaint", "grilling"] });
+    expect(buttonNames("[data-composer] button[aria-label]")).toContain(
+      "Skills"
     );
+    const trigger = container.querySelector("button[aria-label^='Skills']");
     expect(trigger?.getAttribute("aria-label")).toBe(
-      "Skills: Ultrapaint, voice"
+      "Skills: Ultrapaint +1, changed for this chat"
     );
-    expect(trigger?.textContent).toBe("SkillsUltrapaint +1");
-    await act(async () => {
-      trigger?.click();
-      await Promise.resolve();
-    });
-    const rows = [
-      ...document.querySelectorAll("[role='menuitemcheckbox']"),
-    ].map((row) => row.textContent);
-    expect(rows).toEqual([
-      "UltrapaintDefault",
-      "voiceDefault",
-      expect.stringContaining("No design skill"),
-    ]);
-    expect(document.body.textContent).toContain("Other skills");
-    await act(async () => {
-      trigger?.click();
-      await Promise.resolve();
-    });
+    expect(await openMenu("Skills")).toEqual(
+      expect.arrayContaining(["UltrapaintDefault", "voiceDefault"])
+    );
   });
 
-  it("has no tray in a chat that writes the code", () => {
+  it("names the review beside Attach once it is not the project's, but not where no design skill already says so", () => {
     act(() => useSkills.setState({ loaded: true, skills: [designSkill] }));
-    show({ ...idle, purpose: "implement" });
+    show({ ...idle, review: { on: false } });
     expect(
-      container.querySelector("[data-composer-stack]")?.children
-    ).toHaveLength(1);
+      container.querySelector("button[aria-label^='Review']")?.textContent
+    ).toBe("No review");
+    show({ ...idle, review: { on: false }, skills: [] });
+    expect(buttonNames("[data-composer] button[aria-label]")).toEqual([
+      "Attach",
+      "Skills",
+      "Agent and model",
+      "Send",
+    ]);
+  });
+
+  it("offers neither in a chat that writes the code", async () => {
+    act(() => useSkills.setState({ loaded: true, skills: [designSkill] }));
+    show({ ...idle, purpose: "implement", review: { on: false } });
+    expect(buttonNames("[data-composer] button[aria-label]")).toEqual([
+      "Attach",
+      "Agent and model",
+      "Send",
+    ]);
+    const rows = await openMenu("Agent and model");
+    expect(rows.some((r) => r?.startsWith("Skills"))).toBe(false);
   });
 });
 

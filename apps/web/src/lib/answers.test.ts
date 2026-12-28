@@ -8,6 +8,7 @@ import {
   holdingQuestionOf,
   type QuestionItem,
   type QuestionOf,
+  waitsForPerson,
 } from "./answers.ts";
 
 const draft = (d: Partial<AnswerDraft> = {}): AnswerDraft => ({
@@ -101,5 +102,30 @@ describe("how questions without an answer ended (ADR 0019)", () => {
 
   it("is No longer asked when the agent let them go", () => {
     expect(endOf(card("c1", { outcome: "cancelled" }))).toBe("No longer asked");
+  });
+});
+
+describe("an agent that holds its turn for the person", () => {
+  const permission = (decision: string | null): ThreadItem => ({
+    at: 0,
+    decision,
+    id: "p",
+    kind: "permission",
+    options: [],
+    requestId: "p",
+    title: "Edit home",
+  });
+
+  it("waits on a permission until it is given, and on a question until it is answered", () => {
+    expect(waitsForPerson([permission(null)])).toBe(true);
+    expect(waitsForPerson([permission("allow")])).toBe(false);
+    expect(waitsForPerson([card("q", asked)])).toBe(true);
+    expect(waitsForPerson([card("q", { ...asked, answers: { q: "a" } })])).toBe(
+      false
+    );
+  });
+
+  it("does not wait on a question left for after the turn", () => {
+    expect(waitsForPerson([card("q")])).toBe(false);
   });
 });

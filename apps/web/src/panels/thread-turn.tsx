@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../components/icon-button.tsx";
 import { Markdown } from "../components/markdown.tsx";
-import { holdingQuestionOf } from "../lib/answers.ts";
+import { waitsForPerson } from "../lib/answers.ts";
 import { endLine, runSteps, scoreRange } from "../lib/design-run.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
 import { reveal } from "../lib/reveal.ts";
@@ -25,7 +25,7 @@ import {
   type TurnParts,
   turnParts,
 } from "../lib/thread-turns.ts";
-import { formatDuration, stopNote } from "../lib/thread-work.ts";
+import { formatTook, stopNote } from "../lib/thread-work.ts";
 import { useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
@@ -105,7 +105,7 @@ const AnswerActions = ({
   const at = parts.answer?.at ?? parts.endedAt;
   return (
     // Its first icon's drawing, not its button's box, stands on the text's edge.
-    <MessageActions atRest={atRest} className="-ml-1.5">
+    <MessageActions atRest={atRest} className="-mb-3 -ml-1.5">
       {parts.answer ? <CopyMessage text={parts.answer.text} /> : null}
       {page ? (
         <IconButton
@@ -199,32 +199,19 @@ const RunSteps = ({ steps }: { steps: ReturnType<typeof runSteps> }) =>
     </ol>
   );
 
-/** The review: how it ended (or where it is), its scores, its rounds under it. */
+/** Ends the turn's line says in a word: the review went as it should. */
+const SETTLED_ENDS: ReadonlySet<string> = new Set(["approved", "goal"]);
+
+/** A review that ended short of what it was for: why, in its own line, its rounds under it. */
 const ReviewLine = ({ parts }: { parts: TurnParts }) => {
   const last = parts.rounds.at(-1);
-  if (!last) {
+  if (!last?.end || SETTLED_ENDS.has(last.end.reason)) {
     return null;
   }
-  const line = last.end
-    ? endLine(last, parts.rounds.length, parts.rounds.at(-2)).replace(
-        ` · ${scoreRange(last)}`,
-        ""
-      )
-    : `Round ${last.round} of up to ${last.maxRounds}`;
-  const scores = last.end ? scoreRange(last) : null;
   return (
-    <Fold
-      label={line}
-      trail={
-        scores ? (
-          <span className="shrink-0 font-body-medium text-foreground tabular-nums">
-            {scores}
-          </span>
-        ) : null
-      }
-    >
+    <Fold label={endLine(last, parts.rounds.length, parts.rounds.at(-2))}>
       <Rounds rounds={parts.rounds} />
-      {last.end && last.end.unmet.length > 0 ? (
+      {last.end.unmet.length > 0 ? (
         <p className="mt-2 font-body-small text-muted-foreground">
           Still short: {last.end.unmet.join("; ")}
         </p>
@@ -265,7 +252,20 @@ const StepList = ({ parts }: { parts: TurnParts }) => (
   </ol>
 );
 
-/** Once the turn is over: how long the agent worked and in how many steps, which it opens. */
+/** How the turn's line says its review went: its scores, or that it was approved without any. */
+const reviewWord = (parts: TurnParts) => {
+  const last = parts.rounds.at(-1);
+  if (!(last?.end && SETTLED_ENDS.has(last.end.reason))) {
+    return null;
+  }
+  const scores = scoreRange(last);
+  return scores ? `review ${scores}` : "approved";
+};
+
+/**
+ * Once the turn is over, one line for all of it: how long it took, in how many steps, and
+ * its review's scores. It opens the steps, then the rounds.
+ */
 const Worked = ({
   parts,
   since,
@@ -273,20 +273,48 @@ const Worked = ({
   parts: TurnParts;
   since: number | undefined;
 }) => {
-  if (parts.steps.length === 0) {
+  const cancelled = parts.stopped?.stopReason === "cancelled";
+  const reviewed = reviewWord(parts);
+  const tools = parts.steps.filter((s) => s.kind === "tool").length;
+  const inside = parts.steps.length > 0 || reviewed !== null;
+  if (!(inside || cancelled)) {
     return null;
   }
-  const tools = parts.steps.filter((s) => s.kind === "tool").length;
-  const took =
+  const time =
     since !== undefined && parts.endedAt !== undefined
-      ? `Worked ${formatDuration(parts.endedAt - since)}`
-      : "Worked";
-  const count = tools === 1 ? "1 step" : `${tools} steps`;
+      ? formatTook(parts.endedAt - since)
+      : null;
+  // What it took, the person's own time to answer included: the agent did not work all of it.
+  let took = cancelled ? "Stopped" : "Done";
+  if (time) {
+    took = cancelled ? `Stopped after ${time}` : `Took ${time}`;
+  }
+  const line = [
+    took,
+    tools > 0 ? `${tools} ${tools === 1 ? "step" : "steps"}` : null,
+    reviewed,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (!inside) {
+    return <p className="font-body text-muted-foreground">{line}</p>;
+  }
   return (
-    <Fold label={tools > 0 ? `${took} · ${count}` : took}>
-      <StepList parts={parts} />
+    <Fold label={line}>
+      <div className="flex flex-col gap-3">
+        {parts.steps.length > 0 ? <StepList parts={parts} /> : null}
+        {reviewed ? <Rounds rounds={parts.rounds} /> : null}
+      </div>
     </Fold>
   );
+};
+
+/** The round under way, as the working line says it. */
+const reviewingLabel = (parts: TurnParts) => {
+  const last = parts.rounds.at(-1);
+  return last && !last.end
+    ? `Reviewing, round ${last.round} of ${last.maxRounds}`
+    : "Reviewing";
 };
 
 /** The bottom of the turn while the agent works: what it does now, which opens what it did. */
@@ -303,9 +331,13 @@ const Working = ({
   thread: Thread;
   turn: Turn;
 }) => {
-  const waiting = holdingQuestionOf(turn.items) !== null;
+  const waiting = waitsForPerson(turn.items);
   const label =
-    thread.status === "reviewing" && !waiting ? "Reviewing" : nowDoing(turn);
+    thread.status === "reviewing" && !waiting
+      ? reviewingLabel(parts)
+      : nowDoing(turn);
+  const inside =
+    steps.length > 0 || parts.steps.length > 0 || parts.rounds.length > 0;
   const build = steps.find((s) => s.title === "Build");
   const place =
     build?.status === "in_progress" ? ` · Build ${build.detail}` : "";
@@ -316,10 +348,11 @@ const Working = ({
       trail={<FollowToggle parts={parts} thread={thread} />}
       waiting={waiting}
     >
-      {steps.length > 0 || parts.steps.length > 0 ? (
+      {inside ? (
         <div className="flex flex-col gap-3">
           <RunSteps steps={steps} />
           {parts.steps.length > 0 ? <StepList parts={parts} /> : null}
+          {parts.rounds.length > 0 ? <Rounds rounds={parts.rounds} /> : null}
         </div>
       ) : null}
     </WorkingRow>
@@ -368,7 +401,11 @@ export const TurnView = ({
   const parts = useMemo(() => turnParts(turn, !working), [turn, working]);
   const { stopped: stoppedRuns, waitingPlan } = useContext(RunContextValue);
   const since = turn.prompt?.at;
-  const stopped = parts.stopped ? stopNote(parts.stopped.stopReason) : null;
+  // A turn the person stopped is said by its line; any other end the agent did not choose, here.
+  const stopped =
+    parts.stopped && parts.stopped.stopReason !== "cancelled" && !working
+      ? stopNote(parts.stopped.stopReason)
+      : null;
   const runStopped = parts.plan ? stoppedRuns.has(parts.plan.id) : false;
   const runWaiting = parts.plan !== undefined && parts.plan.id === waitingPlan;
   const steps = useRunSteps(parts, runStopped, runWaiting);
@@ -399,14 +436,17 @@ export const TurnView = ({
           threadId={thread.id}
         />
       ))}
-      {parts.answer || (parts.changed.length > 0 && !working) ? (
-        <div className="group/message flex flex-col gap-1.5">
+      {parts.answer || stopped || (parts.changed.length > 0 && !working) ? (
+        <div className="group/message flex flex-col gap-1">
           {parts.answer ? (
             <Item
               item={parts.answer}
               streaming={working && turn.items.at(-1) === parts.answer}
               threadId={thread.id}
             />
+          ) : null}
+          {stopped ? (
+            <p className="font-body text-muted-foreground">{stopped}</p>
           ) : null}
           {working ? null : <AnswerActions atRest={last} parts={parts} />}
         </div>
@@ -422,9 +462,6 @@ export const TurnView = ({
           thread={thread}
           turn={turn}
         />
-      ) : null}
-      {stopped && !working ? (
-        <p className="font-body-small text-muted-foreground">{stopped}</p>
       ) : null}
     </div>
   );

@@ -1,6 +1,7 @@
 /**
  * The composer's model menu: the agent, its model, effort and options, and what it may do without
- * asking (its session mode, "Permissions"), as the agent offers them (ADR 0020).
+ * asking (its session mode, "Permissions"), as the agent offers them (ADR 0020), then the design skills it is
+ * told and how much its design is reviewed.
  */
 import {
   type ConfigOption,
@@ -26,16 +27,19 @@ import {
   MenuSeparator,
   MenuSub,
   MenuSubContent,
-  MenuSubTrigger,
   MenuTrigger,
 } from "@/components/ui/menu";
 import { SwitchMark } from "@/components/ui/switch";
 import { AgentIcon } from "../components/agent-icon.tsx";
 import { quietTrigger } from "../components/composer-style.ts";
+import { CutText } from "../components/cut-text.tsx";
+import { ValueSubTrigger } from "../components/value-sub-trigger.tsx";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
 import { readiness, useMachineAgents } from "../state/machine-agents.ts";
 import { reportError } from "../state/project.ts";
+import { ReviewSub } from "./review-level.tsx";
+import { SkillsSub } from "./thread-skills.tsx";
 
 const ON_OFF = [
   ["on", "off"],
@@ -117,12 +121,7 @@ const SelectOptionSub = ({
   const fallback = defaultChoice(option);
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">{option.name}</span>
-        <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
-          {currentName(option)}
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name={option.name} value={currentName(option)} />
       <MenuSubContent className="max-h-80 min-w-52">
         <MenuRadioGroup
           onValueChange={onValueChange}
@@ -166,12 +165,7 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
   };
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">Agent</span>
-        <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
-          {agent?.name ?? thread.agentId}
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name="Agent" value={agent?.name ?? thread.agentId} />
       <MenuSubContent className="min-w-52">
         <MenuGroup>
           <MenuRadioGroup onValueChange={onAgentChange} value={thread.agentId}>
@@ -212,12 +206,7 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
       .catch(reportError);
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">Permissions</span>
-        <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
-          {current?.name}
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name="Permissions" value={current?.name} />
       <MenuSubContent className="w-72">
         <MenuRadioGroup
           onValueChange={onValueChange}
@@ -243,7 +232,7 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
 
 /**
  * Agent, model, effort, permissions and the agent's other options in one menu below the prompt,
- * beside Send; its switches below a divider. The trigger names the model and effort, led by the
+ * beside Send; its switches below a divider, the skills and the review below another. The trigger names the model and effort, led by the
  * agent's mark; the permission mode is the menu's to show.
  * Before the thread's session exists the options are the ones the agent offered last time, applied
  * when it starts.
@@ -298,9 +287,9 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
         {/* The agent's mark leads, as nothing else in the chat names it (ADR 0019). */}
         <AgentIcon agentId={thread.agentId} className="size-3.5 shrink-0" />
         {/* The value is read first, in the foreground; what qualifies it stays muted. */}
-        <span className="truncate text-foreground">
+        <CutText className="min-w-0 truncate text-foreground">
           {modelName ?? agentName}
-        </span>
+        </CutText>
         {effortName ? (
           // The menu names it; a narrow composer keeps the model and the review legible.
           <span className="@max-sm:hidden shrink-0 opacity-70">
@@ -335,6 +324,16 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
                   threadId={thread.id}
                 />
               ))}
+            </MenuGroup>
+          </>
+        )}
+        {/* A thread that writes the code is told no design skill and reviewed by no one. */}
+        {thread.purpose === "implement" ? null : (
+          <>
+            <MenuSeparator />
+            <MenuGroup>
+              <SkillsSub thread={thread} />
+              <ReviewSub thread={thread} />
             </MenuGroup>
           </>
         )}

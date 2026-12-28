@@ -285,7 +285,7 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   a quiet edge in {colors.input-hover} (about 1.5:1); on focus a 2px solid edge in {colors.ring} (the
   border and a 1px ring), 1px in the inspector, where thirty stand close. A composer's box (a chat's, the start
   screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}
-  at rest, the edge of the tray under it, since its fill is barely a step off the panel and a
+  at rest, since its fill is barely a step off the panel and a
   placeholder is all it holds when empty.
 - Keyboard focus is a 2px solid ring in {colors.ring} on every other control, never a tint of it nor a
   fill alone. Around a control filled with a strong colour (the primary button, a switch, the active
@@ -313,7 +313,8 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   rows in hairlined groups. A line under a setting's name only where the person would otherwise get
   it wrong. A setting changed from its default has a reset arrow after its name.
 - A chat is text on the panel. A person's message is a filled bubble, without a face; an agent's
-  answer has no box. Work in progress is one line, the dots as a mark and a light passing through its
+  answer has no box. A box with an edge is something the person is asked: a question or a permission.
+  What waits to be sent docks on the composer's top edge. Work in progress is one line, the dots as a mark and a light passing through its
   words. The time and the actions of a message show under it on hover or focus.
 - A group's title is `font-heading-xsmall` in the foreground, its note under the title, at most
   28rem wide.

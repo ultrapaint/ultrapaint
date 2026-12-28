@@ -133,6 +133,13 @@ export const formatDuration = (ms: number) => {
     : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };
 
+/** The zero seconds, or minutes, a duration ends in. */
+const ZERO_END = /(?<=[mh]) 0[sm]$/;
+
+/** How long a turn that is over took: as `formatDuration`, without seconds that are none. */
+export const formatTook = (ms: number) =>
+  formatDuration(ms).replace(ZERO_END, "");
+
 /**
  * Why a turn stopped, in words, when it was not the agent finishing on its own. ACP names the
  * reasons; an agent may add its own, which are shown as they came.

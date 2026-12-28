@@ -516,7 +516,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   put aside (`settledAt`, ADR 0019), in the list's Settled group until it is un-settled or needs
   them again; how the list groups the rest is their **Group chats** preference (`chatGrouping`).
 - **Queue**: the prompts sent while the agent works, in the thread's `queued` list in the order
-  the person keeps (ADR 0019). The turn's end sends the first, unless the turn was stopped
+  the person keeps, docked on the composer's top edge (ADR 0019). The turn's end sends the first, unless the turn was stopped
   or failed, or a queued prompt is **being edited** (`editing`, `threads.editQueued`): then the
   queue waits. **Send now** (`threads.sendQueued`, `ThreadSession.sendNow`, the web's `sendNow`)
   sends one at once.
@@ -811,8 +811,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   whose tree the turns it covers changed, a page only moved, renamed or copied left out, and is told
   the **touched nodes** on each (design-document's `touchedNodes`), which a first look judges, and
   the **fixes asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0020). Set per
-  project in Settings › Settings › Review and per design by the **Review chip** in the composer's
-  tray.
+  project in Settings › Settings › Review and per design by **Review** in the composer's
+  model menu.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
   review loop adds, shown together as the **run card** (`apps/web/src/lib/design-run.ts`). A round
@@ -855,9 +855,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   and deleted as one piece (ADR 0015). The component's `value` holds it as text,
   `[@Ada Lovelace](person:ada)`: its label, its kind and what it stands for.
   _Avoid_: token (alone), which is the design system's; a prompt token, which is the composer's.
-- **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and
-  its Review chip. A chat's **skills** are the design skills its briefing tells (`Thread.skills`,
-  the project's defaults when absent, none for **No design skill**); `toldSkills` is what was told.
+- **Chat's skills**: set, like its review, in the composer's model menu, and named beside Attach only
+  when they differ from the project's (`ChangedSkills`, `ChangedReview`, ADR 0019). They are the design skills its briefing tells (`Thread.skills`,
+  the project's defaults when absent, none for **No skills**); `toldSkills` is what was told.
 - **General check**: a rule written once for every screen that code decides on the document or
   the rendered page, with a threshold (ADR 0020): values **off the system** (design-document's
   `offSystemValues`: spacing off the base's steps, a raw radius, colour or type size where a

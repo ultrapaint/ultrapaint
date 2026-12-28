@@ -10,7 +10,7 @@ import {
   type Thread,
   type ThreadItem,
 } from "@ultrapaint/contracts/threads";
-import { holdingQuestionOf, type QuestionItem } from "./answers.ts";
+import { type QuestionItem, waitsForPerson } from "./answers.ts";
 import { isRunPlan, type ReviewItem } from "./design-run.ts";
 
 type ToolItem = Extract<ThreadItem, { kind: "tool" }>;
@@ -170,7 +170,7 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
 
 /** What the agent is doing now, in a few words, from the last thing it did. */
 export const nowDoing = (turn: Turn): string => {
-  if (holdingQuestionOf(turn.items)) {
+  if (waitsForPerson(turn.items)) {
     return "Waiting for your answer";
   }
   const last = turn.items.findLast(

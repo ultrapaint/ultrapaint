@@ -7,6 +7,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAgents } from "../state/agents.ts";
+import { useDrafts } from "../state/drafts.ts";
 import { useProject } from "../state/project.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { Threads } from "./threads.tsx";
@@ -174,6 +175,113 @@ describe("a design run whose turn left a question", () => {
     expect(container.textContent).toContain("Waits for your answers");
     await told(run({ q: "yes" }));
     expect(container.textContent).not.toContain("Waits for your answers");
+  });
+});
+
+describe("a turn that is over", () => {
+  const MINUTE = 60_000;
+  const turn = (stopReason: "cancelled" | "end_turn"): ThreadItem[] => [
+    { at: 0, attachments: [], id: "u1", kind: "user", text: "A pricing page" },
+    {
+      at: 1,
+      content: [],
+      id: "c1",
+      kind: "tool",
+      locations: [],
+      status: "completed",
+      title: "Read home",
+      toolCallId: "c1",
+    },
+    { at: 2 * MINUTE, id: "a1", kind: "agent", text: "It is drawn." },
+    {
+      at: 3 * MINUTE,
+      changedFiles: [],
+      id: "e1",
+      kind: "turn_end",
+      stopReason,
+    },
+  ];
+
+  it("says how long it took and in how many steps in one line, which opens them", async () => {
+    await told(turn("end_turn"));
+    const line = button("Took 3m · 1 step");
+    expect(line?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("Read home");
+    act(() => line?.click());
+    expect(container.textContent).toContain("Read home");
+  });
+
+  it("says in the same line that it was stopped", async () => {
+    await told(turn("cancelled"));
+    expect(button("Stopped after 3m · 1 step")).toBeDefined();
+  });
+
+  it("leaves New chat in the panel's header", async () => {
+    await told(turn("end_turn"));
+    expect(
+      container.querySelector("button[aria-label='New chat']")
+    ).not.toBeNull();
+  });
+});
+
+describe("a turn that failed (ADR 0019)", () => {
+  const stopped = (error: string, items: ThreadItem[]) =>
+    act(async () => {
+      useAgents.setState({ threads: [{ ...thread, error, status: "error" }] });
+      useAgents.setState({ items: { [thread.id]: items } });
+      await Promise.resolve();
+    });
+  const asked = (attachments: string[] = []): ThreadItem => ({
+    at: 0,
+    attachments,
+    id: "u1",
+    kind: "user",
+    text: "A pricing page",
+  });
+  const press = (name: string) =>
+    act(async () => {
+      button(name)?.click();
+      await fakeApi.requested("threads.prompt");
+    });
+  const sent = () =>
+    fakeApi.calls.filter((c) => c.method === "threads.prompt").at(-1)?.input;
+
+  beforeEach(() => fakeApi.respond("threads.prompt", () => undefined));
+
+  it("goes on with what the agent had begun", async () => {
+    await stopped("The connection was lost.", [
+      asked(),
+      { at: 1, id: "a1", kind: "agent", text: "I’ll draw it." },
+    ]);
+    expect(container.querySelector("[role='alert']")?.textContent).toBe(
+      "The agent stoppedThe connection was lost.Go on"
+    );
+    await press("Go on");
+    expect(sent()).toEqual({
+      attachments: [],
+      text: "Go on from where you stopped.",
+      threadId: thread.id,
+    });
+  });
+
+  it("sends a prompt the agent never answered once more", async () => {
+    await stopped("The connection was lost.", [asked()]);
+    await press("Try again");
+    expect(sent()).toMatchObject({ text: "A pricing page" });
+  });
+
+  it("opens a prompt with attachments in the composer, to attach them again", async () => {
+    await stopped("The connection was lost.", [asked(["ref.png"])]);
+    act(() => button("Edit and send again")?.click());
+    expect(sent()).toBeUndefined();
+    expect(useDrafts.getState().byThread[thread.id]).toBe("A pricing page");
+  });
+
+  it("folds a long failure under Details", async () => {
+    await stopped("one\ntwo", [asked()]);
+    expect(container.textContent).not.toContain("two");
+    act(() => button("Details")?.click());
+    expect(container.textContent).toContain("two");
   });
 });
 

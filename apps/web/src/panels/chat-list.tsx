@@ -304,11 +304,11 @@ const ThreadRow = ({
     }
   }, [refocus]);
   const open = () => useAgents.getState().open(thread.id);
-  const where = (
+  const where = scopeLabel ? (
     <span className="truncate font-body-small text-muted-foreground">
-      {scopeLabel ?? "Nothing attached"}
+      {scopeLabel}
     </span>
-  );
+  ) : null;
   if (renaming) {
     return (
       <div className="flex w-full min-w-0 flex-col rounded-md px-2 py-1.5">

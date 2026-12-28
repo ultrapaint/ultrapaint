@@ -53,7 +53,7 @@ import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
 import { WorkDots } from "../components/work-dots.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
-import { holdingQuestionOf } from "../lib/answers.ts";
+import { holdingQuestionOf, waitsForPerson } from "../lib/answers.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
 import { facesDeclared } from "../lib/fonts.ts";
@@ -96,12 +96,13 @@ import {
 } from "../state/send-key.ts";
 import { useSlashCommands } from "../state/slash-commands.ts";
 import { useSync } from "../state/sync.ts";
-import { ComposerTray } from "./composer-tray.tsx";
 import { AttachmentChip } from "./prompt-chip.tsx";
 import { PromptText, usePromptValue } from "./prompt-text.tsx";
+import { ChangedReview } from "./review-level.tsx";
 import { ModelPicker } from "./thread-pickers.tsx";
 import { SendKeyHint, StopButton } from "./thread-questions.tsx";
-import { sendNow } from "./thread-queue.tsx";
+import { QueuedPrompts, sendNow } from "./thread-queue.tsx";
+import { ChangedSkills } from "./thread-skills.tsx";
 
 /**
  * What a prompt carries, from the composer's chips, and a screenshot when one was asked for. A
@@ -226,6 +227,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const asked = useAgents(
     (s) => holdingQuestionOf(s.items[thread.id] ?? []) !== null
   );
+  // A permission holds the turn too, but what is typed is no answer to it.
+  const waiting = useAgents((s) => waitsForPerson(s.items[thread.id] ?? []));
   const followUp = asked ? "steer" : preferred;
 
   // While the agent works, what is sent goes into its turn or waits in the thread's queue, as the
@@ -364,6 +367,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       ) : null}
       {unresponsive ? <NotResponding onForceStop={forceStop} /> : null}
       <div className="flex flex-col" data-composer-stack>
+        {/* What is sent next, on the box it goes back to when it is edited. */}
+        <QueuedPrompts thread={thread} />
         <FileDropBox
           className={cn(composerBox, "relative z-1")}
           data-composer
@@ -374,7 +379,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           <ComposerDots
             sends={sends}
             typing={text.trim() !== ""}
-            working={running && !asked && !stopping}
+            working={running && !waiting && !stopping}
           />
           {images.length > 0 ? (
             <div className="flex flex-wrap gap-2 px-3 pt-2">
@@ -416,11 +421,11 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               running,
               followUpOf(stopping, followUp),
               editing,
-              asked
+              waiting && !stopping
             )}
             prompt={prompt}
           />
-          {/* Attach at the start; the pickers of how it is done, then Send, at the end. */}
+          {/* Attach at the start, with what this chat does otherwise than the project; the pickers of how it is done, then Send, at the end. */}
           <div className="@container flex min-w-0 items-center gap-0.5 p-2 pt-0">
             <AttachMenu
               attachShot={attachShot}
@@ -430,6 +435,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               selectedChip={selectedChip}
               threadId={thread.id}
             />
+            <ChangedSkills thread={thread} />
+            <ChangedReview thread={thread} />
             <div className="min-w-1 flex-1" />
             <ModelPicker thread={thread} />
             <div className="flex shrink-0 items-center gap-1">
@@ -446,7 +453,6 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             </div>
           </div>
         </FileDropBox>
-        <ComposerTray thread={thread} />
       </div>
     </div>
   );
@@ -454,7 +460,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
 
 /**
  * The agent's dots behind the message box (ADR 0019): a ring out of Send as a message goes, then
- * the wave while the agent works. They leave while the person types, and at rest there are none.
+ * the wave while the agent works, faint behind the row of controls, whose names are read over it.
+ * They leave while the person types, and at rest there are none.
  */
 const ComposerDots = ({
   sends,
@@ -471,7 +478,7 @@ const ComposerDots = ({
   >
     <span
       className={cn(
-        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,#000_30%,transparent_85%)]",
+        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,rgb(0_0_0/0.25)_2.25rem,#000_3.25rem,transparent_90%)]",
         working && !typing ? "opacity-80" : "opacity-0"
       )}
     >
@@ -661,13 +668,15 @@ const placeholderOf = (
   running: boolean,
   followUp: FollowUp,
   editing: boolean,
-  asked: boolean
+  waiting: boolean
 ) => {
   if (editing) {
     return "Edit the queued prompt…";
   }
-  if (asked && followUp === "steer") {
-    return "Answer above, or say something else…";
+  if (waiting) {
+    return followUp === "steer"
+      ? "Answer above, or say something else…"
+      : "Answer above, or queue a follow-up…";
   }
   if (running) {
     return followUp === "steer" ? "Steer the agent…" : "Queue a follow-up…";

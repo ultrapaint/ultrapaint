@@ -6,7 +6,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chordLabel } from "../lib/keys.ts";
 import { useSendKey } from "../state/send-key.ts";
-import { Permission, SendKeyHint } from "./thread-questions.tsx";
+import { fakeApi } from "../testing/fake-api.ts";
+import {
+  Permission,
+  permissionDetail,
+  SendKeyHint,
+} from "./thread-questions.tsx";
 
 vi.mock(
   "../state/connection.ts",
@@ -73,7 +78,7 @@ describe("the answers of a permission", () => {
         />
       )
     );
-    expect(buttons()).toEqual(["Reject", name, "Allow"]);
+    expect(buttons()).toEqual([name, "Reject", "Allow"]);
     const long = [...container.querySelectorAll("button")].find(
       (b) => b.textContent === name
     );
@@ -91,6 +96,42 @@ describe("the answers of a permission", () => {
     expect(long?.classList).not.toContain("h-control");
   });
 
+  it("takes one answer: the rest wait while it goes, and the focus goes on to the composer", async () => {
+    document.body.append(container);
+    act(() =>
+      mounted.render(
+        <>
+          <Permission item={EDIT_HOME} threadId="t1" />
+          <div data-composer>
+            {/* biome-ignore lint/a11y/useSemanticElements: the composer is a contenteditable, found by its role */}
+            <div role="textbox" tabIndex={0} />
+          </div>
+        </>
+      )
+    );
+    const answers = [...container.querySelectorAll("button")];
+    act(() => answers[1]?.focus());
+    let arrived: () => void = () => undefined;
+    fakeApi.respond(
+      "threads.permission",
+      () =>
+        new Promise<void>((resolve) => {
+          arrived = resolve;
+        })
+    );
+    await act(async () => {
+      answers[1]?.click();
+      await fakeApi.requested("threads.permission");
+    });
+    expect(answers[0]?.disabled).toBe(true);
+    await act(async () => {
+      arrived();
+      await Promise.resolve();
+    });
+    expect(document.activeElement?.getAttribute("role")).toBe("textbox");
+    container.remove();
+  });
+
   it("the answer picked wraps too, a path with no spaces included", () => {
     const name = "/srv/harbor/scripts/generate-seasonal-thumbnails.mjs";
     act(() =>
@@ -105,10 +146,35 @@ describe("the answers of a permission", () => {
         />
       )
     );
-    const picked = [...container.querySelectorAll("span")].find(
-      (s) => s.textContent === name
+    const picked = [...container.querySelectorAll("p")].find((p) =>
+      p.textContent?.endsWith(name)
     );
+    expect(picked?.textContent).toBe(`Edit home · ${name}`);
     expect(picked?.classList).toContain("wrap-break-word");
+  });
+});
+
+describe("what a permission is asked for", () => {
+  it("reads a command without the JSON an agent sends it in, its reason in words", () => {
+    expect(
+      permissionDetail(
+        '{"description":"Install the fonts","command":"pnpm add fonts","timeout":60}',
+        "Run a command"
+      )
+    ).toEqual({
+      input: "pnpm add fonts\ntimeout: 60",
+      reason: "Install the fonts",
+    });
+  });
+
+  it("does not say again what its title says", () => {
+    expect(permissionDetail('{"command":"ls"}', "ls")).toEqual({ input: "" });
+  });
+
+  it("keeps what it can't read as it was sent", () => {
+    expect(permissionDetail('{"command":"pnpm a…', "Run")).toEqual({
+      input: '{"command":"pnpm a…',
+    });
   });
 });
 

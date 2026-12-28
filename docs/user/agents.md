@@ -100,7 +100,8 @@ they fade. The same dots move in the message box and beside the chat's name whil
 **Settings › Appearance › Agents at work** keeps them still.
 
 In the chat, one line at the bottom says what the agent is doing and for how long; press it to see
-the steps so far. Once it is over, **Worked 5m · 9 steps** above the answer opens the same steps.
+the steps so far. Once it is over, **Took 5m · 9 steps · review 88–90** above the answer opens the same steps, then
+the review. When the agent stops with an error, the chat says why, with **Go on** or **Try again**.
 Under a message, with the pointer on it, are when it was sent or received and **Copy**; under an
 answer that changed pages, also **Show on the canvas** and its changes.
 
@@ -111,11 +112,15 @@ chat; **Add to chat**, in its right-click menu, attaches it to the current chat 
 Shift-click or draw a marquee to select several, and set what they share at once in the right
 panel.
 
-The composer's **Attach** (+) attaches the selection or the page, a **Screenshot of the page**,
+The composer's **Attach** (the paperclip) attaches the selection or the page, a **Screenshot of the page**,
 and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer goes
 with your next message too. What you send while an agent works is queued and goes when its turn
-ends; after a turn that was stopped or failed, the queue waits for **Send now**. **Edit** on a
-queued prompt takes it off the queue and puts its text in the composer, above what you had typed.
+ends; after a turn that was stopped or failed, the queue waits for **Send now**. The queue stands on
+the composer's top edge: drag a prompt to reorder it, and **Edit** opens its text in the composer.
+
+The menu on the agent's name, beside Send, sets the agent, its model, its permissions, and this
+chat's **Skills** and **Review**. When a chat's skills or review aren't the project's, the composer
+says so beside **Attach**.
 
 Right-click an element or a page's name and pick **Copy as** › **Link** (⌘K, **Copy link to the
 selection**): it opens the editor on it, and an agent takes
@@ -147,8 +152,8 @@ How much review a design gets is its **review level**:
 
 **Settings** › **Agents** › **Review** sets the project's level and its review models, in the order
 they take turns; with none chosen, the strongest model of each agent signed in reviews. The
-composer's **Review** chip sets this design's own level on a slider, a dot saying it differs from
-the project's; **Use project default** puts it back.
+composer's model menu has **Review**, which sets this chat's own level; the one marked **Default** puts the
+project's back.
 
 **Keep findings**, in **Settings** › **Preferences**, saves what review models find, in every
 project, to `~/.ultrapaint/findings` on this computer
