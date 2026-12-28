@@ -571,19 +571,36 @@ const colourAt = (nodes: readonly Node[], box: CheckBox) => {
   return seen;
 };
 
-/** The colours `lines` show, outermost first, those of one colour after another as one. */
+/** How far inside `outer`, out to the ring around it, the line of `n` starts, where farthest. */
+const depthIn = (outer: Node, n: Node) => {
+  const [a, b] = [outer, n].map((o) => {
+    const by = ringAround(o);
+    return [o.x - by, o.y - by, o.x + o.width + by, o.y + o.height + by];
+  }) as [number[], number[]];
+  return Math.max(...a.map((edge, k) => Math.abs((b[k] ?? 0) - edge)));
+};
+
+/**
+ * The colours `lines` show, outermost first, and how wide each is: lines of one colour that touch
+ * are one, a line over another counts once, and one with a gap before it is by itself.
+ */
 const bandsOf = (lines: readonly DrawnLine[]) => {
-  const bands: { line: string | undefined; width: number }[] = [];
-  for (const { border, line } of lines) {
+  const bands: { end: number; line: string | undefined; width: number }[] = [];
+  for (const { border, line, n } of lines) {
+    const own = lineWidthOf(border);
+    const start = depthIn(lines[0]?.n ?? n, n);
     const last = bands.at(-1);
-    if (last && sameColour(last.line, line)) {
-      last.width += lineWidthOf(border);
+    const over = last ? Math.round(last.end - start) : 0;
+    if (last && over >= 0 && sameColour(last.line, line)) {
+      last.width += Math.max(0, own - over);
+      last.end = Math.max(last.end, start + own);
     } else {
-      bands.push({ line, width: lineWidthOf(border) });
+      bands.push({ end: start + own, line, width: own });
     }
   }
   return bands;
 };
+
 /** Whether two rows of lines, one inside the other, show the same colours as wide. */
 const isDrawnAlike = (
   mine: readonly DrawnLine[],
@@ -2953,6 +2970,11 @@ export const checkBuild = (
       }
       alike.add(m.n).add(t.n);
       if (m.n.ring && t.n.ring && (isBordered || isUnseenLine(m))) {
+        // Boxes that are one size out to their rings are that size, wherever each draws its own.
+        if (isOfSize(outTo(m.n, t.n), outTo(t.n, m.n), 0.5)) {
+          growByRing(m, t);
+          growByRing(t, m);
+        }
         unring(m.n);
         unring(t.n);
         continue;

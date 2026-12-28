@@ -4407,6 +4407,60 @@ describe.skipIf(CHROME === undefined)("a box that fills another", () => {
     BROWSER_TIMEOUT
   );
 
+  it.each([
+    ["that touch, as one as wide as both", "", 2, []],
+    ["over one another, as one as wide", "margin:-1px", 1, []],
+    [
+      "over one another, as one twice as wide",
+      "margin:-1px",
+      2,
+      [`border 1 ${GREY} → 2 ${GREY}`],
+    ],
+    [
+      "with a gap between them, as one as wide as both",
+      "margin:1px",
+      2,
+      [`border 1 ${GREY} → 2 ${GREY}`],
+    ],
+  ])(
+    "has two lines of one colour held to what is seen: %s",
+    async (_, css, width, lines) => {
+      const design = two(border(GREY), `${border(GREY)}${css}`, FILLING);
+      const build = `<div style="box-sizing:border-box;width:200px;border:${width}px solid ${GREY};border-radius:8px;font:14px/20px sans-serif">${FILLING}</div>`;
+      const answer = (await against(design, build, LAYERS)).join("\n");
+      assert.deepStrictEqual(
+        [...answer.matchAll(/border 1 \S+ → \d.*/g)].map(([line]) => line),
+        lines
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["inside it in the build", outerAround(GREY), inset(GREY), 198],
+    ["around it in the build", inset(GREY), outerAround(GREY), 200],
+  ])(
+    "is as large as it is seen where its ring is drawn %s, beside a border",
+    async (_, drawn, built, width) => {
+      const inner = border(GREY);
+      const layers: DesignLayers = {
+        ...LAYERS,
+        outer: { name: "Outer", type: "frame", width },
+      };
+      assert.deepStrictEqual(
+        (
+          await against(
+            two(drawn, inner, FILLING),
+            unnamed(two(built, inner, FILLING)),
+            layers
+          )
+        ).slice(1),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
   const FILLED = `${border(GREY)}background:#f4f4f5;`;
   it(
     "has its own fill and corners compared around one that is as large as its text",
