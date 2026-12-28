@@ -31,7 +31,6 @@ import {
 } from "@/components/ui/collapsible";
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Message, MessageContent } from "@/components/ui/message";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
   TooltipContent,
@@ -43,6 +42,7 @@ import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
 import { ShimmerText } from "../components/shimmer-text.tsx";
+import { WorkingMark } from "../components/work-dots.tsx";
 import { isRunPlan } from "../lib/design-run.ts";
 import {
   type DiffRow,
@@ -429,7 +429,7 @@ const ToolStatus = ({ status }: { status: ToolItem["status"] }) => {
     case "failed":
       return <X aria-label="Failed" className="text-destructive" />;
     case "in_progress":
-      return <Spinner aria-label="Running" className="text-muted-foreground" />;
+      return <WorkingMark label="Running" />;
     default:
       return <CircleDashed aria-label="Waiting" />;
   }

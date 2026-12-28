@@ -29,7 +29,7 @@ export type ColorPresetChoice = ColorPresetId | "custom";
 export type Contrast = "system" | "standard" | "high";
 export type TextSize = "small" | "default" | "large";
 export type Motion = "system" | "reduced" | "full";
-/** How an agent's work is marked on the canvas: a light passing through it, or a still outline. */
+/** How an agent's work is marked: dots a wave passes through, or the same dots still (ADR 0019). */
 export type AgentsAtWork = "animated" | "calm";
 /**
  * What a click on a component in Components does (ADR 0016): open its board, or insert it. The
@@ -425,8 +425,8 @@ export const motionReduced = () =>
   reducedUnder(usePreferences.getState().motion, systemReduces());
 
 /**
- * Whether an agent's work is drawn with a light passing through it: under Animated, with motion
- * not reduced. Otherwise it is a still outline, never a gradient stopped in place.
+ * Whether the dots of an agent's work move: under Animated, with motion not reduced. Otherwise
+ * they stand still, never a wave stopped in place.
  */
 export const agentSweeps = (
   p: Pick<Preferences, "agentsAtWork" | "motion">,

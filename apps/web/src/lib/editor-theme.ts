@@ -4,8 +4,8 @@
  * dark one each their own three: one of the colour presets the editor offers, or the person's own, from
  * Settings › Appearance, made in the browser as they change (`state/preferences.ts`). `theme.css`
  * holds the default colour preset, written by `pnpm --filter @ultrapaint/web theme`; a test holds the two
- * equal. The canvas's own colours (a selection, an agent, the boards) are not made here: they are
- * the canvas's language, never the panels'.
+ * equal. The canvas's own colours (a selection, a component, the boards) are not made here: they are
+ * the canvas's language, never the panels'. An agent's is the accent, worked out in `styles.css`.
  */
 import type {
   ColorFamily,
@@ -98,7 +98,7 @@ export const COLOR_PRESETS: readonly {
         background: "oklch(99% 0.002 75)",
         contrast: EDITOR_CONTRAST.default,
       },
-      { accent: ULTRAMARINE, background: "oklch(17.5% 0.002 75)" }
+      { accent: ULTRAMARINE, background: "oklch(14% 0.002 75)" }
     ),
     id: "paper",
     label: "Paper",
@@ -110,7 +110,7 @@ export const COLOR_PRESETS: readonly {
         background: "oklch(98.5% 0 0)",
         contrast: 45,
       },
-      { accent: "oklch(93% 0.003 80)", background: "oklch(16% 0 0)" }
+      { accent: "oklch(93% 0.003 80)", background: "oklch(12% 0 0)" }
     ),
     id: "graphite",
     label: "Graphite",

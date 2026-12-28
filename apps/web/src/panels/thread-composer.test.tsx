@@ -133,6 +133,29 @@ const lastFollowUp = () => {
   return input?.followUp;
 };
 
+describe("the message box's dots (ADR 0019)", () => {
+  const dots = (moment: string) =>
+    container.querySelector(`[data-work-dots="${moment}"]`);
+
+  it("move while the agent works, and leave while the person types", () => {
+    expect(dots("work")?.parentElement?.className).toContain("opacity-80");
+    type("and the footer");
+    expect(dots("work")?.parentElement?.className).toContain("opacity-0");
+  });
+
+  it("are not there at rest, and pass once as a message is sent", async () => {
+    show(idle);
+    expect(container.querySelector("[data-work-dots]")).toBeNull();
+    type("Make the header taller");
+    await act(async () => {
+      pressWith("Enter");
+      await Promise.resolve();
+    });
+    expect(dots("send")).not.toBeNull();
+    expect(dots("work")).toBeNull();
+  });
+});
+
 describe("a prompt sent while the agent works (ADR 0019)", () => {
   it("goes into the turn on Enter, and waits in the queue on ⌘Enter", async () => {
     type("and the footer shorter");

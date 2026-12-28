@@ -34,7 +34,7 @@ colors:
   rail: oklch(0.965 0.002 75)
   selection: "#3d7bff"
   component: "#8b5cf6"
-  agent: "#ec4899"
+  agent: oklch(0.53 0.21 263)
   measure: oklch(0.58 0.18 40)
 typography:
   heading-xxlarge:
@@ -179,7 +179,7 @@ The editor has two themes on one set of roles, light (warm paper) and dark (warm
   readable as the plain strip (5.6:1 in light, 6.1:1 in dark), its grid is faint and its drawing at
   half strength. Never anywhere else, nor in the release; nothing in it moves.
 - The canvas's own language: {colors.selection} on a plain element, {colors.component} on a
-  component instance, {colors.agent} on an agent's work, and
+  component instance, the person's accent on an agent's work, and
   {colors.measure} on a distance measured with ⌥ and the line a frame moved by its name snaps to,
   the same in both themes and never an error (ADR 0024). These stay off the panels' chrome otherwise; the one bar that says a component is edited
   in place is edged in {colors.component}, the instance's own outline.
@@ -251,7 +251,7 @@ black page and a white one. A card that fills the window's height, a menu and a 
 frame of the left card and of Settings has a paper grain, still and barely there. With a high
 contrast, or a computer that asks for less transparency, the glass is solid; at a high contrast
 the grain goes too. The left card has two levels: its
-frame (the project, the canvas picker, the rail) on {colors.rail}, a step down, and the panel raised
+frame (the project, the canvas picker, the rail) on {colors.rail}, a step down in both themes, and the panel raised
 inside it on {colors.sidebar}, flush with the card's edges, a hairline and a 10px corner only where
 it meets the frame. A dialog with a list of its own sections takes the same two levels. The current
 item of such a list is raised the same way, so it reads as the panel it opens. Menus, popovers and
@@ -311,7 +311,7 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   rows in hairlined groups. A line under a setting's name only where the person would otherwise get
   it wrong. A setting changed from its default has a reset arrow after its name.
 - A chat is text on the panel. A person's message is a filled bubble, without a face; an agent's
-  answer has no box. Work in progress is one line, an animated mark and a light passing through its
+  answer has no box. Work in progress is one line, the dots as a mark and a light passing through its
   words. The time and the actions of a message show under it on hover or focus.
 - A group's title is `font-heading-xsmall` in the foreground, its note under the title, at most
   28rem wide.
@@ -319,9 +319,12 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 ## Motion
 
 Hover and press change colour in 100–150ms. Menus and popovers enter from 95% scale and transparent
-in 150ms on `--ease-enter`; dialogs in 150–200ms. An agent's change lands as wet paint: a wash of
-{colors.agent} over the element, one light across it, and it dries in 1.4s; under Calm or
-reduced motion it only shows, still, and goes.
+in 150ms on `--ease-enter`; dialogs in 150–200ms. 
+
+An agent at work is dots in the person's accent, everywhere: a wave through them over what it
+changes on the canvas and in the message box, nine of them as an icon in the chat. Sending a message
+and a change that lands are one ring through the same dots, once. At rest nothing moves, nor under
+the pointer; under Calm or reduced motion the dots stand still.
 
 ## Content
 
@@ -335,7 +338,7 @@ exclamation marks.
 - Do use a neutral fill for selection in lists, menus, rails and tabs.
 - Do reuse the inspector's fields in a plain popover rather than drawing a bespoke diagram.
 - Don't put a shadow on anything inside a card.
-- Don't use the canvas's selection, component or agent colours on the chrome; the bar of a
+- Don't use the canvas's selection or component colours on the chrome; the bar of a
   component edited in place is the one exception.
 - Don't draw a tree's guide lines across a row's fill.
 - Don't put an icon in a context menu, nor glass on anything taller than a bar.

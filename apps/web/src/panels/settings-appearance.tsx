@@ -52,13 +52,16 @@ import { Group, Row } from "./settings-group.tsx";
  * the canvas, the first line of the left card the chosen row in the accent.
  */
 const Editor = ({
+  canvas,
   colors,
 }: {
+  /** What the panels float over: under them in both themes. */
+  canvas: string;
   colors: Readonly<Record<EditorColor, string>>;
 }) => (
   <div
     className="flex h-full min-w-0 flex-1 gap-1 p-1.5"
-    style={{ background: colors.muted }}
+    style={{ background: canvas }}
   >
     {[9, 6].map((width, i) => (
       <div
@@ -140,8 +143,12 @@ const ThemeCards = () => {
         >
           <span className="flex h-24 overflow-hidden rounded-lg border p-0.5 transition-colors duration-100 group-hover/radio:border-input-hover group-data-checked/radio:border-primary group-data-checked/radio:ring-1 group-data-checked/radio:ring-primary">
             <span className="flex flex-1 overflow-hidden rounded-md">
-              {value === "dark" ? null : <Editor colors={colors.light} />}
-              {value === "light" ? null : <Editor colors={colors.dark} />}
+              {value === "dark" ? null : (
+                <Editor canvas={colors.light.muted} colors={colors.light} />
+              )}
+              {value === "light" ? null : (
+                <Editor canvas={colors.dark.background} colors={colors.dark} />
+              )}
             </span>
           </span>
           <span className="flex items-center gap-2 px-0.5 font-body-medium">

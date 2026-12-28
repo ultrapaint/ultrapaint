@@ -835,6 +835,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   first ("Keep it as it is") and the fix second (ADR 0020). One the person keeps is **decided by**
   them (contracts' `DecidedBy`, written `Declined by the user:`), on the round's finding and in
   the findings log; any other decline, a check's always, is the designer's.
+- **Work dots**: how an agent at work is shown wherever it is, in the person's accent (ADR 0019): a
+  field of dots a wave passes through while it works, and one ring as a message is sent or a change
+  lands (`WorkDots`); nine of them as an icon (`WorkingMark`). `components/work-dots.tsx`.
+  _Avoid_: spinner, sweep, wash.
 - **Turn**: a prompt of the person's and all that came of it, as a chat shows it (ADR 0019,
   `apps/web/src/lib/thread-turns.ts`): the prompt, the agent's **steps** folded under one line and
   named in words, the run's progress, the review's line, the chats it **started**, each with its
@@ -1370,9 +1374,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   component's or the Look page's), the **contrast** (System, Standard or High, which raises a
   preset's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
-  **agents at work** (Animated, a light passing through what an agent changes and a wash drying off it
-  once done, or Calm, a still
-  outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,
+  **agents at work** (Animated, the **work dots** moving wherever an agent works, or Calm, the dots
+  still; read by `WorkDots`, not drawn on the root, ADR 0019). The chrome only,
   never a design. With the theme, the send key, the grid and comments shown and the
   person's keys, they are kept in the profile (`profile.json`'s `preferences`,
   `apps/web/src/state/person-preferences.ts`), which carries them from one project's page to the

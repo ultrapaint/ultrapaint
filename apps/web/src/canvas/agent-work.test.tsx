@@ -65,7 +65,9 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     );
   const outline = () =>
     container.querySelector<HTMLElement>('[data-agent-work="thread_1"]');
-  const sweeps = () => container.querySelector(".animate-agent-sweep") !== null;
+  /** What the dots over the work do: "work", "land", or "still". */
+  const dots = () =>
+    container.querySelector<HTMLElement>("[data-work-dots]")?.dataset.workDots;
 
   beforeEach(() => {
     system.listeners.clear();
@@ -92,11 +94,11 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     useEditor.setState({ rects: {} });
   });
 
-  it("passes a light through it under Animated, Full drawing it even when the computer asks for reduced motion", () => {
+  it("passes a wave through its dots under Animated, Full drawing it even when the computer asks for reduced motion", () => {
     system.reduces = true;
     prefer({ agentsAtWork: "animated", motion: "full" });
     draw();
-    expect(sweeps()).toBe(true);
+    expect(dots()).toBe("work");
   });
 
   it("keeps the agent's tag and its action under Calm", () => {
@@ -105,38 +107,33 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     expect(outline()?.textContent).toContain("Editing the title");
   });
 
-  it("is a still outline under Calm", () => {
+  it("is still dots under Calm", () => {
     prefer({ agentsAtWork: "calm" });
     draw();
     expect(outline()?.style.outlineColor).toBe("var(--agent)");
-    expect(sweeps()).toBe(false);
-    // No gradient stopped in place either: the outline holds nothing.
-    expect(outline()?.querySelector("[class*='gradient']")).toBeNull();
+    expect(dots()).toBe("still");
   });
 
-  it("is a still outline under Reduced motion, never a gradient stopped in place", () => {
+  it("is still dots under Reduced motion", () => {
     prefer({ motion: "reduced" });
     draw();
     expect(outline()?.style.outlineColor).toBe("var(--agent)");
-    expect(sweeps()).toBe(false);
-    expect(outline()?.querySelector("[class*='gradient']")).toBeNull();
+    expect(dots()).toBe("still");
   });
 
   it("goes still under System the moment the computer asks for reduced motion", () => {
     draw();
-    expect(sweeps()).toBe(true);
+    expect(dots()).toBe("work");
     act(() => system.set(true));
-    expect(sweeps()).toBe(false);
+    expect(dots()).toBe("still");
     expect(outline()).not.toBeNull();
   });
 
-  it("dries once its turn ended: a light over the change, and nothing under Calm", () => {
-    const dries = () => container.querySelector(".paint-dries") !== null;
+  it("lands once its turn ended: one ring through the dots, which stand still under Calm", () => {
     draw({ done: true });
-    expect(dries()).toBe(true);
-    expect(sweeps()).toBe(false);
+    expect(dots()).toBe("land");
     prefer({ agentsAtWork: "calm" });
-    expect(dries()).toBe(false);
+    expect(dots()).toBe("still");
   });
 
   it("still says Changed once the turn ended, under Calm", () => {

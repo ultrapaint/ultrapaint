@@ -79,7 +79,7 @@ const RailItem = ({
           aria-pressed={active}
           className={cn(
             RAIL_ITEM,
-            "group relative text-muted-foreground hover:text-foreground aria-pressed:bg-sidebar aria-pressed:text-foreground aria-pressed:not-focus-visible:ring-1 aria-pressed:not-focus-visible:ring-border"
+            "group relative text-muted-foreground hover:text-foreground aria-pressed:bg-rail-active aria-pressed:text-foreground aria-pressed:not-focus-visible:ring-1 aria-pressed:not-focus-visible:ring-border"
           )}
           onClick={onClick}
           type="button"

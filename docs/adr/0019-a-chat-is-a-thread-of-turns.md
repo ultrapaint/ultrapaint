@@ -5,35 +5,47 @@ drawn turn by turn, a composer with its queue and attachments, and the marks an 
 leaves on the canvas. The editor draws the chat from its own components, not from the agent's
 output, with every step one click away.
 
-## The agents' pink is the canvas's alone
+## An agent at work is dots in the person's accent
 
 The canvas has one colour per meaning: blue (`--selection`) for a plain element, purple
-(`--component`) for a component, pink (`--agent`) for an agent, and an orange-red (`--measure`) for
-measuring (ADR 0024). Pink marks an agent's work on the elements, its name tag and the board's
-button to ask one, and nothing else: the chat list's and transcript's spinners, the rail's dot and
-every other sign that an agent works are neutral. An agent's brand colour is never used; every
+(`--component`) for a component, the person's own accent (`--agent`) for an agent, and an orange-red
+(`--measure`) for measuring (ADR 0024). An agent works for the person, so its work has their colour,
+and it is shown one way wherever it shows: a field of dots (`components/work-dots.tsx`).
+
+| Moment | What moves |
+| --- | --- |
+| Nothing runs, or the pointer passes | Nothing |
+| A message is sent | One ring of dots, out of Send and through the message box |
+| The agent works | A wave through the dots of the message box and of what it changes on the canvas; the same dots as an icon in the chat, the list of chats and the frame's label |
+| Its change lands | One ring, out past the element's edge, and the dots dry in 1.4s |
+| It asks, or is stopping | Nothing in the message box; the chat says which |
+
+The message box's dots leave while the person types. `--agent` is the accent held at a middle
+lightness, so that it shows on a white page and on a black one with white words on it; `--working` is the
+accent as it reads on a panel. On the default colours both are near the selection's blue: the dots
+and the tag with the agent's name tell them apart. An agent's brand colour is never used; every
 agent's mark is drawn in the colour of the text beside it, and the tag names it.
 
 ## An agent's work shows on the elements it changes
 
 `apply_operations` called from a thread publishes `agent.edited` with the nodes it touched
 (`touchedBy`), and `focus` takes `nodes` and `action` to say what the agent is about to change. The
-canvas outlines those nodes in pink with the agent's name and action on the first one's edge, draws
+canvas outlines those nodes in `--agent` with the agent's name and action on the first one's edge, draws
 text and images announced but not yet changed as skeletons, and says "Changed" for a moment when the
-turn ends, over a wash of pink that dries off what changed.
+turn ends, as its dots dry.
 
-Whether light passes through that outline, and whether the wash dries or only shows, is the person's **Agents at work** (`agentsAtWork` in
-`Preferences`, Appearance › Motion): **Animated** (the default) or **Calm**. The sweep runs only
-under Animated with motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise the outline is
-drawn alone, never a gradient stopped in place. The overlays decide in code, not in the stylesheet,
-so Calm removes the gradient and not only its animation.
+Whether the dots move is the person's **Agents at work** (`agentsAtWork` in `Preferences`,
+Appearance › Motion): **Animated** (the default) or **Calm**. They move only under Animated with
+motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise they stand still and faint, and
+sending shows nothing. `WorkDots` decides in code, not in the stylesheet, so Calm leaves out what
+would move and never shows a wave stopped in place.
 
 ## A chat shows a turn as its prompt, one line and the agent's last message
 
 A turn is a prompt of the person's and all that came of it up to their next
 (`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, what it named as chips
 over it; everything of the agent's stands on the chat's own ground, with no card and no avatar on
-either side. While the agent works, the turn ends in one line: a mark that moves, what it does now
+either side. While the agent works, the turn ends in one line: the dots as a mark, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
 the turn is over stands above the answer as "Worked 5m · 9 steps", opening to one line per tool call in
 words. The run's progress, the review's line and the chats the agent started are drawn only when

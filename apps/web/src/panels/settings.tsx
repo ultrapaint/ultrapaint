@@ -767,7 +767,7 @@ const Sidebar = ({
                       className={cn(
                         "flex h-row shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-rail",
                         active
-                          ? "bg-sidebar text-foreground not-focus-visible:ring-1 not-focus-visible:ring-border"
+                          ? "bg-rail-active text-foreground not-focus-visible:ring-1 not-focus-visible:ring-border"
                           : "text-base-foreground hover:bg-foreground/6 hover:text-foreground"
                       )}
                       data-section={id}

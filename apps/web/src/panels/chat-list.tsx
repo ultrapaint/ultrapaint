@@ -31,7 +31,6 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
@@ -42,6 +41,7 @@ import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
+import { WorkingMark } from "../components/work-dots.tsx";
 import { type ChatGroup, groupChats } from "../lib/chat-groups.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
 import { createThread, startTask } from "../lib/start-thread.ts";
@@ -130,9 +130,7 @@ export const RowStatus = ({
         working ? "text-muted-foreground" : "text-foreground"
       )}
     >
-      {working ? (
-        <Spinner aria-hidden className={ICON} role="presentation" />
-      ) : null}
+      {working ? <WorkingMark className={ICON} /> : null}
       {state.kind === "asks" ? (
         <MessageCircleQuestion
           aria-hidden

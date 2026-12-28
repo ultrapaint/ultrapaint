@@ -51,6 +51,7 @@ import { ChipTag } from "../components/chip.tsx";
 import { composerBox } from "../components/composer-style.ts";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { ImageThumb } from "../components/image-thumb.tsx";
+import { WorkDots } from "../components/work-dots.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { holdingQuestionOf } from "../lib/answers.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
@@ -195,6 +196,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const [busy, setBusy] = useState(false);
   /** How the last prompt was sent, the other follow-up or not: Try again sends it the same way. */
   const lastAlternate = useRef(false);
+  /** How many went from here: each sends one ring through the box. */
+  const [sends, setSends] = useState(0);
   /** Why the last send didn't go, said over the composer until the next one. */
   const [failed, setFailed] = useState<string | null>(null);
   const selection = useEditor((s) => s.selection);
@@ -250,6 +253,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       return;
     }
     setBusy(true);
+    setSends((n) => n + 1);
     setFailed(null);
     const sentChips = chips;
     try {
@@ -367,6 +371,11 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           onFiles={attach}
           picker={picker}
         >
+          <ComposerDots
+            sends={sends}
+            typing={text.trim() !== ""}
+            working={running && !asked && !stopping}
+          />
           {images.length > 0 ? (
             <div className="flex flex-wrap gap-2 px-3 pt-2">
               {images.map((chip) => (
@@ -442,6 +451,41 @@ export const Composer = ({ thread }: { thread: Thread }) => {
     </div>
   );
 };
+
+/**
+ * The agent's dots behind the message box (ADR 0019): a ring out of Send as a message goes, then
+ * the wave while the agent works. They leave while the person types, and at rest there are none.
+ */
+const ComposerDots = ({
+  sends,
+  typing,
+  working,
+}: {
+  sends: number;
+  typing: boolean;
+  working: boolean;
+}) => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-[inherit] text-working"
+  >
+    <span
+      className={cn(
+        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,#000_30%,transparent_85%)]",
+        working && !typing ? "opacity-80" : "opacity-0"
+      )}
+    >
+      {working ? <WorkDots moment="work" /> : null}
+    </span>
+    {sends > 0 ? (
+      <WorkDots
+        className="[--ring-x:calc(100%-1.5rem)] [--ring-y:calc(100%-1.5rem)]"
+        key={sends}
+        moment="send"
+      />
+    ) : null}
+  </span>
+);
 
 /**
  * Attach, at the composer's start: what there is to attach (the selection, the page shown, its screenshot),

@@ -1,8 +1,8 @@
 /**
- * An agent's work, on the elements it changes: pink, whichever agent it is, with a light passing
- * through while it works and running over it once as it lands, wet paint that dries (a still outline
- * under Calm or reduced motion, `useAgentSweeps`), and its
- * name and what it is doing on the edge of the first of them.
+ * An agent's work, on the elements it changes: an outline in the person's accent, whichever agent
+ * it is, and the dots of an agent's work inside it (`WorkDots`), a wave while it works and one ring
+ * out past the edge as the change lands; and its name and what it is doing on the edge of the
+ * first of them.
  * The text and pictures it announced and has not changed yet are skeletons, drawn by the preview.
  * This is where an agent's work shows; nothing about it sits at the bottom of the canvas.
  */
@@ -19,18 +19,21 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
+import { WorkDots } from "../components/work-dots.tsx";
 import { type AgentWork, useAgents } from "../state/agents.ts";
 import { openMenuAt } from "../state/context-menu.ts";
 import { rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { documentShown, frameRefOf } from "../state/frame-ref.ts";
 import { showLeftPanel } from "../state/panels.ts";
-import { useAgentSweeps } from "../state/preferences.ts";
 import { screenPx, UNZOOM } from "./camera.ts";
 import { frameOf } from "./editor-frame.ts";
 
 /** Enough outlines to see where the work is; past that they only add noise. */
 const MAX_OUTLINES = 12;
+
+/** A landing's dots reach past the element, 36px on screen, so a small change is seen too. */
+const LANDS = "-inset-[calc(36px*var(--inv))]";
 
 interface FrameWork {
   /** Outermost changed nodes only: a row and the cells inside it are one piece of work. */
@@ -142,7 +145,7 @@ const Tag = ({ threadId, work }: { threadId: string; work: AgentWork }) => {
           />
         }
       >
-        {/* The mark takes the text's colour (ADR 0019): the canvas's pink, on its white disc. */}
+        {/* The mark takes the text's colour (ADR 0019): the agent's, on its white disc. */}
         <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-white text-agent">
           <AgentIcon agentId={thread?.agentId ?? ""} className="size-2.5" />
         </span>
@@ -162,7 +165,6 @@ export const AgentWorkOverlay = ({
   pieces: readonly FrameWork[];
 }) => {
   const rects = useEditor((s) => s.rects[frameId]);
-  const sweeps = useAgentSweeps();
   return (
     <>
       {pieces.map(({ nodeIds, threadId, work }) =>
@@ -179,7 +181,7 @@ export const AgentWorkOverlay = ({
               style={{
                 height: rect.height,
                 left: rect.x,
-                // Longhands, which every DOM keeps: the outline is what the work is, sweep or not.
+                // Longhands, which every DOM keeps: the outline is what the work is, moving or not.
                 outlineColor: "var(--agent)",
                 outlineOffset: screenPx(-1),
                 outlineStyle: "solid",
@@ -188,17 +190,10 @@ export const AgentWorkOverlay = ({
                 width: rect.width,
               }}
             >
-              {work.done && !sweeps ? (
-                <div className="absolute inset-0 bg-agent/10" />
-              ) : null}
-              {work.done && sweeps ? (
-                <div className="paint-dries absolute inset-0 overflow-hidden bg-agent/25">
-                  <div className="paint-sheen absolute inset-0 bg-[linear-gradient(100deg,transparent_35%,rgb(255_255_255/0.7)_50%,transparent_65%)]" />
-                </div>
-              ) : null}
-              {!work.done && sweeps ? (
-                <div className="absolute inset-0 animate-agent-sweep bg-[linear-gradient(100deg,color-mix(in_srgb,var(--agent)_10%,transparent)_20%,color-mix(in_srgb,var(--agent)_28%,transparent)_45%,color-mix(in_srgb,var(--agent)_10%,transparent)_70%)] bg-size-[250%_100%]" />
-              ) : null}
+              <WorkDots
+                className={cn("text-agent", work.done && LANDS)}
+                moment={work.done ? "land" : "work"}
+              />
               {i === 0 ? <Tag threadId={threadId} work={work} /> : null}
             </div>
           );

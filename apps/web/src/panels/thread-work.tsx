@@ -1,6 +1,6 @@
 /**
  * How a chat shows its agent at work (ADR 0019): one line on the chat's own ground, with a mark
- * that turns, what the agent is doing now with a light passing through the words, and for how
+ * of dots a wave crosses, what the agent is doing now with a light passing through the words, and for how
  * long. The line opens what it did so far. While a question waits for the person the mark gives
  * way to a question's, and nothing moves.
  */
@@ -12,44 +12,9 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { cn } from "@/lib/cn";
 import { ShimmerText } from "../components/shimmer-text.tsx";
+import { WorkingMark } from "../components/work-dots.tsx";
 import { formatDuration } from "../lib/thread-work.ts";
-
-/** Where a selected layer's four handles sit, in the mark's 16 px. */
-const HANDLES = [
-  [1.5, 1.5],
-  [11.5, 1.5],
-  [1.5, 11.5],
-  [11.5, 11.5],
-] as const;
-
-/**
- * A layer held by its four handles: the handles turn a quarter at a time around it, and it draws
- * in and out as they go. Only transforms move, and it stands still under reduced motion.
- */
-const WorkingMark = ({ className }: { className?: string }) => (
-  <svg
-    aria-hidden="true"
-    className={cn("size-4 shrink-0 text-muted-foreground", className)}
-    fill="currentColor"
-    viewBox="0 0 16 16"
-  >
-    <g className="origin-center motion-safe:animate-mark-turn">
-      {HANDLES.map(([x, y]) => (
-        <rect height={3} key={`${x} ${y}`} rx={0.75} width={3} x={x} y={y} />
-      ))}
-    </g>
-    <rect
-      className="origin-center motion-safe:animate-mark-breathe"
-      height={5}
-      rx={1.25}
-      width={5}
-      x={5.5}
-      y={5.5}
-    />
-  </svg>
-);
 
 const useElapsed = (since: number | undefined) => {
   const [now, setNow] = useState(Date.now);

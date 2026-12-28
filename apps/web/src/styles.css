@@ -77,10 +77,8 @@
   --spacing-control-lg: 2.25rem;
   /* A row's height, under a control's: a menu's item, a select's option, a list's row. */
   --spacing-row: 1.75rem;
-  /* The agent at work: a layer's handles turn a quarter at a time, and it draws in as they go. */
-  --animate-mark-turn: mark-turn 1.6s var(--ease-move) infinite;
-  --animate-mark-breathe: mark-breathe 1.6s var(--ease-move) infinite;
-  --animate-agent-sweep: agent-sweep 1.8s linear infinite;
+  /* The agent at work, as an icon: each of its dots swells in its turn (work-dots.tsx). */
+  --animate-mark-dot: mark-dot 1.4s ease-in-out infinite;
   /* A task under way with no known end: a third of the track passes along it. */
   --animate-progress: progress 1.4s var(--ease-move) infinite;
   /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
@@ -103,15 +101,6 @@
   --leading-*: initial;
   --tracking-*: initial;
 
-  @keyframes agent-sweep {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: -150% 0;
-    }
-  }
-
   @keyframes progress {
     from {
       transform: translateX(-100%);
@@ -121,24 +110,16 @@
     }
   }
 
-  @keyframes mark-turn {
-    from {
-      transform: rotate(0deg);
-    }
-    80%,
-    to {
-      transform: rotate(90deg);
-    }
-  }
-
-  @keyframes mark-breathe {
+  @keyframes mark-dot {
     0%,
-    80%,
+    60%,
     to {
-      transform: scale(1);
+      opacity: 0.3;
+      transform: scale(0.8);
     }
-    40% {
-      transform: scale(0.5);
+    30% {
+      opacity: 1;
+      transform: scale(1.15);
     }
   }
 
@@ -379,27 +360,100 @@
   }
 }
 
-/* An agent's change just landed: its colour is wet, a light runs over it once, and it dries. */
-@utility paint-dries {
-  animation: paint-dries 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
+/*
+ * The dots of an agent's work (`WorkDots`), in the colour of the text around them: a mask of dots
+ * that stands still, and behind it light that passes by transforms alone, as `ShimmerText` does.
+ * On the canvas they keep their size on screen through `--inv` (camera.ts).
+ */
+@utility work-dots {
+  --dot: calc(1px * var(--inv, 1));
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    circle,
+    #000 calc(var(--dot) * 1.2),
+    transparent calc(var(--dot) * 1.8)
+  );
+  mask-position: center;
+  mask-size: calc(var(--dot) * 9) calc(var(--dot) * 9);
 }
 
-@utility paint-sheen {
-  animation: paint-sheen 0.9s cubic-bezier(0.4, 0, 0.3, 1) both;
+/* Two fields of soft light of unlike sizes, crossing: where they meet the dots are brightest, and
+   the pattern does not read as one that repeats. */
+@utility work-dots-wave {
+  position: absolute;
+  inset: 0 0 0 calc(var(--dot) * -170);
+  background:
+    radial-gradient(closest-side, currentcolor, transparent) 0 0 /
+    calc(var(--dot) * 170) calc(var(--dot) * 110);
+  animation: work-dots-wave 3.2s linear infinite;
 }
 
-@keyframes paint-dries {
+@utility work-dots-swell {
+  position: absolute;
+  inset: calc(var(--dot) * -140) 0 0 calc(var(--dot) * -230);
+  background:
+    radial-gradient(closest-side, currentcolor, transparent) 0 0 /
+    calc(var(--dot) * 230) calc(var(--dot) * 140);
+  opacity: 0.75;
+  animation: work-dots-swell 5.6s linear infinite;
+}
+
+/* One ring from `--ring-x`, `--ring-y` (the middle, where not set) to past the farthest corner. */
+@utility work-dots-ring {
+  --ring: calc(2.4 * max(100cqw, 100cqh));
+  position: absolute;
+  top: calc(var(--ring-y, 50%) - var(--ring) / 2);
+  left: calc(var(--ring-x, 50%) - var(--ring) / 2);
+  width: var(--ring);
+  height: var(--ring);
+  background: radial-gradient(
+    closest-side,
+    transparent 55%,
+    currentcolor 80%,
+    transparent
+  );
+  animation: work-dots-ring 1.1s cubic-bezier(0.3, 0.6, 0.5, 1) both;
+}
+
+@utility work-dots-dry {
+  animation: work-dots-dry 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
+}
+
+@keyframes work-dots-wave {
+  to {
+    transform: translateX(calc(var(--dot) * 170));
+  }
+}
+
+@keyframes work-dots-swell {
+  to {
+    transform: translate(calc(var(--dot) * 230), calc(var(--dot) * 140));
+  }
+}
+
+@keyframes work-dots-ring {
+  from {
+    transform: scale(0.02);
+  }
+  60% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
+    transform: scale(1);
   }
 }
 
-@keyframes paint-sheen {
+@keyframes work-dots-dry {
   from {
-    transform: translateX(-100%);
+    opacity: 0.6;
   }
   to {
-    transform: translateX(100%);
+    opacity: 0;
   }
 }
 
@@ -512,6 +566,7 @@ body,
   --color-component: var(--component);
   --color-agent: var(--agent);
   --color-agent-foreground: var(--agent-foreground);
+  --color-working: var(--working);
   --color-measure: var(--measure);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -524,6 +579,7 @@ body,
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-rail: var(--rail);
+  --color-rail-active: var(--rail-active);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -593,8 +649,13 @@ body,
      of an agent, whichever agent it is. The canvas's language, never the panels'. */
   --selection: #3d7bff;
   --component: #8b5cf6;
-  --agent: #ec4899;
+  /* The person's own accent, held to a middle lightness: it lies on the designs, so it has to
+     read over a white page and a black one alike, whatever the accent (ADR 0019). */
+  --agent: oklch(from var(--primary) clamp(0.5, l, 0.55) c h);
   --agent-foreground: #ffffff;
+  /* The same work shown in the chrome: the accent, dark enough here to be seen on a light panel,
+     and light enough in the dark theme. */
+  --working: oklch(from var(--primary) min(l, 0.55) c h);
   /* A distance measured on the canvas (ADR 0024), never an error: its hue (40) is away from
      --destructive's, and white 12px text on it reaches 4.6:1, so the dark theme keeps it. */
   --measure: oklch(0.58 0.18 40);
@@ -619,6 +680,7 @@ body,
   --specimen-dark: oklch(0.24 0.003 80);
   --sidebar: var(--card);
   --rail: var(--muted);
+  --rail-active: var(--sidebar);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -643,9 +705,13 @@ body,
   --chart-4: oklch(0.8 0.13 85);
   --chart-5: oklch(0.6 0.02 70);
   --selection: #4f8cff;
-  --canvas: oklch(0.165 0.004 70);
+  --working: oklch(from var(--primary) max(l, 0.68) c h);
+  /* The frame the panels lie on stands under them, as it does in light. */
+  --rail: oklch(from var(--background) calc(l - 0.015) c h);
+  --rail-active: var(--accent);
+  --canvas: oklch(0.145 0.003 70);
   --canvas-grid: oklch(1 0 0 / 7%);
-  --board: oklch(0.185 0.018 262);
+  --board: oklch(0.165 0.016 262);
   --board-grid: oklch(0.85 0.04 262 / 14%);
   --blueprint: oklch(0.22 0.06 257);
   --blueprint-ink: oklch(0.85 0.06 245 / 12%);
@@ -654,7 +720,7 @@ body,
   --specimen: oklch(0.9 0.003 80);
   --glass-fill: 72%;
   --glass: blur(20px) contrast(0.7) brightness(0.5) saturate(2.2);
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .06 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --shadow-floating:
     0 1px 2px oklch(0 0 0 / 30%), 0 12px 32px -8px oklch(0 0 0 / 55%);
   --shadow-overlay:
