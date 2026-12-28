@@ -718,7 +718,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`); a
   layer that surely shows another's differs in its **picture** (`shownInsteadOf`). An image or an
   inline drawing that draws nothing else is compared where it is **drawn**, inside its padding
-  (`drawn`). A **ring** is a
+  and its clear border (`drawn`). A **ring** is a
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
   records it), read as its border where it looks like one (`readRings`). A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other

@@ -3875,6 +3875,11 @@ describe.skipIf(CHROME === undefined)("where a picture is drawn", () => {
       "box-shadow:0 0 0 2px transparent;outline:2px solid transparent",
       { height: 26, width: 34, x: 28, y: 77 },
     ],
+    [
+      "under a shadow and an outline of no width",
+      "box-shadow:0 0 0 0 #18181b;outline:0 solid #18181b",
+      { height: 26, width: 34, x: 28, y: 77 },
+    ],
   ])(
     "is %s",
     async (_, css, place) => {
@@ -3894,7 +3899,12 @@ describe.skipIf(CHROME === undefined)("where a picture is drawn", () => {
   ])(
     "is its element's box: %s",
     async (css) => {
-      assert.isUndefined(await drawnIn(css));
+      assert.deepStrictEqual(await drawnIn(css), {
+        height: 30,
+        width: 40,
+        x: 24,
+        y: 76,
+      });
     },
     BROWSER_TIMEOUT
   );
@@ -8098,10 +8108,9 @@ describe.skipIf(CHROME === undefined)(
     const PART = "*Control* (control): a picture in it, 16×16 at 4, 4";
     const ALL = ["top", "right", "bottom", "left"];
     it.each(kinds)(
-      "is told of by the size it is drawn at: %s",
+      "is told of by the size it is drawn at, where that is larger: %s",
       async (_, of) => {
         const larger = inside(24, "padding:2px");
-        const smaller = inside(16, "padding:2px");
         assert.deepStrictEqual(
           await heldTo(seat(of("")), seat(of("", larger))),
           [
@@ -8109,6 +8118,14 @@ describe.skipIf(CHROME === undefined)(
             ...around("*Control* (control)", 2, ALL),
           ]
         );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is told of by the size it is drawn at, where that is smaller: %s",
+      async (_, of) => {
+        const smaller = inside(16, "padding:2px");
         assert.deepStrictEqual(await heldTo(layer(of), layer(of, smaller)), [
           "1. *Icon* (icon): size 16×16 → 12×12",
           ...around("*Button* (button)", 6, ["top", "bottom", "left"]),
@@ -8140,23 +8157,100 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it.each(kinds)(
-      "is its whole box where it draws one: %s",
-      async (_, of) => {
-        const plate = (size: number, css = "background:#e4e4e7") =>
+    it.each(
+      kinds.flatMap(([kind, of]) =>
+        ["background:#e4e4e7", "border:1px solid #e4e4e7"].map(
+          (css) => [kind, css, of] as const
+        )
+      )
+    )(
+      "is its whole box where it draws one: %s, %s",
+      async (_, css, of) => {
+        const plate = (size: number) =>
           of(
             'data-ed-node="plate"',
             inside(size, `padding:${(size - 12) / 2}px;${css}`)
           );
-        assert.deepStrictEqual(await heldTo(plate(24), plate(24)), []);
         assert.deepStrictEqual(await heldTo(plate(24), plate(28)), [
           "1. *Plate* (plate): size 24×24 → 28×28",
         ]);
-        const edged = "border:1px solid #e4e4e7";
-        assert.deepStrictEqual(
-          await heldTo(plate(24, edged), plate(28, edged)),
-          ["1. *Plate* (plate): size 24×24 → 28×28"]
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["with a fill", "padding:4px;background:#e4e4e7"],
+      ["with a border", "border:1px solid #2563eb"],
+      ["that turns", "animation:spin 1s linear infinite paused"],
+      ["in its own size", "object-fit:none"],
+    ])(
+      "is itself beside a picture as large as its element, %s",
+      async (_, css) => {
+        const iconed = image('data-ed-node="icon"', inside(24, "padding:4px"));
+        const beside = image('data-ed-node="plate"', inside(24, css));
+        const both = `<style>@keyframes spin{to{rotate:360deg}}</style>${seat(iconed)}${seat(beside)}`;
+        assert.deepStrictEqual(await heldTo(both, both), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is its whole box where its frame is on one side alone: %s",
+      async (_, of) => {
+        const roomy = (id: string, css = "") =>
+          of(`data-ed-node="${id}"`, inside(24, `padding:4px;${css}`));
+        const rowOf = (...held: string[]) =>
+          `<div style="display:flex;gap:8px">${held.join("")}</div>`;
+        const ghosts = rowOf(roomy("icon"), roomy("plate"));
+        const chosen = rowOf(
+          roomy("icon"),
+          roomy("plate", "background:#e4e4e7")
         );
+        assert.deepStrictEqual(await heldTo(chosen, ghosts), [
+          "1. *Plate* (plate): fill #e4e4e7 → none",
+        ]);
+        assert.deepStrictEqual(await heldTo(ghosts, chosen), [
+          "1. *Plate* (plate): fill none → #e4e4e7",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is itself beside a picture with a frame that another mistake is made on: %s",
+      async (_, of) => {
+        const framed = of(
+          'data-ed-node="plate"',
+          inside(24, "padding:4px;background:#e4e4e7")
+        );
+        const roomy = (space: number) =>
+          of('data-ed-node="icon"', inside(24, `padding:${space}px`));
+        const row = (held: string) =>
+          `<div style="display:flex;gap:8px">${held}</div>`;
+        const drawn = row(roomy(4) + framed);
+        assert.deepStrictEqual(await heldTo(drawn, row(roomy(4))), [
+          "1. *Plate* (plate) is missing",
+        ]);
+        assert.include(
+          await heldTo(drawn, row(roomy(6) + framed)),
+          "1. *Icon* (icon): size 16×16 → 12×12"
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is its whole box where frames of several sizes are lost at once: %s",
+      async (_, of) => {
+        const pair = (css: string) =>
+          `<div style="display:flex;gap:8px">${of('data-ed-node="photo"', inside(40, css))}${of('data-ed-node="plate"', inside(32, css))}</div>`;
+        const framed = pair("padding:3px;border:1px solid #2563eb");
+        assert.deepStrictEqual(await heldTo(framed, pair("padding:4px")), [
+          "1. *Photo* (photo) and 1 more like it (plate): border 1 #2563eb → none",
+        ]);
+        assert.deepStrictEqual(await heldTo(pair("padding:4px"), framed), [
+          "1. *Photo* (photo) and 1 more like it (plate): border none → 1 #2563eb",
+        ]);
       },
       BROWSER_TIMEOUT
     );
@@ -8179,13 +8273,19 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it(
-      "is the build's own where an earlier version recorded the design",
-      async () => {
-        const roomy = seat(drawing("", inside(24, "padding:4px")));
+    it.each([
+      ["with room it does not say the size of", true, ""],
+      ["with room, turned", true, "rotate:30deg"],
+      ["as large as its box", undefined, ""],
+    ])(
+      "is its whole box where an earlier version recorded the design's %s",
+      async (_, unsized, css) => {
+        const roomy = seat(
+          drawing('data-ed-node="icon"', inside(24, `padding:4px;${css}`))
+        );
         const earlier = (await recordedWith(roomy)).map(
           ({ drawn, ...e }): RecordedElement =>
-            drawn ? { ...e, unsized: true } : e
+            drawn && unsized ? { ...e, unsized } : e
         );
         const built = await recordedWith(unnamed(roomy));
         assert.deepStrictEqual(reported(earlier, built, LAYERS).slice(1), []);

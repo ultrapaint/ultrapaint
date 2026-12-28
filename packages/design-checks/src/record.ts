@@ -56,16 +56,11 @@ export interface RecordedElement {
   readonly cutOut?: true;
   readonly depth: number;
   /**
-   * Where an image or an inline `<svg>` that draws nothing else is drawn: inside its padding, which
-   * is room around it. Absent where that is its whole box, and on one that has a fill, a line or a
-   * shadow, whose box is seen.
+   * Where an image or an inline `<svg>` is drawn: inside its padding and its clear border, which are
+   * room around it, or its whole box where a fill, a line or a shadow of its own shows it. Every one
+   * says it: only one an earlier version recorded does not.
    */
-  readonly drawn?: {
-    readonly height: number;
-    readonly width: number;
-    readonly x: number;
-    readonly y: number;
-  };
+  readonly drawn?: RecordedPlace;
   /** The colours of the lines its shadows and its outline draw at its edge, with no blur. */
   readonly edged?: readonly string[];
   /** Its background colour; absent when none shows. A gradient is `gradient`. */
@@ -2069,21 +2064,27 @@ export const recordInBrowser = (
     };
   };
 
-  // Whether an image or an inline drawing is all its element shows: no fill, no line, no shadow, and
-  // no mask, which is laid on its box.
-  const isBarePicture = (tag: string, style: CSSStyleDeclaration) =>
-    ["img", "svg"].includes(tag) &&
+  // An image or an inline drawing, whose padding is around what it draws.
+  const isImage = (tag: string) => ["img", "svg"].includes(tag);
+
+  // Whether the picture is all an image's element shows: no fill, no line, no shadow, and no mask,
+  // which is laid on its box.
+  const isBareImage = (tag: string, style: CSSStyleDeclaration) =>
+    isImage(tag) &&
     !isPainted(style) &&
     borderOf(style) === undefined &&
-    shadowsIn(style).length === 0 &&
+    !shadowsIn(style).some(
+      ({ blur, spread, x, y }) => blur > 0 || spread > 0 || x !== 0 || y !== 0
+    ) &&
     (style.outlineStyle === "none" ||
+      Number.parseFloat(style.outlineWidth) === 0 ||
       colourOf(style.outlineColor) === undefined) &&
     style.maskImage === "none";
 
-  // Where a picture that draws nothing else is drawn, in the window: inside its padding and its
+  // Where an image that draws nothing else is drawn, in the window: inside its padding and its
   // clear border, as all that turns and scales its element shows it. Undefined where that is its
   // whole box, or where they leave it no room.
-  const insideOf = (
+  const insidePaddingOf = (
     el: Element,
     tag: string,
     style: CSSStyleDeclaration,
@@ -2092,7 +2093,7 @@ export const recordInBrowser = (
     const [top, right, bottom, left] = SIDES.map((side) =>
       spaceAt(style, side)
     ) as [number, number, number, number];
-    if (top + right + bottom + left === 0 || !isBarePicture(tag, style)) {
+    if (top + right + bottom + left === 0 || !isBareImage(tag, style)) {
       return;
     }
     const [across, down] = [left + right, top + bottom];
@@ -2124,7 +2125,7 @@ export const recordInBrowser = (
     style: CSSStyleDeclaration,
     inside: DOMRect | undefined
   ) => {
-    if (["img", "svg"].includes(tag)) {
+    if (isImage(tag)) {
       return (
         ["none", "scale-down"].includes(style.objectFit) ||
         (!inside && SIDES.some((side) => spaceAt(style, side) > 0))
@@ -2191,25 +2192,26 @@ export const recordInBrowser = (
   });
 
   // A box of the window in CSS pixels from the root's corner.
-  const placeOf = (at: DOMRect) => ({
+  const placeOf = (at: DOMRect): RecordedPlace => ({
     height: round(at.height / scale),
     width: round(at.width / scale),
     x: round((at.left - origin.left) / scale),
     y: round((at.top - origin.top) / scale),
   });
 
-  // Where the picture an element shows is drawn, where that is not its whole box, and whether what
-  // is recorded says how large it is.
+  // Where the image an element shows is drawn, its `box` or inside its padding, and whether what is
+  // recorded says how large it is.
   const sizingOf = (
     el: Element,
     tag: string,
     style: CSSStyleDeclaration,
     rect: DOMRect,
+    box: RecordedPlace,
     around: Around
   ): Pick<RecordedElement, "drawn" | "unsized"> => {
-    const inside = insideOf(el, tag, style, rect);
+    const inside = insidePaddingOf(el, tag, style, rect);
     return {
-      ...(inside ? { drawn: placeOf(inside) } : {}),
+      ...(isImage(tag) ? { drawn: inside ? placeOf(inside) : box } : {}),
       ...(isUnsized(el, tag, style, rect, inside, around)
         ? { unsized: true }
         : {}),
@@ -2234,9 +2236,7 @@ export const recordInBrowser = (
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;
     const picture = isPicture(el, tag, style);
     const glyph =
-      cutOut || picture || ["img", "svg"].includes(tag)
-        ? glyphOf(el, tag, style)
-        : undefined;
+      cutOut || picture || isImage(tag) ? glyphOf(el, tag, style) : undefined;
     return {
       ...(id ? { id } : {}),
       depth,
@@ -2244,7 +2244,7 @@ export const recordInBrowser = (
       parent,
       tag,
       ...box,
-      ...sizingOf(el, tag, style, rect, around),
+      ...sizingOf(el, tag, style, rect, box, around),
       ...looks,
       ...(glyph === undefined ? {} : { glyph }),
       ...(ink === undefined ? {} : { ink }),
