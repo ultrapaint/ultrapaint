@@ -35,7 +35,7 @@ interface PageDrawing {
   readonly isolate?: RenderRequest["isolate"];
   /** A page fills its frame; a node on the canvas is drawn as large as it is (`fit`). */
   readonly mode: RenderMode;
-  /** An element of a page drawn by itself, on its theme's paper (ADR 0011). */
+  /** An element drawn by itself as on its theme's paper (ADR 0011). */
   readonly onPaper?: boolean | undefined;
   /** Why the page's file cannot be read, when it cannot. */
   readonly problem?: string | undefined;
