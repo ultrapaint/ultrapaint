@@ -11831,6 +11831,19 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
             TURNED,
           ],
           [
+            "is listed once with it where their names have signs an address escapes",
+            "end",
+            inRow(
+              shot("pier", served("pier%20%231.png")) +
+                shot("crane", served("crane%20%232.png"))
+            ),
+            inRow(
+              shot("crane", "crane%20%232.png") +
+                shot("pier", "sized?url=%2Fphotos%2Fpier%2520%25231.png&w=96")
+            ),
+            TURNED,
+          ],
+          [
             "is no difference where one file is in both places",
             "end",
             SERVED_TWO,
@@ -11951,6 +11964,20 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
         lists(
           [
             ["is no difference", "start", DRAWN, list(plain, [2, 3, 4])],
+            [
+              "is listed with the one it changed places with",
+              "start",
+              DRAWN,
+              list(plain, [2, 1, 3]),
+              "1. *Pier photo* (pier): picture its own → that of *Crane photo* (crane)",
+              "2. *Crane photo* (crane): picture its own → that of *Pier photo* (pier)",
+            ],
+            [
+              "is no difference where one of the two is in a third row too",
+              "start",
+              DRAWN,
+              list(plain, [2, 1, 1]),
+            ],
             [
               "is listed with its size on its own row",
               "start",

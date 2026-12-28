@@ -2507,19 +2507,21 @@ export const checkBuild = (
    * The ones of `all`, which stand in one line, that hold each other's pictures all round, from `d`
    * on: each with the one of the build that is like it and no other of them, at the place of the
    * next. None where that leads to none, to more than one or to one of the others again, nor where
-   * the looks stayed at their places.
+   * the looks stayed at their places. Each it comes by joins `walked`: from any of them on, it is
+   * the same round, or none, and so it is for one that leads to them.
    */
-  const roundFrom = (d: Node, all: readonly Node[]) => {
+  const roundFrom = (d: Node, all: readonly Node[], walked: Set<Node>) => {
     const pairOf = (e: Node) => B[pair.get(e.i) as number] as Node;
     const turned: { readonly b: Node; readonly d: Node }[] = [];
     let at = d;
     do {
       const own = at;
+      walked.add(own);
       const [next, ...others] = all.filter((e) => isLike(pairOf(e), own));
       if (
         next === undefined ||
         others.length > 0 ||
-        turned.length === all.length ||
+        (next !== d && walked.has(next)) ||
         all.some((e) => e !== own && isLike(pairOf(next), e))
       ) {
         return [];
@@ -2543,6 +2545,7 @@ export const checkBuild = (
    */
   const pairTurnedRound = () => {
     const lines = new Map<number, readonly Node[]>();
+    const walked = new Set<Node>();
     /** What of the line `d` has a pair and shows pictures, where each has a place of its own. */
     const pairedIn = (d: Node) =>
       (isOneByOne(d) ? layerKids(d) : [])
@@ -2557,12 +2560,14 @@ export const checkBuild = (
     for (const first of byPlace) {
       const b = B[pair.get(first.i) ?? -1];
       const line = D[outermostWrapperOf(first).parent];
-      if (!(b && line) || hasPicturesOf(b, first)) {
+      if (!(b && line) || walked.has(first) || hasPicturesOf(b, first)) {
         continue;
       }
       const inLine = lines.get(line.i) ?? pairedIn(line);
       lines.set(line.i, inLine);
-      const turned = inLine.includes(first) ? roundFrom(first, inLine) : [];
+      const turned = inLine.includes(first)
+        ? roundFrom(first, inLine, walked)
+        : [];
       for (const { d } of turned) {
         release(d, B[pair.get(d.i) as number] as Node);
       }
@@ -4079,11 +4084,16 @@ export const checkBuild = (
       return other ? [[n, other] as const] : [];
     })
   );
+  /** How many pictures of the build show each file. */
+  const timesShown = new Map<string | undefined, number>();
+  for (const { glyph } of B.filter(isPicture)) {
+    timesShown.set(glyph?.file, (timesShown.get(glyph?.file) ?? 0) + 1);
+  }
   /**
    * Whose picture the build shows in the place of that of `n`, where it surely is not its own, and
    * the other is there too, with its own or likewise with another's. Where their files' names are
    * all that tells the two apart, one photo may be in both: only those that changed places, all
-   * round, are told of, and none that has the alt text the design gives it alone.
+   * round, each there once, are told of, and none that has the alt text the design gives it alone.
    */
   const shownInsteadOf = (n: Node): Node | undefined => {
     const seen = new Set<Node>();
@@ -4102,7 +4112,12 @@ export const checkBuild = (
     const isByName = isToldByName(b?.glyph, n.glyph);
     const isNamedAlike =
       b?.alt === n.alt && D.filter((e) => e.alt === n.alt).length === 1;
-    return at && !(isByName && (at !== n || isNamedAlike)) ? first : undefined;
+    const isTwice = [...seen].some(
+      (e) => (timesShown.get(pictureFor(e)?.glyph?.file) ?? 0) > 1
+    );
+    return at && !(isByName && (at !== n || isNamedAlike || isTwice))
+      ? first
+      : undefined;
   };
   /** Lists each layer that shows another's picture. */
   const comparePictures = () => {

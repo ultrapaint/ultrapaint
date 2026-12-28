@@ -709,6 +709,17 @@ export const recordInBrowser = (
   const lastPartOf = (address: string) =>
     lastOf((address.split("#")[0] ?? "").split("?")[0] ?? "");
 
+  // The same with its letters no more escaped than they are in a path.
+  const nameIn = (address: string) => {
+    const name = lastPartOf(address);
+    try {
+      return lastOf(decodeURIComponent(name));
+    } catch {
+      // A `%` that escapes nothing is a part of the name.
+      return name;
+    }
+  };
+
   // The name of the file an address names: its own where that ends as an image's does, else the
   // one so ended that it asks a server for, as the editor's address of a canvas's file does and an
   // image server's does, else its own with any ending. Undefined where it has none of them, or
@@ -718,14 +729,12 @@ export const recordInBrowser = (
       return;
     }
     const [, query] = (address.split("#")[0] ?? "").split("?");
-    // As the one it asks for is read, whose letters are never escaped.
-    let own = lastPartOf(address);
-    try {
-      own = lastOf(decodeURIComponent(own));
-    } catch {
-      // A `%` that escapes nothing is a part of the name.
-    }
-    const asked = [...new URLSearchParams(query).values()].map(lastPartOf);
+    const own = nameIn(address);
+    // It asks for an address, or for a path, where a `#` or a `?` is a part of the name.
+    const asked = [...new URLSearchParams(query).values()].flatMap((one) => [
+      nameIn(one),
+      lastOf(one),
+    ]);
     return (
       [own, ...asked].find((name) =>
         /\.(avif|gif|ico|jpe?g|png|svg|webp)$/gi.test(name)
