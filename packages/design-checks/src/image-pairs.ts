@@ -7,6 +7,9 @@ import type { RecordedElement } from "./record.ts";
 
 type Size = Pick<RecordedElement, "height" | "width">;
 
+/** An image of the design and one of the build, as places in the two lists. */
+type Pair = readonly [number, number];
+
 /**
  * What two images have in common: `SAME` at most, for one picture drawn in one size. It is less by
  * one where only their whole boxes are as large, the frame of one of them being lost.
@@ -36,16 +39,49 @@ const classesOf = (images: readonly RecordedElement[]) => {
   return { first, of };
 };
 
+/** One picture on both sides that `pairs` leaves without its pair, in any order, the most alike first. */
+const inAnyOrder = (
+  design: readonly RecordedElement[],
+  build: readonly RecordedElement[],
+  pairs: readonly Pair[],
+  alike: (one: number, other: number) => number
+): readonly Pair[] => {
+  const [ofD, ofB] = [new Set<number>(), new Set<number>()];
+  for (const [one, other] of pairs) {
+    ofD.add(one);
+    ofB.add(other);
+  }
+  const free = [...build.keys()].filter((at) => !ofB.has(at));
+  const left = [...design.entries()].filter(([at]) => !ofD.has(at));
+  const found: Pair[] = [];
+  for (const least of [SAME, SAME - 1, MAY_BE_SAME]) {
+    for (const [one, { glyph }] of left) {
+      const at = ofD.has(one)
+        ? -1
+        : free.findIndex(
+            (b) =>
+              alike(one, b) >= least && isSamePicture(build[b]?.glyph, glyph)
+          );
+      const [other] = at < 0 ? [] : free.splice(at, 1);
+      if (other !== undefined) {
+        found.push([one, other]);
+        ofD.add(one);
+      }
+    }
+  }
+  return found;
+};
+
 /**
- * The images of the build paired with the design's, as places in the two lists: each one once, in
- * the order of the page, with as many of one picture as can be and of those the most alike in size,
- * and then those that stand in another order.
+ * The images of the build paired with the design's, each one once, in the order of the page, with
+ * as many of one picture as can be and of those the most alike in size, and then those that stand
+ * in another order, the most alike first.
  */
 export const pairImages = (
   design: readonly RecordedElement[],
   build: readonly RecordedElement[],
   isAsLarge: (d: Size, b: Size) => boolean
-): (readonly [number, number])[] => {
+): readonly Pair[] => {
   const [D, B] = [classesOf(design), classesOf(build)];
   const known = new Int8Array(D.first.length * B.first.length).fill(-1);
   const alike = (one: number, other: number) => {
@@ -73,7 +109,7 @@ export const pairImages = (
     return of < MAY_BE_SAME ? of : of + many;
   };
 
-  const pairs: (readonly [number, number])[] = [];
+  const pairs: Pair[] = [];
   // What is the same at both ends is paired as it stands: only what is between is weighed.
   let start = 0;
   let [endD, endB] = [design.length, build.length];
@@ -113,23 +149,10 @@ export const pairImages = (
   }
 
   const sure = pairs.filter(([one, other]) => alike(one, other) >= MAY_BE_SAME);
-  const ofD = new Set(sure.map(([one]) => one));
-  const ofB = new Set(sure.map(([, other]) => other));
-  const left = [...build.keys()].filter((at) => !ofB.has(at));
-  for (const [one, { glyph }] of design.entries()) {
-    const other = ofD.has(one)
-      ? undefined
-      : left.find(
-          (at) => !ofB.has(at) && isSamePicture(build[at]?.glyph, glyph)
-        );
-    if (other !== undefined) {
-      sure.push([one, other]);
-      ofD.add(one);
-      ofB.add(other);
-    }
-  }
+  sure.push(...inAnyOrder(design, build, sure, alike));
+  const [ofD, ofB] = [0, 1].map((side) => new Set(sure.map((of) => of[side])));
   return [
     ...sure,
-    ...pairs.filter(([one, other]) => !(ofD.has(one) || ofB.has(other))),
+    ...pairs.filter(([one, other]) => !(ofD?.has(one) || ofB?.has(other))),
   ];
 };

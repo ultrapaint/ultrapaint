@@ -233,50 +233,76 @@ const isInPadding = (e: RecordedElement) =>
 const isSeenWhole = (e: RecordedElement) =>
   !isInPadding(e) && (e.unsized || !e.drawn);
 
-/**
- * The elements of the two sides, an image inside its padding by its whole box where the one that
- * stands for it on the other side is as large and seen whole: it has lost the frame that shows it,
- * or has one too many, or an earlier version recorded the other, which says nothing of its padding.
- */
-const besideFramed = (sides: {
+/** What the two sides show of a page. */
+interface Sides {
   readonly build: readonly RecordedElement[];
   readonly design: readonly RecordedElement[];
-}) => {
-  const [design, build] = [sides.design, sides.build].map((side) =>
-    side.filter(isImage)
-  ) as [RecordedElement[], RecordedElement[]];
-  const isLost = (e: RecordedElement, other: RecordedElement) =>
-    isInPadding(e) && isSeenWhole(other) && isOfSize(e, other, NEAR);
-  const mayBeLost = (
+}
+
+const isOfOneSize = (a: Size, b: Size) => isOfSize(a, b, NEAR);
+
+/** An image inside its padding, where the `other` that stands for it is as large and seen whole. */
+const isBesideFramed = (e: RecordedElement, other: RecordedElement) =>
+  isInPadding(e) && isSeenWhole(other) && isOfOneSize(e, other);
+
+/** Whether an image of one side may have lost the frame that shows it, or have one too many. */
+const mayLoseFrame = ({ build, design }: Sides) => {
+  const mayBeside = (
     some: readonly RecordedElement[],
     others: readonly RecordedElement[]
   ) => {
     const frames = sizesOf(others.filter(isSeenWhole));
     return sizesOf(some.filter(isInPadding)).some((size) =>
-      frames.some((frame) => isOfSize(size, frame, NEAR))
+      frames.some((frame) => isOfOneSize(size, frame))
     );
   };
-  if (!(mayBeLost(design, build) || mayBeLost(build, design))) {
-    return sides;
-  }
-  const whole = new Set<RecordedElement>();
-  const isAsLarge = (a: Size, b: Size) => isOfSize(a, b, NEAR);
-  for (const [d, b] of pairImages(design, build, isAsLarge)) {
-    const [one, other] = [design[d], build[b]] as [
-      RecordedElement,
-      RecordedElement,
-    ];
-    if (isLost(one, other)) {
-      whole.add(one);
-    } else if (isLost(other, one)) {
-      whole.add(other);
-    }
-  }
+  return mayBeside(design, build) || mayBeside(build, design);
+};
+
+/** The two sides with the images `isWhole` says by their whole box, not as they are drawn. */
+const wholeIn = (
+  sides: Sides,
+  isWhole: (e: RecordedElement) => boolean
+): Sides => {
   const seen = (side: readonly RecordedElement[]) =>
     side.map((e) =>
-      whole.has(e) ? { ...e, drawn: undefined, unsized: true as const } : e
+      isInPadding(e) && isWhole(e)
+        ? { ...e, drawn: undefined, unsized: true as const }
+        : e
     );
   return { build: seen(sides.build), design: seen(sides.design) };
+};
+
+/**
+ * The elements of the two sides, an image inside its padding by its whole box where the one that
+ * stands for it on the other side, by `pairs`, is as large and seen whole: it has lost the frame
+ * that shows it, or has one too many, or an earlier version recorded the other, which says nothing
+ * of its padding.
+ */
+const besideFramed = (
+  sides: Sides,
+  pairs: readonly (readonly [RecordedElement, RecordedElement])[]
+): Sides => {
+  const whole = new Set<RecordedElement>();
+  const added = new Set(sides.build.filter(isImage));
+  for (const [d, b] of pairs) {
+    added.delete(b);
+    if (isBesideFramed(d, b)) {
+      whole.add(d);
+    } else if (isBesideFramed(b, d)) {
+      whole.add(b);
+    }
+  }
+  // One the build adds is read as those beside it, which an earlier version recorded whole.
+  const earlier = sides.design.filter(
+    (e) => isImage(e) && !(e.drawn || e.unsized)
+  );
+  for (const e of added) {
+    if (earlier.some((other) => isBesideFramed(e, other))) {
+      whole.add(e);
+    }
+  }
+  return wholeIn(sides, (e) => whole.has(e));
 };
 
 /**
@@ -1265,14 +1291,17 @@ interface HeldLooks extends Pick<Looks, "mine" | "theirs"> {
   };
 }
 
-/** The build checked against the design: every difference, and how much was paired. */
-export const checkBuild = (
-  designRecords: readonly RecordedElement[],
-  buildRecords: readonly RecordedElement[],
+/** A check, and which element of the build stands for one of the design, by their places. */
+interface PairedCheck extends BuildCheck {
+  readonly pair: ReadonlyMap<number, number>;
+}
+
+/** The two sides compared as `compared` reads what is `inSight` of them. */
+const checkSides = (
+  inSight: ReturnType<typeof seenRecordsOf>,
+  compared: Sides,
   layers: DesignLayers
-): BuildCheck => {
-  const inSight = seenRecordsOf(designRecords, buildRecords);
-  const compared = besideFramed(inSight);
+): PairedCheck => {
   const D = nodesOf(compared.design);
   const B = nodesOf(compared.build);
   const dTexts = textsOf(D);
@@ -8428,8 +8457,54 @@ export const checkBuild = (
   return {
     differences,
     layers: layersIn(counted),
+    pair,
     paired: layersIn(counted.filter(isFound)),
   };
+};
+
+/**
+ * How many differences of a check are of more than a look: an image read by the wrong box is told
+ * of as missing, or by its size or the space around it.
+ */
+const offIn = ({ differences }: BuildCheck) =>
+  differences.filter(({ kind }) => kind !== "look").length;
+
+/** The build checked against the design: every difference, and how much was paired. */
+export const checkBuild = (
+  designRecords: readonly RecordedElement[],
+  buildRecords: readonly RecordedElement[],
+  layers: DesignLayers
+): BuildCheck => {
+  const inSight = seenRecordsOf(designRecords, buildRecords);
+  const { build, design } = inSight;
+  const check = (sides: Sides) => {
+    const { pair, ...answer } = checkSides(inSight, sides, layers);
+    return { answer, pair };
+  };
+  const [ofD, ofB] = [design.filter(isImage), build.filter(isImage)];
+  if (!mayLoseFrame({ build: ofB, design: ofD })) {
+    return check(inSight).answer;
+  }
+  const { answer } = check(
+    besideFramed(
+      inSight,
+      pairImages(ofD, ofB, isOfOneSize).map(
+        ([d, b]) => [ofD[d], ofB[b]] as [RecordedElement, RecordedElement]
+      )
+    )
+  );
+  if (offIn(answer) === 0) {
+    return answer;
+  }
+  // The images alone may be paired wrong, where one picture is there many times and the build is
+  // written in another order. The whole page says better which is which: its texts, its rows.
+  const { pair } = check(wholeIn(inSight, () => true));
+  const pairs = [...design.entries()].flatMap(([at, d]) => {
+    const b = isImage(d) ? build[pair.get(at) ?? -1] : undefined;
+    return b && isImage(b) ? [[d, b] as const] : [];
+  });
+  const { answer: other } = check(besideFramed(inSight, pairs));
+  return offIn(other) < offIn(answer) ? other : answer;
 };
 
 /** A layer as a report names it: `*Search* (c_12)`. */
