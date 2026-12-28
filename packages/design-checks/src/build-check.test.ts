@@ -11789,6 +11789,7 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
       const PHOTOS: DesignLayers = {
         crane: { name: "Crane photo", type: "image" },
         pier: { name: "Pier photo", type: "image" },
+        quay: { name: "Quay photo", type: "image" },
       };
       const served = (name: string) =>
         `api/asset?canvas=shop&src=assets%2F${name}`;
@@ -11797,6 +11798,12 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
       );
       const TURNED =
         "1. *Row* (row): order Pier photo, Crane photo → Crane photo, Pier photo";
+      const told = (id: string, address: string, alt: string) =>
+        shot(id, address).replace('alt=""', `alt="${alt}"`);
+      const TOLD_TWO = inRow(
+        told("pier", served("pier.png"), "A pier") +
+          told("crane", served("crane.png"), "A crane")
+      );
       lists(
         [
           [
@@ -11850,9 +11857,126 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
             SERVED_TWO,
             inRow(shot("pier", "person.png") + shot("crane", "person.png")),
           ],
+          [
+            "is listed once with it by its alt text where its address names no file",
+            "end",
+            TOLD_TWO,
+            inRow(
+              told("crane", "image/8813", "A crane") +
+                told("pier", "image/8812", "A pier")
+            ),
+            TURNED,
+          ],
+          [
+            "is listed once with it by its alt text where both show a placeholder",
+            "end",
+            inRow(
+              told("pier", served("person.png"), "A pier") +
+                told("crane", served("person.png"), "A crane")
+            ),
+            inRow(
+              told("crane", "person.png", "A crane") +
+                told("pier", "person.png", "A pier")
+            ),
+            TURNED,
+          ],
+          [
+            "is no difference where its alt text is in its place and its file is the other's",
+            "end",
+            TOLD_TWO,
+            inRow(
+              told("pier", "crane.png", "A pier") +
+                told("crane", "pier.png", "A crane")
+            ),
+          ],
+          [
+            "is listed once with the others where a strange one came among them",
+            "end",
+            inRow(
+              shot("pier", served("pier.png")) +
+                shot("crane", served("crane.png")) +
+                shot("quay", served("quay.png"))
+            ),
+            inRow(
+              shot("quay", "quay.png") +
+                shot("pier", "pier.png") +
+                shot("crane", "star.png")
+            ),
+            "1. *Row* (row): order Pier photo, Crane photo, Quay photo → Quay photo, Pier photo, Crane photo",
+          ],
+          [
+            "is no difference where a strange one came after the others",
+            "end",
+            inRow(
+              shot("pier", served("face-1.png")) +
+                shot("crane", served("face-2.png")) +
+                shot("quay", served("face-3.png"))
+            ),
+            inRow(
+              shot("pier", "face-2.png") +
+                shot("crane", "face-3.png") +
+                shot("quay", "face-4.png")
+            ),
+          ],
         ],
         PHOTOS
       );
+
+      describe("in a list numbered another way", () => {
+        const IDS = ["pier", "crane", "quay"] as const;
+        /** A row for each photo, by the number in its name, `side` wide in the last one. */
+        const list = (
+          address: (name: string) => string,
+          numbers: readonly number[],
+          side = 40
+        ) =>
+          panel(
+            numbers
+              .map((number, at) => {
+                const wide = at === numbers.length - 1 ? side : 40;
+                const picture = shot(
+                  IDS[at] as string,
+                  address(`face-${number}.png`)
+                ).replace(
+                  "width:40px;height:40px",
+                  `width:${wide}px;height:${wide}px`
+                );
+                return `<div data-ed-node="row_${at}" style="display:flex;align-items:center;gap:8px">${picture}<span data-ed-node="name_${at}" style="${FACE}">Berth ${at + 1}</span></div>`;
+              })
+              .join(""),
+            "height:auto"
+          );
+        const DRAWN = list(served, [1, 2, 3]);
+        const plain = (name: string) => name;
+        lists(
+          [
+            ["is no difference", "start", DRAWN, list(plain, [2, 3, 4])],
+            [
+              "is listed with its size on its own row",
+              "start",
+              DRAWN,
+              list(plain, [2, 3, 4], 44),
+              "1. *Quay photo* (quay): size 40×40 → 44×44",
+              "   - follows from it: *Panel* (panel): size 272×192 → 272×196",
+              "2. *Third* (row_2): inset top 10 → 12",
+            ],
+            [
+              "is missing with the row it is in",
+              "start",
+              DRAWN,
+              list(plain, [2, 3]),
+              '1. Text "Berth 3" is missing (*Third name* (name_2))',
+              "   - follows from it: *Panel* (panel): size 272×192 → 272×128",
+              "2. *Quay photo* (quay) is missing",
+            ],
+          ],
+          {
+            ...PHOTOS,
+            name_2: { name: "Third name", type: "text" },
+            row_2: { name: "Third", type: "row" },
+          }
+        );
+      });
 
       describe("or an SVG file a component draws", () => {
         const holding = (address: string, side: number) =>

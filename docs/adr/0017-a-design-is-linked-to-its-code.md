@@ -161,15 +161,17 @@ same way on both sides.
   fading) stayed at their places and only the pictures changed, each layer's picture is listed,
   and so is the picture of a layer that shows the one another layer has while that one is there
   too: `picture its own → that of *Next* (next)`. An image pairs by its file's name or its alt
-  text, but by its place where it and others stand in each other's places all round, as the photos
-  of two cards do: each is then listed as another's, and nothing of the cards. This is said only
+  text, but by its place where the pictures say that it and others stand in each other's places
+  all round, as the photos of two cards do: each is then listed as another's, and nothing of the
+  cards. Beside words an image without an alt text is told by those words, not by its file's name:
+  a list's photos may be numbered another way, and its last row be gone. This is said only
   where the build's picture is surely one the design draws on another layer and surely not the
   layer's own. A picture the design shows nowhere, or that cannot be compared, is not told of: a
   right icon from another library, a sprite or a font would be a false line. Neither is one that
   differs by its turn alone, which may be a state; one where two layers near it show either
   picture; one smaller than its layer, as the icon a component draws is; nor, by the names of
-  files alone, one that the build shows twice: a photo in two sizes, a fallback and a logo in a
-  dark theme are each one file in two places.
+  files alone, one that the build shows twice, for a photo in two sizes, a fallback and a logo in
+  a dark theme are each one file in two places, or one that has the layer's own alt text.
 - **A field and its box may be one element.** Either side may draw a box and the field in it as one
   padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
   nearest element with a fill or a border around the field, or the field itself when it draws a look
