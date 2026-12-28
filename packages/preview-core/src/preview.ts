@@ -133,7 +133,9 @@ export interface RenderRequest {
   /**
    * An element the editor lays on its theme's paper by itself, as a page with no fill is (ADR
    * 0011): its picture in a chat, in the Library or under a drag, a board, and a variation of a
-   * part of a page beside it in a dark theme. A text of it that names no colour is in that theme's.
+   * part of a page or of a component's main tree. A text of it that names no colour is in the
+   * canvas's own, else in that theme's. The frame paints no paper for it: the editor lays it there,
+   * and none under a variation in a light theme.
    */
   readonly onPaper?: boolean | undefined;
   readonly renderId: number;

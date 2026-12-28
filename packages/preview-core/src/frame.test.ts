@@ -1161,6 +1161,44 @@ describe("a text that names no colour (ADR 0011)", () => {
     });
   });
 
+  it("is in the light theme's in an element drawn as on its paper, in a design system that starts dark", () => {
+    const darkFirst: DesignSystem = {
+      ...emptyDesignSystem(),
+      colors: [
+        {
+          name: "Colours",
+          tokens: [
+            {
+              name: "color-foreground",
+              value: "#f4f1ea",
+              values: { light: "#1c2430" },
+            },
+          ],
+        },
+      ],
+      themes: ["dark", "light"],
+    };
+    expect(
+      givenIn("fit", { theme: "light" }, darkFirst, undefined, true)
+    ).toEqual({
+      color: "var(--color-foreground, #f4f1ea)",
+      foreground: "",
+      muted: "",
+    });
+  });
+
+  it("is in the canvas's own colour in an element drawn as on its theme's paper", () => {
+    expect(
+      givenIn(
+        "fit",
+        { color: "#334455", theme: "light" },
+        null,
+        undefined,
+        true
+      ).color
+    ).toBe("#334455");
+  });
+
   it("is left as it is in an element by itself, on no paper of the theme's", () => {
     expect(givenIn("fit", { theme: "dark" })).toEqual({
       color: "",

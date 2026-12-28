@@ -289,6 +289,9 @@ export const BoardCanvas = ({ open }: { open: BoardPlace }) => {
     s.open && ids.includes(s.open.frame) ? s.open.frame : null
   );
   const choosingBox = choosingOn === null ? undefined : layout[choosingOn];
+  const choosingDefaults = useBoardDefaults(
+    choosingOn === null ? undefined : boards[ids.indexOf(choosingOn)]
+  );
   // The boards in the way of the variations, drawn aside while they are open (ADR 0021).
   const room = useVariations((s) => s.room);
 
@@ -319,7 +322,12 @@ export const BoardCanvas = ({ open }: { open: BoardPlace }) => {
       })}
       {choosingOn !== null && choosingBox ? (
         <VariationsBeside
-          board={{ box: choosingBox, frameId: choosingOn, frames: layout }}
+          board={{
+            box: choosingBox,
+            defaults: choosingDefaults,
+            frameId: choosingOn,
+            frames: layout,
+          }}
         />
       ) : null}
     </CanvasGround>
@@ -328,11 +336,12 @@ export const BoardCanvas = ({ open }: { open: BoardPlace }) => {
 
 /**
  * What a board is drawn in: its theme (Color's own, a board a theme, a pattern's example its
- * page's, else the switch's); a page a board draws, in what its canvas draws its pages in.
+ * page's, else the switch's); a page a board draws, in what its canvas draws its pages in. A
+ * component's variations are drawn in the same beside its board (ADR 0021).
  */
-const useBoardDefaults = (board: Board) => {
-  const theme = useBoard((s) => board.theme ?? s.theme);
-  const page = board.defaults;
+const useBoardDefaults = (board: Board | undefined) => {
+  const theme = useBoard((s) => board?.theme ?? s.theme);
+  const page = board?.defaults;
   return useMemo(
     () => ({
       ...page,

@@ -252,7 +252,7 @@ const stylesIn = (designSystem: DesignSystem | null): StyleContext => {
  * drawn or pictured, it is on it (ADR 0011). A text of a page that names no colour is in its
  * theme's, set here because the theme is: computed on the host, it would be the default's. An
  * element by itself lies on what the editor has there, so its text is left as the host has it,
- * unless the editor says it lies on the theme's paper (`onPaper`).
+ * unless the editor says it is drawn as on the theme's paper (`onPaper`).
  */
 const applyDefaults = (
   body: HTMLElement,

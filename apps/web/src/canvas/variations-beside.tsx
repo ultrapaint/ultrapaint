@@ -1,11 +1,11 @@
 /**
  * A thing's variations laid out beside its page (ADR 0021), while they are open: each drawn
- * straight on the canvas background, with no card around it (a part of a page in a dark theme, on
- * that theme's paper, ADR 0011), its name and what it varied over it, the one in use marked. A
- * click shows it in the preview, the thing in its page. Opening them fits the camera to the page
- * and its variations. After them, an agent's takes still coming are placeholders in its colour,
- * and those that failed red boxes with Try again. They never lie over anything: what is in their
- * way is drawn aside while they are open (ADR 0021). The rest of the canvas fades back under
+ * straight on the canvas background, with no card around it (a part of a page, or a component's
+ * main tree, in a dark theme on that theme's paper, ADR 0011), its name and what it varied over
+ * it, the one in use marked. A click shows it in the preview, the thing in its page. Opening them fits the camera to
+ * the page and its variations. After them, an agent's takes still coming are placeholders in its
+ * colour, and those that failed red boxes with Try again. They never lie over anything: what is in
+ * their way is drawn aside while they are open (ADR 0021). The rest of the canvas fades back under
  * them, and a press on it closes them.
  */
 import type { Box } from "@ultrapaint/contracts/canvas-layout";
@@ -132,22 +132,28 @@ const useFrameBox = (frameId: string | null): Box | null => {
 };
 
 /**
- * The paper the variations of a thing in a page are laid on beside it (ADR 0011): in a dark theme,
- * that theme's, also where the page has a fill, as in a chat's picture of an element. None in a
- * light one, on the canvas's ground, and for what is in no page: a node beside the pages, a
- * component's board.
+ * What the variations are drawn in, the page's or the board's they lie beside (ADR 0011). `themed`,
+ * beside a page they are a part of or a board: a text of theirs that names no colour is in the
+ * canvas's own, else the theme's, and in a dark theme they lie on its `paper`, also where the page has a fill, as in a
+ * chat's picture of an element. In a light one they lie on the canvas's ground.
  */
-const usePaperBeside = (
-  /** The frame the thing is in; null for a board, and for a page laid out whole. */
+const useDrawnBeside = (
+  /** What the board they lie beside is drawn in; undefined beside a page. */
+  board: PageDefaults | undefined,
+  /** The page's frame they lie beside; null beside a board. */
   frame: string | null,
-  defaults: PageDefaults | undefined
-): string | undefined => {
+  /** They are pages, laid out whole, which draw their own paper. */
+  isPage: boolean
+) => {
   const designSystem = useDesignSystem((s) => s.designSystem);
+  const ofPage = useFrameDefaults(frame);
+  const defaults = board ?? ofPage;
   const inPage = frame !== null && pageOfRef(frameRefOf(frame)) !== null;
+  const themed = board !== undefined || (inPage && !isPage);
   const theme = defaults?.theme ?? defaultTheme(designSystem);
-  return inPage && isDarkTheme(theme)
-    ? paperIn(designSystem, theme)
-    : undefined;
+  const paper =
+    themed && isDarkTheme(theme) ? paperIn(designSystem, theme) : undefined;
+  return { defaults, paper, themed };
 };
 
 /** One variation, drawn as wide as the thing, at the canvas's zoom. */
@@ -165,6 +171,7 @@ const VariationFrame = memo(
     paper,
     shown,
     sized,
+    themed,
     tree,
     variation,
     varied,
@@ -172,7 +179,7 @@ const VariationFrame = memo(
     /** The breakpoint its page is drawn at, which a part is drawn at too. */
     at: string | null;
     box: Box;
-    /** What its page is drawn in, in the theme of the frame it is beside (ADR 0011). */
+    /** What the page or the board it is beside is drawn in, in that frame's theme (ADR 0011). */
     defaults: PageDefaults | undefined;
     frameId: string;
     /** The thing's size in its page, which a part is drawn at. */
@@ -184,11 +191,13 @@ const VariationFrame = memo(
     page: boolean;
     /** The width whose breakpoint it is drawn at: its page's, or the own one of a canvas's node. */
     pageWidth: number;
-    /** The paper under it (`usePaperBeside`); none on the canvas's own ground. */
+    /** The paper under it (`useDrawnBeside`); none on the canvas's own ground. */
     paper: string | undefined;
     shown: boolean;
     /** It is a part of its page, drawn at the thing's width there. */
     sized: boolean;
+    /** Its texts that name no colour are in its page's or board's (`useDrawnBeside`). */
+    themed: boolean;
     tree: DesignNode | null;
     variation: Variation;
     /** What it varied, said over it; none where a variation before it said the same. */
@@ -218,12 +227,12 @@ const VariationFrame = memo(
             defaults,
             designSystem,
             mode: page ? "page" : "fit",
-            onPaper: paper !== undefined,
+            onPaper: themed,
             root,
             // A part is drawn at its page's breakpoint, as the page draws it.
             width: pageWidth,
           }),
-        [defaults, designSystem, page, paper, root, pageWidth]
+        [defaults, designSystem, page, root, pageWidth, themed]
       )
     );
     const listeners = useMemo(
@@ -639,6 +648,8 @@ export const VariationsBeside = ({
 }: {
   board?: {
     readonly box: Box;
+    /** What the board is drawn in, its theme the switch's or its own. */
+    readonly defaults: PageDefaults;
     readonly frameId: string;
     /** Every board of the view, by frame, which make room for the variations. */
     readonly frames: Readonly<Record<string, Box>>;
@@ -656,7 +667,6 @@ export const VariationsBeside = ({
   const canvas = useEditor((s) => s.canvas);
   const besidePage = board || !open ? null : open.frame;
   const at = useFrameBreakpoint(besidePage);
-  const defaults = useFrameDefaults(besidePage);
   const components = useComponents((s) => s.components);
   // Its frame is as wide as a breakpoint makes it; its own width says which breakpoint (ADR 0011).
   const onCanvas =
@@ -674,7 +684,11 @@ export const VariationsBeside = ({
   // A page's own root is drawn as a page; a component's main tree as wide as it draws.
   const whole = open !== null && docRoot?.id === open.node;
   const isPage = whole && componentOfDoc(open.doc) === null;
-  const paper = usePaperBeside(isPage ? null : besidePage, defaults);
+  const { defaults, paper, themed } = useDrawnBeside(
+    board?.defaults,
+    besidePage,
+    isPage
+  );
   // The thing on the canvas: its rect in its frame, or the whole frame for the frame's own.
   const thing: Box | null =
     page && rect && !whole
@@ -750,6 +764,7 @@ export const VariationsBeside = ({
               paper={paper}
               shown={variation.id === open.preview}
               sized={!whole}
+              themed={themed}
               tree={
                 variation.id === set.inUse
                   ? findNode(docRoot, open.node)

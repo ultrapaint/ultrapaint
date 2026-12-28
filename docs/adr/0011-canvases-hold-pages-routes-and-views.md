@@ -133,12 +133,15 @@ document never holds it, a build's record of the page says no fill for it, and a
 pages lies on what it lay on. A page's text that names no colour is in its canvas's own
 (`defaults.color`), else in the `color-foreground` of the theme drawn, set on the element that has
 the theme: a colour computed on the frame's root would be the default's. So is an element's in a
-picture that lies on the theme's paper (the Library's, a drag's, a chat's). A variation of a part of
-a page, laid out beside it (ADR 0021), lies on that paper in a dark theme, also where the page has a
-fill, since it is shown without what is behind it there; a fill the canvas gives its pages
-(`defaults.fill`) is drawn over the paper, and in a light theme the variation lies on the editor's
-ground. An element on the canvas by itself, and its variations, lie on the editor's ground and keep
-the root's. The default look has dark colours for a theme named `dark` alone; on the paper of
+picture that lies on the theme's paper (the Library's, a drag's, a chat's). The variations of a part
+of a page, laid out beside it, and those of a component's main tree, beside its board (ADR 0021), are
+drawn in what the page or the board is drawn in, its theme included. In a dark theme they lie on that
+paper, also where the page has a fill, since they are shown without what is behind them there; a fill
+the canvas gives its pages (`defaults.fill`) is drawn over the paper. In a light theme they lie on
+the editor's ground. In both, a text of theirs that names no colour is in the canvas's own, else in
+the theme's, as on the page or the board. An element on the canvas by itself, and its variations,
+lie on the editor's ground and keep the root's.
+The default look has dark colours for a theme named `dark` alone; on the paper of
 another dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a
 page with a fill there keeps the look's light ones. A page's PNG says either in its key only where
 it changes the picture, so no other is drawn again.

@@ -1,5 +1,9 @@
 // @vitest-environment happy-dom
 
+import {
+  type AppComponentFile,
+  componentDocOf,
+} from "@ultrapaint/contracts/components";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
 import type { DesignNode, DocumentState } from "@ultrapaint/contracts/document";
 import type {
@@ -15,13 +19,17 @@ import type {
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appInPlace } from "../boards/library-boards.ts";
 import { pressWindowKey } from "../lib/keymap.ts";
 import { isMac } from "../lib/keys.ts";
 import { Inspector } from "../panels/inspector.tsx";
+import { openBoard, setBoardTheme, useBoard } from "../state/board.ts";
+import { useComponents } from "../state/components.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { nodeFrameOf, viewFrameOf } from "../state/frame-ref.ts";
+import { isolate, useIsolation } from "../state/isolation.ts";
 import { rightHasSubject } from "../state/panels.ts";
 import {
   DEFAULT_PREFERENCES,
@@ -42,6 +50,7 @@ import {
 } from "../state/variations.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { keyEventOf } from "../testing/key-events.ts";
+import { BoardCanvas } from "./board-canvas.tsx";
 import { VariationPreviewChrome } from "./variation-preview.tsx";
 import { VariationsBeside } from "./variations-beside.tsx";
 
@@ -626,7 +635,13 @@ describe("what a part's variations lie on (ADR 0011)", () => {
       paper: box?.style.background,
     };
   };
+  /** What a variation is drawn in: the theme, the colour and the fill it is given. */
+  const defaultsOf = (variation: string) =>
+    renders.findLast((r) => r.frame.endsWith(`/${variation}`))?.request
+      .defaults;
   const ON_DARK = { drawnOn: "#101820", onPaper: true, paper: "#101820" };
+  /** On the canvas's own ground, its text that names no colour in the theme's. */
+  const ON_NO_PAPER = { drawnOn: "", onPaper: true, paper: "" };
   const AS_THE_CANVAS_IS = { drawnOn: "", onPaper: undefined, paper: "" };
 
   it("is the dark paper of its page's theme, the one in use and the others", () => {
@@ -699,11 +714,94 @@ describe("what a part's variations lie on (ADR 0011)", () => {
     expect(groundOf("v2")).toEqual(ON_DARK);
   });
 
-  it("is the canvas's own ground beside a page in a light theme", () => {
+  it("is the canvas's own ground beside a page in a light theme, drawn in that theme", () => {
     drawnWith(["dark", "light"]);
     useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "light" } } });
     show();
-    expect(groundOf("v2")).toEqual(AS_THE_CANVAS_IS);
+    expect(groundOf("v2")).toEqual(ON_NO_PAPER);
+    expect(defaultsOf("v2")?.theme).toBe("light");
+  });
+
+  describe("beside a component's board (ADR 0021)", () => {
+    const CARD = componentDocOf("Card");
+    const card = heading("A card");
+    const file: AppComponentFile = {
+      name: "Card",
+      origin: "app",
+      properties: [],
+      slots: [],
+      tree: card,
+      version: 1,
+    };
+    const place = { item: "Card", view: "library" } as const;
+
+    /** Card's board, one of its variations open on it as its inspector opens them. */
+    const showOnBoard = async () => {
+      useComponents.setState({ components: [file] });
+      act(() => fakeApi.emit("document", stateOf(CARD, card)));
+      fakeApi.respond("variations.list", () => ({
+        documents: [{ doc: CARD, sets: SETS }],
+        rounds: [],
+      }));
+      act(() => {
+        closeVariations();
+        openBoard(place);
+      });
+      await loadVariations("");
+      const container = document.createElement("div");
+      document.body.append(container);
+      mounted = createRoot(container);
+      const r = mounted;
+      act(() => r.render(<BoardCanvas open={place} />));
+      const frame = document.querySelector<HTMLElement>("[data-board-frame]")
+        ?.dataset.boardFrame as string;
+      act(() => {
+        isolate(frame, appInPlace(file, null).instance);
+        openVariations({ frame, nodeId: card.id }, "v2");
+      });
+    };
+
+    const initialBoard = useBoard.getState();
+    const initialComponents = useComponents.getState();
+    afterEach(() => {
+      useBoard.setState(initialBoard, true);
+      useComponents.setState(initialComponents, true);
+      useIsolation.setState({ isolated: null });
+    });
+
+    it("is the dark paper of the board's theme, the design system's first", async () => {
+      drawnWith(["dark", "light"]);
+      await showOnBoard();
+      expect(["original", "v2", "v3"].map(groundOf)).toEqual([
+        ON_DARK,
+        ON_DARK,
+        ON_DARK,
+      ]);
+    });
+
+    it("follows the board's theme as it is switched", async () => {
+      drawnWith(["dark", "light"]);
+      await showOnBoard();
+      act(() => setBoardTheme("light"));
+      expect(groundOf("v2")).toEqual(ON_NO_PAPER);
+      expect(defaultsOf("v2")).toEqual({ theme: "light" });
+      act(() => setBoardTheme("dark"));
+      expect(groundOf("v2")).toEqual(ON_DARK);
+      expect(defaultsOf("v2")).toEqual({ theme: "dark" });
+    });
+
+    it("takes nothing of what the canvas draws its pages in, like the board", async () => {
+      drawnWith(["light", "dark"]);
+      useEditor.setState((s) => ({
+        layout: {
+          ...s.layout,
+          defaults: { color: "#ff0000", fill: "#222222", theme: "dark" },
+        },
+      }));
+      await showOnBoard();
+      expect(groundOf("v2")).toEqual(ON_NO_PAPER);
+      expect(defaultsOf("v2")).toEqual({});
+    });
   });
 
   it("is the canvas's own ground for an element placed on the canvas by itself", async () => {

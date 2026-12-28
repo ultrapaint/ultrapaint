@@ -91,7 +91,7 @@ export interface RenderRequest {
   readonly isolate?: FrameRequest["isolate"];
   readonly message?: string;
   readonly mode: RenderMode;
-  /** An element drawn by itself lies on its theme's paper (ADR 0011). */
+  /** An element drawn by itself as on its theme's paper (ADR 0011). */
   readonly onPaper?: FrameRequest["onPaper"];
   readonly root: DesignNode | null;
 }
