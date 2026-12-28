@@ -3850,6 +3850,89 @@ describe.skipIf(CHROME === undefined)("the ring a record has", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("the box a record's styles draw", () => {
+  /** What is recorded as drawn before what a box of 100 by 40 px holds, its styles saying `css`. */
+  const drawnBefore = async (
+    css: string,
+    { around = "", inside = "", own = "" } = {}
+  ) => {
+    const records = await recordedWith(
+      `<style>.b{position:relative;width:100px;height:40px;background:#a1a1aa;${own}}.b::before{content:"";position:absolute;background:#ffffff;${css}}</style><div style="background:#f4f4f5;${around}"><div data-ed-node="b" class="b">${inside}</div></div>`
+    );
+    return records.find((e) => e.id === "b")?.unread;
+  };
+  const INSIDE = { height: 38, width: 98, x: 25, y: 77 };
+  const AROUND = { height: 42, width: 102, x: 23, y: 75 };
+  const BEHIND = "inset:-1px;z-index:-1";
+
+  it(
+    "has its fill and its corners where it is about as large, over it or seen behind it",
+    async () => {
+      const looks = { corners: [5, 5, 5, 5], fill: "#ffffff" };
+      assert.deepStrictEqual(await drawnBefore("inset:1px;border-radius:5px"), [
+        { ...INSIDE, ...looks },
+      ]);
+      assert.deepStrictEqual(
+        await drawnBefore(`${BEHIND};border-radius:5px`, {
+          around: "isolation:isolate",
+        }),
+        [{ ...AROUND, ...looks }]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["behind the fill of its element", "inset:1px;z-index:-1", INSIDE],
+    ["behind the fill of what is around it", BEHIND, AROUND],
+    ["with a line of its own", "inset:1px;border:1px solid #18181b", INSIDE],
+    ["seen through", "inset:1px;opacity:.5", INSIDE],
+    ["cut out", "inset:1px;clip-path:inset(50%)", INSIDE],
+    [
+      "under a mask",
+      "inset:1px;mask-image:linear-gradient(transparent,transparent)",
+      INSIDE,
+    ],
+    ["drawn smaller", "inset:1px;transform:scale(.5)", INSIDE],
+    ["turned", "inset:1px;rotate:30deg", INSIDE],
+    [
+      "in more than one colour",
+      "inset:1px;background:linear-gradient(#fff,#000)",
+      INSIDE,
+    ],
+    [
+      "much smaller",
+      "left:10px;top:10px;width:20px;height:20px",
+      { height: 20, width: 20, x: 34, y: 86 },
+    ],
+  ])(
+    "is only a place %s",
+    async (_, css, place) => {
+      assert.deepStrictEqual(await drawnBefore(css), [place]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has its fill where what the element holds is over it, or is not seen",
+    async () => {
+      const own = "isolation:isolate";
+      const under = "inset:1px;z-index:-1";
+      const word = (css: string) => `<i style="${css}">Berth</i>`;
+      const isRead = async (css: string, inside: string) => {
+        const [at] = (await drawnBefore(css, { inside, own })) ?? [];
+        return at?.fill === "#ffffff";
+      };
+      assert.isTrue(await isRead("inset:1px", word("display:none")));
+      assert.isTrue(await isRead("inset:1px", word("position:relative")));
+      assert.isTrue(await isRead(under, word("")));
+      assert.isFalse(await isRead("inset:1px", word("")));
+      assert.isFalse(await isRead(under, word("position:absolute;z-index:-2")));
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("the space before a text", () => {
   it(
     "is told once, by its words, where the build pads them in a box of their own or in the text",
@@ -3872,6 +3955,760 @@ describe.skipIf(CHROME === undefined)("the space before a text", () => {
     BROWSER_TIMEOUT
   );
 });
+
+describe.skipIf(CHROME === undefined)(
+  "a border drawn as two filled boxes",
+  () => {
+    interface Look {
+      readonly corner?: number;
+      readonly fill?: string;
+      readonly line?: string;
+      readonly size?: number;
+      readonly width?: number;
+    }
+    const AS_ICON = 'data-ed-node="icon"';
+    const square = (size: number, css: string, inside = "", id = "") =>
+      `<div ${id} style="box-sizing:border-box;flex:none;width:${size}px;height:${size}px;${css}">${inside}</div>`;
+    /** How round the inside of a corner is, `width` px in from its edge. */
+    const inward = (corner: number, width: number) =>
+      corner === 999 ? corner : Math.max(0, corner - width);
+    const CIRCLE = {
+      corner: 999,
+      fill: "#ffffff",
+      line: "#a1a1aa",
+      size: 16,
+      width: 1,
+    } satisfies Look;
+    /** The circle as one box with a border, but for what the look says. */
+    const lined = (
+      look: Look = {},
+      { css = "", id = "", inside = "" } = {}
+    ) => {
+      const { corner, fill, line, size, width } = { ...CIRCLE, ...look };
+      return square(
+        size,
+        `border:${width}px solid ${line};border-radius:${corner}px;background:${fill};${css}`,
+        inside,
+        id
+      );
+    };
+    /** The same look drawn as a box of the line's colour around one of the fill's. */
+    const doubled = (
+      look: Look = {},
+      { css = "", id = "", inside = "" } = {}
+    ) => {
+      const { corner, fill, line, size, width } = { ...CIRCLE, ...look };
+      return square(
+        size,
+        `padding:${width}px;border-radius:${corner}px;background:${line};${css}`,
+        square(
+          size - 2 * width,
+          `border-radius:${inward(corner, width)}px;background:${fill}`,
+          inside
+        ),
+        id
+      );
+    };
+    /** One element that is the outer box or the inner one, its styles drawing the other. */
+    const styled = (own: string, drawn: string) =>
+      `<style>.rim{box-sizing:border-box;flex:none;position:relative;border-radius:999px;${own}}.rim::before{content:"";position:absolute;border-radius:999px;${drawn}}</style><div class="rim"></div>`;
+    const DOT = `<i style="display:block;position:relative;left:4px;top:4px;width:6px;height:6px;border-radius:999px;background:#18181b"></i>`;
+    const FOCUS = "box-shadow:0 0 0 2px #ffffff,0 0 0 4px #2563eb";
+    const said = (drawn: string, built: string) =>
+      partsOf(control(drawn), control(built));
+
+    describe.each<[string, string, string]>([
+      ["a circle", lined(), doubled()],
+      [
+        "a circle with a line of 2 px",
+        lined({ line: "#2563eb", size: 24, width: 2 }),
+        doubled({ line: "#2563eb", size: 24, width: 2 }),
+      ],
+      [
+        "a square with round corners",
+        lined({ corner: 4 }),
+        doubled({ corner: 4 }),
+      ],
+      [
+        "a dark circle with a mark in it",
+        lined({ fill: "#fafafa", line: "#3f3f46" }, { inside: DOT }),
+        doubled({ fill: "#fafafa", line: "#3f3f46" }, { inside: DOT }),
+      ],
+      [
+        "a circle with its focus around it",
+        lined({}, { css: FOCUS }),
+        doubled({}, { css: FOCUS }),
+      ],
+    ])("is that border on a part of a component: %s", (_look, one, two) => {
+      it.each([
+        ["in the build", one, two],
+        ["in the design", two, one],
+        ["on both sides", two, two],
+      ])(
+        "%s",
+        async (_, drawn, built) => {
+          assert.deepStrictEqual(await said(drawn, built), []);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    it(
+      "is that border under a dot that lies over its edge",
+      async () => {
+        const AVATAR: Look = { line: "#e4e4e7", size: 24 };
+        const dotted = (circle: string) =>
+          `<div style="position:relative;display:flex">${circle}<b style="position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:999px;background:#22c55e"></b></div>`;
+        const [one, two] = [lined(AVATAR), doubled(AVATAR)].map(dotted) as [
+          string,
+          string,
+        ];
+        assert.deepStrictEqual(await said(one, two), []);
+        assert.deepStrictEqual(await said(two, one), []);
+        const parts = [
+          square(22, "border-radius:999px;background:#ffffff"),
+          '<b style="position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:999px;background:#22c55e"></b>',
+        ];
+        const dottedAs = (inside: readonly string[]) =>
+          square(
+            24,
+            "position:relative;padding:1px;border-radius:999px;background:#e4e4e7",
+            inside.join("")
+          );
+        const DOTTED = dottedAs(parts);
+        assert.deepStrictEqual(await said(one, DOTTED), []);
+        assert.deepStrictEqual(await said(DOTTED, one), []);
+        const DOT_FIRST = dottedAs(parts.toReversed());
+        assert.deepStrictEqual(await said(one, DOT_FIRST), []);
+        assert.deepStrictEqual(await said(DOT_FIRST, one), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is no border where a side of it has no line",
+      async () => {
+        const look = { corner: 0 };
+        const twoSides = square(
+          16,
+          "padding:0 0 1px 1px;background:#a1a1aa",
+          square(15, "background:#ffffff")
+        );
+        assert.deepStrictEqual(await said(lined(look), doubled(look)), []);
+        assert.notDeepEqual(await said(lined(look), twoSides), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is that border in a colour seen through where the same is under both",
+      async () => {
+        const look = { line: "#00000080" };
+        const on = (page: string, drawn: string) =>
+          square(24, `padding:4px;background:${page}`, drawn);
+        const heldTo = (page: string) =>
+          said(on(page, lined(look)), on(page, doubled(look)));
+        assert.deepStrictEqual(await heldTo("#ffffff"), []);
+        assert.notDeepEqual(await heldTo("#2563eb"), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of where the build has no line, in a colour seen through too",
+      async () => {
+        const own = "width:20px;height:20px;background:#f4f4f5";
+        const alone = (inside: string) =>
+          square(24, "isolation:isolate;padding:2px", inside);
+        const drawn = (line: string) =>
+          alone(styled(own, `inset:-2px;z-index:-1;background:${line}`));
+        const plain = alone(`<div style="border-radius:999px;${own}"></div>`);
+        const IS_LOST = "1. *Control* (control): a box in it, 20×20 at 2, 2:";
+        assert.deepStrictEqual(await said(drawn("#777777"), plain), [
+          `${IS_LOST} border 2 #777777 → none`,
+        ]);
+        assert.deepStrictEqual(await said(drawn("#777777e6"), plain), [
+          `${IS_LOST} border 2 #777777e6 → none`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "with the inner box laid over it",
+        square(
+          16,
+          "position:relative;border-radius:999px;background:#a1a1aa",
+          '<b style="position:absolute;inset:1px;border-radius:999px;background:#ffffff"></b>'
+        ),
+      ],
+      [
+        "with a box between them that draws nothing",
+        square(
+          16,
+          "padding:1px;border-radius:999px;background:#a1a1aa",
+          square(14, "", square(14, "border-radius:999px;background:#ffffff"))
+        ),
+      ],
+      [
+        "with the inner box beside it",
+        square(
+          16,
+          "position:relative",
+          ["inset:0;background:#a1a1aa", "inset:1px;background:#ffffff"]
+            .map(
+              (css) =>
+                `<b style="position:absolute;border-radius:999px;${css}"></b>`
+            )
+            .join("")
+        ),
+      ],
+      [
+        "with the inner box drawn by its styles",
+        styled(
+          "width:16px;height:16px;background:#a1a1aa",
+          "inset:1px;background:#ffffff"
+        ),
+      ],
+      [
+        "with the outer box drawn by its styles",
+        styled(
+          "width:14px;height:14px;margin:1px;background:#ffffff",
+          "inset:-1px;z-index:-1;background:#a1a1aa"
+        ),
+      ],
+    ])(
+      "is that border however the build lays them: %s",
+      async (_, built) => {
+        assert.deepStrictEqual(await said(lined(), built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of where the build's styles draw it in other colours",
+      async () => {
+        const drawn = control(lined({}, { id: AS_ICON }));
+        const heldTo = async (own: string, inside: string) => {
+          const built = styled(
+            `width:16px;height:16px;background:${own}`,
+            `inset:1px;background:${inside}`
+          );
+          return (await against(drawn, control(built), PARTS)).slice(1);
+        };
+        assert.deepStrictEqual(await heldTo("#a1a1aa", "#ffffff"), []);
+        assert.deepStrictEqual(await heldTo("#dc2626", "#ffffff"), [
+          "1. *Icon* (icon): border 1 #a1a1aa → 1 #dc2626",
+        ]);
+        assert.deepStrictEqual(await heldTo("#a1a1aa", "#fef9c3"), [
+          "1. *Icon* (icon): fill #ffffff → #fef9c3",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe.each<[string, (line: string, inside: string) => string]>([
+      [
+        "the inner box",
+        (line, inside) =>
+          styled(
+            `width:16px;height:16px;background:${line}`,
+            `inset:1px;background:${inside}`
+          ),
+      ],
+      [
+        "the outer box",
+        (line, inside) =>
+          styled(
+            `width:14px;height:14px;margin:1px;background:${inside}`,
+            `inset:-1px;z-index:-1;background:${line}`
+          ),
+      ],
+    ])(
+      "is one line where the design draws two boxes and the build's styles draw %s",
+      (_drawn, built) => {
+        const inner = `<div data-ed-node="group" style="width:14px;height:14px;border-radius:999px;background:#ffffff"></div>`;
+        const asLayers = square(
+          16,
+          "padding:1px;border-radius:999px;background:#a1a1aa",
+          inner,
+          AS_ICON
+        );
+
+        it.each<[string, string, string, string[]]>([
+          ["the same", "#a1a1aa", "#ffffff", []],
+          [
+            "a line of another colour",
+            "#dc2626",
+            "#ffffff",
+            ["border 1 #a1a1aa → 1 #dc2626"],
+          ],
+          ["another inside", "#a1a1aa", "#fef9c3", ["fill #ffffff → #fef9c3"]],
+        ])(
+          "%s",
+          async (_look, line, inside, told) => {
+            const build = built(line, inside);
+            assert.deepStrictEqual(
+              await said(doubled(), build),
+              told.map(
+                (what) =>
+                  `1. *Control* (control): a box in it, 16×16 at 0, 4: ${what}`
+              )
+            );
+            assert.deepStrictEqual(
+              (await against(control(asLayers), control(build), PARTS)).slice(
+                1
+              ),
+              told.map((what) => `1. *Icon* (icon): ${what}`)
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      }
+    );
+
+    it.each<[string, Look, Look, string]>([
+      [
+        "a line of another colour",
+        {},
+        { line: "#dc2626" },
+        "1. *Control* (control): a box in it, 16×16 at 0, 4: border 1 #a1a1aa → 1 #dc2626",
+      ],
+      [
+        "a wider line",
+        {},
+        { width: 2 },
+        "1. *Control* (control): a box in it, 16×16 at 0, 4: border 1 #a1a1aa → 2 #a1a1aa",
+      ],
+      [
+        "another inside",
+        {},
+        { fill: "#fef9c3" },
+        "1. *Control* (control): a box in it, 16×16 at 0, 4: fill #ffffff → #fef9c3",
+      ],
+      [
+        "corners that are not as round",
+        { corner: 8, size: 24 },
+        { corner: 4, size: 24 },
+        "1. *Control* (control): a box in it, 24×24 at 0, 0: radius 8 → 4",
+      ],
+    ])(
+      "is told of once where it differs, whichever side draws two: %s",
+      async (_, design, build, line) => {
+        assert.deepStrictEqual(await said(lined(design), doubled(build)), [
+          line,
+        ]);
+        assert.deepStrictEqual(await said(doubled(design), lined(build)), [
+          line,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of where the build has no line",
+      async () => {
+        const plain = square(16, "border-radius:999px;background:#ffffff");
+        assert.deepStrictEqual(await said(doubled(), plain), [
+          "1. *Control* (control): a box in it, 16×16 at 0, 4: border 1 #a1a1aa → none",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of on the layer that has it",
+      async () => {
+        const one = control(lined({}, { id: AS_ICON }));
+        const two = (look: Look = {}) =>
+          control(doubled(look, { id: AS_ICON }));
+        assert.deepStrictEqual(await partsOf(one, two()), []);
+        assert.deepStrictEqual(await partsOf(two(), one), []);
+        assert.deepStrictEqual(await partsOf(one, two({ line: "#dc2626" })), [
+          "1. *Icon* (icon): border 1 #a1a1aa → 1 #dc2626",
+        ]);
+        assert.deepStrictEqual(await partsOf(two({ line: "#dc2626" }), one), [
+          "1. *Icon* (icon): border 1 #dc2626 → 1 #a1a1aa",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    describe("around words", () => {
+      interface Sheet {
+        readonly fill?: string;
+        readonly line?: string;
+        readonly width?: number;
+      }
+      const WHITE_SHEET = { fill: "#ffffff", line: "#e4e4e7", width: 1 };
+      const WORDS =
+        '<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">Berth log</p>';
+      const sheet = (css: string, inside: string) =>
+        `<section data-ed-node="box" style="box-sizing:border-box;width:240px;border-radius:8px;${css}">${inside}</section>`;
+      /** What holds the words, `width` px inside the sheet. */
+      const panel = (width: number, css: string, id = "") =>
+        `<div ${id} style="border-radius:${8 - width}px;padding:${12 - width}px;${css}">${WORDS}</div>`;
+      const AS_PANEL = 'data-ed-node="group"';
+      const bordered = (look: Sheet = {}) => {
+        const { fill, line, width } = { ...WHITE_SHEET, ...look };
+        return sheet(
+          `border:${width}px solid ${line};background:${fill};padding:${12 - width}px`,
+          WORDS
+        );
+      };
+      const nested = (look: Sheet = {}, id = "") => {
+        const { fill, line, width } = { ...WHITE_SHEET, ...look };
+        return sheet(
+          `padding:${width}px;background:${line}`,
+          panel(width, `background:${fill}`, id)
+        );
+      };
+      const nestedLayer = (look: Sheet = {}) => nested(look, AS_PANEL);
+      /** A box with a border, and in it a layer in the box's own fill. */
+      const holding = (look: Sheet = {}) => {
+        const { fill, line, width } = { ...WHITE_SHEET, ...look };
+        return sheet(
+          `border:${width}px solid ${line};background:${fill}`,
+          panel(width, `background:${fill}`, AS_PANEL)
+        );
+      };
+      /** A box that is only a border, and in it a layer that fills it. */
+      const hollow = (look: Sheet = {}) => {
+        const { fill, line, width } = { ...WHITE_SHEET, ...look };
+        return sheet(
+          `border:${width}px solid ${line}`,
+          panel(width, `background:${fill}`, AS_PANEL)
+        );
+      };
+      type Drawn = (look?: Sheet) => string;
+      const heldTo = async (drawn: string, built: string) =>
+        (await against(drawn, unnamed(built))).slice(1);
+
+      it.each<[string, Drawn, Drawn, string]>([
+        ["in the build", bordered, nested, "*Box* (box)"],
+        ["in the design", nested, bordered, "*Box* (box)"],
+        [
+          "in the design, the inner one a layer",
+          nestedLayer,
+          bordered,
+          "*Box* (box)",
+        ],
+        [
+          "in the build, for a box that holds one of its own fill",
+          holding,
+          nestedLayer,
+          "*Group* (group)",
+        ],
+        [
+          "in the design, for a box that holds one of its own fill",
+          nestedLayer,
+          holding,
+          "*Group* (group)",
+        ],
+        [
+          "in the build, for a border around the box in it",
+          hollow,
+          nestedLayer,
+          "*Group* (group)",
+        ],
+        [
+          "in the design, for a border around the box in it",
+          nestedLayer,
+          hollow,
+          "*Group* (group)",
+        ],
+      ])(
+        "is that border: %s",
+        async (_, drawn, built, filledLayer) => {
+          assert.deepStrictEqual(await heldTo(drawn(), built()), []);
+          assert.deepStrictEqual(
+            await heldTo(drawn(), built({ line: "#dc2626" })),
+            ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"]
+          );
+          assert.deepStrictEqual(
+            await heldTo(drawn(), built({ fill: "#fef9c3" })),
+            [`1. ${filledLayer}: fill #ffffff → #fef9c3`]
+          );
+          // A line wider than the boxes are off each other's place by.
+          const WIDE = { width: 3 };
+          assert.deepStrictEqual(await heldTo(drawn(WIDE), built(WIDE)), []);
+          assert.deepStrictEqual(
+            await heldTo(drawn(WIDE), built({ line: "#dc2626", width: 3 })),
+            ["1. *Box* (box): border 3 #e4e4e7 → 3 #dc2626"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each<[string, Drawn]>([
+        ["a border", bordered],
+        ["two boxes", nested],
+        ["two boxes, the inner one a layer", nestedLayer],
+      ])(
+        "is told of where the build has no line and is lower without it: %s",
+        async (_, drawn) => {
+          const plain = (width: number) =>
+            sheet(`background:#ffffff;padding:${12 - width}px`, WORDS);
+          assert.deepStrictEqual(await heldTo(drawn(), plain(1)), [
+            "1. *Box* (box): border 1 #e4e4e7 → none",
+            "2. *Box* (box): size 240×44 → 240×42",
+          ]);
+          const wider = await heldTo(drawn({ width: 2 }), plain(2));
+          assert.deepStrictEqual(wider.slice(0, 2), [
+            "1. *Box* (box): border 2 #e4e4e7 → none",
+            "2. *Box* (box): size 240×44 → 240×40",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        [
+          "its styles draw over them",
+          `<style>.rim{position:relative}.rim::before{content:"";position:absolute;inset:1px;border-radius:7px;background:#ffffff}</style>${nested().replace("<section", '<section class="rim"').replace("background:#ffffff", "")}`,
+        ],
+        [
+          "is laid over them",
+          sheet(
+            "position:relative;padding:12px;background:#e4e4e7",
+            `${WORDS}<div style="position:absolute;inset:1px;border-radius:7px;background:#ffffff"></div>`
+          ),
+        ],
+      ])(
+        "is no border where the inner box hides them: one %s",
+        async (_, built) => {
+          assert.deepStrictEqual(await heldTo(bordered(), built), [
+            "1. *Box* (box): fill #ffffff → #e4e4e7",
+            "2. *Box* (box): border 1 #e4e4e7 → none",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is that border where its styles draw the inner box under them",
+        async () => {
+          const under = (css: string, words: string) =>
+            `<style>.rim{position:relative;${css}}.rim::before{content:"";position:absolute;inset:1px;border-radius:7px;background:#ffffff}</style>${sheet("padding:12px;background:#e4e4e7", words).replace("<section", '<section class="rim"')}`;
+          const RAISED = WORDS.replace(
+            "margin:0",
+            "margin:0;position:relative"
+          );
+          assert.deepStrictEqual(
+            await heldTo(bordered(), under("", RAISED)),
+            []
+          );
+          assert.deepStrictEqual(
+            await heldTo(
+              bordered(),
+              under("isolation:isolate", WORDS).replace(
+                'content:""',
+                'content:"";z-index:-1'
+              )
+            ),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["that fills it", 0, ""],
+        ["with room around it", 3, "a box in it, 120×34 at 3, 3: "],
+      ])(
+        "is that border in a part of a component %s",
+        async (_, room, place) => {
+          const part = (css: string, inside: string) =>
+            `<div data-ed-node="box" style="box-sizing:border-box;width:126px;height:40px;padding:${room}px"><div style="box-sizing:border-box;width:100%;height:100%;border-radius:8px;${css}">${inside}</div></div>`;
+          const MIDDLE =
+            "display:flex;align-items:center;justify-content:center";
+          const one = (line = "#2563eb") =>
+            part(
+              `border:2px solid ${line};background:#ffffff;${MIDDLE}`,
+              WORDS
+            );
+          const two = (line = "#2563eb") =>
+            part(
+              `padding:2px;background:${line}`,
+              `<div style="height:100%;border-radius:6px;background:#ffffff;${MIDDLE}">${WORDS}</div>`
+            );
+          const RED = "#dc2626";
+          assert.deepStrictEqual(await partsOf(one(), two()), []);
+          assert.deepStrictEqual(await partsOf(two(), one()), []);
+          const IS_RED = [
+            `1. *Box* (box): ${place}border 2 #2563eb → 2 #dc2626`,
+          ];
+          assert.deepStrictEqual(await partsOf(one(), two(RED)), IS_RED);
+          assert.deepStrictEqual(await partsOf(two(), one(RED)), IS_RED);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("around a field", () => {
+      /** A field that fills the box of the line's colour around it. */
+      const framed = (width = 1, line = "#e4e4e7", id = "") =>
+        `<div ${id} style="box-sizing:border-box;width:240px;height:36px;padding:${width}px;border-radius:6px;background:${line}">${emptyField(`box-sizing:border-box;width:100%;height:100%;border:0;border-radius:${6 - width}px;padding:0 ${12 - width}px;background:#ffffff`, id && FIELD)}</div>`;
+      const heldTo = async (drawn: string, built: string) =>
+        (await against(drawn, unnamed(built))).slice(1);
+
+      it.each([
+        ["a field in its box", BOXED, "*Box* (box)"],
+        ["a field that is its own box", padded("", FIELD), "*Field* (field)"],
+      ])(
+        "is the border of %s",
+        async (_, drawn, layer) => {
+          assert.deepStrictEqual(await heldTo(drawn, framed()), []);
+          assert.deepStrictEqual(await heldTo(drawn, framed(2)), [
+            `1. ${layer}: border 1 #e4e4e7 → 2 #e4e4e7`,
+          ]);
+          assert.deepStrictEqual(await heldTo(drawn, framed(1, "#dc2626")), [
+            `1. ${layer}: border 1 #e4e4e7 → 1 #dc2626`,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the border of a box that pads its field, whichever side draws two",
+        async () => {
+          const EMPTY = emptyField(
+            "width:100%;height:20px;border:0;padding:0;background:none"
+          );
+          const AS_BOX = 'data-ed-node="box"';
+          const PADS =
+            "box-sizing:border-box;display:flex;align-items:center;padding:0 12px";
+          const one = (line = "#e4e4e7") =>
+            `<div ${AS_BOX} style="${PADS};width:240px;height:40px;border:1px solid ${line};border-radius:8px;background:#ffffff">${EMPTY}</div>`;
+          const two = (line = "#e4e4e7") =>
+            `<div ${AS_BOX} style="box-sizing:border-box;width:240px;height:40px;padding:1px;border-radius:8px;background:${line}"><div style="${PADS};height:100%;border-radius:7px;background:#ffffff">${EMPTY}</div></div>`;
+          const RED = "#dc2626";
+          assert.deepStrictEqual(await heldTo(one(), two()), []);
+          assert.deepStrictEqual(await heldTo(two(), one()), []);
+          const IS_RED = ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"];
+          assert.deepStrictEqual(await heldTo(one(), two(RED)), IS_RED);
+          assert.deepStrictEqual(await heldTo(two(), one(RED)), IS_RED);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the border of the build's field in the design",
+        async () => {
+          const WHITE = "background:#ffffff";
+          const drawn = framed(1, "#e4e4e7", 'data-ed-node="box"');
+          assert.deepStrictEqual(await heldTo(drawn, padded(WHITE)), []);
+          assert.deepStrictEqual(
+            await heldTo(drawn, padded(`${WHITE};border-color:#dc2626`)),
+            ["1. *Box* (box): border 1 #e4e4e7 → 1 #dc2626"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    describe("is no border", () => {
+      const filled = (inside: string, id = "") =>
+        square(
+          24,
+          "position:relative;border-radius:999px;background:#2563eb",
+          inside,
+          id
+        );
+      const inner = (css: string) =>
+        `<b style="position:absolute;border-radius:999px;background:#ffffff;${css}"></b>`;
+      const MARK = `<i style="position:absolute;left:1px;top:8px;width:2px;height:8px;background:#ffffff"></i>`;
+      const DOTTED = filled(inner("inset:8px"));
+      const THUMB = filled(inner("left:4px;top:4px;width:16px;height:16px"));
+
+      it.each([
+        [
+          "a dot",
+          DOTTED,
+          filled(inner("inset:8px;background:#dc2626")),
+          "1. *Control* (control): a box in it, 8×8 at 8, 8: fill #ffffff → #dc2626",
+        ],
+        [
+          "a dot the build leaves out",
+          DOTTED,
+          filled(""),
+          "1. *Control* (control): a box in it, 8×8 at 8, 8, is missing",
+        ],
+        [
+          "a thumb the build leaves out",
+          THUMB,
+          filled(""),
+          "1. *Control* (control): a box in it, 16×16 at 4, 4, is missing",
+        ],
+        [
+          "the part of a bar that is filled",
+          square(
+            12,
+            "width:200px;padding:2px;border-radius:999px;background:#e4e4e7",
+            square(8, "width:80px;border-radius:999px;background:#2563eb")
+          ),
+          square(
+            12,
+            "width:200px;border:2px solid #e4e4e7;border-radius:999px;background:#2563eb"
+          ),
+          "1. *Control* (control): a box in it, 200×12 at 0, 6: fill #e4e4e7 → #2563eb",
+          "2. *Control* (control): a box in it, 200×12 at 0, 6: border none → 2 #e4e4e7",
+        ],
+        [
+          "a box with a mark beside the one in it",
+          square(
+            24,
+            "position:relative;padding:4px;background:#2563eb",
+            square(16, "background:#ffffff") + MARK
+          ),
+          lined(
+            { corner: 0, line: "#2563eb", size: 24, width: 4 },
+            { css: "position:relative", inside: MARK.replace("1px", "-3px") }
+          ),
+          "1. *Control* (control): a box in it, 24×24 at 0, 0: fill #2563eb → #ffffff",
+        ],
+        [
+          "an inside the outer box is seen through",
+          doubled({ fill: "#ffffff80", line: "#2563eb", size: 24, width: 2 }),
+          lined({ fill: "#ffffff80", line: "#2563eb", size: 24, width: 2 }),
+          "1. *Control* (control): a box in it, 24×24 at 0, 0: fill #2563eb → #ffffff80",
+        ],
+      ])(
+        "%s",
+        async (_, drawn, built, ...lines) => {
+          assert.deepStrictEqual(await said(drawn, built), lines);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "the space beside the words of a card",
+  () => {
+    it(
+      "is told of once where another box pads them by less",
+      async () => {
+        const words = (css: string) =>
+          `<div style="${css}"><p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">Berth log</p></div>`;
+        const sheet = (css: string, inside: string) =>
+          `<section data-ed-node="box" style="box-sizing:border-box;width:240px;border:1px solid #e4e4e7;background:#ffffff;${css}">${inside}</section>`;
+        assert.deepStrictEqual(
+          (
+            await against(
+              sheet("padding:12px", words("")),
+              unnamed(sheet("", words("padding:12px 8px")))
+            )
+          ).slice(1),
+          ["1. *Box* (box): inset left 13 → 9"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
 
 describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   const FACE = "margin:0;font:14px/20px sans-serif";
@@ -6038,7 +6875,6 @@ describe.skipIf(CHROME === undefined)(
           "width:16px;height:16px;padding:1px;border-radius:4px;background:#18181b",
           part("height:14px;border-radius:3px;background:#ffffff")
         ),
-        "1. *Control* (control): a box in it, 16×16 at 0, 4, fill #18181b, is not in the design",
       ],
       ["a thumb its styles draw", track(), styledTrack("background:#18181b")],
       [
@@ -6442,11 +7278,6 @@ describe.skipIf(CHROME === undefined)(
           "width:16px;height:16px;padding:2px;border-radius:4px;background:#18181b",
           part("height:12px;border-radius:2px;background:#ffffff")
         ),
-        "1. *Control* (control): a box in it, 16×16 at 0, 4, fill #18181b, is not in the design",
-        "   - follows from it: *Control* (control): inset top 4 → 6",
-        "   - follows from it: *Control* (control): inset right 184 → 186",
-        "   - follows from it: *Control* (control): inset bottom 4 → 6",
-        "   - follows from it: *Control* (control): inset left 0 → 2",
       ],
       [
         "a line under one box as the line over the next",

@@ -291,6 +291,26 @@ same way on both sides.
     around the box that stands for its element;
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
 
+  A line may also be drawn as two filled boxes, a grey circle with a white one in it 1 px smaller on
+  each side. A **rim** is all that is seen of a filled box around the filled box in it: as wide on
+  all four sides, with corners the inner's follow, the inner opaque and in another colour, and
+  nothing else drawn beside it (a dot over its edge lies on both). A rim that is seen through is one
+  only where it looks the same over what is under it as over the inner's fill, which a border is
+  drawn on. Where one side draws a rim and the other has one box there, the two are read as that
+  box: the fill is the inner's, the rim is its border, and a line in another colour or width is one
+  `border` line. That one box has a line all around, or has the inner's fill and lost its line: it
+  is as large as the rim, or lower or narrower by that line where its content sizes it, or as large
+  as the inner where that is an element whose styles draw the outer. One element that draws both
+  boxes, its styles one of them, is one box as well where the other side draws them with two. A box
+  with a line that holds one of its own fill, or one that fills it where it has none, is one box
+  there too. A rim is no wider than a line, or than the border the other side has there: a radio's
+  dot in a thick ring may be either. The inner may be in the outer or laid over it, and either may
+  be what styles draw before or after an element: an empty box of one colour, seen whole as it is
+  laid out, under what the element holds. It is no rim where:
+  - both sides draw two boxes: each is held to its own;
+  - the room around the inner is more than a line has, as around a dot, a thumb or a mark;
+  - the inner is laid over something the outer holds, as words it would hide.
+
   A photo's **frame** is a line around it: a border or a ring of its own, of the box that holds it
   alone and leaves exactly the photo inside, or of an empty box laid over the photo's edge. Whichever
   draws it, it is one frame around one photo, where both sides have the line on the same sides of the
