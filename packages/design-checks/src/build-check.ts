@@ -2309,13 +2309,15 @@ export const checkBuild = (
         further === 0 || moved === AT_PLACE
           ? distance <= moved || (moved > AT_PLACE && over.has(k))
           : dx <= d.width / 2 && dy <= d.height / 2;
-      const cost = looksCost(b, d);
-      const alike = moved > AT_PLACE || cost === 0;
-      if (placed && alike && isFree(b, d) && isSized(b, d)) {
-        options.push([distance + cost, d.i, k]);
+      // Most are elsewhere, and looks take the longest to compare: they come last.
+      if (placed && isFree(b, d) && isSized(b, d)) {
+        options.push([distance + looksCost(b, d), d.i, k]);
       }
     }
-    return options;
+    // At its place, one in another look waits for the search of what moved, after all that match.
+    return moved > AT_PLACE
+      ? options
+      : options.filter(([cost]) => cost < OTHER_LOOK);
   };
   const pairByPlace = (
     boxes: readonly Node[],
