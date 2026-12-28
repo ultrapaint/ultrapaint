@@ -138,9 +138,11 @@ of a page, laid out beside it, and those of a component's main tree, beside its 
 drawn in what the page or the board is drawn in, its theme included. In a dark theme they lie on that
 paper, also where the page has a fill, since they are shown without what is behind them there; a fill
 the canvas gives its pages (`defaults.fill`) is drawn over the paper. In a light theme they lie on
-the editor's ground. In both, a text of theirs that names no colour is in the canvas's own, else in
-the theme's, as on the page or the board. An element on the canvas by itself, and its variations,
-lie on the editor's ground and keep the root's.
+the editor's ground while the editor is light, and on that theme's white paper while it is dark,
+where their dark text would be lost: the paper comes and goes with the editor's appearance. In either
+theme, a text of theirs that names no colour is in the canvas's own, else in the theme's, as on the
+page or the board. An element on the canvas by itself, and its variations, lie on the editor's
+ground and keep the root's.
 The default look has dark colours for a theme named `dark` alone; on the paper of
 another dark theme (`midnight-dark`) they stand in for those the design system gives no value, and a
 page with a fill there keeps the look's light ones. A page's PNG says either in its key only where
