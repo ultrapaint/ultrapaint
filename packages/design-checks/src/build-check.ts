@@ -5515,9 +5515,10 @@ export const checkBuild = (
       ? b
       : placeAround(d, b, span([wordsOf(d)]), span([seenWordsOf(d, b)]));
   /**
-   * Where the build draws the text `d` it holds in `b`. Up and down, one that draws nothing on
-   * either side is where its words are, whatever wraps them, but for words that wait outside the box
-   * they are moved into.
+   * Where the build draws the text `d` it holds in `b`. Where neither side draws a box for the text,
+   * its top and height are its words', whatever wraps them, but for words that wait outside the box
+   * they are moved into. Its left is its words' too, where the design's text begins at its own left
+   * edge: the padding before them in the build may be a wrapper's.
    */
   const ownPlaceOf = (d: Node, b: Node): Node => {
     const lines = lineBoxOf(d, b);
@@ -5525,7 +5526,11 @@ export const checkBuild = (
       return lines;
     }
     const { height, y } = seenAround(d, b);
-    return { ...lines, height, y };
+    const isAtStart =
+      !(isCentred(d) || isAtRight(d) || isCentred(b) || isAtRight(b)) &&
+      wordsOf(d).x - d.x <= NEAR;
+    const x = isAtStart ? seenWordsOf(d, b).x : lines.x;
+    return { ...lines, height, width: lines.x + lines.width - x, x, y };
   };
   /**
    * Where the build draws a design element: its pair, or for a text, the box its words sit in, or
