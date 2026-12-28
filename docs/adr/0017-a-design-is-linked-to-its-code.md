@@ -147,11 +147,29 @@ same way on both sides.
   its size, of no other label or alt text, and hold the same pictures, one for one; it may be in
   other looks, which are listed. Two pictures are the same when they are one drawing in one turn,
   whatever draws it: an SVG by its shapes and letters, inline or in a file the page may read, and
-  any other file by its name, a bundler's digest aside. Two that cannot be compared, a photo beside
-  an inline drawing, are not the same, so the layer stays missing. One that holds no picture has to
-  have the same looks. Where the layer may be either of two, where two layers may be the one, where
-  one like it may have taken its place and moved instead, or where another picture stands in the
+  any other file by its name, a bundler's digest aside. A file's name is the address's own where
+  that ends as an image's does (`.png`, `.svg`…), else the one so ended that the address asks a
+  server for, as the editor's address of a canvas's file and an image server's do; an address that
+  names none tells nothing. Two that cannot be compared, a photo beside an inline drawing, are not
+  the same, so the layer stays missing. One that holds no picture has to have the same looks.
+  Where the layer may be either of two, where two layers may be the one, where one like it may
+  have taken its place and moved instead, or where a picture the design has not stands in the
   place of one beside it, it is missing: which one moved is never guessed.
+- **A picture in another's place is told of, a strange one is not.** Two icon buttons of a row or
+  a column that hold each other's pictures, or more turned round, are paired by those pictures, so
+  what is listed is their order, once. Where the looks of the buttons (fill, border, corners,
+  fading) stayed at their places and only the pictures changed, each layer's picture is listed,
+  and so is the picture of a layer that shows the one another layer has while that one is there
+  too: `picture its own → that of *Next* (next)`. An image pairs by its file's name or its alt
+  text, but by its place where it and others stand in each other's places all round, as the photos
+  of two cards do: each is then listed as another's, and nothing of the cards. This is said only
+  where the build's picture is surely one the design draws on another layer and surely not the
+  layer's own. A picture the design shows nowhere, or that cannot be compared, is not told of: a
+  right icon from another library, a sprite or a font would be a false line. Neither is one that
+  differs by its turn alone, which may be a state; one where two layers near it show either
+  picture; one smaller than its layer, as the icon a component draws is; nor, by the names of
+  files alone, one that the build shows twice: a photo in two sizes, a fallback and a logo in a
+  dark theme are each one file in two places.
 - **A field and its box may be one element.** Either side may draw a box and the field in it as one
   padded field, an icon or a shortcut laid over it, and the other as two. The design's box is the
   nearest element with a fill or a border around the field, or the field itself when it draws a look
@@ -314,11 +332,11 @@ same way on both sides.
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else, and a control the browser draws; two that changed places are told by their place alone,
-  whatever each is drawn from. A page with none of its texts in the build is the build's outermost
-  element, or the one inside it that alone holds the rest, where that is about as wide and nearer
-  the page's box; a box or a picture that fills the page in the design too is not the page, and
-  words the build adds beside a page that shows none do not hold it.
+  else, and a control the browser draws; one that stands in another's place is there, whatever it
+  is drawn from, and is told of as said above. A page with none of its texts in the build is the
+  build's outermost element, or the one inside it that alone holds the rest, where that is about
+  as wide and nearer the page's box; a box or a picture that fills the page in the design too is
+  not the page, and words the build adds beside a page that shows none do not hold it.
 - **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
   a **part**. One the build lacks is listed on the nearest layer around it, most often its
   instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a

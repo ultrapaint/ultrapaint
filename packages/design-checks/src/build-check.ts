@@ -8,13 +8,15 @@
  *
  * Pairing goes from what is surest to what is least: a text written once on both sides; a text
  * written several times, by its place beside the nearest once-written text of its box; a control
- * by its role and label, an image by its file or alt text; a box by the texts it holds, deepest
- * first, or by the element of its one text when the build draws the two as one (a button holding
- * its label, its words measured where they sit; a field and the box around it, on either side); a
- * field with no words by where they would go; a box with no text by its place within its parent's
- * pair, and its size; then by its size and its pictures (`glyph.ts`), one still lost that stands at
- * another's place or moved far, where it can be only one; and last, a part of a component in
- * another size, by its place, its shape and what it is, where nothing else may be meant.
+ * by its role and label, an image by its file or alt text, unless it and others stand in each
+ * other's places; a box by the texts it holds, deepest first, or by the element of its one text
+ * when the build draws the two as one (a button holding its label, its words measured where they
+ * sit; a field and the box around it, on either side); a field with no words by where they would
+ * go; a box with no text by its place within its parent's pair, and its size; then by its size and
+ * its pictures (`glyph.ts`), one still lost that stands at another's place, those of a row or a
+ * column that stand in each other's, or one that moved far, where it can be only one; and last, a
+ * part of a component in another size, by its place, its shape and what it is, where nothing else
+ * may be meant.
  *
  * A group that draws nothing may be left out: the build has no element for it, and draws what it
  * holds in the box around it, or draws the box it is around alone. It is then where what it holds
@@ -52,7 +54,7 @@ import {
   SIDES_AROUND,
 } from "./cells.ts";
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
-import { isSamePicture } from "./glyph.ts";
+import { isOtherPicture, isSamePicture, isToldByName } from "./glyph.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 
@@ -119,9 +121,10 @@ export interface Difference {
   /** The text it is about, for a text's difference. */
   readonly text?: string;
   /**
-   * What differs: `radius`, `fill`, `inset left`, `weight`… Of what is missing, `element` for the
-   * layer itself, else what of it is: `its picture`, `a box in it`. Of what the build adds, `text`,
-   * `a box in it`, `a picture in it` or `its picture`.
+   * What differs: `radius`, `fill`, `inset left`, `weight`…, or `picture` where it shows another
+   * layer's. Of what is missing, `element` for the layer itself, else what of it is: `its picture`,
+   * `a box in it`. Of what the build adds, `text`, `a box in it`, `a picture in it` or
+   * `its picture`.
    */
   readonly what: string;
 }
@@ -147,6 +150,8 @@ const ALIKE = 0.3;
 /** How far from its place, in px, a box is still at it, and how far one may have moved. */
 const AT_PLACE = 4;
 const MOVED = 48;
+/** What another look costs a pair, as if it were that many px away. */
+const OTHER_LOOK = 30;
 
 /** The share of the page's width and height from which a part covers the page. */
 const WHOLE_PAGE = 0.98;
@@ -997,48 +1002,6 @@ export const checkBuild = (
   };
   pairRepeated();
 
-  // Controls by their role and label, images by their file or alt text.
-  const keyOf = (n: Node) => {
-    if (n.src !== undefined || n.alt !== undefined || n.tag === "img") {
-      if (n.alt) {
-        return `img alt ${n.alt}`;
-      }
-      return n.src ? `img ${n.src}` : undefined;
-    }
-    return n.label === undefined ? undefined : `${n.role ?? n.tag} ${n.label}`;
-  };
-  const keyed = (nodes: readonly Node[]) => {
-    const map = new Map<string, Node[]>();
-    for (const n of nodes) {
-      const key = keyOf(n);
-      if (key !== undefined) {
-        map.set(key, [...(map.get(key) ?? []), n]);
-      }
-    }
-    return map;
-  };
-  const bKeyed = keyed(B);
-  const pairKeyed = () => {
-    for (const [key, ds] of keyed(D)) {
-      const bs = bKeyed.get(key) ?? [];
-      const [d] = ds as [Node, ...Node[]];
-      const [b] = bs;
-      if (
-        ds.length === 1 &&
-        bs.length === 1 &&
-        b &&
-        !pair.has(d.i) &&
-        !taken.has(b.i)
-      ) {
-        take(d.i, b.i);
-      }
-    }
-  };
-  pairKeyed();
-
-  // Texts left over: changed when a text of the build is where the design's was, else missing.
-  const lostTexts = D.filter((d) => d.text !== "" && !pair.has(d.i));
-  const strayTexts = B.filter((b) => b.text !== "" && !taken.has(b.i));
   /** Where `d` starts along one axis, moved as its nearest paired text moved: by the edge it follows. */
   const along = (
     d: readonly [number, number],
@@ -1089,6 +1052,111 @@ export const checkBuild = (
         Math.abs(b.x + b.width - (at.x + at.width)) <= 40)
     );
   };
+  // Controls by their role and label, images by their file or alt text.
+  const keyOf = (n: Node) => {
+    if (n.src !== undefined || n.alt !== undefined || n.tag === "img") {
+      if (n.alt) {
+        return `img alt ${n.alt}`;
+      }
+      return n.src ? `img ${n.src}` : undefined;
+    }
+    return n.label === undefined ? undefined : `${n.role ?? n.tag} ${n.label}`;
+  };
+  const keyed = (nodes: readonly Node[]) => {
+    const map = new Map<string, Node[]>();
+    for (const n of nodes) {
+      const key = keyOf(n);
+      if (key !== undefined) {
+        map.set(key, [...(map.get(key) ?? []), n]);
+      }
+    }
+    return map;
+  };
+  /** Whether the build's `b` is as large as the design's picture `d`, and where that would be. */
+  const isInPlaceOf = (b: Node, d: Node) => {
+    const at = expectedAt(d);
+    return (
+      Math.abs(b.width - d.width) <= NEAR &&
+      Math.abs(b.height - d.height) <= NEAR &&
+      Math.abs(b.x + b.width / 2 - at.x - at.width / 2) <= d.width / 2 &&
+      Math.abs(b.y + b.height / 2 - at.y - at.height / 2) <= d.height / 2
+    );
+  };
+  /** The free picture of the build at the place of each lost one of the design, and the reverse. */
+  const picturesAtPlaces = () => {
+    const shown = new Map<number, Node>();
+    const placeOf = new Map<number, Node>();
+    const free = B.filter((b) => isPicture(b) && !taken.has(b.i));
+    for (const d of D) {
+      const b =
+        isPicture(d) && !pair.has(d.i)
+          ? free.find((n) => isInPlaceOf(n, d))
+          : undefined;
+      if (b) {
+        shown.set(d.i, b);
+        placeOf.set(b.i, d);
+      }
+    }
+    return { placeOf, shown };
+  };
+  /**
+   * The design's pictures of `named`, each with the build's one of its name, that stand in each
+   * other's places all round: each has a picture at its place, and its own, where it is there, is
+   * at the place of another of them. Which is which is then told by place: another picture may
+   * have the name now, and two cards each other's photo.
+   */
+  const inOthersPlaces = (named: readonly (readonly [Node, Node])[]) => {
+    const out = new Set<number>();
+    const away = named.filter(([d, b]) => !isInPlaceOf(b, d));
+    if (away.length === 0) {
+      return out;
+    }
+    const { placeOf, shown } = picturesAtPlaces();
+    const ownOf = new Map(named.map(([d, b]) => [d.i, b]));
+    const ownerOf = new Map(named.map(([d, b]) => [b.i, d]));
+    const allRound = (first: Node) => {
+      const all = new Set([first]);
+      for (const d of all) {
+        const at = shown.get(d.i);
+        const own = ownOf.get(d.i);
+        const other = own && placeOf.get(own.i);
+        if (!at || (own && !other)) {
+          return [];
+        }
+        for (const next of [ownerOf.get(at.i), other]) {
+          if (next) {
+            all.add(next);
+          }
+        }
+      }
+      return [...all];
+    };
+    for (const [d] of away) {
+      for (const one of out.has(d.i) ? [] : allRound(d)) {
+        out.add(one.i);
+      }
+    }
+    return out;
+  };
+  const pairKeyed = () => {
+    const bKeyed = keyed(B);
+    const once = [...keyed(D)].flatMap(([key, [d, ...ds]]) => {
+      const [b, ...bs] = bKeyed.get(key) ?? [];
+      return d && b && ds.length + bs.length === 0 ? [[d, b] as const] : [];
+    });
+    const free = once.filter(([d, b]) => !(pair.has(d.i) || taken.has(b.i)));
+    const turned = inOthersPlaces(free.filter(([d]) => isPicture(d)));
+    for (const [d, b] of free) {
+      if (!turned.has(d.i)) {
+        take(d.i, b.i);
+      }
+    }
+  };
+  pairKeyed();
+
+  // Texts left over: changed when a text of the build is where the design's was, else missing.
+  const lostTexts = D.filter((d) => d.text !== "" && !pair.has(d.i));
+  const strayTexts = B.filter((b) => b.text !== "" && !taken.has(b.i));
   const settleTexts = () => {
     for (const d of lostTexts) {
       const at = expectedAt(d);
@@ -2014,11 +2082,11 @@ export const checkBuild = (
       [d, b],
     ].some(([n, o]) => n && ringAround(n) > 0 && o?.border === undefined) &&
     isOfSize(b, d, 0.5);
-  /** What other looks cost a pair, as if it were that many px away. */
+  /** What other looks cost a pair, by its fill, its border and whether it is seen. */
   const looksCost = (b: Node, d: Node) =>
-    (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : 30) +
-    (sameBorder(b.border, d.border) || isLinedAround(b, d) ? 0 : 30) +
-    (isSeen(d) && !isSeen(b) ? 30 : 0);
+    (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : OTHER_LOOK) +
+    (sameBorder(b.border, d.border) || isLinedAround(b, d) ? 0 : OTHER_LOOK) +
+    (isSeen(d) && !isSeen(b) ? OTHER_LOOK : 0);
   /** Whether the two are of one size and one look: one of them may be the other, moved. */
   const isTwin = (b: Node, d: Node) =>
     isPicture(b) === isPicture(d) &&
@@ -2309,6 +2377,165 @@ export const checkBuild = (
     }
   };
   pairByPictures();
+  /** The layers nearest under `d`, paired or not, through elements that are no layer. */
+  const layerKids = (d: Node): number[] => {
+    const out: number[] = [];
+    const walk = (k: number) => {
+      if (pair.has(k) || D[k]?.id !== undefined) {
+        out.push(k);
+      } else {
+        for (const g of D[k]?.kids ?? []) {
+          walk(g);
+        }
+      }
+    };
+    for (const k of d.kids) {
+      walk(k);
+    }
+    return out;
+  };
+  /** Whether `d` lays out what it holds in a row. */
+  const isRow = (d: Node) =>
+    (directionOf(layers[d.id ?? ""]) ?? d.flow) === "row";
+  /**
+   * What `d` stands for beside others: itself, or the outermost of the wrappers around it alone that
+   * the build has no element for.
+   */
+  const outermostWrapperOf = (d: Node): Node => {
+    const outer = D[d.parent];
+    return outer && outer.kids.length === 1 && !pair.has(outer.i)
+      ? outermostWrapperOf(outer)
+      : d;
+  };
+  /** What `d` is around alone, through every wrapper the build has no element for; else `d`. */
+  const unwrapped = (d: Node): Node => {
+    const [only, ...others] = d.kids;
+    return only === undefined || others.length > 0 || pair.has(d.i)
+      ? d
+      : unwrapped(D[only] as Node);
+  };
+  /** Whether each thing `d` lays out has a place of its own along its row or its column. */
+  const isOneByOne = (d: Node) => {
+    const pos = isRow(d) ? "x" : "y";
+    const places = layerKids(d)
+      .map((k) => (D[k] as Node)[pos])
+      .sort((p, q) => p - q);
+    return places.every((at, n) => n === 0 || at - (places[n - 1] ?? 0) >= 2);
+  };
+  /** How round the corners of `n` are seen: no more than half of it. */
+  const roundnessOf = (n: Node) =>
+    Math.min(n.radius, n.width / 2, n.height / 2);
+  /** What all that is seen of `b` but which pictures it shows costs it as `d`. */
+  const lookCostBesidePictures = (b: Node, d: Node) => {
+    const theirs = picturesIn(b, inBuild);
+    const others = picturesIn(d, inDesign).filter((n, at) => {
+      const [own, its] = [n, theirs[at]].map((one) => one?.ink ?? one?.fill);
+      return its !== undefined && !sameColour(its, own);
+    });
+    return (
+      looksCost(b, d) +
+      (Math.abs(roundnessOf(b) - roundnessOf(d)) <= NEAR ? 0 : OTHER_LOOK) +
+      ((b.opacity ?? 1) === (d.opacity ?? 1) ? 0 : OTHER_LOOK) +
+      others.length * OTHER_LOOK
+    );
+  };
+  /**
+   * The ones of `all`, which stand in one line, that hold each other's pictures all round, from `d`
+   * on: each with the one of the build that is like it and no other of them, at the place of the
+   * next. None where that leads to none, to more than one or to one of the others again, nor where
+   * the looks stayed at their places.
+   */
+  const roundFrom = (d: Node, all: readonly Node[]) => {
+    const pairOf = (e: Node) => B[pair.get(e.i) as number] as Node;
+    const turned: { readonly b: Node; readonly d: Node }[] = [];
+    let at = d;
+    do {
+      const own = at;
+      const [next, ...others] = all.filter((e) => isLike(pairOf(e), own));
+      if (
+        next === undefined ||
+        others.length > 0 ||
+        turned.length === all.length ||
+        all.some((e) => e !== own && isLike(pairOf(next), e))
+      ) {
+        return [];
+      }
+      turned.push({ b: pairOf(next), d: own });
+      at = next;
+    } while (at !== d);
+    const costOf = (of: (one: (typeof turned)[number]) => Node) =>
+      turned.reduce(
+        (sum, one) => sum + lookCostBesidePictures(of(one), one.d),
+        0
+      );
+    // Where the looks are at their places, only the pictures are not.
+    return costOf((one) => one.b) <= costOf((one) => pairOf(one.d))
+      ? turned
+      : [];
+  };
+  /**
+   * Pairs by their pictures those of a row or a column that stand in each other's places, two or
+   * more all round, so that their order tells of it.
+   */
+  const pairTurnedRound = () => {
+    const lines = new Map<number, readonly Node[]>();
+    /** What of the line `d` has a pair and shows pictures, where each has a place of its own. */
+    const pairedIn = (d: Node) =>
+      (isOneByOne(d) ? layerKids(d) : [])
+        .map((k) => unwrapped(D[k] as Node))
+        .filter(
+          (n) =>
+            placed.has(n.i) &&
+            layered(n) &&
+            pair.has(n.i) &&
+            picturesIn(n, inDesign).length > 0
+        );
+    for (const first of byPlace) {
+      const b = B[pair.get(first.i) ?? -1];
+      const line = D[outermostWrapperOf(first).parent];
+      if (!(b && line) || hasPicturesOf(b, first)) {
+        continue;
+      }
+      const inLine = lines.get(line.i) ?? pairedIn(line);
+      lines.set(line.i, inLine);
+      const turned = inLine.includes(first) ? roundFrom(first, inLine) : [];
+      for (const { d } of turned) {
+        release(d, B[pair.get(d.i) as number] as Node);
+      }
+      for (const one of turned) {
+        pairWhole(one.d, one.b);
+      }
+    }
+  };
+  /**
+   * Gives a picture of a paired box the one its pair shows for it, where each of the two had the
+   * other's by its place alone: a button found by its fill had its icon in the one now there.
+   */
+  const keepPicturesInTheirBoxes = () => {
+    for (const d of byPlace) {
+      const b = B[pair.get(d.i) ?? -1];
+      if (!b || b === B[pair.get(d.parent) ?? -1] || !hasPicturesOf(b, d)) {
+        continue;
+      }
+      const theirs = picturesIn(b, inBuild);
+      for (const [at, n] of picturesIn(d, inDesign).entries()) {
+        const own = theirs[at] as Node;
+        const had = B[pair.get(n.i) ?? -1];
+        const other = D[taken.get(own.i) ?? -1];
+        if (
+          had &&
+          other &&
+          !theirs.includes(had) &&
+          isSamePicture(had.glyph, other.glyph)
+        ) {
+          take(n.i, own.i);
+          take(other.i, had.i);
+        }
+      }
+    }
+  };
+  keepPicturesInTheirBoxes();
+  pairTurnedRound();
   /**
    * Pairs what of `asked`, lost in `holder` with the others of `lost`, is there by itself: the
    * build's one there that it may be, where no other lost one may be that one, nor one like it
@@ -3744,6 +3971,85 @@ export const checkBuild = (
   };
   linkFills();
 
+  /** The design's pictures that are a layer, or as large as the one they are in. */
+  const layerPictures = D.filter(
+    (n) => isPicture(n) && n.glyph && sameBox(n, D[layerOf(n)] as Node)
+  );
+  /** The ones of them under each element. */
+  const layerPicturesIn = new Map<number, Node[]>();
+  for (const n of layerPictures) {
+    for (const k of ancestors(D, n)) {
+      const held = layerPicturesIn.get(k) ?? [];
+      held.push(n);
+      layerPicturesIn.set(k, held);
+    }
+  }
+  /** The one picture the build shows for the picture `n` of the design. */
+  const pictureFor = (n: Node) => {
+    const b = B[pair.get(n.i) ?? -1];
+    const [one, ...others] = b ? picturesIn(b, inBuild) : [];
+    return others.length === 0 ? one : undefined;
+  };
+  /**
+   * The other picture of the design that the build shows for `n`, `b`: the one nearest around `n`.
+   * Undefined where there are two of either there, for which is which is never guessed.
+   */
+  const otherShownFor = (n: Node, b: Node) => {
+    for (const k of ancestors(D, n)) {
+      const beside = (layerPicturesIn.get(k) ?? []).filter((e) => e !== n);
+      const [one, ...more] = beside.filter((e) =>
+        isSamePicture(b.glyph, e.glyph)
+      );
+      if (one) {
+        const isAlone = !beside.some((e) => isSamePicture(n.glyph, e.glyph));
+        return isAlone && more.length === 0 ? one : undefined;
+      }
+    }
+  };
+  /**
+   * Whose picture the build shows in the place of that of `n`, where it surely is not its own, and
+   * the other is there too, with its own or likewise with another's. Where their files' names are
+   * all that tells the two apart, one photo may be in both: only those that changed places, all
+   * round, are told of.
+   */
+  const shownInsteadOf = (n: Node): Node | undefined => {
+    const seen = new Set<Node>();
+    let at: Node | undefined = n;
+    let first: Node | undefined;
+    while (at && !seen.has(at)) {
+      seen.add(at);
+      const b = pictureFor(at);
+      if (first && b && isSamePicture(b.glyph, at.glyph)) {
+        break;
+      }
+      at =
+        b && isOtherPicture(b.glyph, at.glyph)
+          ? otherShownFor(at, b)
+          : undefined;
+      first ??= at;
+    }
+    return at && (at === n || !isToldByName(pictureFor(n)?.glyph, n.glyph))
+      ? first
+      : undefined;
+  };
+  /** Lists each layer that shows another's picture. */
+  const comparePictures = () => {
+    for (const n of layerPictures) {
+      const other = shownInsteadOf(n);
+      const id = other && D[layerOf(other)]?.id;
+      if (id !== undefined) {
+        found.push({
+          at: layerOf(n),
+          build: `that of ${layerText({ id, name: layers[id]?.name ?? id })}`,
+          design: "its own",
+          kind: "look",
+          what: "picture",
+        });
+      }
+    }
+  };
+  comparePictures();
+
   /** Whether the middles of two boxes are no further apart than `far`, either way. */
   const isAtMiddle = (a: CheckBox, b: CheckBox, far: number) =>
     Math.abs(a.x + a.width / 2 - b.x - b.width / 2) <= far &&
@@ -4921,24 +5227,6 @@ export const checkBuild = (
     }
   };
   compareSizes();
-
-  /** The layers nearest under `d`, paired or not, through elements that are no layer. */
-  const layerKids = (d: Node): number[] => {
-    const out: number[] = [];
-    const walk = (k: number) => {
-      if (pair.has(k) || D[k]?.id !== undefined) {
-        out.push(k);
-      } else {
-        for (const g of D[k]?.kids ?? []) {
-          walk(g);
-        }
-      }
-    };
-    for (const k of d.kids) {
-      walk(k);
-    }
-    return out;
-  };
 
   /**
    * Whether the size of the layer `d` along an axis is that of what it holds and its padding: it
@@ -6207,13 +6495,8 @@ export const checkBuild = (
   };
   /** The axis `d` lays `kids` out along, and the size along it. */
   const axisOf = (d: Node, kids: readonly number[]) => {
-    const layer = layers[d.id ?? ""];
-    const row =
-      layer?.type === "row" ||
-      (layer?.type === "page" && layer.direction === "row") ||
-      (layer?.type !== "column" && layer?.type !== "page" && d.flow === "row");
     // Whatever lays them out, an icon over its field is beside the field's words.
-    return row || besideField(kids)
+    return isRow(d) || besideField(kids)
       ? (["x", "width"] as const)
       : (["y", "height"] as const);
   };

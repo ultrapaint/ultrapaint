@@ -64,6 +64,36 @@ export const isSamePicture = (
 };
 
 /**
+ * Whether the build's picture is not the design's, as far as the two can be compared: two drawings,
+ * two files or two parts of one. One turned another way may be the same in another state.
+ */
+export const isOtherPicture = (
+  built: Glyph | undefined,
+  drawn: Glyph | undefined
+): boolean => {
+  if (!(built && drawn)) {
+    return false;
+  }
+  const canCompare = (["shape", "file", "sign"] as const).some(
+    (by) => built[by] !== undefined && drawn[by] !== undefined
+  );
+  return canCompare && !isSamePicture({ ...built, turn: drawn.turn }, drawn);
+};
+
+/**
+ * Whether nothing but the names of their files tells the two apart. One photo may be in both: in
+ * two sizes, as the one shown where there is none, or in a light and a dark version.
+ */
+export const isToldByName = (
+  built: Glyph | undefined,
+  drawn: Glyph | undefined
+): boolean =>
+  built?.file !== undefined &&
+  drawn?.file !== undefined &&
+  !isSameFile(built.file, drawn.file) &&
+  (built.shape === undefined || drawn.shape === undefined);
+
+/**
  * The source of each SVG file the page draws under `root`, by its address, for `recordInBrowser`
  * to tell what it draws: a design's icon is a file where a build's is often inline. A file the
  * page may not read, or not in time, is left out and told by its name. It runs in the page, as

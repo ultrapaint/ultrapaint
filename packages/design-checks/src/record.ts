@@ -101,7 +101,10 @@ export interface RecordedElement {
   readonly role?: string;
   /** Whether it cuts what it holds at its round corners. */
   readonly rounds?: true;
-  /** An image's file, the last part of its address. */
+  /**
+   * An image's file, as its address names it or asks a server for it, else the last part of its
+   * address.
+   */
   readonly src?: string;
   readonly tag: string;
   /**
@@ -701,10 +704,33 @@ export const recordInBrowser = (
     };
   };
 
-  // The name of the file at an address.
+  const lastOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+  // The last part of an address, whatever it says.
+  const lastPartOf = (address: string) =>
+    lastOf((address.split("#")[0] ?? "").split("?")[0] ?? "");
+
+  // The name of the file an address names: its own where that ends as an image's does, else the
+  // one so ended that it asks a server for, as the editor's address of a canvas's file does and an
+  // image server's does, else its own with any ending. Undefined where it has none of them, or
+  // holds its file itself.
   const fileOf = (address: string) => {
-    const path = (address.split("#")[0] ?? "").split("?")[0] ?? "";
-    return path.slice(path.lastIndexOf("/") + 1);
+    if (address.startsWith("data:")) {
+      return;
+    }
+    const [, query] = (address.split("#")[0] ?? "").split("?");
+    // As the one it asks for is read, whose letters are never escaped.
+    let own = lastPartOf(address);
+    try {
+      own = lastOf(decodeURIComponent(own));
+    } catch {
+      // A `%` that escapes nothing is a part of the name.
+    }
+    const asked = [...new URLSearchParams(query).values()].map(lastPartOf);
+    return (
+      [own, ...asked].find((name) =>
+        /\.(avif|gif|ico|jpe?g|png|svg|webp)$/gi.test(name)
+      ) ?? (/\.[a-z]\w*$/gi.test(own) ? own : undefined)
+    );
   };
 
   // What it is to a reader: its role, its label, and an image's file and alt text.
@@ -717,7 +743,7 @@ export const recordInBrowser = (
     const label = el.getAttribute("aria-label");
     const image = el instanceof HTMLImageElement ? el : null;
     const address = image ? image.currentSrc || image.src : "";
-    const src = fileOf(address);
+    const src = fileOf(address) ?? lastPartOf(address);
     return {
       ...(role ? { role } : {}),
       ...(label ? { label: label.trim() } : {}),
@@ -733,15 +759,6 @@ export const recordInBrowser = (
       digest = (digest * 31 + (letter.codePointAt(0) ?? 0)) % 4_294_967_291;
     }
     return digest.toString(36);
-  };
-
-  // The path of the file an address names: its own, or the one it asks a server for, as the
-  // editor's address of a canvas's file does and an image server's does.
-  const namedBy = (address: string) => {
-    const [path = "", query] = (address.split("#")[0] ?? "").split("?");
-    return [path, ...new URLSearchParams(query).values()].find((at) =>
-      /\.[a-z]\w*$/gi.test(at)
-    );
   };
 
   // What places the shapes of a drawing.
@@ -870,10 +887,9 @@ export const recordInBrowser = (
   // that names no file and could not be read tells nothing.
   const pictureAt = (address: string): Glyph | undefined => {
     const shape = shapeAt(address);
-    const path = namedBy(address);
     const file = address.startsWith("data:")
       ? digestOf(address)
-      : path?.slice(path.lastIndexOf("/") + 1);
+      : fileOf(address);
     const part = address.startsWith("data:") ? "" : address.split("#")[1];
     return shape === undefined && file === undefined
       ? undefined
