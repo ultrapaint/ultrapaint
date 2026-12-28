@@ -38,6 +38,7 @@ import { Socket } from "effect/socket";
 import { ServerConfig } from "../src/config.ts";
 import { ServerLive } from "../src/server.ts";
 import { DesignSkill } from "../src/services/design-skill.ts";
+import { NO_KEYRING_ARGS } from "../src/services/picture-browser.ts";
 import { checkoutSkill } from "../src/skills/source.ts";
 import { type BenchTask, tasks } from "./tasks.ts";
 
@@ -207,6 +208,7 @@ const openEditor = (url: string) =>
         browser,
         [
           "--headless=new",
+          ...NO_KEYRING_ARGS,
           "--disable-gpu",
           "--no-first-run",
           "--no-default-browser-check",

@@ -25,10 +25,13 @@ import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { serveFlag } from "./mcp-command.ts";
 import { relayProgram } from "./relay-program.ts";
-import { SESSION_ARGS, SESSION_PROFILE } from "./services/build-browser.ts";
+import { SESSION_PROFILE } from "./services/build-browser.ts";
 import { MCP_TOKEN_HEADER } from "./services/mcp/access.ts";
 import { NO_DIFFERENCES } from "./services/mcp/no-differences.ts";
-import { installedBrowsers } from "./services/picture-browser.ts";
+import {
+  installedBrowsers,
+  NO_KEYRING_ARGS,
+} from "./services/picture-browser.ts";
 import { projectAt, userDirFlag } from "./storage-resolve.ts";
 
 /** The revision the command speaks: the stateless one, with no session to open. */
@@ -355,7 +358,7 @@ export const loginCommand = Command.make(
           ChildProcess.make(
             browser.value,
             [
-              ...SESSION_ARGS,
+              ...NO_KEYRING_ARGS,
               "--no-first-run",
               "--no-default-browser-check",
               `--user-data-dir=${profile}`,

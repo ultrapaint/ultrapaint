@@ -6,9 +6,13 @@
  */
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
+import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it as plain } from "@effect/vitest";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
-import { Effect, FileSystem, type Layer, type Scope, Stream } from "effect";
+import { Effect, FileSystem, Layer, type Scope, Stream } from "effect";
+import { AppLog } from "./app-log.ts";
+import { ServerConfig } from "./config.ts";
+import { EventBus } from "./events.ts";
 import { OpenProject } from "./project.ts";
 import {
   BuildBrowser,
@@ -23,6 +27,10 @@ import { Screenshots } from "./services/screenshots.ts";
 import { Storage } from "./services/storage.ts";
 import { aServersBrowser } from "./testing/pictures.ts";
 import { callTool, ProjectTest } from "./testing/project.ts";
+import {
+  ASKS_NO_KEYRING,
+  aRecordingBrowser,
+} from "./testing/recording-browser.ts";
 import { slowIt as it, SLOW_TEST_TIMEOUT_MS } from "./testing/slow-it.ts";
 
 const NO_DIFFERENCES = /^No differences/;
@@ -299,6 +307,47 @@ describe("a function the check's browser runs in a page", () => {
       assert.strictEqual(inPage(1), 2);
     }
   );
+});
+
+describe("the check's browser, as it is started", () => {
+  for (const kept of [false, true]) {
+    // real clock: a real process, which stops by itself.
+    it.live.skipIf(process.platform !== "linux")(
+      `asks the computer's keyring for nothing, ${kept ? "in the session the person kept" : "in a profile of its own"}`,
+      () =>
+        Effect.gen(function* () {
+          const { dir, startedWith } = yield* aRecordingBrowser;
+          const builds = BuildBrowser.layer.pipe(
+            Layer.provideMerge(Storage.layer),
+            Layer.provide(AppLog.layer),
+            Layer.provide(EventBus.layer),
+            Layer.provide(
+              ServerConfig.layerTest({ machine: { path: dir, tmpdir: dir } })
+            ),
+            Layer.provideMerge(NodeServices.layer)
+          );
+          yield* Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            const session = `${yield* (yield* Storage).stateDir}/${SESSION_PROFILE}`;
+            if (kept) {
+              yield* fs.makeDirectory(session, { recursive: true });
+            }
+            yield* Effect.flip((yield* BuildBrowser).open);
+            const args = yield* startedWith;
+            assert.includeMembers(args, ASKS_NO_KEYRING);
+            // One profile always: without one, Chrome opens the person's own.
+            const profiles = args.filter((arg) =>
+              arg.startsWith("--user-data-dir=")
+            );
+            assert.lengthOf(profiles, 1);
+            assert.strictEqual(
+              profiles[0] === `--user-data-dir=${session}`,
+              kept
+            );
+          }).pipe(Effect.scoped, Effect.provide(builds));
+        }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+    );
+  }
 });
 
 /**

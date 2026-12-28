@@ -35,6 +35,11 @@ import {
   type LaunchBrowser,
   PictureBrowser,
 } from "./services/picture-browser.ts";
+import {
+  ASKS_NO_KEYRING,
+  aRecordingBrowser,
+} from "./testing/recording-browser.ts";
+import { slowIt } from "./testing/slow-it.ts";
 import { waitFor } from "./testing/wait-for.ts";
 import { readZip } from "./zip.ts";
 
@@ -581,6 +586,38 @@ const processesNaming = (text: string) =>
       }
     });
 
+/** The server's browser as a server on `machine` starts it, its editor served at `editorPort`. */
+const browsersOn = (
+  editorPort: number,
+  machine: { home?: string; path?: string; tmpdir: string }
+) =>
+  PictureBrowser.layer.pipe(
+    Layer.provide(AppLog.layer),
+    Layer.provide(EventBus.layer),
+    Layer.provide(ListenPort.layer),
+    Layer.provide(ServerConfig.layerTest({ editorPort, machine })),
+    Layer.provide(NodeServices.layer)
+  );
+
+describe("the server's browser, as it is started", () => {
+  // real clock: a real process, which stops by itself.
+  slowIt.live.skipIf(process.platform !== "linux")(
+    "asks the computer's keyring for nothing",
+    () =>
+      Effect.gen(function* () {
+        const { dir, startedWith } = yield* aRecordingBrowser;
+        yield* Effect.gen(function* () {
+          const held = yield* (yield* PictureBrowser).hold;
+          yield* Effect.flip(held.stopped);
+          assert.includeMembers(yield* startedWith, ASKS_NO_KEYRING);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(browsersOn(1, { path: dir, tmpdir: dir }))
+        );
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer))
+  );
+});
+
 describe("the server's browser, on this machine's Chrome", () => {
   // real clock: a real browser, started and stopped as the server does it.
   it.live.skipIf(process.platform !== "linux")(
@@ -626,18 +663,7 @@ describe("the server's browser, on this machine's Chrome", () => {
             );
           });
         });
-        const browsers = PictureBrowser.layer.pipe(
-          Layer.provide(AppLog.layer),
-          Layer.provide(EventBus.layer),
-          Layer.provide(ListenPort.layer),
-          Layer.provide(
-            ServerConfig.layerTest({
-              editorPort: port,
-              machine: { home: tmp, tmpdir: tmp },
-            })
-          ),
-          Layer.provide(NodeServices.layer)
-        );
+        const browsers = browsersOn(port, { home: tmp, tmpdir: tmp });
         yield* Effect.gen(function* () {
           const browser = yield* PictureBrowser;
           yield* Effect.scoped(

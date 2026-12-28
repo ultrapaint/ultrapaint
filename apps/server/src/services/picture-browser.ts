@@ -272,9 +272,21 @@ export const chooseBrowser = Effect.fnUntraced(function* (
   };
 });
 
-/** What starts the browser, past the page it shows. */
+/**
+ * What keeps a browser from the computer's keyring: its cookies are encrypted with a key of the
+ * browser's own. Chrome asks the keyring for that key at its first page over http, and a locked
+ * one answers only once the person unlocks it. The first is Linux's, the second a Mac's. A profile
+ * kept with them reads its cookies only with them: `ultrapaint login` and the checks share them.
+ */
+export const NO_KEYRING_ARGS = [
+  "--password-store=basic",
+  "--use-mock-keychain",
+];
+
+/** What starts the server's browser and the build check's, whichever profile and page each opens. */
 export const BROWSER_ARGS = [
   "--headless",
+  ...NO_KEYRING_ARGS,
   "--no-first-run",
   "--no-default-browser-check",
   "--disable-gpu",
