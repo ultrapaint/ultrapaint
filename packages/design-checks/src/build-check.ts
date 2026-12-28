@@ -222,57 +222,75 @@ const sameLine = (a: SeenLine, b: SeenLine) =>
   (Math.abs(lineWidthOf(a.border) - lineWidthOf(b.border)) <= 0.5 &&
     sameColour(a.line, b.line));
 
-/** A corner's radius `space` px further in; 999 is one that is fully round, however far in. */
-const innerRadius = (radius: number, space: number) =>
-  radius === 999 ? radius : Math.max(0, radius - space);
+const isImage = (e: RecordedElement) => ["img", "svg"].includes(e.tag);
 
-/** A picture as large and where it is drawn, not with the padding around it. */
-const inItsPadding = ({
-  drawn,
-  ...r
-}: RecordedElement): Omit<RecordedElement, "drawn"> => {
-  if (!drawn) {
-    return r;
-  }
-  const left = drawn.x - r.x;
-  const right = r.width - drawn.width - left;
-  const corners = [left, right, right, left].map((space, k) =>
-    innerRadius(r.corners?.[k] ?? r.radius, space)
+const isInPadding = (e: RecordedElement) =>
+  e.drawn !== undefined &&
+  (e.drawn.width !== e.width || e.drawn.height !== e.height);
+
+/**
+ * The elements of `own` side, an image inside its padding by its whole box where the other side's
+ * is one seen whole: it has lost the frame that shows it, or has one too many, or an earlier version
+ * recorded the other, which says nothing of its padding. That is so where the other side has more
+ * images seen whole in that size than this one, and this one more seen where they are drawn.
+ */
+const besideFramed = (
+  own: readonly RecordedElement[],
+  others: readonly RecordedElement[]
+) => {
+  const [mine, theirs] = [own.filter(isImage), others.filter(isImage)];
+  const padded = mine.filter(isInPadding);
+  const framed = theirs.filter(
+    (o) => !isInPadding(o) && (o.unsized || !o.drawn)
   );
-  const radius = Math.max(...corners);
-  return {
-    ...r,
-    ...drawn,
-    corners: corners.some((corner) => corner !== radius) ? corners : undefined,
-    radius,
-  };
+  if (padded.length === 0 || framed.length === 0) {
+    return own;
+  }
+  const whole = new Set<RecordedElement>();
+  const countWhole = (of: readonly RecordedElement[], size: Size) =>
+    of.filter(
+      (e) => (whole.has(e) || !isInPadding(e)) && isOfSize(e, size, NEAR)
+    ).length;
+  const countDrawn = (of: readonly RecordedElement[], size: Size) =>
+    of.filter(
+      (e) =>
+        !(whole.has(e) || (e.unsized && !isInPadding(e))) &&
+        isOfSize(e.drawn ?? e, size, NEAR)
+    ).length;
+  for (const size of sizesOf(framed)) {
+    const like = padded.filter((e) => !whole.has(e) && isOfSize(e, size, NEAR));
+    const frames = framed.filter((o) => isOfSize(o, size, NEAR));
+    const farFrom = (e: RecordedElement) =>
+      Math.min(...frames.map((o) => Math.abs(o.x - e.x) + Math.abs(o.y - e.y)));
+    for (const drawn of sizesOf(like.flatMap((e) => e.drawn ?? []))) {
+      const lost = Math.min(
+        countWhole(theirs, size) - countWhole(mine, size),
+        countDrawn(mine, drawn) - countDrawn(theirs, drawn)
+      );
+      const nearest = like
+        .filter((e) => !whole.has(e) && isOfSize(e.drawn ?? e, drawn, NEAR))
+        .map((e) => ({ e, far: farFrom(e) }))
+        .toSorted((a, b) => a.far - b.far)
+        .slice(0, Math.max(0, lost));
+      for (const { e } of nearest) {
+        whole.add(e);
+      }
+    }
+  }
+  return own.map((e) =>
+    whole.has(e) ? { ...e, drawn: undefined, unsized: true as const } : e
+  );
 };
 
 /**
- * The build's elements, its padded pictures by the box of their element where the design has one as
- * large whose box may have room in it: one an earlier version recorded says nothing of its padding.
+ * The elements of a page, an image's as large and where it is `drawn`, not with the padding around
+ * it. They are without `placed`: few say it, and those of one shape are read faster.
  */
-const besideRoom = (
-  build: readonly RecordedElement[],
-  design: readonly RecordedElement[]
-) => {
-  const roomy = design.filter(
-    (d) => d.unsized && !d.drawn && ["img", "svg"].includes(d.tag)
-  );
-  return roomy.length === 0
-    ? build
-    : build.map((b) =>
-        b.drawn && roomy.some((d) => isOfSize(d, b, NEAR))
-          ? { ...b, drawn: undefined, unsized: true as const }
-          : b
-      );
-};
-
-/** The elements of a page, without `placed`: few say it, and those of one shape are read faster. */
 const nodesOf = (records: readonly RecordedElement[]): Node[] => {
   const nodes = records.map(
-    ({ placed: _, ...r }, i): Node => ({
-      ...inItsPadding(r),
+    ({ drawn, placed: _, ...r }, i): Node => ({
+      ...r,
+      ...drawn,
       ...(r.ring && ringedAs(r)),
       i,
       kids: [],
@@ -336,6 +354,11 @@ type Size = Pick<CheckBox, "height" | "width">;
 /** Whether two sizes are one, either way within `off`. */
 const isOfSize = (a: Size, b: Size, off: number) =>
   Math.abs(a.width - b.width) <= off && Math.abs(a.height - b.height) <= off;
+
+/** The sizes there are, each once. */
+const sizesOf = (all: readonly Size[]) => [
+  ...new Map(all.map((e) => [`${e.width} ${e.height}`, e])).values(),
+];
 
 /** Whether two boxes have a part in common. */
 const meets = (a: CheckBox, b: CheckBox) =>
@@ -1252,8 +1275,8 @@ export const checkBuild = (
   layers: DesignLayers
 ): BuildCheck => {
   const inSight = seenRecordsOf(designRecords, buildRecords);
-  const D = nodesOf(inSight.design);
-  const B = nodesOf(besideRoom(inSight.build, inSight.design));
+  const D = nodesOf(besideFramed(inSight.design, inSight.build));
+  const B = nodesOf(besideFramed(inSight.build, inSight.design));
   const dTexts = textsOf(D);
   const bTexts = textsOf(B);
   /** Design element → build element. */
