@@ -1362,6 +1362,8 @@ const picker = (inside: string, css = "") =>
 /** An instance 200 px wide around a control's parts. */
 const control = (inside: string) =>
   `<div data-ed-node="control" style="position:relative;display:flex;align-items:center;gap:8px;width:200px;height:24px">${inside}</div>`;
+/** A picture with 4 px of room around it, as `rowsOf` writes it. */
+const PADDED_PICTURE = /<(?:svg|img).*?padding:4px;"(?:>.*?<\/svg>|>)/;
 /** The looks of a photo behind what an element holds. */
 const PHOTO = `background-image:url(&quot;${SAIL}&quot;)`;
 const photo = (css = "width:100%;height:100%") =>
@@ -8259,6 +8261,7 @@ describe.skipIf(CHROME === undefined)(
     const ROW: DesignLayers = {
       extra: { name: "Extra", type: "image" },
       icon: { name: "Icon", type: "image" },
+      more: { name: "More", type: "image" },
       plate: { name: "Plate", type: "image" },
       row: { name: "Row", type: "row" },
     };
@@ -8383,6 +8386,161 @@ describe.skipIf(CHROME === undefined)(
       },
       BROWSER_TIMEOUT
     );
+
+    describe("in rows that have one picture", () => {
+      const NAMES = {
+        extra: "Dock",
+        icon: "Quay",
+        more: "Mole",
+        plate: "Pier",
+      };
+      const OF_ROWS: DesignLayers = {
+        ...ROW,
+        ...Object.fromEntries(
+          Object.entries(NAMES).map(([name, words]) => [
+            `row-${name}`,
+            { name: `Row of ${words}`, type: "row" },
+          ])
+        ),
+        list: { name: "List", type: "column" },
+      };
+      /** A row of the picture 24 px large, with 4 px of room, and its word. */
+      const rowsOf =
+        (of: typeof drawing) =>
+        (name: keyof typeof NAMES, css = "", rowCss = "") =>
+          `<div data-ed-node="row-${name}" style="display:flex;align-items:center;gap:8px;width:160px;${rowCss}">${of(`data-ed-node="${name}"`, inside(24, `padding:4px;${css}`))}<span style="font:14px/20px sans-serif">${NAMES[name]}</span></div>`;
+      const listOf = (rows: readonly string[], css = "", id = "") =>
+        `<div ${id} style="display:flex;flex-direction:column;gap:8px;${css}">${rows.join("")}</div>`;
+      const LIST = 'data-ed-node="list"';
+      const beside = (...columns: readonly string[]) =>
+        `<div style="display:flex;gap:24px">${columns.join("")}</div>`;
+      /** A photo, by another file on each side. */
+      const photoOf =
+        (colour: string): typeof drawing =>
+        (id, css = "") =>
+          `<img ${id} alt="" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><path d="M0 0h40v40H0z" fill="${colour}"/></svg>`)}" style="flex:none;${css}">`;
+      const pictures = [
+        ...kinds.map(([kind, of]) => [kind, of, of] as const),
+        ["photo", photoOf("#dc2626"), photoOf("#dc2627")] as const,
+      ];
+      const linesOf = async (drawn: string, built: string) =>
+        (await against(drawn, unnamed(built), OF_ROWS)).slice(1);
+      const BEFORE = "order:-1";
+
+      it.each(pictures)(
+        "is itself where the build is written in another order: %s",
+        async (_, ofDesign, ofBuild) => {
+          const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
+          const columns = await linesOf(
+            beside(
+              listOf([d("icon"), d("plate")]),
+              listOf([d("extra", FILLED)])
+            ),
+            beside(
+              listOf([b("extra", FILLED)]),
+              listOf([b("icon"), b("plate")], BEFORE)
+            )
+          );
+          const rows = await linesOf(
+            listOf([d("extra", FILLED), d("icon"), d("plate")]),
+            listOf([b("icon"), b("plate"), b("extra", FILLED, BEFORE)])
+          );
+          const inBoxes = await linesOf(
+            beside(
+              listOf([d("icon"), d("plate")]),
+              listOf([d("extra", FILLED)])
+            ),
+            beside(
+              listOf([
+                b("extra").replace(PADDED_PICTURE, (picture) =>
+                  bare(
+                    picture
+                      .replaceAll("24px", "16px")
+                      .replace("padding:4px;", ""),
+                    `padding:4px;${FILLED}`
+                  )
+                ),
+              ]),
+              listOf([b("icon"), b("plate")], BEFORE)
+            )
+          );
+          assert.deepStrictEqual([columns, rows, inBoxes], [[], [], []]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(pictures)(
+        "is itself where its row has moved: %s",
+        async (_, ofDesign, ofBuild) => {
+          const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
+          const lines = await linesOf(
+            listOf([d("icon", FILLED), d("plate"), d("extra")], "", LIST),
+            listOf([b("plate"), b("extra"), b("icon", FILLED)], "", LIST)
+          );
+          assert.deepStrictEqual(lines, [
+            "1. *List* (list): order Row of Quay, Row of Pier, Row of Dock → Row of Pier, Row of Dock, Row of Quay",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(pictures)(
+        "is the one that has lost its fill, wherever the rows are: %s",
+        async (_, ofDesign, ofBuild) => {
+          const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
+          const drawn = listOf(
+            [d("icon"), d("plate", FILLED), d("extra"), d("more")],
+            "",
+            LIST
+          );
+          const reversed = [b("more"), b("extra"), b("plate"), b("icon")];
+          const LOST = [
+            "1. *Plate* (plate): fill #e4e4e7 → none",
+            "2. *Plate* (plate): radius 6 → 0",
+          ];
+          assert.deepStrictEqual(
+            await linesOf(drawn, listOf(reversed, "", LIST)),
+            [
+              ...LOST,
+              "3. *List* (list): order Row of Quay, Row of Pier, Row of Dock, Row of Mole → Row of Mole, Row of Dock, Row of Pier, Row of Quay",
+            ]
+          );
+          const [first, ...rest] = await linesOf(
+            listOf([d("icon", FILLED), d("plate"), d("extra")], "", LIST),
+            listOf([b("more"), b("icon"), b("plate"), b("extra")], "", LIST)
+          );
+          assert.include(first, 'Text "Mole" is not in the design');
+          assert.deepStrictEqual(
+            rest.filter((line) => !line.startsWith(" ")),
+            [
+              "2. *Icon* (icon): fill #e4e4e7 → none",
+              "3. *Icon* (icon): radius 6 → 0",
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(kinds)(
+        "is itself below a row the build adds, in a design an earlier version recorded: %s",
+        async (_, of) => {
+          const row = rowsOf(of);
+          const rows = [row("icon"), row("plate"), row("extra")];
+          const earlier = (await recordedWith(listOf(rows))).map(
+            ({ drawn: _drawn, unsized: _unsized, ...e }): RecordedElement => e
+          );
+          const built = unnamed(listOf([row("more"), ...rows]));
+          const lines = reported(
+            earlier,
+            await recordedWith(built),
+            OF_ROWS
+          ).slice(1);
+          assert.include(lines[0], 'Text "Mole" is not in the design');
+          assert.deepStrictEqual(missingIn(lines), []);
+        },
+        BROWSER_TIMEOUT
+      );
+    });
 
     it.each(kinds)(
       "is held to its own size where one picture is there in many: %s",
