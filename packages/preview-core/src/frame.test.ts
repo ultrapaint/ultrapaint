@@ -1178,13 +1178,20 @@ describe("a text that names no colour (ADR 0011)", () => {
       ],
       themes: ["dark", "light"],
     };
-    expect(
-      givenIn("fit", { theme: "light" }, darkFirst, undefined, true)
-    ).toEqual({
-      color: "var(--color-foreground, #f4f1ea)",
-      foreground: "",
-      muted: "",
-    });
+    const seenIn = (theme: string) => {
+      const { body, runtime } = open("text", theme);
+      preview.setLook({ components: [], css: designTokenCss(darkFirst) });
+      runtime.render({
+        defaults: { theme },
+        designSystem: darkFirst,
+        mode: "fit",
+        onPaper: true,
+        renderId: 1,
+        root: { children: [], id: "card", type: "column" },
+      });
+      return getComputedStyle(body).color;
+    };
+    expect([seenIn("light"), seenIn("dark")]).toEqual(["#1c2430", "#f4f1ea"]);
   });
 
   it("is in the canvas's own colour in an element drawn as on its theme's paper", () => {
