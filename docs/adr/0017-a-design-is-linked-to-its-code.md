@@ -290,6 +290,16 @@ same way on both sides.
     around the box that stands for its element;
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
 
+  A photo's **frame** is a line around it: a border or a ring of its own, of the box that holds it
+  alone and leaves exactly the photo inside, or of an empty box laid over the photo's edge. Whichever
+  draws it, it is one frame around one photo, where both sides have the line on the same sides of the
+  photo: the two lines are held to each other, so a frame in another colour or width is one `border`
+  line with both values, and one the build has nowhere is said once. The photo's size is compared
+  without the line's width, and written as the design draws it: the photo's own inside a box's frame,
+  and out to its line where the photo draws it. An element that shows nothing is not counted beside
+  the photo; a box with a space between its line and the photo, or with anything else in it, is a box
+  of its own.
+
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
   stroke, the same colour with less alpha being a shade of it. Where a side draws it inline the difference is a

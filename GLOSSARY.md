@@ -718,9 +718,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`); a
   layer that surely shows another's differs in its **picture** (`shownInsteadOf`). A **ring** is a
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
-  records it), read as its border where it looks like one (`readRings`). What the build **lays over**
-  the page, out of its layout (`placed`), is a text it adds and nothing more, unless the page makes
-  room for it, as for an application's own bar (`makesRoom`). A field's **edge** is the element of
+  records it), read as its border where it looks like one (`readRings`). A photo's **frame** is the
+  line around it, whether the photo draws it, the box that holds it alone or one laid over it
+  (`readFrames`). What the build **lays over** the page, out of its layout (`placed`), is a text it
+  adds and nothing more, unless the page makes room for it, as for an application's own bar
+  (`makesRoom`). A field's **edge** is the element of
   the build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
   draws that is no layer, told of on the layer that shows it, whether it is lost or in other looks
   or of another size; what the build **adds** is a text, a box or a picture the design has not, told
