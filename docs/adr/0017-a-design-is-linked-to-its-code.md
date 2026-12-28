@@ -296,7 +296,9 @@ same way on both sides.
   photo: the two lines are held to each other, so a frame in another colour or width is one `border`
   line with both values, and one the build has nowhere is said once. The photo's size is compared
   without the line's width, and written as the design draws it: the photo's own inside a box's frame,
-  and out to its line where the photo draws it. An element that shows nothing is not counted beside
+  and out to its line where the photo draws it. In a frame of the design's size, a photo that a wider
+  line leaves less room is told by the `border` line alone; a side that is wider while the widest is
+  not is told by the size or the space it changes. An element that shows nothing is not counted beside
   the photo; a box with a space between its line and the photo, or with anything else in it, is a box
   of its own.
 

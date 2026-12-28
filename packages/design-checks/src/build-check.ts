@@ -506,13 +506,39 @@ const fillsInside = (around: Node, n: Node) =>
 const isFramable = (n: Node) =>
   (n.tag === "img" || showsPhoto(n)) && n.text === "" && n.kids.length === 0;
 
-/** How wide the line of `n` is in its box: 0 where it is a ring outside it. */
-const lineInside = (n: Node) =>
-  n.ring?.side === "outside" ? (n.grown ?? 0) : lineWidthOf(n.border);
+/** How wide the line of `n` is in its box on each side: 0 where it is a ring outside it. */
+const linesInside = (n: Node): readonly number[] =>
+  linesAround(n).map((line) =>
+    n.ring?.side === "outside" ? (n.grown ?? 0) : lineWidthOf(line || undefined)
+  );
+
+/** The same, where it is widest. */
+const lineInside = (n: Node) => Math.max(...linesInside(n));
 
 /** The box inside the line of `n`, or its own where that is a ring outside it. */
-const placeInside = (n: Node): CheckBox =>
-  n.ring?.side === "outside" ? boxOf(n) : boxAt(insideOf(n));
+const placeInside = (n: Node): CheckBox => {
+  const [top = 0, right = 0, bottom = 0, left = 0] = linesInside(n);
+  return {
+    height: n.height - top - bottom,
+    width: n.width - left - right,
+    x: n.x + left,
+    y: n.y + top,
+  };
+};
+
+/**
+ * Whether the lines of two frames are as wide on every side, or their widest is not, which is told
+ * of the border: a side that differs under one as wide is told by what it moves.
+ */
+const isWidthTold = (a: Node, b: Node) => {
+  const theirs = linesInside(b);
+  return (
+    Math.abs(lineInside(a) - lineInside(b)) > 0.5 ||
+    linesInside(a).every(
+      (width, at) => Math.abs(width - (theirs[at] ?? 0)) <= 0.5
+    )
+  );
+};
 
 /** Whether two boxes have the very same edges, but for what a browser rounds. */
 const isEdgeToEdge = (a: CheckBox, b: CheckBox) =>
@@ -5551,8 +5577,9 @@ export const checkBuild = (
     const outer = around ? (B[pair.get(around.i) ?? -1] ?? b) : b;
     const isFilled = outer === b || isOfSize(placeInside(outer), b, NEAR);
     return (
-      isOfSize(placeInside(d), placeInside(b), NEAR) ||
-      (isFilled && isOfSize(around ?? d, outer, NEAR))
+      isWidthTold(around ?? d, outer) &&
+      (isOfSize(placeInside(d), placeInside(b), NEAR) ||
+        (isFilled && isOfSize(around ?? d, outer, NEAR)))
     );
   };
   const compareSizes = () => {
@@ -6193,9 +6220,18 @@ export const checkBuild = (
         );
       });
   };
-  /** Whether a photo is `more` px further in its frame by the frame's line, which is told by itself. */
-  const isLineOfFrame = (d: Node, b: Node, more: number) =>
-    framing.has(d.i) && Math.abs(lineInside(b) - lineInside(d) - more) <= NEAR;
+  /**
+   * Whether a photo is `more` px further in its frame on a side by the frame's line there, which is
+   * told by itself.
+   */
+  const isLineOfFrame = (d: Node, b: Node, side: number, more: number) => {
+    const [mine = 0, theirs = 0] = [d, b].map((n) => linesInside(n)[side]);
+    return (
+      framing.has(d.i) &&
+      isWidthTold(d, b) &&
+      Math.abs(theirs - mine - more) <= NEAR
+    );
+  };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
     const du = span(kids.map(designPlaceOf));
@@ -6225,7 +6261,7 @@ export const checkBuild = (
       if (
         !free.has(s) &&
         Math.abs(mine - theirs) > NEAR &&
-        !isLineOfFrame(d, b, theirs - mine) &&
+        !isLineOfFrame(d, b, s, theirs - mine) &&
         !isSpacedAlike(d, kids, s) &&
         !isHeldByWords(d, kids, s)
       ) {

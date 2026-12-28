@@ -3287,6 +3287,74 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
   );
 
   it(
+    "leaves the size of a smaller photo in a ring to be told",
+    async () => {
+      const small = sail(`width:36px;height:36px;${RING}`);
+      assert.deepStrictEqual(await said(ON_IMAGE, small), [
+        `1. ${IMAGE}: size 44×44 → 40×40`,
+        "   - follows from it: *Group* (group): inset left 16 → 14",
+        "   - follows from it: *Group* (group): gap 12 → 10",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told by what it moves where one side is wider and the widest is not",
+    async () => {
+      const [drawn, built] = ["2px 4px", "4px 4px 2px"].map(
+        (widths) => `border:solid #2563eb;border-width:${widths}`
+      ) as [string, string];
+      const layers: DesignLayers = {
+        ...layersOf(ON_BOX),
+        photo: { height: 44, name: "Photo", type: "image", width: 48 },
+      };
+      const [image, wider] = [drawn, built].map((css) =>
+        sail(`${SIZE};${css}`)
+      ) as [string, string];
+      assert.deepStrictEqual(await said(image, wider, layers), [
+        `1. ${IMAGE}: size 48×44 → 48×46`,
+      ]);
+      const box = framed(drawn, sail(SIZE));
+      const inset = [`1. ${FRAME}: inset top 2 → 4`];
+      assert.deepStrictEqual(await said(box, wider), inset);
+      assert.deepStrictEqual(await said(box, framed(built, sail(SIZE))), inset);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "hides no space the build adds on a side its line is as wide",
+    async () => {
+      const line = "border:solid #2563eb;border-width:2px";
+      const drawn = framed(line, sail(SIZE));
+      const border = `1. ${FRAME}: border ${BLUE} → 4 #2563eb`;
+      const right = `${line} 4px 2px 2px`;
+      assert.deepStrictEqual(await said(drawn, framed(right, sail(SIZE))), [
+        border,
+      ]);
+      assert.deepStrictEqual(
+        await said(drawn, framed(`${right};padding-left:2px`, sail(SIZE))),
+        [border, `2. ${FRAME}: inset left 2 → 4`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "tells of its line alone in a frame of the design's size",
+    async () => {
+      const inside = sail("width:100%;height:100%");
+      const drawn = framed(`${OUTER};border:2px solid #2563eb`, inside);
+      const wider = framed(`${OUTER};border:4px solid #2563eb`, inside);
+      assert.deepStrictEqual(await said(drawn, wider), [
+        `1. ${FRAME}: border ${BLUE} → 4 #2563eb`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "has its corners held to the design's",
     async () => {
       const square = "border:2px solid #2563eb";
