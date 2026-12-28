@@ -3850,6 +3850,56 @@ describe.skipIf(CHROME === undefined)("the ring a record has", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("where a picture is drawn", () => {
+  const drawnIn = async (css: string, around = "") => {
+    const records = await recordedWith(
+      `<div style="${around}">${drawing('data-ed-node="b"', `display:block;box-sizing:border-box;width:40px;height:30px;padding:1px 2px 3px 4px;${css}`)}</div>`
+    );
+    return records.find((e) => e.id === "b")?.drawn;
+  };
+
+  it.each([
+    ["inside its padding", "", { height: 26, width: 34, x: 28, y: 77 }],
+    [
+      "turned by a right angle",
+      "transform:rotate(90deg)",
+      { height: 34, width: 26, x: 32, y: 75 },
+    ],
+    [
+      "drawn half as large",
+      "scale:0.5",
+      { height: 13, width: 17, x: 36, y: 84 },
+    ],
+    [
+      "under a shadow and an outline nobody sees",
+      "box-shadow:0 0 0 2px transparent;outline:2px solid transparent",
+      { height: 26, width: 34, x: 28, y: 77 },
+    ],
+  ])(
+    "is %s",
+    async (_, css, place) => {
+      assert.deepStrictEqual(await drawnIn(css), place);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    "padding:0",
+    "padding:0 20px",
+    "background:#e4e4e7",
+    "border:1px solid #e4e4e7",
+    "box-shadow:0 1px 2px #18181b",
+    "outline:1px solid #18181b",
+    `mask-image:url(&quot;${SAIL}&quot;)`,
+  ])(
+    "is its element's box: %s",
+    async (css) => {
+      assert.isUndefined(await drawnIn(css));
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("the box a record's styles draw", () => {
   /** What is recorded as drawn before what a box of 100 by 40 px holds, its styles saying `css`. */
   const drawnBefore = async (
@@ -7969,6 +8019,176 @@ describe.skipIf(CHROME === undefined)(
       "is no size told of where the build draws %s",
       async (_, drawn, built, ...lines) => {
         assert.deepStrictEqual(await heldTo(drawn, built), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "a picture with a padding of its own",
+  () => {
+    const FILE = "http://icons.test/plus/icon.svg";
+    /** An icon that is a file, `css` its size. */
+    const image = (id: string, css = "") =>
+      `<img ${id} alt="" src="${FILE}" style="flex:none;width:16px;height:16px;${css}">`;
+    const KINDS = { drawing, image };
+    const inside = (size: number, css: string) =>
+      `box-sizing:border-box;width:${size}px;height:${size}px;${css}`;
+    /** An instance 24 px square with a component's icon in the middle of it. */
+    const seat = (held: string) =>
+      `<div data-ed-node="control" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px">${held}</div>`;
+    /** A button 24 px square with an icon that is a layer in the middle of it. */
+    const layer = (of: typeof drawing, css = "") =>
+      button(of('data-ed-node="icon"', css));
+    const LAYERS: DesignLayers = {
+      button: { height: 24, name: "Button", type: "row", width: 24 },
+      control: { height: 24, name: "Control", type: "instance", width: 24 },
+      icon: { height: 16, name: "Icon", type: "image", width: 16 },
+      photo: { height: 40, name: "Photo", type: "image", width: 40 },
+      plate: { height: 24, name: "Plate", type: "image", width: 24 },
+    };
+    const heldTo = async (drawn: string, built: string) =>
+      (await against(drawn, unnamed(built), LAYERS)).slice(1);
+    /** The insets of an icon in the middle of 24 px, `space` where the design has 4 px. */
+    const around = (name: string, space: number, sides: readonly string[]) =>
+      sides.map(
+        (side) => `   - follows from it: ${name}: inset ${side} 4 → ${space}`
+      );
+    const kinds = Object.entries(KINDS);
+
+    const RIGHT = {
+      "a clear border": inside(20, "border:2px solid transparent"),
+      "a padding and a clear border": inside(
+        24,
+        "padding:3px;border:1px solid transparent"
+      ),
+      "a padding around its size": "box-sizing:content-box;padding:2px",
+      "a padding as wide as the room": inside(24, "padding:4px"),
+      "a padding at one side, where it moves nothing": inside(
+        16,
+        "width:20px;padding-left:4px;margin-left:-4px"
+      ),
+      "a padding in its size": inside(20, "padding:2px"),
+    };
+    const rights = Object.entries(RIGHT).flatMap(([name, css]) =>
+      kinds.map(([kind, of]) => [name, kind, css, of] as const)
+    );
+
+    it.each(rights)(
+      "is as large and where it is drawn: %s, on a component's %s",
+      async (_, __, css, of) => {
+        const [plain, roomy] = [seat(of("")), seat(of("", css))];
+        assert.deepStrictEqual(await heldTo(plain, roomy), []);
+        assert.deepStrictEqual(await heldTo(roomy, plain), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(rights)(
+      "is as large and where it is drawn: %s, on a layer's %s",
+      async (_, __, css, of) => {
+        const [plain, roomy] = [layer(of), layer(of, css)];
+        assert.deepStrictEqual(await heldTo(plain, roomy), []);
+        assert.deepStrictEqual(await heldTo(roomy, plain), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const PART = "*Control* (control): a picture in it, 16×16 at 4, 4";
+    const ALL = ["top", "right", "bottom", "left"];
+    it.each(kinds)(
+      "is told of by the size it is drawn at: %s",
+      async (_, of) => {
+        const larger = inside(24, "padding:2px");
+        const smaller = inside(16, "padding:2px");
+        assert.deepStrictEqual(
+          await heldTo(seat(of("")), seat(of("", larger))),
+          [
+            `1. ${PART}: size 16×16 → 20×20`,
+            ...around("*Control* (control)", 2, ALL),
+          ]
+        );
+        assert.deepStrictEqual(await heldTo(layer(of), layer(of, smaller)), [
+          "1. *Icon* (icon): size 16×16 → 12×12",
+          ...around("*Button* (button)", 6, ["top", "bottom", "left"]),
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is told of where it is drawn at half the size: %s",
+      async (_, of) => {
+        const half = inside(12, "padding:2px");
+        assert.deepStrictEqual(await heldTo(seat(of("")), seat(of("", half))), [
+          `1. ${PART}: size 16×16 → 8×8`,
+          ...around("*Control* (control)", 8, ALL),
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is told of by the space its padding changes: %s",
+      async (_, of) => {
+        const moved = "box-sizing:content-box;padding-left:4px";
+        assert.deepStrictEqual(await heldTo(layer(of), layer(of, moved)), [
+          "1. *Button* (button): inset left 4 → 6",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(kinds)(
+      "is its whole box where it draws one: %s",
+      async (_, of) => {
+        const plate = (size: number, css = "background:#e4e4e7") =>
+          of(
+            'data-ed-node="plate"',
+            inside(size, `padding:${(size - 12) / 2}px;${css}`)
+          );
+        assert.deepStrictEqual(await heldTo(plate(24), plate(24)), []);
+        assert.deepStrictEqual(await heldTo(plate(24), plate(28)), [
+          "1. *Plate* (plate): size 24×24 → 28×28",
+        ]);
+        const edged = "border:1px solid #e4e4e7";
+        assert.deepStrictEqual(
+          await heldTo(plate(24, edged), plate(28, edged)),
+          ["1. *Plate* (plate): size 24×24 → 28×28"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is a photo whose frame is held to the design's",
+      async () => {
+        const sail = (css: string) =>
+          `<img data-ed-node="photo" alt="" src="${SAIL}" style="box-sizing:border-box;width:40px;height:40px;padding:3px;${css}">`;
+        const framed = sail("border:1px solid #2563eb");
+        assert.deepStrictEqual(await heldTo(framed, framed), []);
+        assert.deepStrictEqual(
+          await heldTo(framed, sail("border:2px solid #2563eb")),
+          ["1. *Photo* (photo): border 1 #2563eb → 2 #2563eb"]
+        );
+        assert.deepStrictEqual(await heldTo(framed, sail("padding:4px")), [
+          "1. *Photo* (photo): border 1 #2563eb → none",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the build's own where an earlier version recorded the design",
+      async () => {
+        const roomy = seat(drawing("", inside(24, "padding:4px")));
+        const earlier = (await recordedWith(roomy)).map(
+          ({ drawn, ...e }): RecordedElement =>
+            drawn ? { ...e, unsized: true } : e
+        );
+        const built = await recordedWith(unnamed(roomy));
+        assert.deepStrictEqual(reported(earlier, built, LAYERS).slice(1), []);
       },
       BROWSER_TIMEOUT
     );

@@ -55,6 +55,17 @@ export interface RecordedElement {
    */
   readonly cutOut?: true;
   readonly depth: number;
+  /**
+   * Where an image or an inline `<svg>` that draws nothing else is drawn: inside its padding, which
+   * is room around it. Absent where that is its whole box, and on one that has a fill, a line or a
+   * shadow, whose box is seen.
+   */
+  readonly drawn?: {
+    readonly height: number;
+    readonly width: number;
+    readonly x: number;
+    readonly y: number;
+  };
   /** The colours of the lines its shadows and its outline draw at its edge, with no blur. */
   readonly edged?: readonly string[];
   /** Its background colour; absent when none shows. A gradient is `gradient`. */
@@ -141,8 +152,9 @@ export interface RecordedElement {
   readonly unseen?: "maybe" | "surely";
   /**
    * Whether its box does not say how large what it draws is built: a picture with room of its own
-   * around it, what is cut, by a shape or by what holds it, or what a transform or an animation,
-   * its own or one of what holds it, may show larger or smaller than it is.
+   * around it that `drawn` does not leave out, what is cut, by a shape or by what holds it, or what
+   * a transform or an animation, its own or one of what holds it, may show larger or smaller than it
+   * is.
    */
   readonly unsized?: true;
   readonly width: number;
@@ -2057,12 +2069,65 @@ export const recordInBrowser = (
     };
   };
 
-  // Whether the picture an element shows may leave room around itself in its box.
-  const hasRoom = (tag: string, style: CSSStyleDeclaration) => {
+  // Whether an image or an inline drawing is all its element shows: no fill, no line, no shadow, and
+  // no mask, which is laid on its box.
+  const isBarePicture = (tag: string, style: CSSStyleDeclaration) =>
+    ["img", "svg"].includes(tag) &&
+    !isPainted(style) &&
+    borderOf(style) === undefined &&
+    shadowsIn(style).length === 0 &&
+    (style.outlineStyle === "none" ||
+      colourOf(style.outlineColor) === undefined) &&
+    style.maskImage === "none";
+
+  // Where a picture that draws nothing else is drawn, in the window: inside its padding and its
+  // clear border, as all that turns and scales its element shows it. Undefined where that is its
+  // whole box, or where they leave it no room.
+  const insideOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect
+  ) => {
+    const [top, right, bottom, left] = SIDES.map((side) =>
+      spaceAt(style, side)
+    ) as [number, number, number, number];
+    if (top + right + bottom + left === 0 || !isBarePicture(tag, style)) {
+      return;
+    }
+    const [across, down] = [left + right, top + bottom];
+    const own = style.boxSizing === "border-box" ? 0 : 1;
+    const wide = Number.parseFloat(style.width) + own * across;
+    const high = Number.parseFloat(style.height) + own * down;
+    const { a, b, c, d } = turnedBy(el);
+    const zoom = rect.width / (Math.abs(a) * wide + Math.abs(c) * high);
+    const [w, h] = [wide - across, high - down];
+    if (!(w > 0 && h > 0 && zoom > 0 && Number.isFinite(zoom))) {
+      return;
+    }
+    // How far its middle is from the middle of its element, before anything turns it.
+    const [x, y] = [(left - right) / 2, (top - bottom) / 2];
+    const width = (Math.abs(a) * w + Math.abs(c) * h) * zoom;
+    const height = (Math.abs(b) * w + Math.abs(d) * h) * zoom;
+    return new DOMRect(
+      rect.left + (rect.width - width) / 2 + (a * x + c * y) * zoom,
+      rect.top + (rect.height - height) / 2 + (b * x + d * y) * zoom,
+      width,
+      height
+    );
+  };
+
+  // Whether the picture an element shows may leave room around itself in its box, or in what is
+  // `inside` its padding.
+  const hasRoom = (
+    tag: string,
+    style: CSSStyleDeclaration,
+    inside: DOMRect | undefined
+  ) => {
     if (["img", "svg"].includes(tag)) {
       return (
         ["none", "scale-down"].includes(style.objectFit) ||
-        SIDES.some((side) => spaceAt(style, side) > 0)
+        (!inside && SIDES.some((side) => spaceAt(style, side) > 0))
       );
     }
     return (
@@ -2110,12 +2175,13 @@ export const recordInBrowser = (
     tag: string,
     style: CSSStyleDeclaration,
     rect: DOMRect,
+    inside: DOMRect | undefined,
     around: Around
   ) =>
     resized.has(el) ||
     isShaped(style) ||
-    hasRoom(tag, style) ||
-    isCut(rect, around);
+    hasRoom(tag, style, inside) ||
+    isCut(inside ?? rect, around);
 
   const layoutOf = (style: CSSStyleDeclaration) => ({
     flow: flowOf(style),
@@ -2123,6 +2189,32 @@ export const recordInBrowser = (
       ? { placed: true as const }
       : {}),
   });
+
+  // A box of the window in CSS pixels from the root's corner.
+  const placeOf = (at: DOMRect) => ({
+    height: round(at.height / scale),
+    width: round(at.width / scale),
+    x: round((at.left - origin.left) / scale),
+    y: round((at.top - origin.top) / scale),
+  });
+
+  // Where the picture an element shows is drawn, where that is not its whole box, and whether what
+  // is recorded says how large it is.
+  const sizingOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    around: Around
+  ): Pick<RecordedElement, "drawn" | "unsized"> => {
+    const inside = insideOf(el, tag, style, rect);
+    return {
+      ...(inside ? { drawn: placeOf(inside) } : {}),
+      ...(isUnsized(el, tag, style, rect, inside, around)
+        ? { unsized: true }
+        : {}),
+    };
+  };
 
   const recordOf = (
     el: Element,
@@ -2133,13 +2225,7 @@ export const recordInBrowser = (
     depth: number,
     around: Around
   ): Omit<RecordedElement, "text"> => {
-    const at = drawnAt(el, style, rect);
-    const box = {
-      height: round(at.height / scale),
-      width: round(at.width / scale),
-      x: round((at.left - origin.left) / scale),
-      y: round((at.top - origin.top) / scale),
-    };
+    const box = placeOf(drawnAt(el, style, rect));
     const { height, width } = box;
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
@@ -2158,12 +2244,12 @@ export const recordInBrowser = (
       parent,
       tag,
       ...box,
+      ...sizingOf(el, tag, style, rect, around),
       ...looks,
       ...(glyph === undefined ? {} : { glyph }),
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
-      ...(isUnsized(el, tag, style, rect, around) ? { unsized: true } : {}),
       ...unreadOf(el, tag, style, box, around),
       ...meaningOf(el, tag),
     };
