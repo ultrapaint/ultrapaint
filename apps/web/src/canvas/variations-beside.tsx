@@ -1,8 +1,8 @@
 /**
  * A thing's variations laid out beside its page (ADR 0021), while they are open: each drawn
  * straight on the canvas background, with no card around it (a part of a page, or a component's
- * main tree, in a dark theme on that theme's paper, ADR 0011), its name and what it varied over
- * it, the one in use marked. A click shows it in the preview, the thing in its page. Opening them fits the camera to
+ * main tree, on its theme's paper where that theme or the editor is dark, ADR 0011), its name and
+ * what it varied over it, the one in use marked. A click shows it in the preview, the thing in its page. Opening them fits the camera to
  * the page and its variations. After them, an agent's takes still coming are placeholders in its
  * colour, and those that failed red boxes with Try again. They never lie over anything: what is in
  * their way is drawn aside while they are open (ADR 0021). The rest of the canvas fades back under
@@ -53,6 +53,7 @@ import {
 } from "../state/page-layout.ts";
 import { useAgentSweeps } from "../state/preferences.ts";
 import { useFrameBreakpoint } from "../state/selection.ts";
+import { useTheme } from "../state/theme.ts";
 import {
   besideBoxes,
   besideRoom,
@@ -135,7 +136,8 @@ const useFrameBox = (frameId: string | null): Box | null => {
  * What the variations are drawn in, the page's or the board's they lie beside (ADR 0011). `themed`,
  * beside a page they are a part of or a board: a text of theirs that names no colour is in the
  * canvas's own, else the theme's, and in a dark theme they lie on its `paper`, also where the page has a fill, as in a
- * chat's picture of an element. In a light one they lie on the canvas's ground.
+ * chat's picture of an element. In a light one they lie on the canvas's ground while the editor is
+ * light too, and on white paper while it is dark, where their dark text would be lost.
  */
 const useDrawnBeside = (
   /** What the board they lie beside is drawn in; undefined beside a page. */
@@ -151,8 +153,11 @@ const useDrawnBeside = (
   const inPage = frame !== null && pageOfRef(frameRefOf(frame)) !== null;
   const themed = board !== undefined || (inPage && !isPage);
   const theme = defaults?.theme ?? defaultTheme(designSystem);
+  const editorDark = useTheme((s) => s.resolved === "dark");
   const paper =
-    themed && isDarkTheme(theme) ? paperIn(designSystem, theme) : undefined;
+    themed && (editorDark || isDarkTheme(theme))
+      ? paperIn(designSystem, theme)
+      : undefined;
   return { defaults, paper, themed };
 };
 

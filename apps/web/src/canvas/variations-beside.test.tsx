@@ -38,6 +38,7 @@ import {
 } from "../state/preferences.ts";
 import { select } from "../state/selection.ts";
 import { followServer } from "../state/server-data.ts";
+import { useTheme } from "../state/theme.ts";
 import {
   closeVariations,
   drawnIn,
@@ -642,17 +643,19 @@ describe("what a part's variations lie on (ADR 0011)", () => {
   const ON_DARK = { drawnOn: "#101820", onPaper: true, paper: "#101820" };
   /** On the canvas's own ground, its text that names no colour in the theme's. */
   const ON_NO_PAPER = { drawnOn: "", onPaper: true, paper: "" };
+  const ON_WHITE = { drawnOn: "#ffffff", onPaper: true, paper: "#ffffff" };
   const AS_THE_CANVAS_IS = { drawnOn: "", onPaper: undefined, paper: "" };
+  const all = () => ["original", "v2", "v3"].map(groundOf);
+  /** The editor's own appearance, which a design's theme does not follow. */
+  const editorIn = (appearance: "dark" | "light") =>
+    act(() => useTheme.getState().set(appearance));
+  afterEach(() => act(() => useTheme.getState().set("system")));
 
   it("is the dark paper of its page's theme, the one in use and the others", () => {
     drawnWith(["light", "dark"]);
     useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "dark" } } });
     show();
-    expect(["original", "v2", "v3"].map(groundOf)).toEqual([
-      ON_DARK,
-      ON_DARK,
-      ON_DARK,
-    ]);
+    expect(all()).toEqual([ON_DARK, ON_DARK, ON_DARK]);
   });
 
   it("is so on a page that names no theme, where the design system starts with a dark one", () => {
@@ -687,39 +690,68 @@ describe("what a part's variations lie on (ADR 0011)", () => {
     expect(groundOf("v2")).toEqual(ON_DARK);
   });
 
-  it("leaves the fill a variation has of its own over it, written nowhere in its tree", () => {
-    drawnWith(["dark"]);
-    const filled = { ...heading("On green"), fill: "#114422" } as DesignNode;
-    act(() =>
-      fakeApi.emit("variations", {
-        doc: HOME,
-        sets: {
-          title: {
-            inUse: "original",
-            variations: [
-              { id: "original", name: "Original" },
-              { id: "v2", name: "Green", tree: filled },
-            ],
-          },
-        } as VariationSets,
-      })
-    );
-    show();
-    const fillOf = (variation: string) =>
-      (
-        renders.findLast((r) => r.frame.endsWith(`/${variation}`))?.request
-          .root as { fill?: string } | undefined
-      )?.fill;
-    expect([fillOf("original"), fillOf("v2")]).toEqual([undefined, "#114422"]);
-    expect(groundOf("v2")).toEqual(ON_DARK);
-  });
+  it.each([
+    { editor: "light", on: ON_DARK, theme: "dark" },
+    { editor: "dark", on: ON_WHITE, theme: "light" },
+  ] as const)(
+    "leaves the fill a variation has of its own over it, written nowhere in its tree: a $theme theme, a $editor editor",
+    ({ editor, on, theme }) => {
+      drawnWith([theme]);
+      editorIn(editor);
+      const filled = { ...heading("On green"), fill: "#114422" } as DesignNode;
+      act(() =>
+        fakeApi.emit("variations", {
+          doc: HOME,
+          sets: {
+            title: {
+              inUse: "original",
+              variations: [
+                { id: "original", name: "Original" },
+                { id: "v2", name: "Green", tree: filled },
+              ],
+            },
+          } as VariationSets,
+        })
+      );
+      show();
+      const fillOf = (variation: string) =>
+        (
+          renders.findLast((r) => r.frame.endsWith(`/${variation}`))?.request
+            .root as { fill?: string } | undefined
+        )?.fill;
+      expect([fillOf("original"), fillOf("v2")]).toEqual([
+        undefined,
+        "#114422",
+      ]);
+      expect(groundOf("v2")).toEqual(on);
+    }
+  );
 
-  it("is the canvas's own ground beside a page in a light theme, drawn in that theme", () => {
+  it("is the canvas's own ground beside a page in a light theme while the editor is light, drawn in that theme", () => {
     drawnWith(["dark", "light"]);
     useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "light" } } });
     show();
     expect(groundOf("v2")).toEqual(ON_NO_PAPER);
     expect(defaultsOf("v2")?.theme).toBe("light");
+  });
+
+  it("is white paper beside a page in a light theme while the editor is dark, and goes with it", () => {
+    drawnWith(["dark", "light"]);
+    useEditor.setState({ frames: { [HOME]: { ...PAGE, theme: "light" } } });
+    editorIn("dark");
+    show();
+    expect(all()).toEqual([ON_WHITE, ON_WHITE, ON_WHITE]);
+    editorIn("light");
+    expect(all()).toEqual([ON_NO_PAPER, ON_NO_PAPER, ON_NO_PAPER]);
+    editorIn("dark");
+    expect(groundOf("v2")).toEqual(ON_WHITE);
+  });
+
+  it("is a dark theme's own paper in a dark editor too", () => {
+    drawnWith(["dark", "light"]);
+    editorIn("dark");
+    show();
+    expect(groundOf("v2")).toEqual(ON_DARK);
   });
 
   describe("beside a component's board (ADR 0021)", () => {
@@ -772,11 +804,7 @@ describe("what a part's variations lie on (ADR 0011)", () => {
     it("is the dark paper of the board's theme, the design system's first", async () => {
       drawnWith(["dark", "light"]);
       await showOnBoard();
-      expect(["original", "v2", "v3"].map(groundOf)).toEqual([
-        ON_DARK,
-        ON_DARK,
-        ON_DARK,
-      ]);
+      expect(all()).toEqual([ON_DARK, ON_DARK, ON_DARK]);
     });
 
     it("follows the board's theme as it is switched", async () => {
@@ -788,6 +816,15 @@ describe("what a part's variations lie on (ADR 0011)", () => {
       act(() => setBoardTheme("dark"));
       expect(groundOf("v2")).toEqual(ON_DARK);
       expect(defaultsOf("v2")).toEqual({ theme: "dark" });
+    });
+
+    it("is white paper in a light theme while the editor is dark, and goes with it", async () => {
+      drawnWith(["light", "dark"]);
+      editorIn("dark");
+      await showOnBoard();
+      expect(all()).toEqual([ON_WHITE, ON_WHITE, ON_WHITE]);
+      editorIn("light");
+      expect(groundOf("v2")).toEqual(ON_NO_PAPER);
     });
 
     it("takes nothing of what the canvas draws its pages in, like the board", async () => {
@@ -804,7 +841,7 @@ describe("what a part's variations lie on (ADR 0011)", () => {
     });
   });
 
-  it("is the canvas's own ground for an element placed on the canvas by itself", async () => {
+  it("is the canvas's own ground for an element placed on the canvas by itself, in a dark editor too", async () => {
     drawnWith(["dark"]);
     const canvasDoc = canvasDocOf("");
     const frame = nodeFrameOf("note");
@@ -838,6 +875,8 @@ describe("what a part's variations lie on (ADR 0011)", () => {
     await loadVariations("");
     act(() => openVariations({ frame, nodeId: "title" }));
     show();
+    expect(groundOf("v2")).toEqual(AS_THE_CANVAS_IS);
+    editorIn("dark");
     expect(groundOf("v2")).toEqual(AS_THE_CANVAS_IS);
   });
 });
