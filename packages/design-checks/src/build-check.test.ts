@@ -3850,6 +3850,29 @@ describe.skipIf(CHROME === undefined)("the ring a record has", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("the space before a text", () => {
+  it(
+    "is told once, by its words, where the build pads them in a box of their own or in the text",
+    async () => {
+      const row = (space: number, inside: string) =>
+        `<div data-ed-node="group" style="box-sizing:border-box;width:200px;height:32px;padding:6px ${space}px">${inside}</div>`;
+      const hint = (css = "") =>
+        `<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif;${css}">Berth log</p>`;
+      const wrapped = (space: number) =>
+        `<div style="padding:0 ${space}px">${hint()}</div>`;
+      const drawn = row(12, hint());
+      const heldTo = async (inside: string) =>
+        (await against(drawn, unnamed(row(4, inside)))).slice(1);
+      assert.deepStrictEqual(await heldTo(wrapped(8)), []);
+      assert.deepStrictEqual(await heldTo(hint("padding:0 8px")), []);
+      const IS_CLOSER = ["1. *Group* (group): inset left 12 → 8"];
+      assert.deepStrictEqual(await heldTo(wrapped(4)), IS_CLOSER);
+      assert.deepStrictEqual(await heldTo(hint("padding:0 4px")), IS_CLOSER);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a text nobody sees", () => {
   const FACE = "margin:0;font:14px/20px sans-serif";
   const EDGE = "border:1px solid #e4e4e7;border-radius:8px";

@@ -110,7 +110,8 @@ same way on both sides.
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button
   holding its label) pairs with that element, its words measured where they sit. How far down its
-  box a text is that draws nothing is told by its words, whatever wraps them on either side. A box
+  box a text is that draws nothing is told by its words, whatever wraps them on either side, and so
+  is the space before one set at the start of its box. A box
   that is seen pairs with one that is seen and as large, wherever in the same row it is. Textless
   boxes pair by their place within their parent's pair and their size; a control by its role and
   label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs first,
