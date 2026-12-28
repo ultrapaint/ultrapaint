@@ -70,12 +70,6 @@ export class BuildUnreachable extends Schema.TaggedError<BuildUnreachable>()(
  */
 export const SESSION_PROFILE = "build-session";
 
-/**
- * What a browser started with a profile of the person's session is given, so that what one
- * writes the other reads: cookies kept with a key of the profile's own, not the system's keyring.
- */
-export const SESSION_ARGS = ["--password-store=basic", "--use-mock-keychain"];
-
 /** A view a build is read at: the design's frame or one of its views. */
 export interface BuildView {
   /** Whether it is drawn in a dark theme, which the build is asked for as a dark colour scheme. */
@@ -304,9 +298,9 @@ export class BuildBrowser extends Context.Service<
         // A state directory that cannot be read has kept no session: the check's own profile serves.
         if (yield* Effect.orElseSucceed(fs.exists(kept), () => false)) {
           yield* session.takeScoped(1);
-          return { args: SESSION_ARGS, dir: kept };
+          return kept;
         }
-        const dir = yield* fs
+        return yield* fs
           .makeTempDirectoryScoped({
             directory: config.machine.tmpdir,
             prefix: "ultrapaint-check-",
@@ -318,7 +312,6 @@ export class BuildBrowser extends Context.Service<
               )
             )
           );
-        return { args: [], dir };
       });
 
       const open = Effect.gen(function* () {
@@ -330,9 +323,8 @@ export class BuildBrowser extends Context.Service<
               executable,
               [
                 ...BROWSER_ARGS,
-                ...profile.args,
                 "--remote-debugging-port=0",
-                `--user-data-dir=${profile.dir}`,
+                `--user-data-dir=${profile}`,
                 "about:blank",
               ],
               {
