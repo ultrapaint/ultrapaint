@@ -1072,26 +1072,20 @@ export const checkBuild = (
     }
     return map;
   };
-  /** Whether the build's `b` is as large as the design's picture `d`, and where that would be. */
-  const isInPlaceOf = (b: Node, d: Node) => {
-    const at = expectedAt(d);
-    return (
-      Math.abs(b.width - d.width) <= NEAR &&
-      Math.abs(b.height - d.height) <= NEAR &&
-      Math.abs(b.x + b.width / 2 - at.x - at.width / 2) <= d.width / 2 &&
-      Math.abs(b.y + b.height / 2 - at.y - at.height / 2) <= d.height / 2
-    );
-  };
+  /** Whether the build's `b` is as large as the design's picture `d`, and `at` its place there. */
+  const isInPlaceOf = (b: Node, d: Node, at: CheckBox) =>
+    Math.abs(b.width - d.width) <= NEAR &&
+    Math.abs(b.height - d.height) <= NEAR &&
+    Math.abs(b.x + b.width / 2 - at.x - at.width / 2) <= d.width / 2 &&
+    Math.abs(b.y + b.height / 2 - at.y - at.height / 2) <= d.height / 2;
   /** The free picture of the build at the place of each lost one of the design, and the reverse. */
   const picturesAtPlaces = () => {
     const shown = new Map<number, Node>();
     const placeOf = new Map<number, Node>();
     const free = B.filter((b) => isPicture(b) && !taken.has(b.i));
-    for (const d of D) {
-      const b =
-        isPicture(d) && !pair.has(d.i)
-          ? free.find((n) => isInPlaceOf(n, d))
-          : undefined;
+    for (const d of D.filter((n) => isPicture(n) && !pair.has(n.i))) {
+      const at = expectedAt(d);
+      const b = free.find((n) => isInPlaceOf(n, d, at));
       if (b) {
         shown.set(d.i, b);
         placeOf.set(b.i, d);
@@ -1103,33 +1097,53 @@ export const checkBuild = (
    * The design's pictures of `named`, each with the build's one of its name, that stand in each
    * other's places all round: each has a picture at its place, and its own, where it is there, is
    * at the place of another of them. Which is which is then told by place: another picture may
-   * have the name now, and two cards each other's photo.
+   * have the name now, and two cards each other's photo. Only where the pictures themselves say
+   * so: a photo found by its alt text at an address that names no file has nothing else to go by.
+   * And where another picture has come among them, only while the rest keep their order: they are
+   * found by their names, for it to be told.
    */
   const inOthersPlaces = (named: readonly (readonly [Node, Node])[]) => {
     const out = new Set<number>();
-    const away = named.filter(([d, b]) => !isInPlaceOf(b, d));
+    const away = named.filter(([d, b]) => !isInPlaceOf(b, d, expectedAt(d)));
     if (away.length === 0) {
       return out;
     }
     const { placeOf, shown } = picturesAtPlaces();
     const ownOf = new Map(named.map(([d, b]) => [d.i, b]));
     const ownerOf = new Map(named.map(([d, b]) => [b.i, d]));
+    /** Whether the picture of `d` is seen to be at another's place, and another's at its own. */
+    const isTraded = (d: Node, at: Node) => {
+      const own = ownOf.get(d.i);
+      return (
+        !own ||
+        (placeOf.has(own.i) &&
+          isSamePicture(own.glyph, d.glyph) &&
+          isOtherPicture(at.glyph, d.glyph))
+      );
+    };
+    /** Whether no order is lost: all of them traded, or the ones there by name keep theirs. */
+    const isToldByPlace = (all: readonly Node[]) =>
+      all.every((d) => ownOf.has(d.i)) ||
+      all
+        .toSorted((d, e) => d.i - e.i)
+        .flatMap((d) => ownOf.get(d.i)?.i ?? [])
+        .every((b, at, owns) => at === 0 || b > (owns[at - 1] as number));
+    /** The one whose place the picture of `d` is at. */
+    const whereOwnIs = (d: Node) => placeOf.get(ownOf.get(d.i)?.i ?? -1);
     const allRound = (first: Node) => {
       const all = new Set([first]);
       for (const d of all) {
         const at = shown.get(d.i);
-        const own = ownOf.get(d.i);
-        const other = own && placeOf.get(own.i);
-        if (!at || (own && !other)) {
+        if (!(at && isTraded(d, at))) {
           return [];
         }
-        for (const next of [ownerOf.get(at.i), other]) {
+        for (const next of [ownerOf.get(at.i), whereOwnIs(d)]) {
           if (next) {
             all.add(next);
           }
         }
       }
-      return [...all];
+      return isToldByPlace([...all]) ? [...all] : [];
     };
     for (const [d] of away) {
       for (const one of out.has(d.i) ? [] : allRound(d)) {
@@ -1138,6 +1152,54 @@ export const checkBuild = (
     }
     return out;
   };
+  /** The words beside each image of `side`, the nearest with no other image, and whose each is. */
+  const wordsBesideImages = (side: Side) => {
+    const imagesIn = new Map<number, Node[]>();
+    for (const n of side.nodes.filter((one) => one.src !== undefined)) {
+      for (const k of ancestors(side.nodes, n)) {
+        const held = imagesIn.get(k) ?? [];
+        held.push(n);
+        imagesIn.set(k, held);
+      }
+    }
+    const wordsOfImage = new Map<Node, ReadonlySet<number>>();
+    for (const [k, [n, ...others]] of imagesIn) {
+      const words = side.texts[k] as ReadonlySet<number>;
+      const nearest = n && (wordsOfImage.get(n) ?? words);
+      if (n && nearest && others.length === 0 && words.size > 0) {
+        wordsOfImage.set(n, nearest.size < words.size ? nearest : words);
+      }
+    }
+    const imageOf = new Map(
+      [...wordsOfImage].flatMap(([n, words]) =>
+        [...words].map((t) => [t, n] as const)
+      )
+    );
+    return { imageOf, wordsOfImage };
+  };
+  /**
+   * The design's images of `named`, each with the build's one of its file, that stand beside other
+   * words now, where those are another image's or its own words have another image beside them. A
+   * list's photos may be numbered another way, and its last row be gone: the words of a row say
+   * which it is, and the photo there is its own.
+   */
+  const besideOtherWords = (named: readonly (readonly [Node, Node])[]) => {
+    const drawn = wordsBesideImages(inDesign);
+    const built = wordsBesideImages(inBuild);
+    const isOther = ([d, b]: readonly [Node, Node]) => {
+      const its = built.wordsOfImage.get(b);
+      if (d.alt || !its) {
+        return false;
+      }
+      const owners = [...its].flatMap(
+        (t) => drawn.imageOf.get(taken.get(t) ?? -1) ?? []
+      );
+      const own = [...(drawn.wordsOfImage.get(d) ?? [])];
+      const isTaken = own.some((t) => built.imageOf.has(pair.get(t) ?? -1));
+      return !owners.includes(d) && (owners.length > 0 || isTaken);
+    };
+    return new Set(named.filter(isOther).map(([d]) => d.i));
+  };
   const pairKeyed = () => {
     const bKeyed = keyed(B);
     const once = [...keyed(D)].flatMap(([key, [d, ...ds]]) => {
@@ -1145,9 +1207,11 @@ export const checkBuild = (
       return d && b && ds.length + bs.length === 0 ? [[d, b] as const] : [];
     });
     const free = once.filter(([d, b]) => !(pair.has(d.i) || taken.has(b.i)));
-    const turned = inOthersPlaces(free.filter(([d]) => isPicture(d)));
+    const pictures = free.filter(([d]) => isPicture(d));
+    const turned = inOthersPlaces(pictures);
+    const others = besideOtherWords(pictures);
     for (const [d, b] of free) {
-      if (!turned.has(d.i)) {
+      if (!(turned.has(d.i) || others.has(d.i))) {
         take(d.i, b.i);
       }
     }
@@ -4006,11 +4070,20 @@ export const checkBuild = (
       }
     }
   };
+  /** The same for each picture the build shows another for, worked out once: a round is walked often. */
+  const shownFor = new Map(
+    layerPictures.flatMap((n) => {
+      const b = pictureFor(n);
+      const other =
+        b && isOtherPicture(b.glyph, n.glyph) ? otherShownFor(n, b) : undefined;
+      return other ? [[n, other] as const] : [];
+    })
+  );
   /**
    * Whose picture the build shows in the place of that of `n`, where it surely is not its own, and
    * the other is there too, with its own or likewise with another's. Where their files' names are
    * all that tells the two apart, one photo may be in both: only those that changed places, all
-   * round, are told of.
+   * round, are told of, and none that has the alt text the design gives it alone.
    */
   const shownInsteadOf = (n: Node): Node | undefined => {
     const seen = new Set<Node>();
@@ -4022,15 +4095,14 @@ export const checkBuild = (
       if (first && b && isSamePicture(b.glyph, at.glyph)) {
         break;
       }
-      at =
-        b && isOtherPicture(b.glyph, at.glyph)
-          ? otherShownFor(at, b)
-          : undefined;
+      at = shownFor.get(at);
       first ??= at;
     }
-    return at && (at === n || !isToldByName(pictureFor(n)?.glyph, n.glyph))
-      ? first
-      : undefined;
+    const b = pictureFor(n);
+    const isByName = isToldByName(b?.glyph, n.glyph);
+    const isNamedAlike =
+      b?.alt === n.alt && D.filter((e) => e.alt === n.alt).length === 1;
+    return at && !(isByName && (at !== n || isNamedAlike)) ? first : undefined;
   };
   /** Lists each layer that shows another's picture. */
   const comparePictures = () => {
