@@ -187,7 +187,8 @@ export const itemsFor = (
   }
   return textOf
     ? [{ custom: true, label: textOf(value), value }, ...found]
-    : [...found, { custom: true, label: typed, value }];
+    : // What a sum comes to, where a sum was typed.
+      [...found, { custom: true, label: value, value }];
 };
 
 interface StyleComboboxProps {
@@ -375,6 +376,55 @@ const focusFieldIn = (group: HTMLElement | null) =>
     ?.querySelector<HTMLInputElement>('[data-name="input-group-control"]')
     ?.focus();
 
+/** Why a list closes when the person goes elsewhere: the next field, the canvas. */
+const LEAVING = new Set(["focus-out", "outside-press"]);
+
+/** What an open field holds: a word for nothing set, Default, stays the placeholder. */
+const editable = (shown: string, unset: boolean | undefined): string =>
+  unset && isNothing(shown) ? "" : shown;
+
+/** Sets what was typed in a field that is left: an option's name or a value, never half a word. */
+const setTyped = (
+  query: string,
+  {
+    current,
+    custom,
+    onPick,
+    options,
+  }: Pick<StyleComboboxProps, "current" | "custom" | "onPick" | "options">
+) => {
+  const typed = query.trim();
+  if (typed === "") {
+    return;
+  }
+  const known = options.find(
+    (o) => !o.internal && o.label.toLowerCase() === typed.toLowerCase()
+  );
+  const value = known?.value ?? custom?.(typed) ?? null;
+  if (value !== null && value !== current) {
+    onPick(value);
+  }
+};
+
+/**
+ * Enter or Escape on the open list ends the edit, as in a number's field, and gives the keys back to
+ * the canvas. The field is left as the key comes up, once the list has let go of it.
+ */
+const useEndKeys = (open: boolean) => {
+  const ending = useRef<boolean>(false);
+  return {
+    onKeyDownCapture: (e: React.KeyboardEvent) => {
+      ending.current = open && (e.key === "Enter" || e.key === "Escape");
+    },
+    onKeyUp: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (ending.current && !open) {
+        e.currentTarget.blur();
+      }
+      ending.current = false;
+    },
+  };
+};
+
 /**
  * The muted word at a field's end: what an inherited value resolves to, or that a measured size is
  * the content's. `yields`: it stands where the chevron shows, and gives way to it.
@@ -475,12 +525,15 @@ const ActiveCombobox = ({
     setBox(group.current);
     focusFieldIn(group.current);
   }, []);
-  const [query, setQuery] = useState("");
+  // Null until something is typed: the open field holds its value, selected, to type over or edit.
+  const [typedText, setTypedText] = useState<string | null>(null);
+  const query = typedText ?? "";
   const selected = options.find((o) => o.value === current) ?? null;
   const closed = closedAs(selected, { display, hint, rest });
   const arbitrary = current ? (outside?.(current) ?? false) : false;
 
   const typing = query.trim() !== "";
+  const held = editable(closed.shown, unset);
   const ways =
     open && arbitrary && !typing
       ? waysFor(nearest?.() ?? null, onNewToken !== undefined)
@@ -517,6 +570,12 @@ const ActiveCombobox = ({
     if (open && intoList(e)) {
       return;
     }
+    // Nothing typed and nothing chosen: Enter keeps the value and is done with the field.
+    if (e.key === "Enter" && open && typedText === null && !highlighted) {
+      setOpen(false);
+      e.currentTarget.blur();
+      return;
+    }
     const next =
       swatches && highlighted && goneTo(swatches, highlighted, e.key);
     if (next && list.highlight(keyOf(next))) {
@@ -524,13 +583,18 @@ const ActiveCombobox = ({
     }
   };
 
-  const onOpenChange = (next: boolean) => {
+  const onOpenChange = (next: boolean, { reason }: { reason: string }) => {
     setOpen(next);
-    if (!next) {
-      setQuery("");
-      chooseTab(null);
-      onPreview?.(null);
+    if (next) {
+      return;
     }
+    if (LEAVING.has(reason)) {
+      setTyped(query, { current, custom, onPick, options });
+    }
+    setTypedText(null);
+    setHighlighted(null);
+    chooseTab(null);
+    onPreview?.(null);
   };
   const onHighlight = (key: string | null) => {
     const item = itemOf(key);
@@ -539,7 +603,7 @@ const ActiveCombobox = ({
   };
   const onQueryChange = (v: string, details: { reason: string }) => {
     if (details.reason === "input-change") {
-      setQuery(v);
+      setTypedText(v);
     }
   };
   const onValueChange = (key: string | null) => {
@@ -554,6 +618,7 @@ const ActiveCombobox = ({
       onPick(item.value);
     }
   };
+  const endKeys = useEndKeys(open);
   const selectAll = (e: React.FocusEvent<HTMLInputElement>) =>
     e.target.select();
 
@@ -569,7 +634,7 @@ const ActiveCombobox = ({
       onQueryChange={onQueryChange}
       onValueChange={onValueChange}
       open={open}
-      query={open ? query : closed.shown}
+      query={open ? (typedText ?? held) : closed.shown}
       value={selected?.value ?? null}
     >
       <NamedGroup title={title}>
@@ -591,6 +656,7 @@ const ActiveCombobox = ({
             data-unset={unsetMark(unset, closed.shown, open)}
             onFocus={selectAll}
             onKeyDown={onKeyDown}
+            {...endKeys}
             placeholder={closed.shown}
           />
           <InputGroupAddon align="inline-end" className={TRAILING_CLASS}>

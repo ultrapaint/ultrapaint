@@ -338,14 +338,18 @@ const SMALL: (Part & { text: string; over: string })[] = [
   },
 ];
 
-/** Each field: it holds a value. */
-const FIELDS: Part[] = [
+/** Each field to type in. */
+const TYPED: Part[] = [
   { name: "a text field", node: <Input />, slot: "input" },
   { name: "a text area", node: <Textarea />, slot: "textarea" },
-  { name: "a select", node: select, slot: "select-trigger" },
   { name: "an input group", node: inputGroup, slot: "input-group" },
   { name: "a number field", node: numberField, slot: "number-input-group" },
 ];
+
+const SELECT: Part = { name: "a select", node: select, slot: "select-trigger" };
+
+/** Each field: it holds a value. */
+const FIELDS: Part[] = [...TYPED, SELECT];
 
 describe("the editor's controls", () => {
   it.each(HEIGHTS)("$name is a control's height", (part) => {
@@ -368,12 +372,20 @@ describe("the editor's controls", () => {
     expect(classes).not.toContain(part.over);
   });
 
-  it.each(FIELDS)("$name is a grey fill with no edge at rest", (part) => {
+  it.each(TYPED)("$name is a grey fill with no edge at rest", (part) => {
     const classes = classesOf(part);
     expect(classes).toEqual(
       expect.arrayContaining(["bg-muted", "border-transparent"])
     );
     expect(classes).not.toContain("border-input");
+  });
+
+  it("a select, which is chosen from and not typed in, is an outline with no fill", () => {
+    const classes = classesOf(SELECT);
+    expect(classes).toEqual(
+      expect.arrayContaining(["border", "bg-transparent"])
+    );
+    expect(classes).not.toContain("border-transparent");
   });
 
   it.each(FIELDS)("$name shows its edge on hover", (part) => {
@@ -586,7 +598,7 @@ const PARTS: Record<string, Look> = {
     "segmented-control-indicator": "bg-card",
     "segmented-control-item": "font-control",
   },
-  select: { "select-trigger": "bg-muted" },
+  select: { "select-trigger": "bg-transparent" },
   separator: { separator: "bg-border" },
   "side-panel": {
     resizable: "pointer-events-none",

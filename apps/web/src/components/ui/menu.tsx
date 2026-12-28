@@ -56,8 +56,9 @@ function MenuContent({
   return (
     <ContentPrimitive
       align={align}
+      // A menu is at the inspector's size wherever it opens: many rows, read at a glance.
       className={cn(
-        "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
+        "dense data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-(--anchor-width) min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl bg-popover p-2 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
         className
       )}
       collisionPadding={WINDOW_EDGE}
@@ -131,8 +132,9 @@ function MenuSubContent({
     <SubContentPrimitive
       align={align}
       alignOffset={alignOffset}
+      // A menu is at the inspector's size wherever it opens: many rows, read at a glance.
       className={cn(
-        "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-auto min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
+        "dense data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-auto min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl bg-popover p-2 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
         className
       )}
       collisionPadding={WINDOW_EDGE}
@@ -199,7 +201,7 @@ function MenuSeparator({
 }: Styled<typeof SeparatorPrimitive>) {
   return (
     <SeparatorPrimitive
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("my-2 h-px bg-border", className)}
       {...props}
     />
   );

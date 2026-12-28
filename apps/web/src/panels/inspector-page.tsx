@@ -24,7 +24,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { OptionSelect } from "../components/ui/select.tsx";
+import { OptionSelect, selectTriggerClass } from "../components/ui/select.tsx";
 import { DRAFT_HINT, editPageUrl } from "../lib/page-actions.ts";
 import { presetOf, viewportPresets } from "../lib/presets.ts";
 import {
@@ -126,7 +126,10 @@ const ViewsRow = ({ pageId }: { pageId: string }) => {
           render={
             <button
               aria-label={`Views: ${views}`}
-              className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring data-open:border-input-hover"
+              className={cn(
+                selectTriggerClass,
+                "min-w-0 flex-1 text-left data-open:border-input-hover"
+              )}
               type="button"
             />
           }
@@ -208,7 +211,7 @@ const RouteRow = ({ page }: { page: Page }) => (
           <button
             aria-label={`Route: ${page.route ?? NO_ROUTE}`}
             className={cn(
-              "h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring",
+              "focus-visible:ring-(length:--field-ring) h-control min-w-0 flex-1 truncate rounded-md border border-transparent bg-muted px-2 text-left font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-ring",
               page.route === undefined && "text-muted-foreground"
             )}
             onClick={() => editPageUrl(page)}

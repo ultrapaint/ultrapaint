@@ -227,8 +227,9 @@ names is `font-body-small` muted, quieter than the names it groups.
 ## Layout
 
 A 4px scale. Controls 32px (24 small, 36 large: `h-control`, `h-control-sm`, `h-control-lg`), a
-list's and a menu's rows 28px (`h-row`), panel headers 44px. An inspector and what opens from it are
-`dense`: controls and rows 24px, their text 12px, 8px between rows.
+list's rows 28px (`h-row`), panel headers 44px. An inspector, what opens from it and every menu are
+`dense`: controls and rows 24px, their text 12px; 8px between an inspector's rows, and around a
+menu's rows and dividers.
 At a side panel's narrowest, its controls keep their size: their gaps and padding give first, then a
 label is cut, with the whole of it in its tooltip. An agent's permission card is the exception: its
 answers are read whole before one is picked, so a long one wraps and its button grows.
@@ -263,9 +264,9 @@ a track ({colors.muted}) sits a full step over the panel.
 ## Shapes
 
 {rounded.md} (6px) for controls: buttons, fields, rows, menu items, tabs. {rounded.sm} for keys and
-checkboxes. {rounded.lg} (10px) for menus, popovers and inner cards, and for the rail's items and
+checkboxes. {rounded.lg} (10px) for popovers and inner cards, and for the rail's items and
 the canvas's tools, the larger controls. {rounded.xl} (12px) for the
-floating cards. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches are fully round.
+floating cards and menus. {rounded.2xl} (16px) for dialogs. Avatars, badges and switches are fully round.
 
 ## Components
 
@@ -276,16 +277,17 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 - Button: `default` (ultramarine) for the one action a view is for; `secondary` for a quieter filled
   action; `outline` beside a primary; `ghost` for toolbar and panel actions (the most common);
   `destructive` for delete, apart from the others.
-- A text field, a text area, a select and a number field are filled ({colors.muted}) with no
-  edge at rest, in every surface: the fill and the value say it is a field. In the inspector, a
+- What is typed in (a text field, a text area, a number field, a field with a list) is filled
+  ({colors.muted}) with no edge at rest. What is chosen from (a select, a button that opens one) is
+  outlined in {colors.border} with no fill, its chevron always shown. In the inspector, a
   field typed into shows its chevron only under the pointer or the focus; one picked by name (a
-  font, a weight, a select) shows it always. On hover
+  font, a weight) shows it always. On hover
   a quiet edge in {colors.input-hover} (about 1.5:1); on focus a 2px solid edge in {colors.ring} (the
-  border and a 1px ring). A composer's box (a chat's, the start
+  border and a 1px ring), 1px in the inspector, where thirty stand close. A composer's box (a chat's, the start
   screen's prompt, the selection's ask) is the exception: it keeps a quiet edge in {colors.border}
   at rest, the edge of the tray under it, since its fill is barely a step off the panel and a
   placeholder is all it holds when empty.
-- Keyboard focus is a 2px solid ring in {colors.ring} on every control, never a tint of it nor a
+- Keyboard focus is a 2px solid ring in {colors.ring} on every other control, never a tint of it nor a
   fill alone. Around a control filled with a strong colour (the primary button, a switch, the active
   tool, an open comment's pin) it stands 2px off, or it would be lost in the fill; a destructive
   button's is {colors.destructive}. In a menu or a list that opens, where the pointer and the keys

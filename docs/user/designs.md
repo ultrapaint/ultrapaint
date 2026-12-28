@@ -51,6 +51,10 @@ Shift; Enter steps into a page. Tab goes to the handles on the corners of what i
 the arrow keys resize it, by ten with Shift. However long a key is held, undo takes the page back in
 one step, and Escape before it is let go puts it back.
 
+A click in a field of the inspector selects its value, to type over or to edit. Enter or Tab sets
+what you typed, Tab going on to the next field, and Escape drops it. A sum works too: `125*2`,
+`100%/3`.
+
 Several elements selected at once are changed together everywhere, in the inspector (where the
 fields they differ on say "Mixed"), the menus, the selection's bar and the keys, as one undo step.
 A side panel is as wide as you drag its inner edge, or as the arrow keys make it once the edge has

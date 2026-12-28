@@ -27,6 +27,12 @@ inherited face, size, weight, line height and tracking (`drawn-type.ts`). Only a
 of a column line up: an icon, a letter or a swatch before one is centred in a square of the
 field's height.
 
+A click in a field selects the whole of its value, to type over or to edit; only a word for nothing
+(Default) is a placeholder instead. A sum is worked out (`125*2`, `100%/3`: `lib/sum.ts`). Enter sets
+what is typed and gives the keys back to the canvas, Tab sets it and selects the next field's, and a
+press elsewhere sets it too. A word half typed, which is no value, is dropped, and Escape drops
+whatever was typed.
+
 ## The chrome names nothing on the canvas but a page
 
 `selection-chrome` draws the outline, the corner handles and the size under it ("52 Hug × 15

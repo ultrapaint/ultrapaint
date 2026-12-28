@@ -21,6 +21,7 @@ import {
   useWaysOnto,
   type WaysOnto,
 } from "../lib/new-token.ts";
+import { sumOf } from "../lib/sum.ts";
 import { type FieldTokenKind, useColorOf } from "../lib/token-options.tsx";
 import { displayOf, type ValueWriting } from "../lib/value-writing.ts";
 import { makeTokenFor } from "../state/design-system.ts";
@@ -226,8 +227,12 @@ export const ValueField = ({
   writing?: ValueWriting;
 }) => {
   const current = optionOf(value);
-  const custom = (query: string) =>
+  const read = (query: string) =>
     writing ? optionOf(writing.read(query)) || null : typedValue(query, accept);
+  const custom = (query: string) => {
+    const sum = sumOf(query);
+    return read(query) ?? (sum === null ? null : read(sum));
+  };
   const shown =
     writing && value !== undefined && value !== null
       ? writing.text(value)

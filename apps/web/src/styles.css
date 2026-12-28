@@ -283,6 +283,8 @@
   --control-text: 0.75rem;
   --control-line: 1rem;
   --field-weight: 450;
+  /* A field's focus is its edge alone: thirty of them stand close, and focus moves nothing. */
+  --field-ring: 0px;
 }
 
 /* Bold in running text, a table's header. */
@@ -638,6 +640,7 @@ body,
  */
 :root {
   --radius: 0.625rem;
+  --field-ring: 1px;
   --chart-1: oklch(0.53 0.21 263);
   --chart-2: oklch(0.7 0.13 200);
   --chart-3: oklch(0.65 0.15 330);

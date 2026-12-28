@@ -321,8 +321,11 @@ chrome's text has four levels: the foreground for names and values, `base-foregr
 read at length, `muted-foreground` for labels and what is not set, and `faint-foreground` for what
 is looked up (an age, a key, a count). Each is its role's colour, set by the ratio it has on the
 background (about 16, 10, 6 and 3.7 to 1 at the default contrast), never an opacity of another. A
-field is told by its fill, a step off the surface under it: its edge is only there under the
-pointer, a quiet neutral step, and the focus ring is the only edge that stands out. On a dark theme, the quiet steps stand past the raised surface, so a
+field that is typed in is told by its fill, a step off the surface under it: its edge is only there
+under the pointer, a quiet neutral step. A field that is chosen from, a select or a button that opens
+one, is told by an outline and its chevron, with no fill, so a column of them says which take the
+keys. The focus is the only edge that stands out: one pixel of the accent in an inspector
+(`--field-ring`), where thirty fields stand 8px apart, and two elsewhere. On a dark theme, the quiet steps stand past the raised surface, so a
 field or a hovered row on a card stands as far from the card as it does from a light page.
 
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are
