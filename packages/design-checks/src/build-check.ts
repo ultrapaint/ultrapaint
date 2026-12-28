@@ -25,12 +25,14 @@
  *
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
- * matches. A ring, a line a shadow or an outline draws all around an edge, is read as the border it
- * looks like, where it is one. A fill or a line the cells of a row draw together is read as the
- * row's (`cells.ts`), where the other side's row draws its own. An icon's colour is read as it is seen, whether a mask
- * or a drawing gives it. Space is measured between boxes, never read from CSS: the insets between a
- * box and what it holds, and the gaps between its children. The design's layout says which sides
- * are free space the layout hands out, so a text that is wider in another face is not a spacing
+ * matches. A ring, a line a shadow or an outline draws all around an edge, is read as the border
+ * it looks like, where it is one. A photo and the box that only frames it are one framed photo,
+ * whichever of the two draws the line, and the photo's size and place are its own, without it. A
+ * fill or a line the cells of a row draw together is read as the row's (`cells.ts`), where the
+ * other side's row draws its own. An icon's colour is read as it is seen, whether a mask or a
+ * drawing gives it. Space is measured between boxes, never read from CSS: the insets between a box
+ * and what it holds, and the gaps between its children. The design's layout says which sides are
+ * free space the layout hands out, so a text that is wider in another face is not a spacing
  * mistake.
  *
  * What the design shows and the build has no element for is listed on the layer that shows it, a
@@ -140,6 +142,8 @@ export interface BuildCheck {
 
 /** How far two lengths may be apart and still be one, in CSS pixels. */
 const NEAR = 1.5;
+/** How far apart a browser may draw two edges that are one, in CSS pixels. */
+const ROUNDED = 0.75;
 /**
  * How far from the edge of an application's bar or sidebar its page may start, in px, and how far
  * from the other side of the window it may end.
@@ -160,6 +164,8 @@ const WHOLE_PAGE = 0.98;
 const BLANK = "\u0000";
 
 interface Node extends RecordedElement {
+  /** Of the frame a photo draws itself, read as a box around it: the photo, where it is drawn. */
+  readonly drawnAt?: number;
   /** How much of the ring around it its box counts, as a box does its border. */
   grown?: number;
   readonly i: number;
@@ -495,6 +501,98 @@ const fillsInside = (around: Node, n: Node) =>
   around.border !== undefined &&
   !isPicture(n) &&
   sameBox(boxAt(insideOf(around)), n);
+
+/** Whether it is an image or another photo that holds nothing, which a frame may be drawn around. */
+const isFramable = (n: Node) =>
+  (n.tag === "img" || showsPhoto(n)) && n.text === "" && n.kids.length === 0;
+
+/** How wide the line of `n` is in its box: 0 where it is a ring outside it. */
+const lineInside = (n: Node) =>
+  n.ring?.side === "outside" ? (n.grown ?? 0) : lineWidthOf(n.border);
+
+/** The box inside the line of `n`, or its own where that is a ring outside it. */
+const placeInside = (n: Node): CheckBox =>
+  n.ring?.side === "outside" ? boxOf(n) : boxAt(insideOf(n));
+
+/** Whether two boxes have the very same edges, but for what a browser rounds. */
+const isEdgeToEdge = (a: CheckBox, b: CheckBox) =>
+  isOfSize(a, b, ROUNDED) &&
+  Math.abs(a.x - b.x) <= ROUNDED &&
+  Math.abs(a.y - b.y) <= ROUNDED;
+
+/** Whether the line of `frame`, which is the frame of the photo `n`, is over the photo's edge. */
+const isOverEdge = (frame: Node, n: Node) =>
+  !isEdgeToEdge(placeInside(frame), n);
+
+/** An element without the line it draws. */
+const NO_LINE = {
+  border: undefined,
+  edged: undefined,
+  lines: undefined,
+  ring: undefined,
+} satisfies Partial<Node>;
+
+/** Whether two elements have a line on the same sides. */
+const isLinedAlike = (a: Node, b: Node) => {
+  const [mine, theirs] = [linesAround(a), linesAround(b)];
+  return mine.every((line, at) => (line === "") === (theirs[at] === ""));
+};
+
+/** Whether nothing of `n` is seen: it holds nothing, and draws nothing itself. */
+const showsNothing = (n: Node) =>
+  n.text === "" && n.kids.length === 0 && !draws(n) && !isPicture(n);
+
+/**
+ * The element whose line is the frame of the photo `n`: a box that holds it alone, in whatever
+ * wraps it, and whose line leaves exactly the photo inside, or is around a box of the size `held`;
+ * or one laid over it, the only other thing beside it, whose line is around the photo or along its
+ * edge.
+ */
+const frameOf = (
+  nodes: readonly Node[],
+  n: Node,
+  held?: CheckBox
+): Node | undefined => {
+  let inner = n;
+  let at = nodes[n.parent];
+  while (at && at.text === "") {
+    const [beside, ...more] = at.kids
+      .filter((k) => k !== inner.i)
+      .map((k) => nodes[k] as Node)
+      .filter((k) => !showsNothing(k));
+    if (more.length > 0) {
+      return;
+    }
+    if (beside) {
+      const isOverlay =
+        beside.i > n.i &&
+        beside.border !== undefined &&
+        beside.fill === undefined &&
+        beside.text === "" &&
+        beside.kids.length === 0 &&
+        !isPicture(beside);
+      return isOverlay &&
+        [placeInside(beside), beside].some((box) => isEdgeToEdge(box, n))
+        ? beside
+        : undefined;
+    }
+    if (at.border !== undefined) {
+      const isAround =
+        isEdgeToEdge(placeInside(at), n) ||
+        (held !== undefined && isOfSize(at, held, NEAR));
+      return !isPicture(at) && isAround ? at : undefined;
+    }
+    inner = at;
+    at = nodes[at.parent];
+  }
+};
+
+/** Where `n` comes in the order its side is drawn in. */
+const drawnFrom = (n: Node) => n.drawnAt ?? n.i;
+
+/** What is drawn under `n` in `nodes`, before it. */
+const drawnUnder = (nodes: readonly Node[], n: Node) =>
+  nodes.slice(0, drawnFrom(n));
 
 /**
  * The elements drawn at `n`'s place showing the same texts: `n`, the wrappers around it, and the
@@ -1627,7 +1725,7 @@ export const checkBuild = (
     );
   };
   /** Whether the build lays `n` over the page by its own style. */
-  const isPlaced = (n: Node) => inSight.build[n.i]?.placed === true;
+  const isPlaced = (n: Node) => inSight.build[drawnFrom(n)]?.placed === true;
   /** Whether the build lays `k` over the page, or `k` is an empty holder of texts it lays there. */
   const isLaidOver = (k: Node) => {
     if (isPlaced(k) || Math.min(k.width, k.height) > NEAR) {
@@ -2711,6 +2809,150 @@ export const checkBuild = (
     }
   };
   leaveOutTextless();
+  /** The design's elements that draw a photo's frame: a box around it, or the photo itself. */
+  const framing = new Set<number>();
+  /** The design's photos that a box frames, each with that box. */
+  const frameAround = new Map<number, Node>();
+  /**
+   * Reads the frame the build's photo `b` draws itself as a box around it, as the box `d` frames
+   * the photo `n` in the design: over its edge, or around it.
+   */
+  const splitFrame = (d: Node, n: Node, b: Node) => {
+    const frame: Node = {
+      ...boxOf(b),
+      border: b.border,
+      color: b.color,
+      corners: b.corners,
+      depth: b.depth,
+      drawnAt: b.i,
+      edged: b.edged,
+      fill: d.fill === undefined ? undefined : b.fill,
+      flow: b.flow,
+      fontFamily: b.fontFamily,
+      fontSize: b.fontSize,
+      fontWeight: b.fontWeight,
+      i: B.length,
+      kids: [b.i],
+      lines: b.lines,
+      opacity: b.opacity,
+      parent: b.parent,
+      // Who writes a border on an image rarely counts it to its corners.
+      radius: Math.abs(b.radius - d.radius) <= NEAR ? d.radius : b.radius,
+      ring: b.ring,
+      tag: "div",
+      text: "",
+    };
+    const around = B[b.parent];
+    around?.kids.splice(around.kids.indexOf(b.i), 1, frame.i);
+    B.push(frame);
+    bTexts.push(new Set());
+    Object.assign(b, {
+      ...(isOverEdge(d, n) ? boxOf(b) : placeInside(b)),
+      ...NO_LINE,
+      corners: undefined,
+      fill: d.fill === undefined ? b.fill : undefined,
+      parent: frame.i,
+      radius: Math.max(0, b.radius - lineInside(b)),
+    });
+    return frame;
+  };
+  /**
+   * Reads the line of the build's `frame` around the photo `b` as the photo's own, and the fill
+   * behind it where the design's photo has one.
+   */
+  const foldFrame = (frame: Node, b: Node, isFilled: boolean) => {
+    const { border, corners, edged, lines, radius, ring } = frame;
+    const inside = isEdgeToEdge(frame, b) ? frame : placeInside(frame);
+    Object.assign(b, {
+      border,
+      corners,
+      edged: edged ?? b.edged,
+      fill: isFilled ? (b.fill ?? frame.fill) : b.fill,
+      height: b.height + frame.height - inside.height,
+      lines,
+      radius,
+      ring,
+      width: b.width + frame.width - inside.width,
+      x: b.x + frame.x - inside.x,
+      y: b.y + frame.y - inside.y,
+    });
+    Object.assign(frame, {
+      ...NO_LINE,
+      fill: isFilled ? undefined : frame.fill,
+    });
+  };
+  /** Holds the box `d`, which frames `n` in the design, to the build's `frame` of the photo `b`. */
+  const takeFrame = (d: Node, n: Node, b: Node, frame: Node) => {
+    if (isOverEdge(d, n) !== isOverEdge(frame, b)) {
+      Object.assign(b, isOverEdge(d, n) ? boxOf(frame) : placeInside(frame));
+    }
+    if (!(pair.has(d.i) || taken.has(frame.i))) {
+      take(d.i, frame.i);
+    }
+  };
+  /**
+   * Reads the build's frame for the box `d`, which frames the photo `n` in the design, and tells
+   * whether it is one: a line on other sides is not.
+   */
+  const readFrameOfBox = (d: Node, n: Node) => {
+    const own = B[pair.get(d.i) ?? -1];
+    const b = B[pair.get(n.i) ?? -1] ?? own;
+    if (!(b && isFramable(b))) {
+      return true;
+    }
+    if (b.border === undefined) {
+      const frame = frameOf(B, b);
+      const isAlike = !frame || isLinedAlike(d, frame);
+      if (frame && isAlike) {
+        takeFrame(d, n, b, frame);
+      }
+      return isAlike;
+    }
+    // Of two frames, the one like the design's is its frame.
+    const isLikelier =
+      own?.border === undefined ||
+      (sameBorder(d.border, b.border) && !sameBorder(d.border, own.border));
+    const isAlike = isLinedAlike(d, b);
+    if (isAlike && (own === b || isLikelier)) {
+      taken.delete(own?.i ?? -1);
+      take(d.i, splitFrame(d, n, b).i);
+      take(n.i, b.i);
+    }
+    return isAlike;
+  };
+  /** The same for the design's photo `d`, which draws its frame itself. */
+  const readFrameOfPhoto = (d: Node) => {
+    const b = B[pair.get(d.i) ?? -1];
+    if (!(b && isFramable(b))) {
+      return true;
+    }
+    if (b.border === undefined) {
+      const frame = frameOf(B, b, d);
+      const of = D[taken.get(frame?.i ?? -1) ?? -1];
+      if (frame && isLinedAlike(d, frame) && !(of && draws(of))) {
+        foldFrame(frame, b, d.fill !== undefined);
+      }
+    }
+    return b.border === undefined || isLinedAlike(d, b);
+  };
+  /**
+   * Reads a photo and the frame around it as one thing, whichever of the two draws the line: the
+   * build's as the design has it.
+   */
+  const readFrames = () => {
+    for (const d of D.filter(isFramable)) {
+      const frame = frameOf(D, d);
+      if (d.border !== undefined) {
+        if (readFrameOfPhoto(d)) {
+          framing.add(d.i);
+        }
+      } else if (frame && readFrameOfBox(frame, d)) {
+        framing.add(frame.i);
+        frameAround.set(d.i, frame);
+      }
+    }
+  };
+  readFrames();
   /** The nearest layer at or around `d`, else `d` itself. */
   const layerOf = (d: Node): number => {
     for (let at = d.i; at >= 0; at = D[at]?.parent ?? -1) {
@@ -2808,14 +3050,16 @@ export const checkBuild = (
       places: readonly CheckBox[],
       showing: readonly Node[] = to.nodes
     ) => {
-      if (from.nodes.some((o) => o.i > n.i && isCovering(o, n))) {
+      if (
+        from.nodes.some((o) => drawnFrom(o) > drawnFrom(n) && isCovering(o, n))
+      ) {
         return true;
       }
       if (n.border !== undefined || isPicture(n)) {
         return false;
       }
       return (
-        isFilledAs(n.fill, colourAt(from.nodes.slice(0, n.i), n)) ||
+        isFilledAs(n.fill, colourAt(drawnUnder(from.nodes, n), n)) ||
         places.some((place) => isFilledAs(n.fill, colourAt(showing, place)))
       );
     };
@@ -3157,7 +3401,8 @@ export const checkBuild = (
       .filter((n) => n.border !== undefined)
       .map((n) => {
         const isOutside = n.ring?.side === "outside";
-        const beside = colourAt(nodes.slice(0, isOutside ? n.i : n.i + 1), n);
+        const below = drawnUnder(nodes, n);
+        const beside = colourAt(isOutside ? below : [...below, n], n);
         const line = seenOver(lineColourOf(n.border), beside ?? "");
         return { beside, border: n.border, line, n };
       });
@@ -3703,7 +3948,7 @@ export const checkBuild = (
   ) =>
     sameColour(mine, theirs) ||
     (mine === undefined &&
-      (isFilledAs(theirs, colourAt(B.slice(0, outer.i), outer)) ||
+      (isFilledAs(theirs, colourAt(drawnUnder(B, outer), outer)) ||
         layers[D[at]?.id ?? ""]?.type === "page"));
   /**
    * What two stacks show, to be held one to the other. An icon's colour is the one it is seen in,
@@ -3872,6 +4117,16 @@ export const checkBuild = (
       differs("fill", mine.fill, theirs.fill, [stack, built].map(filledIn));
     }
   };
+  /**
+   * Whether the corners of a photo's frame differ by its line alone, which is told by itself: they
+   * are as round inside it, or the build has no line there to be round.
+   */
+  const isRoundInside = ({ mine, theirs }: Looks) => {
+    const [a, b] = [mine, theirs].map(
+      ({ border, radius }) => radius - lineWidthOf(border)
+    ) as [number, number];
+    return theirs.border === undefined || Math.abs(a - b) <= 0.5;
+  };
   /** The lines of a stack against the build's and, where it draws a box, its `corners`. */
   const compareEdges = (
     differs: ReturnType<typeof tellerOf>,
@@ -3885,7 +4140,11 @@ export const checkBuild = (
       looks.border = differs("border", m?.border, t?.border, [m?.n, t?.n]);
     }
     const [mine, theirs] = [looks.mine.radius, looks.theirs.radius];
-    if (corners && Math.abs(mine - theirs) > 0.5) {
+    if (
+      corners &&
+      Math.abs(mine - theirs) > 0.5 &&
+      !(stack.some((n) => framing.has(n.i)) && isRoundInside(looks))
+    ) {
       const drawn = [stack, built].map(roundedIn);
       differs("radius", round(mine), round(theirs), drawn);
     }
@@ -3920,7 +4179,10 @@ export const checkBuild = (
   const compareStack = (
     on: Node,
     b: Node,
-    stack = drawnFor(on, b),
+    // A photo's frame that the build lacks is told as missing, not by its line too.
+    stack = drawnFor(on, b).filter(
+      (n) => n === on || pair.has(n.i) || !framing.has(n.i)
+    ),
     built = builtAt(b, stack),
     ofField = false
   ) => {
@@ -4178,12 +4440,15 @@ export const checkBuild = (
   };
   /** Whether something drawn after `n` that is none of `group` hides it. */
   const isHidden = (nodes: readonly Node[], n: Node, group: readonly Node[]) =>
-    nodes.some((o) => o.i > n.i && !group.includes(o) && isCovering(o, n));
+    nodes.some(
+      (o) =>
+        drawnFrom(o) > drawnFrom(n) && !group.includes(o) && isCovering(o, n)
+    );
   /** What is seen over `n` that is none of `group`: the mark in a checkbox, a switch's thumb. */
   const heldOver = (nodes: readonly Node[], n: Node, group: readonly Node[]) =>
     nodes.filter(
       (o) =>
-        o.i > n.i &&
+        drawnFrom(o) > drawnFrom(n) &&
         !group.includes(o) &&
         (isSeen(o) || o.text !== "") &&
         isOver(o, n) &&
@@ -4231,7 +4496,7 @@ export const checkBuild = (
     const faded = ancestors(nodes, n)
       .map((k) => nodes[k] as Node)
       .findLast((o) => o.opacity !== undefined);
-    const behind = faded ? colourAt(nodes.slice(0, faded.i), faded) : beneath;
+    const behind = faded ? colourAt(drawnUnder(nodes, faded), faded) : beneath;
     const drawn = fadedTo(colour, n.opacity);
     if (behind !== undefined) {
       return seenOver(drawn, behind);
@@ -4241,7 +4506,7 @@ export const checkBuild = (
   /** What a part shows, drawn with `stack` over what is behind it. */
   const shownBy = (nodes: readonly Node[], stack: readonly Node[]) => {
     const [outer] = stack as [Node, ...Node[]];
-    const behind = colourAt(nodes.slice(0, outer.i), outer);
+    const behind = colourAt(drawnUnder(nodes, outer), outer);
     const boxes = stack.filter((n) => !n.cutOut);
     const seen = boxes.reduce(
       (beneath, n) => seenFrom(nodes, n, n.fill, beneath),
@@ -4417,7 +4682,7 @@ export const checkBuild = (
       return;
     }
     const seen = sides.map(({ ink, n, nodes }) =>
-      seenFrom(nodes, n, ink, colourAt(nodes.slice(0, n.i), n))
+      seenFrom(nodes, n, ink, colourAt(drawnUnder(nodes, n), n))
     );
     const isSame = seen[0] !== undefined && sameColour(seen[0], seen[1]);
     // An icon in the colour of its words changes with them, which a line says.
@@ -4811,7 +5076,7 @@ export const checkBuild = (
     const isKnownPicture = (b: Node) =>
       pictures.byBuild.has(b.i) ||
       (b.ink === "none" && !draws(b)) ||
-      B.slice(0, b.i).some(
+      drawnUnder(B, b).some(
         (o) =>
           isPicture(o) && sameBox(o, b) && (taken.has(o.i) || !isCovering(b, o))
       );
@@ -5274,6 +5539,22 @@ export const checkBuild = (
   /** Whether a text is a field its words do not size: its own box, or one that shows none. */
   const isOwnBox = (d: Node) =>
     !worded.has(d.i) && (joined.has(d.i) || d.text === BLANK);
+  /**
+   * Whether a photo or its frame is as large as the design's but for the line of the frame, which is
+   * told by itself: it is so inside that line, or out to it.
+   */
+  const isSizedInFrame = (d: Node, b: Node) => {
+    const around = frameAround.get(d.i);
+    if (!(around || framing.has(d.i))) {
+      return false;
+    }
+    const outer = around ? (B[pair.get(around.i) ?? -1] ?? b) : b;
+    const isFilled = outer === b || isOfSize(placeInside(outer), b, NEAR);
+    return (
+      isOfSize(placeInside(d), placeInside(b), NEAR) ||
+      (isFilled && isOfSize(around ?? d, outer, NEAR))
+    );
+  };
   const compareSizes = () => {
     for (const [di] of pair) {
       const d = designPlaceOf(di);
@@ -5299,8 +5580,9 @@ export const checkBuild = (
         (leaf && layer?.height !== "fill") ||
         fieldBoxes.has(di);
       if (
-        (fixedW && Math.abs(d.width - b.width) > NEAR) ||
-        (fixedH && Math.abs(d.height - b.height) > NEAR)
+        ((fixedW && Math.abs(d.width - b.width) > NEAR) ||
+          (fixedH && Math.abs(d.height - b.height) > NEAR)) &&
+        !isSizedInFrame(d, b)
       ) {
         found.push({
           at: di,
@@ -5911,6 +6193,9 @@ export const checkBuild = (
         );
       });
   };
+  /** Whether a photo is `more` px further in its frame by the frame's line, which is told by itself. */
+  const isLineOfFrame = (d: Node, b: Node, more: number) =>
+    framing.has(d.i) && Math.abs(lineInside(b) - lineInside(d) - more) <= NEAR;
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
     const du = span(kids.map(designPlaceOf));
@@ -5940,6 +6225,7 @@ export const checkBuild = (
       if (
         !free.has(s) &&
         Math.abs(mine - theirs) > NEAR &&
+        !isLineOfFrame(d, b, theirs - mine) &&
         !isSpacedAlike(d, kids, s) &&
         !isHeldByWords(d, kids, s)
       ) {
@@ -7271,7 +7557,11 @@ export const checkBuild = (
     } else {
       compareInsets(d, b, kids);
     }
-    if (kids.length > 1 && leftOut.has(d.i) && isMixedAround(d)) {
+    // A photo is where its frame holds it: how it is set there says nothing more.
+    if (
+      framing.has(d.i) ||
+      (kids.length > 1 && leftOut.has(d.i) && isMixedAround(d))
+    ) {
       return;
     }
     const axis = axisOf(d, kids);

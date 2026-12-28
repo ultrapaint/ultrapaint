@@ -3017,6 +3017,380 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+describe.skipIf(CHROME === undefined)("a photo's frame", () => {
+  /** The frame, `width` px of a line in a colour around corners of 8 px. */
+  const borderCss = (width = 2, colour = "#2563eb") =>
+    `border:${width}px solid ${colour};border-radius:${8 + width}px`;
+  const SIZE = "width:40px;height:40px";
+  const CORNERS = `${SIZE};border-radius:8px`;
+  const OUTER = "box-sizing:border-box;width:44px;height:44px";
+  const PLACED = "position:absolute;inset:0;width:100%;height:100%";
+  /** The photo, 40 px square but for what `css` says. */
+  const sail = (css: string, id = "photo") =>
+    `<img data-ed-node="${id}" alt="" src="${SAIL}" style="display:block;flex:none;${css}">`;
+  const framed = (css: string, inside: string, id = "frame") =>
+    `<div data-ed-node="${id}" style="display:flex;${css}">${inside}</div>`;
+  const block = (tag: string, inside: string, css = "") =>
+    `<${tag} style="display:block;${css}">${inside}</${tag}>`;
+  /** What `inside` lays over one another in a box the size of the photo with its frame. */
+  const over = (...inside: string[]) =>
+    block("span", inside.join(""), "position:relative;width:44px;height:44px");
+  /** The row the photo is in, a name beside it. */
+  const crew = (inside: string) =>
+    `<div data-ed-node="group" style="display:flex;align-items:center;gap:12px;padding:16px">${inside}<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">Mara Quay</p></div>`;
+  const ON_BOX = framed(borderCss(), sail(CORNERS));
+  const ON_IMAGE = sail(`${SIZE};${borderCss()}`);
+  const NARROW = framed(borderCss(1), sail(CORNERS));
+  const RING = "box-shadow:0 0 0 2px #2563eb;border-radius:8px";
+  const RINGED = framed(RING, sail(CORNERS));
+  /** The design's photo, as large as its frame leaves it or, with a border of its own, out to it. */
+  const layersOf = (drawn: string): DesignLayers => {
+    const size = drawn === ON_IMAGE ? 44 : 40;
+    return {
+      frame: { name: "Frame", type: "row" },
+      photo: { height: size, name: "Photo", type: "image", width: size },
+    };
+  };
+  const said = async (drawn: string, built: string, layers?: DesignLayers) =>
+    (
+      await against(
+        crew(drawn),
+        unnamed(crew(built)),
+        layers ?? layersOf(drawn)
+      )
+    ).slice(1);
+  const RIGHT = {
+    "a background with the border": `<div style="box-sizing:content-box;${SIZE};${borderCss()};${PHOTO};background-size:cover;background-origin:padding-box"></div>`,
+    "a border over it": over(
+      sail(`position:absolute;left:2px;top:2px;${CORNERS}`),
+      block("span", "", `position:absolute;inset:0;${borderCss()}`)
+    ),
+    "a border over the edge of a larger one": over(
+      sail(`${PLACED};border-radius:10px`),
+      block("span", "", `position:absolute;inset:0;${borderCss()}`)
+    ),
+    "a box": ON_BOX,
+    "a box around a link": framed(borderCss(), block("a", sail(CORNERS))),
+    "a box that clips it": framed(`${borderCss()};overflow:hidden`, sail(SIZE)),
+    "a box the photo fills": framed(
+      `${borderCss()};position:relative;${SIZE}`,
+      sail(`${PLACED};border-radius:8px`)
+    ),
+    "an outline inside a larger one": sail(
+      "width:44px;height:44px;border-radius:10px;outline:2px solid #2563eb;outline-offset:-2px"
+    ),
+    "the image": ON_IMAGE,
+    "the image in a link": block("a", ON_IMAGE),
+    "the image in a picture": block("picture", ON_IMAGE),
+    "the image over a placed box": over(
+      sail(`${PLACED};box-sizing:border-box;${borderCss()}`)
+    ),
+    "the image, its size with the border": sail(`${OUTER};${borderCss()}`),
+  };
+  const rights = Object.entries(RIGHT);
+
+  it.each(rights)(
+    "of a box of the design's is the build's: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(ON_BOX, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(rights)(
+    "of the design's image itself is the build's: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(ON_IMAGE, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the corners of the frame", "border-radius:9px"],
+    ["the corners of the photo", "border-radius:8px"],
+  ])(
+    "of 1 px is the image's own with %s",
+    async (_, css) => {
+      const built = sail(`${SIZE};border:1px solid #2563eb;${css}`);
+      assert.deepStrictEqual(await said(NARROW, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a border", `${OUTER};border:2px solid #2563eb;border-radius:50%`],
+    [
+      "a border seen through",
+      `${OUTER};border:2px solid #2563eb80;border-radius:50%`,
+      "#2563eb80",
+    ],
+  ])(
+    "is around a round photo as %s",
+    async (_, css, colour = "#2563eb") => {
+      const drawn = framed(
+        `border:2px solid ${colour};border-radius:22px`,
+        sail(`${SIZE};border-radius:20px`)
+      );
+      assert.deepStrictEqual(await said(drawn, sail(css)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a ring of the image", sail(`${CORNERS};${RING}`)],
+    ["an outline of the image", sail(`${CORNERS};outline:2px solid #2563eb`)],
+    ["a ring of a box", RINGED],
+  ])(
+    "drawn outside what is laid out moves the photo, and no more: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(RINGED, built), []);
+      assert.deepStrictEqual(await said(ON_BOX, built), [
+        "1. *Group* (group): inset left 16 → 14",
+        "2. *Group* (group): gap 12 → 10",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const [FRAME, IMAGE] = ["*Frame* (frame)", "*Photo* (photo)"];
+  const BLUE = "2 #2563eb";
+  it.each([
+    ["in another colour", 2, "#dc2626"],
+    ["narrower", 1, "#2563eb"],
+    ["wider", 4, "#2563eb"],
+  ])(
+    "is told once where the build draws it %s",
+    async (_, width, colour) => {
+      const css = borderCss(width, colour);
+      const [box, image] = [framed(css, sail(CORNERS)), sail(`${SIZE};${css}`)];
+      const told = `border ${BLUE} → ${width} ${colour}`;
+      assert.deepStrictEqual(
+        [
+          await said(ON_BOX, image),
+          await said(ON_BOX, box),
+          await said(ON_IMAGE, box),
+          await said(ON_IMAGE, image),
+        ],
+        [FRAME, FRAME, IMAGE, IMAGE].map((of) => [`1. ${of}: ${told}`])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told once where the build has none",
+    async () => {
+      const missing = [`1. ${FRAME} is missing`];
+      const none = [`1. ${IMAGE}: border ${BLUE} → none`];
+      const alone = sail(CORNERS);
+      const larger = sail("width:44px;height:44px;border-radius:10px");
+      // The name beside the photo has moved with the frame that is gone.
+      assert.deepStrictEqual(await said(ON_BOX, alone), [
+        ...missing,
+        "   - follows from it: *Group* (group): inset left 72 → 68",
+      ]);
+      assert.deepStrictEqual(await said(ON_BOX, larger), missing);
+      assert.deepStrictEqual(await said(RINGED, alone), missing);
+      assert.deepStrictEqual(await said(ON_IMAGE, alone), none);
+      assert.deepStrictEqual(await said(ON_IMAGE, larger), none);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told once where the build's box has lost its line",
+    async () => {
+      const plain = framed("border-radius:10px", sail(CORNERS));
+      assert.deepStrictEqual(await said(ON_BOX, plain), [
+        `1. ${FRAME}: border ${BLUE} → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a line on fewer sides than the design's",
+    async () => {
+      const bottom = "border-bottom:2px solid #2563eb";
+      const image = sail(`${SIZE};${bottom}`);
+      const box = framed(bottom, sail(SIZE));
+      assert.deepStrictEqual(
+        await said(
+          sail(`${SIZE};border:2px solid #2563eb`),
+          image,
+          layersOf(ON_IMAGE)
+        ),
+        [`1. ${IMAGE}: size 44×44 → 40×42`]
+      );
+      assert.include(await said(ON_BOX, image), `1. ${FRAME} is missing`);
+      // On the same side it is one line again, whichever draws it.
+      assert.deepStrictEqual(await said(box, image), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves a fill the build's box adds to be told",
+    async () => {
+      const filled = framed(`${borderCss()};background:#dc2626`, sail(CORNERS));
+      assert.deepStrictEqual(await said(ON_IMAGE, filled), [
+        `1. ${IMAGE}: fill none → #dc2626`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is around a photo beside an element that shows nothing",
+    async () => {
+      const built = framed(borderCss(), `${sail(CORNERS)}<span></span>`);
+      assert.deepStrictEqual(await said(ON_IMAGE, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["smaller", 32],
+    ["larger", 56],
+  ])(
+    "leaves the size of a photo that is %s in it to be told",
+    async (_, size) => {
+      const css = `width:${size}px;height:${size}px`;
+      const [box, image] = [
+        framed(borderCss(), sail(`${css};border-radius:8px`)),
+        sail(`${css};${borderCss()}`),
+      ];
+      const inside = [`1. ${IMAGE}: size 40×40 → ${size}×${size}`];
+      const outTo = [`1. ${IMAGE}: size 44×44 → ${size + 4}×${size + 4}`];
+      assert.deepStrictEqual(await said(ON_BOX, image), inside);
+      assert.deepStrictEqual(await said(ON_BOX, box), inside);
+      assert.deepStrictEqual(await said(ON_IMAGE, box), outTo);
+      assert.deepStrictEqual(await said(ON_IMAGE, image), outTo);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves the size of a photo that does not fill it to be told",
+    async () => {
+      const loose = framed(
+        `${OUTER};${borderCss()}`,
+        sail("width:36px;height:36px;margin:2px")
+      );
+      assert.deepStrictEqual(await said(ON_IMAGE, loose), [
+        `1. ${IMAGE}: size 44×44 → 40×40`,
+        "   - follows from it: *Group* (group): inset left 16 → 18",
+        "   - follows from it: *Group* (group): gap 12 → 14",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has its corners held to the design's",
+    async () => {
+      const square = "border:2px solid #2563eb";
+      const boxes = framed(square, sail(SIZE));
+      const image = sail(`${SIZE};${square}`);
+      const [frame, photoed] = [FRAME, IMAGE].map((of) => [
+        `1. ${of}: radius 10 → 0`,
+      ]);
+      assert.deepStrictEqual(await said(ON_BOX, image), frame);
+      assert.deepStrictEqual(await said(ON_BOX, boxes), frame);
+      assert.deepStrictEqual(await said(ON_IMAGE, boxes), photoed);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is one of two that differ, each compared with its own",
+    async () => {
+      const RED = "border:2px solid #dc2626;border-radius:12px";
+      const both = framed(RED, ON_BOX, "box");
+      const one = framed(RED, ON_IMAGE);
+      assert.deepStrictEqual(await said(both, one), []);
+      const layers = layersOf(ON_IMAGE);
+      assert.deepStrictEqual(await said(one, both, layers), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told where the build adds a second",
+    async () => {
+      const twice = framed(borderCss(), ON_IMAGE);
+      assert.deepStrictEqual(await said(ON_BOX, twice), [
+        `1. ${IMAGE}: border none → ${BLUE}`,
+      ]);
+      const red = framed(
+        "border:2px solid #dc2626;border-radius:12px",
+        ON_IMAGE
+      );
+      const told = await said(ON_BOX, red);
+      assert.include(told[0], "a box in it, 48×48 at 16, 16, border 2 #dc2626");
+      assert.isTrue(
+        told.slice(1).every((line) => line.includes("follows from it"))
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a card's that holds more than the photo",
+    async () => {
+      const berth = (css: string) =>
+        framed(
+          `flex-direction:column;width:200px;border:1px solid #2563eb;border-radius:9px;${css}`,
+          `${sail("width:200px;height:100px")}<p style="margin:0;padding:12px;font:14px/20px sans-serif">Berth 4</p>`
+        );
+      const drawn = berth("");
+      const layers: DesignLayers = {
+        ...layersOf(ON_BOX),
+        photo: { height: 100, name: "Photo", type: "image", width: 200 },
+      };
+      assert.deepStrictEqual(await said(drawn, drawn, layers), []);
+      assert.deepStrictEqual(
+        await said(drawn, berth("border-color:#dc2626"), layers),
+        [`1. ${FRAME}: border 1 #2563eb → 1 #dc2626`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is that of each photo in a grid",
+    async () => {
+      const PLACES = [0, 1, 2, 3, 4, 5];
+      const grid = (cell: (n: number) => string) =>
+        `<div data-ed-node="box" style="display:grid;grid-template-columns:repeat(3,max-content);gap:12px">${PLACES.map(cell).join("")}</div>`;
+      const drawn = grid((n) =>
+        framed(borderCss(), sail(CORNERS, `photo${n}`), `frame${n}`)
+      );
+      const layers: DesignLayers = Object.fromEntries(
+        PLACES.flatMap((n) => [
+          [`frame${n}`, { name: `Frame ${n}`, type: "row" }],
+          [
+            `photo${n}`,
+            { height: 40, name: `Photo ${n}`, type: "image", width: 40 },
+          ],
+        ])
+      );
+      const built = (third: string) =>
+        grid((n) => (n === 3 ? third : ON_IMAGE));
+      assert.deepStrictEqual(await said(drawn, built(ON_IMAGE), layers), []);
+      const red = sail(`${SIZE};${borderCss(2, "#dc2626")}`);
+      assert.deepStrictEqual(await said(drawn, built(red), layers), [
+        "1. *Frame 3* (frame3): border 2 #2563eb → 2 #dc2626",
+      ]);
+      const plain = built(sail(CORNERS));
+      assert.deepStrictEqual(await said(drawn, plain, layers), [
+        "1. *Frame 3* (frame3) is missing",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a border drawn as a ring", () => {
   /** The box with `css` for its border, its words where they were. */
   const looking = (css: string) =>
