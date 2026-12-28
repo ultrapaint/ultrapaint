@@ -284,22 +284,11 @@ const besideFramed = (
   pairs: readonly (readonly [RecordedElement, RecordedElement])[]
 ): Sides => {
   const whole = new Set<RecordedElement>();
-  const added = new Set(sides.build.filter(isImage));
   for (const [d, b] of pairs) {
-    added.delete(b);
     if (isBesideFramed(d, b)) {
       whole.add(d);
     } else if (isBesideFramed(b, d)) {
       whole.add(b);
-    }
-  }
-  // One the build adds is read as those beside it, which an earlier version recorded whole.
-  const earlier = sides.design.filter(
-    (e) => isImage(e) && !(e.drawn || e.unsized)
-  );
-  for (const e of added) {
-    if (earlier.some((other) => isBesideFramed(e, other))) {
-      whole.add(e);
     }
   }
   return wholeIn(sides, (e) => whole.has(e));

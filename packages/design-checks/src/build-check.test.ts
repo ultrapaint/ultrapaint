@@ -8332,6 +8332,17 @@ describe.skipIf(CHROME === undefined)(
           await rowTo(drawn, rowOf([one, two, three], "margin-left:32px")),
           [...lost, "3. *Page* (root): inset left 24 → 56"]
         );
+        const same = (name: string, css = "") =>
+          of(`data-ed-node="${name}"`, inside(24, `padding:4px;${css}`));
+        const rowOfOne = (plate: string, css = "") =>
+          rowOf(
+            [same("icon"), same("extra"), same("plate", plate), same("more")],
+            css
+          );
+        assert.deepStrictEqual(
+          await rowTo(rowOfOne(FILLED), rowOfOne("", "gap:24px")),
+          [...lost, "3. *Row* (row): gap 16, 12, 12 → 32, 28, 28"]
+        );
         assert.deepStrictEqual(await rowTo(drawn, rowOf([three, two, one])), [
           ...lost,
           "3. *Row* (row): order Icon, Plate, Extra → Extra, Plate, Icon",
