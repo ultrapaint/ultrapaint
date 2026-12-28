@@ -222,11 +222,57 @@ const sameLine = (a: SeenLine, b: SeenLine) =>
   (Math.abs(lineWidthOf(a.border) - lineWidthOf(b.border)) <= 0.5 &&
     sameColour(a.line, b.line));
 
+/** A corner's radius `space` px further in; 999 is one that is fully round, however far in. */
+const innerRadius = (radius: number, space: number) =>
+  radius === 999 ? radius : Math.max(0, radius - space);
+
+/** A picture as large and where it is drawn, not with the padding around it. */
+const inItsPadding = ({
+  drawn,
+  ...r
+}: RecordedElement): Omit<RecordedElement, "drawn"> => {
+  if (!drawn) {
+    return r;
+  }
+  const left = drawn.x - r.x;
+  const right = r.width - drawn.width - left;
+  const corners = [left, right, right, left].map((space, k) =>
+    innerRadius(r.corners?.[k] ?? r.radius, space)
+  );
+  const radius = Math.max(...corners);
+  return {
+    ...r,
+    ...drawn,
+    corners: corners.some((corner) => corner !== radius) ? corners : undefined,
+    radius,
+  };
+};
+
+/**
+ * The build's elements, its padded pictures by the box of their element where the design has one as
+ * large whose box may have room in it: one an earlier version recorded says nothing of its padding.
+ */
+const besideRoom = (
+  build: readonly RecordedElement[],
+  design: readonly RecordedElement[]
+) => {
+  const roomy = design.filter(
+    (d) => d.unsized && !d.drawn && ["img", "svg"].includes(d.tag)
+  );
+  return roomy.length === 0
+    ? build
+    : build.map((b) =>
+        b.drawn && roomy.some((d) => isOfSize(d, b, NEAR))
+          ? { ...b, drawn: undefined, unsized: true as const }
+          : b
+      );
+};
+
 /** The elements of a page, without `placed`: few say it, and those of one shape are read faster. */
 const nodesOf = (records: readonly RecordedElement[]): Node[] => {
   const nodes = records.map(
     ({ placed: _, ...r }, i): Node => ({
-      ...r,
+      ...inItsPadding(r),
       ...(r.ring && ringedAs(r)),
       i,
       kids: [],
@@ -1207,7 +1253,7 @@ export const checkBuild = (
 ): BuildCheck => {
   const inSight = seenRecordsOf(designRecords, buildRecords);
   const D = nodesOf(inSight.design);
-  const B = nodesOf(inSight.build);
+  const B = nodesOf(besideRoom(inSight.build, inSight.design));
   const dTexts = textsOf(D);
   const bTexts = textsOf(B);
   /** Design element → build element. */

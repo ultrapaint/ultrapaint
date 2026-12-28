@@ -119,6 +119,14 @@ export const RecordedElement = Schema.Struct({
   corners: Schema.optional(Schema.Array(Schema.Number)),
   cutOut: Schema.optional(Schema.Literal(true)),
   depth: Schema.Number,
+  drawn: Schema.optional(
+    Schema.Struct({
+      height: Schema.Number,
+      width: Schema.Number,
+      x: Schema.Number,
+      y: Schema.Number,
+    })
+  ),
   edged: Schema.optional(Schema.Array(Schema.String)),
   fill: Schema.optional(Schema.String),
   flow: Schema.Literals(["row", "column", "grid", "block"]),
