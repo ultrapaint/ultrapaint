@@ -8488,8 +8488,9 @@ const checkSides = (
    * The space seen in the row `d` between `p` and `k` after it, where it is on the open side of
    * words on several lines that the build holds in no element of their own: how far the room for
    * them reaches shows nowhere. It is no other gap than the design's, unless it is less, or more by
-   * more than the longest word, which would be on that line. The same words in as much room, for
-   * the two or in a row as wide with the other at its place, say what the gap is.
+   * more than the longest word and its blank, which would be on that line. The same words in as much
+   * room, for the two or in a row as wide with the other at its place, say what the gap is, but where
+   * the build breaks them into fewer lines, or into more for a little less room.
    */
   const besideLines = (d: Node, p: number, k: number, design: number) => {
     const [first, last] = [p, k].map(
@@ -8509,14 +8510,20 @@ const checkSides = (
     const outer = (of: Node, one: Node) =>
       isBeforeOpen ? of.x + of.width - one.x - one.width : one.x - of.x;
     const other = isBeforeOpen ? k : p;
+    const wider =
+      boxAt(span([placeOf(p), placeOf(k)])).width -
+      boxAt(span([designPlaceOf(p), designPlaceOf(k)])).width;
+    const rowWider = row.width - d.width;
+    const taller = wordsOf(words).height - wordsOf(text).height;
+    /** Whether that much more room is as much: a tenth of a pixel less can take a line more. */
+    const isAsMuch = (more: number) =>
+      Math.abs(more) <= NEAR && (taller <= NEAR || Math.round(more * 10) >= 0);
     const isInSameRoom =
       words.text === text.text &&
       words.fontSize === text.fontSize &&
-      (Math.abs(
-        boxAt(span([placeOf(p), placeOf(k)])).width -
-          boxAt(span([designPlaceOf(p), designPlaceOf(k)])).width
-      ) <= NEAR ||
-        (Math.abs(row.width - d.width) <= NEAR &&
+      taller >= -NEAR &&
+      (isAsMuch(wider) ||
+        (isAsMuch(rowWider) &&
           Math.abs(
             outer(row, placeOf(other)) - outer(d, designPlaceOf(other))
           ) <= NEAR));
@@ -8526,14 +8533,16 @@ const checkSides = (
     const from = isBeforeOpen ? wordsOf(first) : placeOf(p);
     const to = isAfterOpen ? wordsOf(last) : placeOf(k);
     const build = to.x - (from.x + from.width);
-    const longest = Math.max(
+    const letters = Math.max(
       ...words.text.split(" ").map((word) => word.length)
     );
+    // No word is wider than the widest line, nor a letter or a blank than the font's size.
+    const longest = Math.min(wordsOf(words).width, letters * words.fontSize);
     return {
       build,
       isNoGap:
         build >= design - NEAR &&
-        build <= design + longest * words.fontSize + NEAR,
+        build <= design + longest + words.fontSize + NEAR,
     };
   };
   /** The space in the row `d` between `p` and `k` after it, where words are what is on a side of it. */
