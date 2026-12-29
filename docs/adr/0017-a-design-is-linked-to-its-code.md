@@ -356,8 +356,16 @@ same way on both sides.
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
   (insets) and the gaps along its direction, so margins standing for a gap match. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
-  mistake. The padding of a text that fills the box seen around it is that box's space, whichever of
-  the two has it. The space beside a text is measured from its words, on the side they are set at:
+  mistake. The space under a text on several lines is compared only where as many of them are seen
+  on both sides: a face that breaks it into more or fewer moves its end. Where the layout says how
+  high a box is, as of the shorter card in a row of cards of one height, the box is **evened**: the
+  room left under what it holds (`spare`, read from the page) is taken off on both sides, and only
+  the space of its own is compared and listed. The wrong space of the one that sets the height is
+  then one line, on it. What is seen is compared whole where the box on either side neither has its height
+  from the layout nor is as high as all beside it, and where the box whose height it follows is of
+  another height than the design's.
+  The padding of a text that fills the box seen around it is that box's space, whichever of the two
+  has it. The space beside a text is measured from its words, on the side they are set at:
   the left, or the right from right to left and where they are aligned there; words in the middle
   are held where they are seen. How wide the element around them is shows nowhere, so it is no
   difference on either side, and the space it leaves over is no gap, but in a row that is not full

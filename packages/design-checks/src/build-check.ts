@@ -449,6 +449,100 @@ const seenIn = (nodes: readonly Node[]) => {
   return seenOf;
 };
 
+/** How far down from the top of `words`, those of `n`, its box ends, which may cut them short. */
+const roomFor = (n: Node, words: CheckBox) => n.y + n.height - words.y;
+
+/**
+ * How many lines of the words of a text are seen, with those of the links and the like in it, where
+ * its record says how high one is.
+ */
+const lineCountOf = (n: Node, nodes: readonly Node[]) => {
+  if (n.words?.line === undefined || isField(n)) {
+    return;
+  }
+  const { height, line, y } = n.words;
+  const ends = n.kids
+    .map((k) => nodes[k] as Node)
+    .filter((k) => k.text !== "")
+    .map((k) => k.y + k.height - y);
+  return Math.round(
+    Math.min(Math.max(height, ...ends), roomFor(n, n.words)) / line
+  );
+};
+
+/** What `of` says of each node, asked once. */
+const oncePerNode = <A>(of: (n: Node) => A) => {
+  const known = new Map<number, A>();
+  return (n: Node): A => {
+    if (!known.has(n.i)) {
+      known.set(n.i, of(n));
+    }
+    return known.get(n.i) as A;
+  };
+};
+
+/**
+ * What gives the boxes of `nodes`, read from `records`, their heights. A box is **evened** where the
+ * layout sets how high it is and leaves room in it, under what it holds or in what grows there, as
+ * the shorter cards of a row are.
+ */
+const heightsIn = (
+  nodes: readonly Node[],
+  records: readonly RecordedElement[]
+) => {
+  /** What the layout of `n` keeps room for. */
+  const laidIn = oncePerNode((n) =>
+    n.kids
+      .map((k) => nodes[k] as Node)
+      .filter((k) => !records[drawnFrom(k)]?.placed)
+  );
+  const lowestIn = (n: Node) => {
+    const kids = laidIn(n);
+    const end = Math.max(...kids.map((k) => k.y + k.height));
+    return kids.filter((k) => k.y + k.height >= end - 1);
+  };
+  /** How much of the space under what is lowest in `n` the layout leaves: its own, or its kids'. */
+  const roomUnder = oncePerNode((n): number => {
+    if (!n.spare) {
+      const kids = n.spare === undefined ? [] : lowestIn(n);
+      return kids.length > 0 ? Math.min(...kids.map(roomUnder)) : 0;
+    }
+    return n.spare;
+  });
+  const isEvened = oncePerNode(
+    (n): boolean =>
+      roomUnder(n) > 0 ||
+      (n.spare !== undefined && n.flow === "column" && laidIn(n).some(isEvened))
+  );
+  const unevenedIn = oncePerNode((n) => laidIn(n).filter((k) => !isEvened(k)));
+  /** Whether `k`, which is not evened, may be what makes `n` beside it in `around` as high. */
+  const isSetBy = (around: Node, n: Node, k: Node) =>
+    (around.flow === "grid" ||
+      (k.y < n.y + n.height && n.y < k.y + k.height)) &&
+    (k.spare !== undefined || k.height >= n.height - 1);
+  /** The box whose own height an evened one follows: none where it follows one beside it. */
+  const giverOf = (n: Node): Node | undefined => {
+    const around = nodes[n.parent];
+    if (!around || unevenedIn(around).some((k) => isSetBy(around, n, k))) {
+      return;
+    }
+    return around.spare === undefined ? around : giverOf(around);
+  };
+  /** Whether the height of `n` may be another's: the layout says it, or all beside it is as high. */
+  const mayFollow = (n: Node) => {
+    const around = nodes[n.parent];
+    const beside = around
+      ? laidIn(around).filter((k) => k !== n && Math.abs(k.y - n.y) <= 1)
+      : [];
+    return (
+      n.spare !== undefined ||
+      (beside.length > 0 &&
+        beside.every((k) => Math.abs(k.height - n.height) <= 1))
+    );
+  };
+  return { giverOf, mayFollow, roomUnder };
+};
+
 /** Whether `n` is drawn over `box`: its middle is inside it. */
 const isOver = (n: CheckBox, box: CheckBox) => {
   const x = n.x + n.width / 2;
@@ -1236,6 +1330,8 @@ interface Found {
   cause?: Found;
   readonly design: string;
   readonly kind: DifferenceKind;
+  /** Of an inset, the room under it in the build that the layout leaves, which it does not count. */
+  readonly left?: number;
   /** Of the space beside one thing in the box, that has moved by itself: its design element. */
   readonly of?: number;
   /** Of the looks or the size of a part of a component: the part, as a line names it. */
@@ -1247,6 +1343,13 @@ interface Found {
   readonly stretch?: Stretch;
   readonly text?: string;
   readonly what: string;
+}
+
+/** The space inside a box on one side, on each side, and the room the layout leaves in the build's. */
+interface Spaces {
+  readonly built: number;
+  readonly drawn: number;
+  readonly left: number;
 }
 
 /** Children the build shows in another order: the difference saying so, and them in each order. */
@@ -7048,10 +7151,22 @@ const checkSides = (
     };
     return new Set([...free].filter(handsOut));
   };
+  /** Whether `height` is more than one line of the words of `n` takes. */
+  const isOverOneLine = (n: Node, height = wordsOf(n).height) =>
+    height > n.fontSize * 1.8;
+  /** Whether as many lines of the text `d` are seen in the build. */
+  const keepsLines = (d: Node) => {
+    const count = lineCountOf(d, D);
+    return (
+      count !== undefined &&
+      count === lineCountOf(B[pair.get(d.i) as number] as Node, B)
+    );
+  };
   /**
    * The sides whose space the layout leaves free. A text ends where its words end, which another
    * face moves: the side after it is free, and the side before it when it is not set at its
-   * start. Lines that wrap move its bottom.
+   * start. One higher than a line leaves its bottom free, but where it stands on several and as
+   * many of them are seen in the build.
    */
   const freeOf = (d: Node, kids: number[], du: Span, dIn: number[]) => {
     const layer = layers[d.id ?? ""];
@@ -7077,9 +7192,18 @@ const checkSides = (
     if (!stacked && touching(3).some((n) => n.width < inner && !isField(n))) {
       free.add(3);
     }
-    // A text that fills the box in an edge of its own is as high as its padding makes it.
-    const linesOf = (n: Node) => (draws(n) && sameBox(n, d) ? wordsOf(n) : n);
-    if (touching(2).some((n) => linesOf(n).height > n.fontSize * 1.8)) {
+    // A text in a box of its own, as a button's, is as high as its padding makes it. What is in a
+    // row is held across it too, on the side it moved from.
+    const heightOf = (n: Node) =>
+      (draws(n) && (sameBox(n, d) || d.flow !== "row") ? wordsOf(n) : n).height;
+    const isWrapped = (n: Node) => isOverOneLine(n, heightOf(n));
+    const wrapped = touching(2).filter(isWrapped);
+    // One the layout makes higher than its words says where they end no more than one line does.
+    const isHeld = wrapped.some(
+      (n) => isOverOneLine(n) && keepsLines(n) && (draws(n) || !n.spare)
+    );
+    // One line in a higher box says nothing of that bottom beside a text that holds it.
+    if (wrapped.length > 0 && !(isHeld && wrapped.every(keepsLines))) {
       free.add(2);
     }
     return new Set([...free, ...freeOfLeftOut(kids, du)]);
@@ -7120,7 +7244,7 @@ const checkSides = (
     buildAt: number,
     side: number,
     [design, build]: readonly [number, number],
-    of?: number
+    more: Pick<Found, "left" | "of"> = {}
   ) => {
     if (round(design) === round(build)) {
       return;
@@ -7132,7 +7256,7 @@ const checkSides = (
       design: round(design),
       kind: "inset",
       side,
-      ...(of !== undefined && { of }),
+      ...more,
       what: `inset ${SIDES[side]}`,
     });
   };
@@ -7193,7 +7317,7 @@ const checkSides = (
         pair.get(k) as number,
         side,
         [spaces[side] as number, built[side] as number],
-        k
+        { of: k }
       );
     }
   };
@@ -7402,6 +7526,54 @@ const checkSides = (
       Math.abs(theirs - mine - more) <= NEAR
     );
   };
+  const [ofDesign, ofBuild] = [
+    heightsIn(D, inSight.design),
+    heightsIn(B, inSight.build),
+  ];
+  /** Whether a box around evened ones is as high as the design's, or is as high as its page. */
+  const isAsHighAsDrawn = (d: Node | undefined, b: Node | undefined) =>
+    !(d && b) ||
+    d.height >= (D[0] as Node).height - 1 ||
+    b.height >= (B[0] as Node).height - 1 ||
+    Math.abs(d.height - b.height) <= NEAR;
+  /**
+   * The space on `side` of what a box holds, `mine` in the design and `theirs` in the build, as it
+   * is compared. Under it, where both boxes may follow a height, the room the layout leaves there
+   * is taken off, but where that alone differs and what gives the height is of another than the
+   * design's.
+   */
+  const spacesOf = (
+    d: Node,
+    b: Node,
+    side: number,
+    [mine, theirs]: readonly [number, number]
+  ): Spaces => {
+    const [left, leftOver] = [ofDesign.roomUnder(d), ofBuild.roomUnder(b)];
+    if (
+      side !== 2 ||
+      Math.abs(mine - theirs) <= NEAR ||
+      (left === 0 && leftOver === 0) ||
+      !(ofDesign.mayFollow(d) && ofBuild.mayFollow(b))
+    ) {
+      return { built: theirs, drawn: mine, left: 0 };
+    }
+    const own = {
+      built: theirs - leftOver,
+      drawn: mine - left,
+      left: leftOver,
+    };
+    if (Math.abs(own.built - own.drawn) > NEAR) {
+      return own;
+    }
+    const mineBy = left > 0 ? ofDesign.giverOf(d) : undefined;
+    const theirsBy = left > 0 ? undefined : ofBuild.giverOf(b);
+    return isAsHighAsDrawn(
+      mineBy ?? D[taken.get(theirsBy?.i ?? -1) ?? -1],
+      theirsBy ?? B[pair.get(mineBy?.i ?? -1) ?? -1]
+    )
+      ? own
+      : { built: theirs, drawn: mine, left: 0 };
+  };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {
     const du = span(kids.map(designPlaceOf));
@@ -7426,23 +7598,26 @@ const checkSides = (
     for (const s of line === undefined && beside === undefined
       ? [0, 1, 2, 3]
       : [1, 3]) {
-      const mine = dIn[s] as number;
-      const theirs = bIn[s] as number;
+      const spaces = spacesOf(d, b, s, [dIn[s] as number, bIn[s] as number]);
+      const more = spaces.built - spaces.drawn;
       if (
         !free.has(s) &&
-        Math.abs(mine - theirs) > NEAR &&
-        !isLineOfFrame(d, b, s, theirs - mine) &&
+        Math.abs(more) > NEAR &&
+        !isLineOfFrame(d, b, s, more) &&
         !isSpacedAlike(d, kids, s) &&
         !isHeldByWords(d, kids, s)
       ) {
-        listInset(d.i, b.i, s, [mine, theirs]);
+        listInset(d.i, b.i, s, [spaces.drawn, spaces.built], {
+          left: spaces.left,
+        });
       }
     }
   };
   /**
-   * The space around the words of the text `k`, which fills the box `d`: over them, under them where
-   * they are one line, and on the side they are set at. A build may hold the text's padding on
-   * either of the two, and add to it in the box alone.
+   * The space around the words of the text `k`, which fills the box `d`: over them, on the side they
+   * are set at, and under them, but where they stand on several lines and the build's on more or
+   * fewer, or their box cuts them short. A build may hold the text's padding on either of the two,
+   * and add to it in the box alone.
    */
   const compareFilled = (d: Node, b: Node, k: number) => {
     const n = D[k] as Node;
@@ -7451,15 +7626,21 @@ const checkSides = (
     const its = seenWordsOf(n, B[pair.get(k) as number] as Node);
     const theirs = insetsOf(b, span([its]));
     const free = freeSides(layers[d.id ?? ""]);
-    const isOneLine = words.height <= n.fontSize * 1.8;
+    // Words its box cuts short end out of it, wherever their last line is.
+    const isEndHeld =
+      !isOverOneLine(n) ||
+      (keepsLines(n) && words.height <= roomFor(n, words) + NEAR);
     const side = isAtRight(n) ? 1 : 3;
-    for (const s of [0, ...(isOneLine ? [2] : []), side]) {
-      const [space, built] = [mine[s] as number, theirs[s] as number];
+    for (const s of [0, ...(isEndHeld ? [2] : []), side]) {
+      const { built, drawn, left } = spacesOf(d, b, s, [
+        mine[s] as number,
+        theirs[s] as number,
+      ]);
       if (
         !(free.has(s) || isHeldByWords(d, [k], s)) &&
-        Math.abs(space - built) > NEAR
+        Math.abs(drawn - built) > NEAR
       ) {
-        listInset(d.i, b.i, s, [space, built]);
+        listInset(d.i, b.i, s, [drawn, built], { left });
       }
     }
   };
@@ -8893,7 +9074,7 @@ const checkSides = (
     const box = placeOf(around?.i ?? g.at);
     const space = around
       ? (insetsOf(box, span([placeOf(g.at)]))[g.side] as number)
-      : Number(g.build);
+      : Number(g.build) + (g.left ?? 0);
     const strips: readonly CheckBox[] = [
       { ...boxOf(box), height: space },
       { ...boxOf(box), width: space, x: box.x + box.width - space },

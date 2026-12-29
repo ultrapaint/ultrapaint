@@ -117,6 +117,14 @@ export interface RecordedElement {
   /** Whether it cuts what it holds at its round corners. */
   readonly rounds?: true;
   /**
+   * Of one that what is around it says the height of, how much room that leaves under what it
+   * holds, over its padding: none where it is no higher than that. It is as high as its line in a
+   * row, a grid or a table, takes what is left where it grows in a column, is a share of what is
+   * around it, or is held at its top and its bottom. Not said where a minimum height of its own
+   * makes it so high.
+   */
+  readonly spare?: number;
+  /**
    * An image's file, as its address names it or asks a server for it, else the last part of its
    * address.
    */
@@ -307,6 +315,9 @@ export const recordInBrowser = (
   };
   const borderOf = (style: CSSStyleDeclaration) => bordersOf(style).border;
 
+  // Whether what is around it lays it out without keeping room for it.
+  const isTakenOut = (style: CSSStyleDeclaration) =>
+    ["absolute", "fixed"].includes(style.position);
   const flowOf = (style: CSSStyleDeclaration): Flow => {
     if (style.display.endsWith("flex")) {
       return style.flexDirection.startsWith("column") ? "column" : "row";
@@ -611,6 +622,167 @@ export const recordInBrowser = (
       x: round((left - origin.left) / scale),
       y: round((top - leading - origin.top) / scale),
     };
+  };
+
+  // Where the last line of what stands in the lines of `around` ends: its glyphs sit centred in it.
+  const lineEndOf = (el: Element, around: CSSStyleDeclaration) => {
+    const rect = [...el.getClientRects()].at(-1);
+    const line = Number.parseFloat(around.lineHeight) || 0;
+    return rect
+      ? ((rect.top + rect.bottom) / 2 - origin.top) / scale +
+          Math.max(line, rect.height / scale) / 2
+      : Number.NEGATIVE_INFINITY;
+  };
+  // What an element's styles say of `name`, where the browser tells it, not what that comes to.
+  const says = (el: Element, name: string) =>
+    String(el.computedStyleMap?.().get(name) ?? "auto");
+  // The margin under a block, or that of the last block in it, where nothing holds it inside.
+  const marginUnder = (el: Element, style: CSSStyleDeclaration): number => {
+    const own = Number.parseFloat(style.marginBottom) || 0;
+    const isThrough =
+      ["block", "list-item"].includes(style.display) &&
+      style.overflowY === "visible" &&
+      says(el, "height") === "auto" &&
+      spaceAt(style, "Bottom") === 0;
+    const last = [...el.childNodes].findLast(
+      (n) =>
+        (n instanceof Element && getComputedStyle(n).display !== "none") ||
+        (n instanceof Text && n.data.trim() !== "")
+    );
+    if (!(isThrough && last instanceof Element)) {
+      return own;
+    }
+    const within = getComputedStyle(last);
+    return within.display.startsWith("inline") || isTakenOut(within)
+      ? own
+      : Math.max(own, marginUnder(last, within));
+  };
+  // Where an element of `around` ends, from the root's top, with the margin under it, but one that
+  // takes what is left: nowhere for one its layout keeps no room for.
+  const bottomOf = (
+    el: Element,
+    around: CSSStyleDeclaration,
+    end: number
+  ): number => {
+    const style = getComputedStyle(el);
+    if (style.display === "none" || isTakenOut(style)) {
+      return Number.NEGATIVE_INFINITY;
+    }
+    if (style.display === "contents") {
+      return bottomIn(el, around, end);
+    }
+    if (style.display === "inline") {
+      return lineEndOf(el, around);
+    }
+    const margin =
+      flowOf(around) === "block"
+        ? marginUnder(el, style)
+        : Number.parseFloat(style.marginBottom) || 0;
+    const isLeft = margin > 0 && says(el, "margin-bottom") === "auto";
+    return (
+      (el.getBoundingClientRect().bottom - origin.top) / scale +
+      (isLeft ? 0 : margin)
+    );
+  };
+  // Where the elements in `el` end, read from the last one up until one reaches `end`.
+  const bottomIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    end: number
+  ): number => {
+    let last = Number.NEGATIVE_INFINITY;
+    for (let n = el.children.length - 1; n >= 0 && last < end; n -= 1) {
+      last = Math.max(last, bottomOf(el.children[n] as Element, style, end));
+    }
+    return last;
+  };
+  // The styles of the box an element is laid out in, which one with no box of its own is not.
+  const layoutAround = (el: Element) => {
+    let holder = el.parentElement;
+    let around = holder && getComputedStyle(holder);
+    while (holder && around?.display === "contents") {
+      holder = holder.parentElement;
+      around = holder && getComputedStyle(holder);
+    }
+    return around;
+  };
+  // Whether what is around an element says how high it is, whatever it holds.
+  const isGiven = (el: Element, style: CSSStyleDeclaration, high: number) => {
+    const around = layoutAround(el);
+    const isHeld =
+      style.minHeight.endsWith("px") &&
+      Number.parseFloat(style.minHeight) >= high - 1;
+    if (!around || isHeld) {
+      return false;
+    }
+    const own = says(el, "height");
+    if (
+      style.display === "table-cell" ||
+      [own, style.minHeight].some((height) => height.includes("%"))
+    ) {
+      return true;
+    }
+    if (isTakenOut(style)) {
+      return ![says(el, "top"), says(el, "bottom")].includes("auto");
+    }
+    const flow = flowOf(around);
+    if (flow === "column") {
+      return Number(style.flexGrow) > 0;
+    }
+    const align =
+      style.alignSelf === "auto" ? around.alignItems : style.alignSelf;
+    return (
+      own === "auto" &&
+      flow !== "block" &&
+      ["normal", "stretch"].includes(align)
+    );
+  };
+  // How high what styles draw under all that `el` holds is.
+  const highAfter = (el: Element, style: CSSStyleDeclaration) => {
+    const after = getComputedStyle(el, "::after");
+    const isUnder =
+      ["block", "column"].includes(flowOf(style)) &&
+      !["none", "normal"].includes(after.content) &&
+      !after.display.startsWith("inline") &&
+      !isTakenOut(after);
+    return isUnder ? Number.parseFloat(after.height) || 0 : 0;
+  };
+  // Where the last line of `words` ends, whose glyphs sit centred in it.
+  const wordsEnd = ({
+    height,
+    line = 0,
+    y,
+  }: NonNullable<RecordedElement["words"]>) => {
+    const above = line > 0 ? Math.round(height / line - 1) * line : 0;
+    return y + height + Math.max(0, line - (height - Math.max(0, above))) / 2;
+  };
+  // How much room the layout leaves under what an element holds, where it says how high it is.
+  const spareOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    words: RecordedElement["words"]
+  ): Pick<RecordedElement, "spare"> => {
+    if (
+      el === root ||
+      tag === "svg" ||
+      !isGiven(el, style, rect.height / scale)
+    ) {
+      return {};
+    }
+    // What a field or a picture would take by itself is not known.
+    if (isField(el) || CONTENT.includes(tag)) {
+      return { spare: 0 };
+    }
+    const top = (rect.top - origin.top) / scale + spaceAt(style, "Top");
+    const end = (rect.bottom - origin.top) / scale - spaceAt(style, "Bottom");
+    const own = words ? wordsEnd(words) : top;
+    const last =
+      own < end - 1 ? Math.max(own, bottomIn(el, style, end - 1)) : own;
+    const room = end - last;
+    const spare = room > 1 ? room - highAfter(el, style) : 0;
+    return { spare: spare > 1 ? round(spare) : 0 };
   };
 
   // Shown: not hidden, and not clipped to a pixel or less, as words kept for screen readers are.
@@ -2186,9 +2358,7 @@ export const recordInBrowser = (
 
   const layoutOf = (style: CSSStyleDeclaration) => ({
     flow: flowOf(style),
-    ...(["absolute", "fixed"].includes(style.position)
-      ? { placed: true as const }
-      : {}),
+    ...(isTakenOut(style) ? { placed: true as const } : {}),
   });
 
   // A box of the window in CSS pixels from the root's corner.
@@ -2296,9 +2466,11 @@ export const recordInBrowser = (
     let here = parent;
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
+      const wording = wordingOf(el, style, around, within);
       records.push({
         ...recordOf(el, tag, style, rect, parent, depth, around),
-        ...wordingOf(el, style, around, within),
+        ...wording,
+        ...spareOf(el, tag, style, rect, wording.words),
         ...seenIn(rect, around, opacity),
       });
       here = records.length - 1;
