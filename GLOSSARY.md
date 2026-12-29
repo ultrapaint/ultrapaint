@@ -736,7 +736,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   nothing is **left out** where the build has no element for it but draws what it holds
   (`leftOut`), which is no difference. A row is **full** where something in it fills
   what is left of it, or where it is as wide as what it holds (`isFullRow`); one of a width of its
-  own that is only just reached across is not. A row's **cells** are what it holds, in whatever
+  own that is only just reached across is not. A row's **items** are its icons and icon buttons,
+  what it holds that shows pictures and no words (`itemsOf`), by which one more in the build is told
+  from the design's (`pairBesideAdded`). A row's **cells** are what it holds, in whatever
   wraps them, and a fill or a line they draw over the whole of it is the row's where the other
   side's row draws one and it draws none (`cells.ts`). What a text **leaves over** in its row
   (`isLeftOver`) is the space its element or its field has beside its words, which is no gap, but in

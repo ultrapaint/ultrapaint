@@ -2808,8 +2808,9 @@ const checkSides = (
     Math.abs(b.width - d.width) <= NEAR &&
     Math.abs(b.height - d.height) <= NEAR;
   /**
-   * Of the design's icons and icon buttons that their pictures told in a row, and of all that each
-   * holds: that one, and the build's one it is, which is where its place is told from.
+   * Of the design's icons and icon buttons that their pictures told in a row, where their places
+   * told another, and of all that each holds: that one, and the build's one it is, from which the
+   * places of what it holds are told.
    */
   const itemsKnown = new Map<number, readonly [Node, Node]>();
   /** That item and the build's, where `above`, a holder of `d`, is what holds the item. */
@@ -2819,8 +2820,8 @@ const checkSides = (
   };
   /** What the build has of the ones it adds to such a row, which the design draws nowhere there. */
   const addedToRow = new Set<number>();
-  /** What the build has of the others of such a row, each surely one of the design's. */
-  const knownInRow = new Set<number>();
+  /** What the build has of the others of such a row, each with the design's one it surely is of. */
+  const knownInRow = new Map<number, Node>();
   /**
    * The build's free textless boxes `d` may be, with a cost: at most `moved` px from its place
    * within the pair of its nearest holder, or over that place within the pair of the holder
@@ -3010,12 +3011,15 @@ const checkSides = (
       );
     });
   };
+  /** Pairs each of `asked` by its place, first with what is at it and then with what is near. */
+  const pairWithin = (asked: { readonly has: (d: number) => boolean }) => {
+    pairInTurn(0, AT_PLACE, (n) => asked.has(n.i));
+    pairInTurn(0, MOVED, (n) => asked.has(n.i));
+  };
   /** Pairs `d` with `b`, and what `d` holds with what is at its place in `b`. */
   const pairWhole = (d: Node, b: Node) => {
     take(d.i, b.i);
-    const inside = within(d.i, D);
-    pairInTurn(0, AT_PLACE, (n) => inside.has(n.i));
-    pairInTurn(0, MOVED, (n) => inside.has(n.i));
+    pairWithin(within(d.i, D));
   };
   /**
    * The one of `among` that `d` may be, as `isFit` says: of some around each other, the one seen as
@@ -3242,136 +3246,6 @@ const checkSides = (
       }
     }
   };
-  /** What holds side by side what the build's `b` is in, or is: the nearest around it with more. */
-  const lineAround = (b: Node): Node | undefined => {
-    const outer = B[b.parent];
-    return outer && outer.kids.length === 1 ? lineAround(outer) : outer;
-  };
-  /** What holds side by side what the build's `b` holds: itself, or the only one in it that does. */
-  const innerLineOf = (b: Node): Node => {
-    const [only, ...others] = b.kids;
-    return only === undefined || others.length > 0
-      ? b
-      : innerLineOf(B[only] as Node);
-  };
-  /**
-   * What in the build may lay out the items `drawn` of the design's `line`: its pair, or what holds
-   * the ones they stand for, the one that holds the most of them first.
-   */
-  const lineMadeOf = (line: Node, drawn: readonly Node[]) => {
-    const own = B[pair.get(line.i) ?? -1];
-    if (own) {
-      return [innerLineOf(own)];
-    }
-    const counts = new Map<Node, number>();
-    for (const d of drawn) {
-      const n = [...within(d.i, D)].find((k) => pair.has(k));
-      const b = B[pair.get(n ?? -1) ?? -1];
-      const around = b && lineAround(b);
-      if (around) {
-        counts.set(around, (counts.get(around) ?? 0) + 1);
-      }
-    }
-    return [...counts].sort(([, a], [, b]) => b - a).map(([around]) => around);
-  };
-  /**
-   * Pairs by their pictures the icons and the icon buttons of a row or a column to which the build
-   * adds one, wherever it stands among them: by their places, each stood for the one beside it, and
-   * the last was left over. Only where each of the others is surely the design's, in its order.
-   */
-  const pairBesideAdded = () => {
-    const known = new Set<Node>();
-    const asked = new Set<number>();
-    const released = new Set<number>();
-    const takeBack = (d: number | undefined) => {
-      if (d !== undefined) {
-        taken.delete(pair.get(d) as number);
-        pair.delete(d);
-        released.add(d);
-      }
-    };
-    /** Gives the design's item `d` the build's `b`, and takes back what either had by its place. */
-    const settle = (d: Node, b: Node) => {
-      const mine = within(d.i, D);
-      const theirs = within(b.i);
-      const wrong = [
-        ...[...mine].filter(
-          (n) => pair.has(n) && !theirs.has(pair.get(n) ?? -1)
-        ),
-        ...[...theirs]
-          .flatMap((n) => taken.get(n) ?? [])
-          .filter((n) => !mine.has(n)),
-      ];
-      for (const n of theirs) {
-        knownInRow.add(n);
-      }
-      if (wrong.length === 0 && [...mine].some((n) => pair.has(n))) {
-        return;
-      }
-      for (const n of wrong) {
-        takeBack(n);
-      }
-      for (const n of mine) {
-        itemsKnown.set(n, [d, b]);
-        asked.add(n);
-      }
-    };
-    /** The items in the build's row `around` that are `drawn` in turn, and the added one, if `more`. */
-    const itemsAs = (around: Node, drawn: readonly Node[], more: 0 | 1) => {
-      const built = known.has(around) ? [] : pictureItemsOf(around, inBuild);
-      const at =
-        built.length === drawn.length + more
-          ? addedAmong(built, drawn)
-          : undefined;
-      return at === undefined
-        ? undefined
-        : { added: built[at], around, its: built.toSpliced(at, 1) };
-    };
-    /** Pairs the items `drawn` of `line` with those of its row in the build, which has `more`. */
-    const settleRow = (line: Node, drawn: readonly Node[], more: 0 | 1) => {
-      let row: ReturnType<typeof itemsAs>;
-      for (const around of lineMadeOf(line, drawn)) {
-        row ??= itemsAs(around, drawn, more);
-      }
-      if (!row) {
-        return;
-      }
-      known.add(row.around);
-      for (const n of row.added ? within(row.added.i) : []) {
-        addedToRow.add(n);
-        takeBack(taken.get(n));
-      }
-      if (isSpare(inDesign, line) && isSpare(inBuild, row.around)) {
-        take(line.i, row.around.i);
-      }
-      for (const [at, d] of drawn.entries()) {
-        settle(d, row.its[at] as Node);
-      }
-    };
-    // The innermost first: a row of one icon is no icon of what is around the row.
-    const rows = D.toReversed()
-      .filter((line) => line.kids.length > 0)
-      .map((line) => [line, pictureItemsOf(line, inDesign)] as const)
-      .filter(([, drawn]) => drawn.length > 0);
-    for (const [line, drawn] of rows) {
-      settleRow(line, drawn, 1);
-    }
-    // One added at the end of a group stood for the first of the group beside it.
-    const isLeftOver = (d: Node) =>
-      [...within(d.i, D)].some((n) => released.has(n) && !asked.has(n));
-    for (const [line, drawn] of released.size > 0 ? rows : []) {
-      if (drawn.some(isLeftOver)) {
-        settleRow(line, drawn, 0);
-      }
-    }
-    if (asked.size > 0) {
-      pairInTurn(0, AT_PLACE, (n) => asked.has(n.i));
-      pairInTurn(0, MOVED, (n) => asked.has(n.i));
-    }
-    if ([...released].some((n) => !pair.has(n))) {
-      pairByPictures();
-    }
-  };
   /**
    * Gives a picture of a paired box the one its pair shows for it, where each of the two had the
    * other's by its place alone: a button found by its fill had its icon in the one now there.
@@ -3401,31 +3275,16 @@ const checkSides = (
   };
   keepPicturesInTheirBoxes();
   /** What `line` holds side by side that shows pictures and no text: its icons and icon buttons. */
-  const pictureItemsOf = (line: Node, side: Side) =>
+  const itemsOf = (line: Node, side: Side) =>
     line.kids
       .map((k) => side.nodes[k] as Node)
       .filter(
         (n) => side.texts[n.i]?.size === 0 && picturesIn(n, side).length > 0
       );
-  /** Whether `b` shows the pictures of `d`, and nothing in either is told to be another's. */
-  const isItemOf = (b: Node, d: Node) => {
-    if (!hasPicturesOf(b, d)) {
-      return false;
-    }
-    const mine = within(d.i, D);
-    const theirs = within(b.i);
-    const isTold = (n: number | undefined) => n !== undefined && !placed.has(n);
-    return (
-      [...mine].every((n) => {
-        const own = pair.get(n);
-        return own === undefined || !isTold(n) || theirs.has(own);
-      }) &&
-      [...theirs].every((n) => {
-        const own = taken.get(n);
-        return own === undefined || !isTold(own) || mine.has(own);
-      })
-    );
-  };
+  /** Whether `b` shows the pictures of `d`, of which nothing is told to be elsewhere. */
+  const isItemOf = (b: Node, d: Node) =>
+    hasPicturesOf(b, d) &&
+    [...within(d.i, D)].every((n) => placed.has(n) || !pair.has(n));
   /** What the looks and the size of the item `b` cost it as `d`, by the outermost seen of each. */
   const itemCost = (b: Node, d: Node) => {
     const [built] = seenInBuild(b);
@@ -3435,22 +3294,27 @@ const checkSides = (
           (isSizeOf(built, drawn) ? 0 : OTHER_LOOK)
       : OTHER_LOOK;
   };
-  /** Whether nothing of `n` has a pair yet, in the build or, with `isDrawn`, in the design. */
-  const isUnpaired = (n: Node, isDrawn = false) =>
-    [...within(n.i, isDrawn ? D : B)].every(
-      (k) => !(isDrawn ? pair : taken).has(k)
-    );
-  /** Whether the design has the item `b` of the build elsewhere than among `drawn`: as it shows. */
-  const isItemElsewhere = (b: Node, drawn: readonly Node[]) =>
-    [...within(b.i)].some((n) => {
+  /** Whether nothing of `n`, one of `side`, has a pair yet. */
+  const isUnpaired = (n: Node, side: Side) =>
+    [...within(n.i, side.nodes)].every((k) => !side.matched.has(k));
+  /**
+   * Whether the item `b` of the build is one the design has elsewhere than among `drawn`: told in
+   * another row, told by more than its place, or at the place of one with its pictures.
+   */
+  const isItemElsewhere = (b: Node, drawn: readonly Node[]) => {
+    const isAmong = (n: Node) => drawn.some((d) => within(d.i, D).has(n.i));
+    return [...within(b.i)].some((n) => {
+      const known = knownInRow.get(n);
       const own = D[taken.get(n) ?? -1];
+      if (known || !own) {
+        return known !== undefined && !isAmong(known);
+      }
       return (
-        own !== undefined &&
-        (!placed.has(own.i) ||
-          (isSamePicture((B[n] as Node).glyph, own.glyph) &&
-            !drawn.some((d) => within(d.i, D).has(own.i))))
+        !placed.has(own.i) ||
+        (isSamePicture((B[n] as Node).glyph, own.glyph) && !isAmong(own))
       );
     });
+  };
   /** Whether the design draws the item `at` of `built` and one beside it as one, as large as both. */
   const isPartOfOne = (
     built: readonly Node[],
@@ -3471,7 +3335,7 @@ const checkSides = (
     });
   /**
    * The places in `built` the added one may have: without it, each of the others shows the pictures
-   * of the one of `drawn` at its turn. With as many as `drawn`, the place after the last.
+   * of the one of `drawn` at its turn.
    */
   const placesOfAdded = (built: readonly Node[], drawn: readonly Node[]) => {
     const isAt = (b: number, d: number) =>
@@ -3488,29 +3352,19 @@ const checkSides = (
   };
   /**
    * Which of `built`, one more than `drawn`, is the added one, where the others are surely the
-   * design's. Of some with the same pictures, it is the one that leaves the fewest other looks; and
-   * of some as good, the one no pair is given to, or the last. With as many as `drawn`, all are the
-   * design's or none is told.
+   * design's. Of some with the same pictures, it is the one without which the others differ least
+   * in their looks and sizes; and of some as good, the one that stands for nothing, or the last.
    */
   const addedAmong = (built: readonly Node[], drawn: readonly Node[]) => {
-    if (
-      drawn.every((d) => isUnpaired(d, true)) ||
-      built.some((b) => isItemElsewhere(b, drawn))
-    ) {
-      return;
-    }
     const { first, last } = placesOfAdded(built, drawn);
-    if (built.length === drawn.length) {
-      return last === drawn.length ? last : undefined;
-    }
     const costAt = (b: number, d: number) =>
       itemCost(built[b] as Node, drawn[d] as Node);
     let cost = 0;
     const costs = built.slice(first, last + 1).map((own, n) => {
       const at = first + n;
-      // What it costs that the one before is the design's, and no longer the added one.
+      // With the added one a place further on, the one before it is the design's.
       cost += n > 0 ? costAt(at - 1, at - 1) - costAt(at, at - 1) : 0;
-      return { at, cost, isTaken: !isUnpaired(own) };
+      return { at, cost, isTaken: !isUnpaired(own, inBuild) };
     });
     const [best] = costs
       .filter(({ at }) => !isPartOfOne(built, drawn, at))
@@ -3521,6 +3375,251 @@ const checkSides = (
           b.at - a.at
       );
     return best?.at;
+  };
+  /**
+   * The row or the column the build's `b` stands in: the nearest around it that holds more, past
+   * what wraps `b` alone, as a list's own element for each of its buttons.
+   */
+  const lineAround = (b: Node): Node | undefined => {
+    const outer = B[b.parent];
+    return outer && outer.kids.length === 1 ? lineAround(outer) : outer;
+  };
+  /** What lays out what the build's `b` holds: `b`, or the row that is all there is in it. */
+  const innerLineOf = (b: Node): Node => {
+    const [only, ...others] = b.kids;
+    return only === undefined || others.length > 0
+      ? b
+      : innerLineOf(B[only] as Node);
+  };
+  /** Whether `line` is as large as the only one of `drawn`: what stands for it may be that one's. */
+  const isRoundOne = (line: Node, drawn: readonly Node[]) =>
+    drawn.length === 1 && isSizeOf(drawn[0] as Node, line);
+  /**
+   * What in the build may lay out the items `drawn` of the design's `line`: its pair, and what holds
+   * the ones they stand for, the one that holds the most of them first.
+   */
+  const linesFor = (line: Node, drawn: readonly Node[]) => {
+    const own = B[pair.get(line.i) ?? -1];
+    const counts = new Map<Node, number>();
+    if (own && !isRoundOne(line, drawn)) {
+      counts.set(innerLineOf(own), drawn.length);
+    }
+    for (const d of drawn) {
+      const n = [...within(d.i, D)].find((k) => pair.has(k));
+      const b = B[pair.get(n ?? -1) ?? -1];
+      const around = b && lineAround(b);
+      if (around) {
+        counts.set(around, (counts.get(around) ?? 0) + 1);
+      }
+    }
+    return [...counts].sort(([, a], [, b]) => b - a).map(([around]) => around);
+  };
+  /**
+   * Gives the design's `line` the build's row `b`, that the added one made larger. By its size a
+   * holder of `line` stood for `b`, and gets what is around `b`. One as large as its only item has
+   * no pair of its own: what differs in it would be told of the item.
+   */
+  const pairLine = (line: Node, drawn: readonly Node[], b: Node) => {
+    if (!isSpare(inDesign, line)) {
+      return;
+    }
+    const holder = D[taken.get(b.i) ?? -1];
+    const outer = B[b.parent];
+    if (
+      holder &&
+      outer &&
+      placed.has(holder.i) &&
+      within(holder.i, D).has(line.i) &&
+      isSpare(inBuild, outer)
+    ) {
+      taken.delete(b.i);
+      take(holder.i, outer.i);
+    }
+    if (isSpare(inBuild, b) && !isRoundOne(line, drawn)) {
+      take(line.i, b.i);
+    }
+  };
+  /**
+   * Pairs the groups around the design's `line` that have no pair with those around the build's row
+   * `b`, that the added one made larger, where they hold the same pictures but for that one.
+   */
+  const pairHolders = (line: Node, b: Node) => {
+    const around = ancestors(B, b).map((k) => B[k] as Node);
+    for (const k of ancestors(D, line)) {
+      const d = D[k] as Node;
+      const drawn = picturesIn(d, inDesign);
+      if (!isSpare(inDesign, d) || d.kids.length < 2) {
+        continue;
+      }
+      const own = around.find((n) => {
+        const built = isSpare(inBuild, n)
+          ? picturesIn(n, inBuild).filter((one) => !addedToRow.has(one.i))
+          : [];
+        return (
+          n.kids.length > 1 &&
+          built.length === drawn.length &&
+          built.every((one, at) => isSamePicture(one.glyph, drawn[at]?.glyph))
+        );
+      });
+      if (own) {
+        take(d.i, own.i);
+      }
+    }
+  };
+  /**
+   * Pairs by their pictures the icons and the icon buttons of a row or a column to which the build
+   * adds one, wherever it stands among them, and the row itself: by their places, each stood for
+   * the one beside it, and the last was left over, or stood for one of the row beside, which is
+   * asked then. Only where each of the others is surely the design's, in its order.
+   */
+  const pairBesideAdded = () => {
+    const settledRows = new Set<Node>();
+    const grownRows = new Map<Node, Node>();
+    const released = new Set<number>();
+    const takeBack = (d: number | undefined) => {
+      if (d !== undefined) {
+        taken.delete(pair.get(d) as number);
+        pair.delete(d);
+        released.add(d);
+      }
+    };
+    /** Gives the design's item `d` the build's `b`, and takes back what either had by its place. */
+    const settle = (d: Node, b: Node) => {
+      const mine = within(d.i, D);
+      const theirs = within(b.i);
+      const wrong = [
+        ...[...mine].filter(
+          (n) => pair.has(n) && !theirs.has(pair.get(n) ?? -1)
+        ),
+        ...[...theirs]
+          .flatMap((n) => taken.get(n) ?? [])
+          .filter((n) => !mine.has(n)),
+      ];
+      for (const n of theirs) {
+        knownInRow.set(n, d);
+      }
+      if (wrong.length === 0 && !isUnpaired(d, inDesign)) {
+        return;
+      }
+      for (const n of wrong) {
+        takeBack(n);
+      }
+      for (const n of mine) {
+        itemsKnown.set(n, [d, b]);
+      }
+    };
+    /** Pairs the items `drawn` of `line` with `its`, those of its row `around` in the build. */
+    const settleRow = (
+      line: Node,
+      drawn: readonly Node[],
+      around: Node,
+      its: readonly Node[]
+    ) => {
+      settledRows.add(around);
+      pairLine(line, drawn, around);
+      for (const [at, d] of drawn.entries()) {
+        settle(d, its[at] as Node);
+      }
+    };
+    /** Pairs those of a row with one more in the build. */
+    const settleWithAdded = (line: Node, drawn: readonly Node[]) => {
+      for (const around of linesFor(line, drawn)) {
+        const built = itemsOf(around, inBuild);
+        const at =
+          built.length === drawn.length + 1 &&
+          !settledRows.has(around) &&
+          !built.some((b) => isItemElsewhere(b, drawn))
+            ? addedAmong(built, drawn)
+            : undefined;
+        const its = built.toSpliced(at ?? 0, 1);
+        // One alone has none beside it that tells whose row it is: it has its size too.
+        if (
+          at !== undefined &&
+          (its.length > 1 || isSizeOf(its[0] as Node, drawn[0] as Node))
+        ) {
+          for (const n of within((built[at] as Node).i)) {
+            addedToRow.add(n);
+            takeBack(taken.get(n));
+          }
+          grownRows.set(line, around);
+          settleRow(line, drawn, around, its);
+          return;
+        }
+      }
+    };
+    /** Whether the `built` of a row are the items `drawn` as the design has them, each its own. */
+    const areItems = (built: readonly Node[], drawn: readonly Node[]) =>
+      built.length === drawn.length &&
+      placesOfAdded(built, drawn).last === drawn.length &&
+      !built.some((b) => isItemElsewhere(b, drawn)) &&
+      (built.length > 1 || isSizeOf(built[0] as Node, drawn[0] as Node));
+    type Row = readonly [Node, readonly Node[]];
+    let builtRows: readonly Row[] | undefined;
+    const rowsWithin = new Map<number, readonly Row[]>();
+    /** The build's row of the items `drawn` where nothing of the design's `line` tells which it is. */
+    const onlyRowOf = (line: Node, drawn: readonly Node[]) => {
+      builtRows ??= B.toReversed()
+        .map((b) => [b, itemsOf(b, inBuild)] as const)
+        .filter(([, built]) => built.length > 0);
+      const holder = pair.get(pairedAround(line, inDesign)) ?? -1;
+      let there = rowsWithin.get(holder);
+      if (!there) {
+        const held = B[holder] ? within(holder) : new Set<number>();
+        there = builtRows.filter(([b]) => held.has(b.i));
+        rowsWithin.set(holder, there);
+      }
+      const [only, ...others] = there
+        .filter(([b, built]) => !settledRows.has(b) && areItems(built, drawn))
+        .map(([b]) => b);
+      // The innermost: what is around a row that shows nothing else holds the same as an item.
+      return only && others.every((b) => within(b.i).has(only.i))
+        ? only
+        : undefined;
+    };
+    /** Pairs those of a row with as many in the build, one of which stood for the added one. */
+    const settleAsMany = (line: Node, drawn: readonly Node[]) => {
+      const around =
+        linesFor(line, drawn).find(
+          (b) => !settledRows.has(b) && areItems(itemsOf(b, inBuild), drawn)
+        ) ?? onlyRowOf(line, drawn);
+      if (around) {
+        settleRow(line, drawn, around, itemsOf(around, inBuild));
+      }
+    };
+    // The innermost first: a row of one icon is no icon of what is around the row.
+    const rows = D.toReversed()
+      .filter((line) => line.kids.length > 0)
+      .map((line) => [line, itemsOf(line, inDesign)] as const)
+      .filter(([, drawn]) => drawn.length > 0);
+    for (const [line, drawn] of rows) {
+      if (!drawn.every((d) => isUnpaired(d, inDesign))) {
+        settleWithAdded(line, drawn);
+      }
+    }
+    /** Whether a picture of the item `d` is left with none, or with one that is not it. */
+    const isAstray = (d: Node) =>
+      picturesIn(d, inDesign).some(
+        (n) =>
+          !(
+            itemsKnown.has(n.i) ||
+            isSamePicture(B[pair.get(n.i) ?? -1]?.glyph, n.glyph)
+          )
+      );
+    // The outermost first: a row tells the buttons in it, each around its icon, and not the reverse.
+    for (const [line, drawn] of addedToRow.size > 0 ? rows.toReversed() : []) {
+      if (drawn.some(isAstray)) {
+        settleAsMany(line, drawn);
+      }
+    }
+    if (itemsKnown.size > 0) {
+      pairWithin(itemsKnown);
+    }
+    for (const [line, around] of grownRows) {
+      pairHolders(line, around);
+    }
+    if ([...released].some((n) => !pair.has(n))) {
+      pairByPictures();
+    }
   };
   pairBesideAdded();
   pairTurnedRound();
@@ -6211,6 +6310,7 @@ const checkSides = (
               places.some((place) => drawnInDesign.isBoxAt(b, place, d))
             )) ||
         (holdsNone && isDrawnInDesign(b, places)) ||
+        // One a row is told to have too many is not one lost elsewhere that moved here.
         takesLost(b, places, holdsNone && !addedToRow.has(b.i)) ||
         (!isPicture(b) &&
           seenFillOf(b, places) === undefined &&
@@ -7336,15 +7436,16 @@ const checkSides = (
     const text = n.text === BLANK ? "" : n.text;
     return text || layers[n.id ?? ""]?.name || n.id || n.tag;
   };
-  /** Whether the build's `b` is one a row that breaks into lines has too many: it moves the breaks. */
+  /** Whether the build adds `b` to a row that breaks into lines: it may move where it breaks. */
   const breaksRow = (b: Node) => {
+    if (!addedToRow.has(b.i)) {
+      return false;
+    }
     const beside = (lineAround(b)?.kids ?? []).filter(
       (k) => !within(k).has(b.i)
     );
     const isBeside = (k: number) => onOneLine(B[k] as Node, b);
-    return (
-      addedToRow.has(b.i) && beside.some(isBeside) && !beside.every(isBeside)
-    );
+    return beside.some(isBeside) && !beside.every(isBeside);
   };
   /**
    * Whether the build has `ordered` in their order in its row `b`, read line by line, where one it
@@ -7354,8 +7455,7 @@ const checkSides = (
     ordered.slice(1).every((k, n) => {
       const [own, ahead] = [placeOf(k), placeOf(ordered[n] as number)];
       return onOneLine(own, ahead) ? own.x > ahead.x : own.y > ahead.y;
-    }) &&
-    [...within(b.i)].some((n) => addedToRow.has(n) && breaksRow(B[n] as Node));
+    }) && [...within(b.i)].some((n) => breaksRow(B[n] as Node));
   const reordered: Reordered[] = [];
   /** Whether the build shows `ordered` in another order along `pos`, reported if so. */
   const compareOrder = (
@@ -7790,6 +7890,8 @@ const checkSides = (
       );
       const build = bk[pos] - (bp[pos] + bp[len]);
       const words = pos === "x" ? besideWords(d, p, k) : undefined;
+      // Beside words, it is from what is seen in the one before, which may end short of its box.
+      const seen = Math.max(build, words?.build ?? build);
       return {
         build,
         design: dk[pos] - (dp[pos] + dp[len]),
@@ -7806,7 +7908,7 @@ const checkSides = (
           hasFreeSide(k, pos === "x" ? 3 : 0)
             ? [0, grownBy(p), grownBy(k), grownBy(p) + grownBy(k), filledBy]
             : [0],
-        space: { ...boxOf(b), [pos]: bp[pos] + bp[len], [len]: build },
+        space: { ...boxOf(b), [pos]: bk[pos] - seen, [len]: seen },
         spaced,
       };
     });
@@ -8723,6 +8825,25 @@ const checkSides = (
       Number(b.kind === "size") - Number(a.kind === "size")
   );
   /**
+   * Whether the space on `side` is another by what the icon `b` the build adds to a row takes of it,
+   * with the gap beside it, or by half of that, where the row is centred.
+   */
+  const isTakenByAdded = ({ build, design, side }: Found, b: Node) => {
+    const kids = addedToRow.has(b.i) ? (lineAround(b)?.kids ?? []) : [];
+    const at = kids.findIndex((k) => within(k).has(b.i));
+    const [own, last, next] = [at, at - 1, at + 1].map((n) => B[kids[n] ?? -1]);
+    if (!(side !== undefined && own && (last ?? next))) {
+      return false;
+    }
+    const [pos, len] =
+      side % 2 === 1 ? (["x", "width"] as const) : (["y", "height"] as const);
+    const takes = next
+      ? next[pos] - own[pos]
+      : own[pos] + own[len] - (last as Node)[pos] - (last as Node)[len];
+    const moved = Math.abs(Number(build) - Number(design));
+    return [takes, takes / 2].some((n) => Math.abs(moved - n) <= NEAR);
+  };
+  /**
    * Whether the box or the picture `b` the build adds moved the space `g` is about: it is drawn in
    * it, or it moved where the row breaks. A size is that of what holds it, which it made larger and
    * no smaller.
@@ -8747,7 +8868,7 @@ const checkSides = (
       { ...boxOf(box), height: space, y: box.y + box.height - space },
       { ...boxOf(box), width: space },
     ];
-    return meets(strips[g.side] as CheckBox, b);
+    return meets(strips[g.side] as CheckBox, b) || isTakenByAdded(g, b);
   };
   /**
    * Whether the space `g` is measured to the part around words that `f` is about: to where it is
@@ -8759,6 +8880,26 @@ const checkSides = (
     (g.of === undefined ? pairedKids(D[g.at] as Node) : [g.of]).some((k) =>
       under(k, f.at)
     );
+  /** Whether the space `g` may follow from `f`, what the build adds. */
+  const mayAddedMove = (f: Found, g: Found, moved: readonly number[]) => {
+    const b = B[f.buildAt ?? -1] as Node;
+    // What the build adds to the box of a group it leaves out may be drawn in the group's space.
+    if (leftOut.has(g.at) && !under(f.at, g.at)) {
+      return f.at === inJoined.get(g.at)?.i && isMovedBy(g, b);
+    }
+    // A text the build adds is somewhere in the space; a box or a picture has its place.
+    if (f.text !== undefined) {
+      return under(f.at, g.at);
+    }
+    if (f.at === g.at) {
+      return isMovedBy(g, b);
+    }
+    // One added to the row of a group moves the groups beside it too, where the space is shared out.
+    return (
+      moved.some((k) => under(f.at, k)) ||
+      (under(f.at, g.at) && isTakenByAdded(g, b))
+    );
+  };
   /** Whether `f` may be what the space `g` follows from; `moved` are the children that changed. */
   const mayMove = (f: Found, g: Found, moved: readonly number[]) => {
     if (f.kind === "missing") {
@@ -8767,19 +8908,8 @@ const checkSides = (
     if (f.part !== undefined && !pair.has(f.at)) {
       return isMeasuredToPart(f, g);
     }
-    // What the build adds to the box of a group it leaves out may be drawn in the group's space.
-    if (f.kind === "extra" && leftOut.has(g.at)) {
-      return (
-        f.at === inJoined.get(g.at)?.i &&
-        isMovedBy(g, B[f.buildAt ?? -1] as Node)
-      );
-    }
-    // A text the build adds is somewhere in the space; a box or a picture has its place.
-    if (f.kind === "extra" && f.text !== undefined) {
-      return under(f.at, g.at);
-    }
-    return f.kind === "extra" && f.at === g.at
-      ? isMovedBy(g, B[f.buildAt ?? -1] as Node)
+    return f.kind === "extra"
+      ? mayAddedMove(f, g, moved)
       : moved.some((k) => under(f.at, k));
   };
   /**
