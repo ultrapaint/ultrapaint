@@ -10170,17 +10170,19 @@ export const checkBuild = (
 ): BuildCheck => {
   const inSight = seenRecordsOf(designRecords, buildRecords);
   const { answer, pair } = checkSeen(inSight, layers);
-  if (mistakesIn(answer).missing === 0) {
+  if (answer.differences.length === 0) {
     return answer;
   }
-  // An icon that seems lost may be one the build draws in the styles of its button. Read so, the
-  // build lacks less, or it is read as it was.
+  // An icon that seems lost, or as large as its box, may be one the build draws in the styles of its
+  // button or its box. Read so, more of the design is found, or the build is read as it was. A box of
+  // no look of its own that is not found is told of by nothing but that count.
   const build = withStyledPictures(inSight.design, inSight.build, pair);
   if (!build) {
     return answer;
   }
   const { answer: other } = checkSeen({ ...inSight, build }, layers);
-  return mistakesIn(other).missing < mistakesIn(answer).missing
+  return other.paired > answer.paired ||
+    mistakesIn(other).missing < mistakesIn(answer).missing
     ? other
     : answer;
 };

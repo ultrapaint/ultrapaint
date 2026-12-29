@@ -21389,5 +21389,364 @@ describe.skipIf(CHROME === undefined)(
       },
       BROWSER_TIMEOUT
     );
+
+    describe("in a box without words", () => {
+      const TICK = "M3 8l3 3 7-7";
+      const FRAME =
+        "box-sizing:border-box;flex:none;margin:0;padding:0;font:14px/20px sans-serif";
+      const CENTRED = "display:flex;align-items:center;justify-content:center";
+      const CHECKED = `${FRAME};width:16px;height:16px;border-radius:4px;background-color:#2563eb`;
+      const BORDERED = `${FRAME};width:32px;height:32px;border:1px solid #d4d4d8;border-radius:6px;background-color:#fff`;
+      const GHOST = `${FRAME};width:32px;height:32px;border:0;background-color:transparent`;
+      const UNSEEN =
+        ".unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}";
+      const line = (inside: string, id = "") =>
+        `<div ${id} style="display:flex;align-items:center;gap:8px;font:14px/20px sans-serif">${inside}</div>`;
+      /** An icon as an element, of the design where it has an `id`. */
+      const iconOf = (
+        d: string,
+        id = "",
+        { ink = INK, px = 16, css = "" } = {}
+      ) =>
+        drawing(id, `width:${px}px;height:${px}px;${css}`)
+          .replace(CARET, d)
+          .replace("#71717a", ink);
+      /** The design's row: a box that holds an icon, and its word where it has one. */
+      const row = (look: string, inside: string, text = "") =>
+        line(
+          `<div data-ed-node="box" style="${look};${CENTRED}">${inside}</div>${text}`,
+          'data-ed-node="row"'
+        );
+      const ID = 'data-ed-node="icon"';
+      const NAME = word("Keep it", 'data-ed-node="word"');
+      const checkedRow = row(
+        CHECKED,
+        iconOf(TICK, ID, { ink: "#ffffff", px: 12 }),
+        NAME
+      );
+      const closing = (look = BORDERED, css = "") =>
+        row(look, iconOf(CROSS, ID, { css }));
+      const IN_ROW: DesignLayers = {
+        box: { name: "Box", type: "row" },
+        icon: { name: "Mark", type: "icon" },
+        row: { crossAlign: "center", name: "Row", type: "row" },
+        word: { name: "Word", type: "text" },
+      };
+      const told = async (
+        design: string,
+        rules: string,
+        inside: string,
+        layers: DesignLayers = {}
+      ) => {
+        const build = `<style>${UNSEEN}${rules}</style>${line(inside)}`;
+        const lines = await against(design, build, { ...IN_ROW, ...layers });
+        return lines.slice(1);
+      };
+      const WHITE = { ink: "#ffffff", px: 12 };
+      const TICKED = `content:'';width:12px;height:12px;background:${fileOf(TICK, WHITE)}`;
+      const CLOSED = `${BOX};${image(CROSS)}`;
+      const LOST = "1. *Mark* (icon) is missing";
+
+      it.each([
+        [
+          "as the background of a checkbox",
+          `.box{background:#2563eb ${fileOf(TICK, WHITE)} center no-repeat}`,
+        ],
+        [
+          "all over a checkbox with a border of no colour",
+          `.box{border:2px solid transparent;background:#2563eb ${fileOf(TICK, WHITE)} center/100% 100% no-repeat}`,
+        ],
+        ["before a checkbox", `.box{${CENTRED}}.box::before{${TICKED}}`],
+        [
+          "after a checkbox, by its offsets",
+          `.box{position:relative}.box::after{${TICKED};position:absolute;left:2px;top:2px}`,
+        ],
+        [
+          "after a checkbox, in a grid of one cell",
+          `.box{display:grid;place-content:center}.box::after{content:'';width:12px;height:12px;background:#fff;mask:${fileOf(TICK)} center/contain no-repeat}`,
+        ],
+      ])(
+        "is found %s, be it a field or an element with its role",
+        async (_, rules) => {
+          const from = (box: string) =>
+            told(
+              checkedRow,
+              `.box{appearance:none;border:0;${CHECKED}}${rules}`,
+              `${box}${word("Keep it")}`
+            );
+          assert.deepStrictEqual(
+            await from('<input class="box" type="checkbox" checked>'),
+            []
+          );
+          assert.deepStrictEqual(
+            await from(
+              '<button class="box" role="checkbox" aria-checked="true"></button>'
+            ),
+            []
+          );
+          assert.deepStrictEqual(await from('<span class="box"></span>'), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      const named = '<button class="box" aria-label="Close"></button>';
+      it.each([
+        ["named by a label", named, ""],
+        [
+          "with words only a reader is told",
+          '<button class="box"><span class="unseen">Close</span></button>',
+          "",
+        ],
+        [
+          "with words pushed out of it",
+          '<button class="box">Close</button>',
+          "text-indent:-999px;overflow:hidden;white-space:nowrap",
+        ],
+        [
+          "with words of no size",
+          '<button class="box">Close</button>',
+          "font-size:0",
+        ],
+      ])(
+        "is found in a button %s, with a look of its own and with none",
+        async (_, press, css) => {
+          const from = (look: string, rules: string) =>
+            told(
+              closing(look),
+              `.box{${look}}.box{position:relative;${css}}${rules}`,
+              press
+            );
+          const behindIt = `.box{background-image:${fileOf(CROSS)};background-position:center;background-repeat:no-repeat}`;
+          const before = `.box::before{${CLOSED};position:absolute;left:50%;top:50%;translate:-50% -50%}`;
+          const allOver = `.box::after{content:'';position:absolute;inset:0;background:${fileOf(CROSS)} center no-repeat}`;
+          assert.deepStrictEqual(await from(BORDERED, behindIt), []);
+          assert.deepStrictEqual(await from(BORDERED, before), []);
+          assert.deepStrictEqual(await from(BORDERED, allOver), []);
+          assert.deepStrictEqual(await from(GHOST, behindIt), []);
+          assert.deepStrictEqual(await from(GHOST, before), []);
+          assert.deepStrictEqual(await from(GHOST, allOver), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        [
+          "in a flow",
+          `.box{display:block;padding:7px}.box::before{display:block;${CLOSED}}`,
+        ],
+        ["in a row", `.box{${CENTRED}}.box::before{${CLOSED}}`],
+        [
+          "in a row turned round",
+          `.box{display:flex;flex-direction:row-reverse;justify-content:flex-start;padding:7px}.box::before{${CLOSED}}`,
+        ],
+        [
+          "in a column",
+          `.box{display:flex;flex-direction:column;justify-content:center;align-items:center}.box::after{${CLOSED}}`,
+        ],
+        [
+          "in a grid whose cell is all of it",
+          `.box{display:grid;place-items:center}.box::after{${CLOSED}}`,
+        ],
+        [
+          "by its margins",
+          `.box{display:flex}.box::before{${CLOSED};margin:auto}`,
+        ],
+        [
+          "beside another box that widens where it is pressed",
+          `.box{position:relative;${CENTRED}}.box::before{${CLOSED}}.box::after{content:'';position:absolute;inset:-6px}`,
+        ],
+      ])(
+        "is found where it is laid %s, and told of where it is moved",
+        async (_, rules) => {
+          const own = `.box{${BORDERED}}${rules}`;
+          const by = rules.includes("::before") ? "before" : "after";
+          const moved = `${own}.box::${by}{position:relative;left:5px}`;
+          assert.deepStrictEqual(await told(closing(), own, named), []);
+          assert.deepStrictEqual(await told(closing(), moved, named), [
+            "1. *Box* (box): inset left 8 → 13",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is not told of another place where the page does not tell its place",
+        async () => {
+          const inLine = `.box{${BORDERED};display:inline-block;text-align:center}.box::before{${CLOSED};display:inline-block;margin-top:7px}`;
+          assert.deepStrictEqual(await told(closing(), inLine, named), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["left out", ""],
+        ["hidden", `.box::before{${CLOSED};opacity:0}`],
+        ["a fill in its place", `.box::before{${BOX};background:${INK}}`],
+        [
+          "a line in its place",
+          ".box::before{content:'';width:16px;height:2px;background:#71717a}",
+        ],
+        [
+          "a gradient in its place",
+          `.box::before{${BOX};background:linear-gradient(#71717a,#fff)}`,
+        ],
+        [
+          "a pattern in its place",
+          `.box{background:#fff ${fileOf(CARET, { px: 6 })}}`,
+        ],
+      ])(
+        "is missing where it is %s",
+        async (_, rules) => {
+          assert.deepStrictEqual(
+            await told(
+              closing(),
+              `.box{${BORDERED};${CENTRED}}${rules}`,
+              named
+            ),
+            [LOST]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each<[string, string, Parameters<typeof iconOf>[2], string]>([
+        ["size", "", { px: 12 }, "width:12px;height:12px"],
+        ["border", "border:2px solid #16a34a", {}, ""],
+        ["fill", "background-color:#fde68a", {}, ""],
+        ["radius", "border-radius:0", {}, ""],
+        ["faintness", "", { css: "opacity:0.5" }, "opacity:.5"],
+      ])(
+        "is told of with another %s as an element of its own is",
+        async (_, css, asIcon, own) => {
+          const look = `.box{${BORDERED};${CENTRED};${css}}`;
+          const asElement = await told(
+            closing(),
+            look,
+            `<button class="box">${iconOf(CROSS, "", asIcon)}</button>`
+          );
+          assert.deepStrictEqual(
+            await told(
+              closing(),
+              `${look}.box::before{${CLOSED};${own}}`,
+              named
+            ),
+            asElement
+          );
+          assert.isAtMost(
+            asElement.filter((l) => !l.includes("follows")).length,
+            1
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["a look of their own", BORDERED],
+        ["none", GHOST],
+        ["none, a little larger than it", `${GHOST};width:20px;height:20px`],
+      ])(
+        "is each button's own of two with %s",
+        async (_, look) => {
+          const two = line(
+            [
+              ["box", iconOf(CROSS, ID)],
+              ["other", iconOf(TICK, 'data-ed-node="tick"')],
+            ]
+              .map(
+                ([id, inside]) =>
+                  `<div data-ed-node="${id}" style="${look};${CENTRED}">${inside}</div>`
+              )
+              .join("") + NAME,
+            'data-ed-node="row"'
+          );
+          const layers: DesignLayers = {
+            other: { name: "Other", type: "row" },
+            tick: { name: "Tick", type: "icon" },
+          };
+          const buttons = (first: string, second: string) =>
+            told(
+              two,
+              `.box{${look};${CENTRED}}.close::before{${CLOSED}}.keep::before{${BOX};${image(TICK)}}`,
+              `<button class="box ${first}"></button><button class="box ${second}"></button>${word("Keep it")}`,
+              layers
+            );
+          assert.deepStrictEqual(await buttons("close", "keep"), []);
+          assert.deepStrictEqual(await buttons("close", ""), [
+            "1. *Tick* (tick) is missing",
+          ]);
+          assert.deepStrictEqual(await buttons("", "keep"), [LOST]);
+          assert.deepStrictEqual(await buttons("keep", "close"), [
+            "1. *Row* (row): order Box, Other → Other, Box (the stretch that moved, 2 of 3 children)",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        [
+          "is the picture itself",
+          "i{width:16px;height:16px}",
+          `i{${image(CROSS)}}`,
+        ],
+        [
+          "draws it before itself",
+          "i{display:block}",
+          `i::before{display:block;${CLOSED}}`,
+        ],
+        [
+          "has room around it",
+          "i{display:block;padding:4px}",
+          `i::before{display:block;${CLOSED}}`,
+        ],
+        [
+          "is larger than it",
+          "i{width:24px;height:24px}",
+          `i{background:${fileOf(CROSS)} center no-repeat}`,
+        ],
+      ])(
+        "is found where an empty element made for it %s",
+        async (_, own, drawnBy) => {
+          assert.deepStrictEqual(
+            await told(
+              closing(),
+              `.box{${BORDERED};${CENTRED}}${own}${drawnBy}`,
+              '<button class="box"><i></i></button>'
+            ),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is no picture of an empty element that is the photo itself",
+        async () => {
+          const face = `background:${fileOf(CROSS, { px: 80 })} center/cover`;
+          const round = "flex:none;width:40px;height:40px;border-radius:50%";
+          const portrait = line(
+            `<div data-ed-node="icon" style="${round};${face.replaceAll('"', "'")}"></div>${NAME}`,
+            'data-ed-node="row"'
+          );
+          const text = word("Keep it");
+          assert.deepStrictEqual(
+            await told(
+              portrait,
+              `.face{${round};${face}}`,
+              `<i class="face"></i>${text}`
+            ),
+            []
+          );
+          assert.deepStrictEqual(
+            await told(
+              portrait,
+              `.face{${round}}`,
+              `<i class="face"></i>${text}`
+            ),
+            [LOST]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
   }
 );
