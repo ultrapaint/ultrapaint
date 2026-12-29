@@ -2699,20 +2699,88 @@ describe.skipIf(CHROME === undefined)("an icon a build adds to a row", () => {
     BROWSER_TIMEOUT
   );
 
-  it(
-    "leaves another's wrong size on that one",
-    async () => {
-      const small: Drawn = (k) =>
-        glyph(k, k === "c" ? "width:14px;height:14px" : "");
+  it.each([
+    ["at its start", "nabcd", "0, 0", "inset left 0 → 24"],
+    ["between two others", "abncd", "48, 0", "gap 8 → 32"],
+  ])(
+    "leaves another's wrong size on that one, and the space it takes under itself: %s",
+    async (_, order, at, moved) => {
+      const larger: Drawn = (k) =>
+        glyph(k, k === "c" ? "width:20px;height:20px" : "");
       assert.deepStrictEqual(
         await listed(
-          lineOf("abcd", (k) => glyph(k)),
-          lineOf("nabcd", small)
+          lineOf("abcd", (k) => glyph(k), "align-items:flex-start"),
+          lineOf(order, larger, "align-items:flex-start")
         ),
+        [...icon16(at, moved), "2. *Icon c* (c): size 16×16 → 20×20"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves the space another's wrong size takes under that one",
+    async () => {
+      const atEnd = (letters: string, css = "") =>
+        lineOf(
+          letters,
+          (k) => glyph(k, k === "c" ? css : ""),
+          "justify-content:flex-end;width:400px"
+        );
+      assert.deepStrictEqual(
+        await listed(atEnd("abcd"), atEnd("nabcd", "width:14px;height:14px")),
         [
-          "1. *Bar* (bar): a picture in it, 16×16 at 0, 0, is not in the design",
+          "1. *Bar* (bar): a picture in it, 16×16 at 290, 0, is not in the design",
           "2. *Icon c* (c): size 16×16 → 14×14",
-          "   - follows from it: *Bar* (bar): inset left 0 → 24",
+          "   - follows from it: *Bar* (bar): inset left 312 → 314",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is named beside one so large that the two are hardly larger than it",
+    async () => {
+      const large: Drawn = (k) =>
+        glyph(
+          k,
+          `width:${k === "n" ? 12 : 64}px;height:${k === "n" ? 12 : 64}px`
+        );
+      assert.deepStrictEqual(
+        await listed(lineOf("ab", large), lineOf("anb", large)),
+        [
+          "1. *Bar* (bar): a picture in it, 12×12 at 72, 26, is not in the design",
+          "   - follows from it: *Bar* (bar): gap 8 → 28",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves another's icon its own where it is of another size in a holder that moved",
+    async () => {
+      const held =
+        (margin: number, size: number): Drawn =>
+        (k) =>
+          `<button data-ed-node="${k}_button" style="box-sizing:border-box;display:flex;flex:none;width:128px;height:120px;padding:0;background:none;${BORDERED}"><span data-ed-node="${k}_holder" style="box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:${margin}px 0 0 ${margin}px;border:1px solid #2563eb">${glyph(k, k === "b" ? `width:${size}px;height:${size}px` : "")}</span></button>`;
+      const holders = Object.fromEntries(
+        [..."abc"].map((k) => [
+          `${k}_holder`,
+          { name: `Holder ${k}`, type: "row" as const },
+        ])
+      );
+      const lines = await listed(
+        lineOf("abc", held(0, 16)),
+        lineOf("nabc", held(60, 14)),
+        { ...LAYERS, ...holders }
+      );
+      assert.deepStrictEqual(
+        lines.filter((line) => !line.includes("inset")),
+        [
+          "1. *Bar* (bar): a box in it, 128×120 at 0, 0, border 1 #a1a1aa, is not in the design",
+          "2. *Icon b* (b): size 16×16 → 14×14",
         ]
       );
     },
