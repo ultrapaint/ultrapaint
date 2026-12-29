@@ -355,60 +355,60 @@ same way on both sides.
   Sizes are compared where the design fixes them, and order among paired siblings.
 - **A row that breaks is read line by line.** Its order is that of its lines from the top, each from
   its left; where the design writes a row that breaks from its right, a build is in order read from
-  either side line by line. A line starts at the first thing under one of the line above, whatever
-  their heights, or wholly below them where only its own line keeps the order; lines of things about
-  as high may reach a little into one another, and a small thing on another's corner is beside it.
-  What is linked to a box of the build around two others or more of them is on no line. A row the
-  build breaks elsewhere is so in another order only where its things are. What made it break is
-  what is listed: a text, a thing added or lost, a gap, a size, the box around it. The space
-  from the end of a line to the start of the next is no gap, so a gap is compared where both sides
-  have its two things on one line. The space between the lines is compared, where they break
-  elsewhere, only where it is one space on each side, the row is as high as what it holds and the
-  build has all its things. Where both break alike, lines that start elsewhere, or whose things all
-  moved, are one difference, on the first of them, and the side the layout leaves free is the other
-  one in a row written from its right. Where nothing listed says why the row breaks elsewhere, one
-  line does: the size of the outermost box
-  that is as much wider or narrower as the row, or of the thing on it that is, or, where the row has
-  room for its things as the design breaks them, its own size, else the space under them, else the
-  one at the end of the first line that differs. A face a little wider or narrower that moves the
-  last of a line is no mistake.
+  either side line by line. With each thing on a line of its own, the row's styles say which side
+  that is. A line starts at the first thing under one of the line above, whatever their heights, or
+  wholly below them where only its own line keeps the order; lines of things about as high may reach
+  a little into one another, and a small thing on another's corner is beside it. What is linked to a
+  box of the build around two others or more of them is on no line. A row the build breaks elsewhere
+  is so in another order only where its things are. What made it break is what is listed: a text, a
+  thing added or lost, a gap, a size, the box around it. The space from the end of a line to the
+  start of the next is no gap, so a gap is compared where both sides have its two things on one
+  line. The space between the lines is compared, where they break elsewhere, only where it is one
+  space on each side, the row is as high as what it holds and the build has all its things. Where
+  both break alike, lines that start elsewhere, or whose things all moved, are one difference, on
+  the first of them, and the side the layout leaves free is the other one in a row written from its
+  right. Where nothing listed says why the row breaks elsewhere, one line does: the size of the
+  outermost box that is as much wider or narrower as the row, or of the thing on it that is, or,
+  where the row has room for its things as the design breaks them, its own size, else the space
+  under them, else the one at the end of the first line that differs. A face a little wider or
+  narrower that moves the last of a line is no mistake.
 - **Spacing is measured between boxes**, never read from CSS: the space around all a box holds
-  (insets) and the gaps along its direction, so margins standing for a gap match. The side the
+  (insets) and the gaps along its direction, so margins standing for a gap match. The gap a row that
+  wraps gives in its styles only says whether a line had room for one thing more. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
   mistake. The space under a text on several lines is compared only where as many of them are seen
   on both sides: a face that breaks it into more or fewer moves its end. Where the layout says how
   high a box is, as of the shorter card in a row of cards of one height, the box is **evened**: the
   room left under what it holds (`spare`, read from the page) is taken off on both sides, and only
   the space of its own is compared and listed. The wrong space of the one that sets the height is
-  then one line, on it. What is seen is compared whole where the box on either side neither has its height
-  from the layout nor is as high as all beside it, and where the box whose height it follows is of
-  another height than the design's.
-  The padding of a text that fills the box seen around it is that box's space, whichever of the two
-  has it. The space beside a text is measured from its words, on the side they are set at:
-  the left, or the right from right to left and where they are aligned there; words in the middle
-  are held where they are seen. How wide the element around them is shows nowhere, so it is no
-  difference on either side, and the space it leaves over is no gap, but in a row that is not full
-  and sets what it holds at its end or in its middle: the words, and what stands after that space,
-  are each held to their own place in the box, centred words to the middle of what is left between
-  the things beside them. Three are measured from the element's own edge: the space beside an
-  element as wide as the design's or as much wider than its words, the one after a field on both
-  sides whose words are at the left, and the one beside a text on several lines where that changed.
-  Each thing in a box is held to its own place in it too, as an inset of the box. Across the way the
-  box lays them out, that is the start, the middle or the end, where the layout sets it, and both
-  sides for one that fills the box or is stretched to it. Along it, but in a full row, the last is
-  held to the end where the layout sets things there and all of them together to the middle where it
-  centres them, and each is held to its own place where it sets them apart. The place is the one
-  seen: the words of a text, what a group that draws nothing holds, and the nearest box around that
-  is drawn, so a padding of one may stand for that of another. What wider words explain is no move.
-  One move is one difference: what moved with the rest, with a gap or with a space listed already is
-  not listed again, the space the first or the last leaves at its end of the box by moving alone
-  follows from the gap on its other side, a box that aligns all it holds otherwise is listed once,
-  on the first of them, and a wrong place in a field drawn as one with its box waits until what is
-  wrong in the field is right. Of things set apart, a wrong space beside one moves the others, so
-  one is listed where a single space explains all the gaps, and each that moved where none does, but
-  only the last where that has left its end. Nothing is held along the way beside a layer the build
-  lacks, nor along or across it where the build breaks the lines of a row elsewhere, nor is a part a
-  component draws, which has no place of its own among the layers.
+  then one line, on it. What is seen is compared whole where the box on either side neither has its
+  height from the layout nor is as high as all beside it, and where the box whose height it follows
+  is of another height than the design's. The padding of a text that fills the box seen around it is
+  that box's space, whichever of the two has it. The space beside a text is measured from its words,
+  on the side they are set at: the left, or the right from right to left and where they are aligned
+  there; words in the middle are held where they are seen. How wide the element around them is shows
+  nowhere, so it is no difference on either side, and the space it leaves over is no gap, but in a
+  row that is not full and sets what it holds at its end or in its middle: the words, and what
+  stands after that space, are each held to their own place in the box, centred words to the middle
+  of what is left between the things beside them. Three are measured from the element's own edge:
+  the space beside an element as wide as the design's or as much wider than its words, the one after
+  a field on both sides whose words are at the left, and the one beside a text on several lines
+  where that changed. Each thing in a box is held to its own place in it too, as an inset of the
+  box. Across the way the box lays them out, that is the start, the middle or the end, where the
+  layout sets it, and both sides for one that fills the box or is stretched to it. Along it, but in
+  a full row, the last is held to the end where the layout sets things there and all of them
+  together to the middle where it centres them, and each is held to its own place where it sets them
+  apart. The place is the one seen: the words of a text, what a group that draws nothing holds, and
+  the nearest box around that is drawn, so a padding of one may stand for that of another. What
+  wider words explain is no move. One move is one difference: what moved with the rest, with a gap
+  or with a space listed already is not listed again, the space the first or the last leaves at its
+  end of the box by moving alone follows from the gap on its other side, a box that aligns all it
+  holds otherwise is listed once, on the first of them, and a wrong place in a field drawn as one
+  with its box waits until what is wrong in the field is right. Of things set apart, a wrong space
+  beside one moves the others, so one is listed where a single space explains all the gaps, and each
+  that moved where none does, but only the last where that has left its end. Nothing is held along
+  the way beside a layer the build lacks, nor along or across it where the build breaks the lines of
+  a row elsewhere, nor is a part a component draws, which has no place of its own among the layers.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button not built is one
