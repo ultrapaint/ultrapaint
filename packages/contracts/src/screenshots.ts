@@ -160,6 +160,7 @@ export const RecordedElement = Schema.Struct({
   ),
   role: Schema.optional(Schema.String),
   rounds: Schema.optional(Schema.Literal(true)),
+  spare: Schema.optional(Schema.Number),
   src: Schema.optional(Schema.String),
   tag: Schema.String,
   text: Schema.String,

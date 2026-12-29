@@ -6034,6 +6034,445 @@ describe.skipIf(CHROME === undefined)(
   }
 );
 
+describe.skipIf(CHROME === undefined)(
+  "the space under a text on several lines",
+  () => {
+    const FACE = "box-sizing:border-box;margin:0;font:14px/20px sans-serif";
+    const SPACE = "padding:12px";
+    const MORE = "padding:12px 12px 52px";
+    const LAYERS: DesignLayers = {
+      act: { name: "Action", type: "instance" },
+      body: { name: "Body", type: "instance" },
+      card: { name: "Card", type: "instance" },
+      foot: { name: "Foot", type: "text" },
+      grid: { name: "Grid", type: "instance" },
+      other: { name: "Other", type: "instance" },
+      q: { name: "Question", type: "text" },
+      r: { name: "Reply", type: "text" },
+      row: { name: "Row", type: "row" },
+      s: { name: "Sounding", type: "text" },
+      third: { name: "Third", type: "instance" },
+    };
+    /** Three lines in a card 300 px wide. */
+    const WORDS =
+      "The harbour is deep enough for boats that draw up to three metres at the lowest tide, and the pilot comes out to meet them.";
+    const LONG = `${WORDS} ${WORDS}`;
+    const text = (css = "", words = WORDS, id = "q") =>
+      `<p data-ed-node="${id}" style="${FACE};${css}">${words}</p>`;
+    const framed = (css = SPACE, inside = text(), id = "card") =>
+      `<div data-ed-node="${id}" style="box-sizing:border-box;width:300px;border:1px solid #d4d4d8;${css}">${inside}</div>`;
+    const other = (css = SPACE, words = LONG) =>
+      framed(css, text("", words, "r"), "other");
+    /** A text that ends in a link so many px wide. */
+    const linked = (width: number) =>
+      text(
+        "",
+        `${WORDS.replace(" comes out to meet them", "")} <a data-ed-node="act" style="display:inline-flex;width:${width}px">Hours</a>`
+      );
+    const row = (inside: string, css = "display:flex;gap:16px", id = "row") =>
+      `<div data-ed-node="${id}" style="${css}">${inside}</div>`;
+    const CLAMP =
+      "display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden";
+    /** What the check lists of a build drawing `built` for `drawn`, a line of text under each. */
+    const listed = async (drawn: string, built: string) => {
+      const [design, build] = await Promise.all(
+        [drawn, unnamed(built)].map((inside) =>
+          recorded(
+            `<!doctype html><body class="ed-host" style="margin:0"><div data-ed-node="root" style="box-sizing:border-box;width:1440px;min-height:900px;padding:24px">${inside}<p data-ed-node="foot" style="${FACE};margin-top:16px">Quay office</p></div></body>`,
+            undefined
+          )
+        )
+      );
+      return reported(design ?? [], build ?? [], LAYERS).slice(1);
+    };
+    const TOLD = "1. *Card* (card): inset bottom 13 → 53";
+
+    it.each([
+      ["more padding", framed(), framed(MORE), TOLD],
+      [
+        "none",
+        framed(),
+        framed("padding:12px 12px 0"),
+        "1. *Card* (card): inset bottom 13 → 1",
+      ],
+      [
+        "an empty box under it",
+        framed(),
+        framed(SPACE, `${text()}<div style="height:40px"></div>`),
+        TOLD,
+      ],
+      [
+        "more padding of the text's own",
+        framed(),
+        framed("", text(MORE)),
+        TOLD,
+      ],
+      [
+        "more padding, the design's on the text",
+        framed("", text(SPACE)),
+        framed(MORE),
+        TOLD,
+      ],
+      [
+        "more padding, cut to two lines in both",
+        framed(SPACE, text(CLAMP)),
+        framed(MORE, text(CLAMP)),
+        TOLD,
+      ],
+      [
+        "more padding, a title over it",
+        framed(SPACE, text("", "Depth", "r") + text()),
+        framed(MORE, text("", "Depth", "r") + text()),
+        TOLD,
+      ],
+      [
+        "more padding, a short text beside it",
+        framed(
+          `${SPACE};display:flex;gap:8px`,
+          text("flex:none", "Depth", "r") + text("flex:1")
+        ),
+        framed(
+          `${MORE};display:flex;gap:8px`,
+          text("flex:none", "Depth", "r") + text("flex:1")
+        ),
+        TOLD,
+      ],
+    ])(
+      "is told of once, on the box: %s",
+      async (_, drawn, built, told) => {
+        assert.deepStrictEqual(await listed(drawn, built), [told]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of on the box that has it, not on those around it",
+      async () => {
+        const nested = (css: string) =>
+          framed(SPACE, framed(`${css};width:auto`, text(), "body"));
+        assert.deepStrictEqual(await listed(nested(SPACE), nested(MORE)), [
+          "1. *Body* (body): inset bottom 13 → 53",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["the padding on the text", framed(), framed("", text(SPACE))],
+      ["the padding on the box", framed("", text(SPACE)), framed()],
+      [
+        "a margin around it",
+        framed(),
+        framed("display:flow-root", text("margin:12px")),
+      ],
+      [
+        "higher lines in less padding",
+        framed(),
+        framed("padding:10px 12px", text("line-height:24px")),
+      ],
+      ["a wider face", framed(), framed(SPACE, text("letter-spacing:.05px"))],
+      [
+        "a line break at its end",
+        framed(),
+        framed(SPACE, text("", `${WORDS}<br>`)),
+      ],
+      [
+        "words cut to two lines another way",
+        framed(SPACE, text(CLAMP)),
+        framed(SPACE, text("max-height:40px;overflow:hidden")),
+      ],
+      [
+        "a height of its own for words that scroll",
+        framed(SPACE, text("max-height:50px;overflow:auto")),
+        framed(SPACE, text("height:50px;overflow:auto")),
+      ],
+      [
+        "a height that shows room under it",
+        framed(`${SPACE};height:200px`),
+        framed(`${SPACE};min-height:200px`),
+      ],
+    ])(
+      "is none in a build with %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await listed(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a line more", framed(), framed(MORE, text("letter-spacing:1.5px"))],
+      ["a line less", framed(), framed(MORE, text("letter-spacing:-2px"))],
+      ["the lines the design cuts", framed(SPACE, text(CLAMP)), framed(MORE)],
+      [
+        "a link on a line of its own",
+        framed(SPACE, linked(120)),
+        framed(SPACE, linked(240)),
+      ],
+    ])(
+      "is not compared where the build shows %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await listed(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["on as many lines", 600, [TOLD]],
+      ["on one more", 300, []],
+    ])(
+      "is compared at the widths where the build stands %s: %i px",
+      async (_, width, told) => {
+        const wide = (css: string, words = text()) =>
+          framed(`${css};width:${width}px`, words);
+        const built = wide(MORE, text("letter-spacing:1.5px"));
+        assert.deepStrictEqual(await listed(wide(SPACE), built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const GRID = "display:grid;grid-template-columns:300px 300px;gap:16px";
+    const grown = `${SPACE};display:flex;flex-direction:column`;
+    const body = `<div data-ed-node="body" style="flex:1">${text()}</div>`;
+    const action = `<button data-ed-node="act" style="height:36px;padding:0 16px;border:0;font:14px/20px sans-serif">Moor</button>`;
+    /** A card with a button at its foot, or an icon at its start. */
+    const footed = framed(grown, body + action);
+    const iconed = framed(
+      `${SPACE};display:flex;gap:8px`,
+      `<i style="flex:none;height:24px;width:24px;background:#18181b"></i>${body}`
+    );
+    const spaced = (inside: string) =>
+      inside.replace('style="', 'style="margin-bottom:24px;');
+    const HOLDS = "position:relative;padding-left:316px";
+    const held = framed(`${SPACE};position:absolute;left:0;top:0;bottom:0`);
+    /** A card that fills what a heading leaves of a column. */
+    const column = (heading: string) =>
+      `<div data-ed-node="row" style="display:flex;flex-direction:column;gap:16px;height:400px;width:300px">${heading}${framed(`${SPACE};flex:1`)}</div>`;
+    /** A card with a button right under its words. */
+    const ended = (css: string) =>
+      framed(css, text("", LONG, "r") + action, "other");
+    /** A card beside two, one under the other. */
+    const tall = framed(`${SPACE};grid-row:span 2`);
+    const third = framed(SPACE, text("", "Depth", "s"), "third");
+    const wider = (inside = "") =>
+      framed(grown, text("letter-spacing:1.5px", LONG, "r") + inside, "other");
+    const PANELS = `${SPACE};display:flex;gap:16px;width:660px`;
+    const shorter = framed(
+      SPACE,
+      text("letter-spacing:-1.2px", LONG, "r"),
+      "other"
+    );
+    it.each([
+      ["a card of a row", row(framed() + other()), row(framed() + other(MORE))],
+      [
+        "a card of a grid",
+        row(framed() + other(), GRID),
+        row(framed() + other(MORE), GRID),
+      ],
+      [
+        "a card of a row, both as high in the design",
+        row(framed() + other(SPACE, WORDS)),
+        row(framed() + other(MORE, WORDS)),
+      ],
+      [
+        "a card in a link of its own",
+        row(`<div style="display:flex">${framed()}</div>${other()}`),
+        row(`<div style="display:flex">${framed()}</div>${other(MORE)}`),
+      ],
+      [
+        "what grows in a card, over a button",
+        row(footed + other()),
+        row(footed + other(MORE)),
+      ],
+      [
+        "what stands beside an icon in a card",
+        row(iconed + other()),
+        row(iconed + other(MORE)),
+      ],
+      [
+        "a card beside one with a button at its foot",
+        row(framed() + ended(SPACE)),
+        row(framed() + ended(MORE)),
+      ],
+      [
+        "a card over two rows of a grid",
+        row(tall + other() + third, GRID, "grid"),
+        row(tall + other(MORE) + third, GRID, "grid"),
+      ],
+    ])(
+      "is not told of where what is beside it sets the height: %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await listed(drawn, built), [
+          "1. *Other* (other): inset bottom 13 → 53",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a card", row(framed() + other()), row(framed() + wider()), []],
+      [
+        "a card as high in the design",
+        row(framed() + other(SPACE, WORDS)),
+        row(
+          framed() +
+            framed(SPACE, text("letter-spacing:1.5px", WORDS, "r"), "other")
+        ),
+        [],
+      ],
+      [
+        "a card beside one with a button at its foot",
+        row(framed() + framed(grown, text("", LONG, "r") + action, "other")),
+        row(framed() + wider(action)),
+        [],
+      ],
+      [
+        "what grows in a card",
+        row(footed + other()),
+        row(footed + wider()),
+        [],
+      ],
+      [
+        "what stands beside an icon",
+        row(iconed + other()),
+        row(iconed + wider()),
+        [],
+      ],
+      [
+        "a card that fills what is left of a column",
+        column(text("", LONG, "r")),
+        column(text("letter-spacing:1.5px", LONG, "r")),
+        ["1. *Row* (row): inset top 136 → 156"],
+      ],
+      [
+        "a card over two rows of a grid",
+        row(tall + other() + third, GRID, "grid"),
+        row(tall + wider() + third, GRID, "grid"),
+        [],
+      ],
+      [
+        "a card as high as its cell at least",
+        row(`<div>${framed(`${SPACE};min-height:100%`)}</div>${other()}`, GRID),
+        row(`<div>${framed(`${SPACE};min-height:100%`)}</div>${wider()}`, GRID),
+        [],
+      ],
+      [
+        "a card beside one with a margin under it",
+        row(framed() + spaced(other())),
+        row(framed() + spaced(wider())),
+        [],
+      ],
+      [
+        "a card whose words leave what is left under them",
+        row(framed(grown, text("margin-bottom:auto")) + other()),
+        row(framed(grown, text("margin-bottom:auto")) + wider()),
+        [],
+      ],
+      [
+        "a card held at its top and its bottom",
+        row(held + other(), HOLDS),
+        row(held + wider(), HOLDS),
+        [],
+      ],
+      [
+        "a card whose last margin shows under what is around it",
+        row(
+          framed("padding:12px 12px 0", text("margin-bottom:24px")) + other()
+        ),
+        row(
+          framed(
+            "padding:12px 12px 0",
+            `<div>${text("margin-bottom:24px")}</div>`
+          ) + wider()
+        ),
+        [],
+      ],
+      [
+        "a text beside a panel, in one card",
+        framed(PANELS, text("width:300px") + other()),
+        framed(PANELS, text("width:300px") + shorter),
+        [],
+      ],
+    ])(
+      "is as the layout leaves it where a text by it has a line more or less: %s",
+      async (_, drawn, built, told) => {
+        assert.deepStrictEqual(await listed(drawn, built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "so much more that it sets the height",
+        framed("padding:12px 12px 152px") + other(),
+        ["1. *Card* (card): inset bottom 13 → 153"],
+      ],
+      [
+        "less, beside one with a line more",
+        framed("padding:12px 12px 4px") + wider(),
+        ["1. *Card* (card): inset bottom 13 → 5"],
+      ],
+      [
+        "what the build adds under its text",
+        framed(
+          SPACE,
+          `${text()}<i style="display:block;height:24px;width:24px;background:#18181b"></i>`
+        ) + wider(),
+        [
+          "1. *Card* (card): a box in it, 24×24 at 13, 73, fill #18181b, is not in the design",
+          "   - follows from it: *Card* (card): inset bottom 13 → 37",
+        ],
+      ],
+    ])(
+      "is told of as the card's own, without what the layout leaves there: %s",
+      async (_, built, told) => {
+        assert.deepStrictEqual(
+          await listed(row(framed() + other()), row(built)),
+          told
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const TALL = '<i style="flex:none;height:200px;width:80px"></i>';
+    it.each([
+      [
+        "a height of its own",
+        row(framed() + other(SPACE, WORDS)),
+        row(framed(`${SPACE};min-height:200px`) + other(SPACE, WORDS)),
+        [],
+      ],
+      [
+        "the height of its row, which the design leaves it without",
+        row(framed() + TALL, "display:flex;gap:16px;align-items:flex-start"),
+        row(framed() + TALL),
+        ["   - follows from it: *Row* (row): inset bottom 114 → 0"],
+      ],
+      [
+        "its row's height, beside one as high in the design",
+        row(
+          framed() + other(SPACE, WORDS) + TALL,
+          "display:flex;gap:16px;align-items:flex-start"
+        ),
+        row(
+          framed() +
+            `<div style="align-self:flex-start">${other(SPACE, WORDS)}</div>` +
+            TALL
+        ),
+        ["   - follows from it: *Row* (row): inset bottom 114 → 0"],
+      ],
+    ])(
+      "is told of where the build gives a card %s",
+      async (_, drawn, built, following) => {
+        assert.deepStrictEqual(await listed(drawn, built), [
+          "1. *Card* (card): inset bottom 13 → 127",
+          ...following,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
+
 describe.skipIf(CHROME === undefined)("the edge of a text", () => {
   const LAYERS: DesignLayers = {
     foot: { name: "Foot", type: "text" },
