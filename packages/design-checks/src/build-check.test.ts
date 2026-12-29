@@ -18047,6 +18047,435 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
     },
     BROWSER_TIMEOUT
   );
+
+  describe("with an icon, its word in no element of its own", () => {
+    /** The icon of each button. */
+    const PATHS: Record<string, string> = {
+      Fog: "M1 4h14M1 8h14M1 12h14",
+      Rain: "M2 2h12v12H2z",
+      Tide: "M8 2l6 12H2z",
+      Wind: "M8 1v14M1 8h14",
+    };
+    const CROSS = "M2 2l12 12M14 2l-12 12";
+    const glyph = (d = CROSS, attrs = "") =>
+      `<svg ${attrs} viewBox="0 0 16 16" fill="none" stroke="#18181b" stroke-width="2" style="display:block;flex:none;width:16px;height:16px"><path d="${d}"/></svg>`;
+    const ALIGNED = "display:flex;align-items:center;gap:6px";
+    /** A button as the design draws it: a box with its icon and its text in it. */
+    const drawnButton = (word: string, css = "", end = "") =>
+      `<div data-ed-node="tag_${idOf(word)}" style="${ALIGNED};${LOOK};${css}">${glyph(PATHS[word], `data-ed-node="icon_${idOf(word)}"`)}<span data-ed-node="${idOf(word)}" style="display:block;${TEXT}">${word}</span>${end}</div>`;
+    const ICONS: DesignLayers = {
+      ...LAYERS,
+      end: { name: "End icon", type: "icon" },
+      ...Object.fromEntries(
+        WEATHER.map((word) => [
+          `icon_${idOf(word)}`,
+          { name: `${word} icon`, type: "icon" as const },
+        ])
+      ),
+    };
+    /** What a build writes in a button: its word, and its icons before and after it. */
+    interface Written {
+      css?: string;
+      end?: string;
+      start?: string;
+      word?: string;
+    }
+    type Button = (word: string, written?: Written) => string;
+    const written =
+      (own: (word: string) => string): Button =>
+      (
+        word,
+        { css = "", end = "", start = glyph(PATHS[word]), word: said } = {}
+      ) =>
+        `<button style="${ALIGNED};margin:0;color:inherit;text-align:left;${TEXT};${LOOK};${css}">${start}${own(said ?? word)}${end}</button>`;
+    /** Each way a build has of writing the word: all are told of alike. */
+    const BUTTONS: Record<string, Button> = {
+      "in an element": written((word) => `<span>${word}</span>`),
+      "in none": written((word) => word),
+    };
+    /** The buttons, the words `these` names written as they say and the others right. */
+    const buttons = (write: Button, these: Record<string, Written> = {}) =>
+      WEATHER.map((word) => write(word, these[word])).join("");
+    const all = (one: Written) =>
+      Object.fromEntries(WEATHER.map((word) => [word, one]));
+    const GRID =
+      "display:grid;grid-template-columns:repeat(2,200px);grid-auto-rows:60px;align-items:start;justify-items:start";
+    const DRAWN = WEATHER.map((word) => drawnButton(word)).join("");
+    /** What the check says of `built` with the word in an element and in none. */
+    const saidOfBoth = async (
+      drawn: string,
+      built: (write: Button) => string,
+      holder = ROW
+    ) => {
+      const design = await recordedWith(page(drawn, holder));
+      return Object.fromEntries(
+        await Promise.all(
+          Object.entries(BUTTONS).map(async ([way, write]) => {
+            const build = await recordedWith(
+              unnamed(page(built(write), holder))
+            );
+            return [way, reported(design, build, ICONS).slice(1)] as const;
+          })
+        )
+      );
+    };
+    const inBoth = (lines: string[]) => ({
+      "in an element": lines,
+      "in none": lines,
+    });
+
+    it.each<
+      [
+        what: string,
+        these: Record<string, Written>,
+        lines: string[],
+        holder?: string,
+      ]
+    >([
+      ["has no differences where it is right", {}, []],
+      [
+        "has no differences where it is right in a column",
+        {},
+        [],
+        `${ROW};flex-direction:column`,
+      ],
+      ["has no differences where it is right in a grid", {}, [], GRID],
+      [
+        "has more padding listed on it",
+        { Tide: { css: "padding:4px 24px" } },
+        insets(["Tide"], "left 11 → 25"),
+      ],
+      [
+        "has less padding listed on it",
+        { Tide: { css: "padding:4px 4px" } },
+        insets(["Tide"], "left 11 → 5"),
+      ],
+      [
+        "has no padding listed on it",
+        { Tide: { css: "padding:0" } },
+        [
+          "1. *Tag Tide* (tag_tide): inset top 5 → 1",
+          "   - follows from it: *Tags* (tags): inset bottom 0 → 8",
+          "2. *Tag Tide* (tag_tide): inset bottom 5 → 1",
+          "3. *Tag Tide* (tag_tide): inset left 11 → 1",
+        ],
+      ],
+      [
+        "has more padding listed on each",
+        all({ css: "padding:4px 16px" }),
+        insets(WEATHER, "left 11 → 17"),
+      ],
+      [
+        "has no padding listed on each",
+        all({ css: "padding:0" }),
+        insets(WEATHER, "top 5 → 1", "bottom 5 → 1", "left 11 → 1"),
+      ],
+      [
+        "has more padding listed on it in a column",
+        { Tide: { css: "padding:4px 24px" } },
+        insets(["Tide"], "left 11 → 25"),
+        `${ROW};flex-direction:column`,
+      ],
+      [
+        "has a longer word listed",
+        { Tide: { word: "Tide and gusts" } },
+        ['1. Text "Tide" → "Tide and gusts" (tide)'],
+      ],
+      [
+        "has a shorter word listed",
+        { Tide: { word: "Ti" } },
+        ['1. Text "Tide" → "Ti" (tide)'],
+      ],
+      [
+        "has a lost icon listed",
+        { Tide: { start: "" } },
+        [
+          "1. *Tide icon* (icon_tide) is missing",
+          "   - follows from it: *Tag Tide* (tag_tide): inset left 33 → 11",
+        ],
+      ],
+      [
+        "has the icon of another button listed",
+        { Tide: { start: glyph(PATHS.Fog) } },
+        [
+          "1. *Tide icon* (icon_tide): picture its own → that of *Fog icon* (icon_fog)",
+        ],
+      ],
+      [
+        "has no differences with an icon the design has nowhere",
+        { Tide: { start: glyph() } },
+        [],
+      ],
+      [
+        "has an added icon listed on it",
+        { Tide: { end: glyph() } },
+        [
+          "1. *Tag Tide* (tag_tide): a picture in it, 16×16 at 66, 7, is not in the design",
+        ],
+      ],
+      [
+        "has a lost border listed on it",
+        { Tide: { css: "border-color:transparent" } },
+        ["1. *Tag Tide* (tag_tide): border 1 #a1a1aa → none"],
+      ],
+      [
+        "has its lost corners listed on it",
+        { Tide: { css: "border-radius:0" } },
+        ["1. *Tag Tide* (tag_tide): radius 6 → 0"],
+      ],
+      [
+        "has a lost fill listed on it, with more padding",
+        { Tide: { css: "background:transparent;padding:4px 24px" } },
+        [
+          "1. *Tag Tide* (tag_tide): fill #f4f4f5 → none",
+          "2. *Tag Tide* (tag_tide): inset left 11 → 25",
+        ],
+      ],
+      [
+        "has the other order listed on it",
+        { Tide: { end: glyph(PATHS.Tide), start: "" } },
+        ["1. *Tag Tide* (tag_tide): order Tide icon, Tide → Tide, Tide icon"],
+      ],
+    ])(
+      "%s",
+      async (_, these, lines, holder) => {
+        assert.deepStrictEqual(
+          await saidOfBoth(DRAWN, (write) => buttons(write, these), holder),
+          inBoth(lines)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const TWO = drawnButton("Tide", "", glyph(CROSS, 'data-ed-node="end"'));
+    const both = { end: glyph() };
+    const PLAIN = "background:none;border-color:transparent";
+    const WIDE = (px: number) => `box-sizing:border-box;width:${px}px`;
+    it.each<
+      [
+        what: string,
+        drawn: string,
+        built: (write: Button) => string,
+        lines: string[],
+        holder?: string,
+      ]
+    >([
+      ["an icon on each side", TWO, (write) => write("Tide", both), []],
+      [
+        "an icon on each side and more between them",
+        TWO,
+        (write) => write("Tide", { ...both, css: "gap:12px" }),
+        ["1. *Tag Tide* (tag_tide): gap 6, 6 → 12, 12"],
+      ],
+      [
+        "its two icons in each other's place",
+        TWO,
+        (write) => write("Tide", { end: glyph(PATHS.Tide), start: glyph() }),
+        [
+          "1. *Tag Tide* (tag_tide): order Tide icon, Tide, End icon → End icon, Tide, Tide icon",
+        ],
+      ],
+      [
+        "a word that breaks into lines",
+        drawnButton("Tide and gusts", WIDE(82)),
+        (write) => write("Tide and gusts", { css: WIDE(82) }),
+        [],
+      ],
+      [
+        "neither border nor fill and more padding",
+        drawnButton("Tide", PLAIN) + drawnButton("Wind", PLAIN),
+        (write) =>
+          write("Tide", { css: `${PLAIN};padding:4px 24px` }) +
+          write("Wind", { css: PLAIN }),
+        insets(["Tide"], "left 11 → 25"),
+      ],
+      [
+        "no border and no fill, in a card that has both",
+        `<div data-ed-node="card" style="display:flex;${LOOK};padding:20px">${drawnButton("Tide")}</div>`,
+        (write) =>
+          `<div style="display:flex;${LOOK};padding:20px">${write("Tide", { css: PLAIN })}</div>`,
+        [
+          "1. *Tag Tide* (tag_tide): fill #f4f4f5 → none",
+          "2. *Tag Tide* (tag_tide): border 1 #a1a1aa → none",
+          "3. *Tag Tide* (tag_tide): radius 6 → 0",
+        ],
+        "",
+      ],
+      [
+        "more padding, drawn as a group in a box",
+        `<div data-ed-node="card" style="display:flex;${LOOK}">${drawnButton("Tide", "padding:0;border:0;background:none")}</div>`,
+        (write) => write("Tide", { css: "padding:4px 24px" }),
+        ["1. *Card* (card): inset left 11 → 25"],
+      ],
+      [
+        "no padding, drawn as a padded group in a box",
+        `<div data-ed-node="card" style="display:flex;${LOOK}">${drawnButton("Tide", "padding:2px 6px;border:0;background:none")}</div>`,
+        (write) => write("Tide", { css: "padding:0" }),
+        [
+          "1. *Tag Tide* (tag_tide): inset top 2 → 0",
+          "2. *Card* (card): inset top 7 → 1",
+          "3. *Card* (card): inset bottom 7 → 1",
+          "4. *Card* (card): inset left 17 → 1",
+        ],
+      ],
+      [
+        "no border, no fill and more padding, in a wider wrapper",
+        drawnButton("Tide"),
+        (write) =>
+          `<div style="width:180px">${write("Tide", { css: `${PLAIN};padding:4px 24px` })}</div>`,
+        [
+          "1. *Tag Tide* (tag_tide): fill #f4f4f5 → none",
+          "2. *Tag Tide* (tag_tide): border 1 #a1a1aa → none",
+          "3. *Tag Tide* (tag_tide): radius 6 → 0",
+          "4. *Tag Tide* (tag_tide): inset left 11 → 25",
+        ],
+      ],
+      ...["center", "right"].map(
+        (side): [string, string, (write: Button) => string, string[]] => {
+          const css = `box-sizing:border-box;flex-direction:column;width:120px;text-align:${side}`;
+          return [
+            `a word that breaks into lines at the ${side}, between two icons`,
+            drawnButton(
+              "Tide and gusts until late",
+              css,
+              glyph(CROSS, 'data-ed-node="end"')
+            ),
+            (write) =>
+              write("Tide and gusts until late", {
+                css,
+                end: glyph(),
+                start: glyph(PATHS.Tide),
+              }),
+            [],
+          ];
+        }
+      ),
+      [
+        "blanks that are kept before its word",
+        drawnButton("&nbsp;&nbsp;Tide").replaceAll("&nbsp;&nbsp;tide", "tide"),
+        (write) => write("Tide", { word: "&nbsp;&nbsp;Tide" }),
+        [],
+      ],
+      [
+        "code that starts with blanks",
+        drawnButton("Tide", "white-space:pre").replace(">Tide<", ">  Tide<"),
+        (write) => write("Tide", { css: "white-space:pre", word: "  Tide" }),
+        [],
+      ],
+    ])(
+      "is told of alike with %s",
+      async (_, drawn, built, lines, holder) => {
+        assert.deepStrictEqual(
+          await saidOfBoth(drawn, built, holder),
+          inBoth(lines)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has no differences where a blank keeps its icon apart",
+      async () => {
+        const drawn = (word: string) => drawnButton(word, "gap:4px");
+        const built = (word: string) => {
+          const inline = glyph(PATHS[word]).replace(
+            "display:block",
+            "display:inline-block;vertical-align:middle"
+          );
+          return `<a style="display:block;${TEXT};${LOOK}">${inline} ${word}</a>`;
+        };
+        const report = await against(
+          page(drawn("Tide") + drawn("Fog")),
+          unnamed(page(built("Tide") + built("Fog"))),
+          ICONS
+        );
+        assert.deepStrictEqual(report, [
+          "No differences. 10 of 10 layers found in the build (100%).",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a gap after a word that breaks into lines listed, as far as the design's room shows it",
+      async () => {
+        const css = "box-sizing:border-box;width:110px";
+        const end = glyph(CROSS, 'data-ed-node="end"');
+        const said = await saidOfBoth(
+          drawnButton("Tide and gusts", css, end).replace(
+            glyph(CROSS, 'data-ed-node="icon_tide"'),
+            ""
+          ),
+          (write) =>
+            write("Tide and gusts", {
+              css: `${css};gap:24px`,
+              end: glyph(),
+              start: "",
+            })
+        );
+        const saying = (gap: number) => [
+          `1. *Tag Tide* (tag_tide): gap 6 → ${gap}`,
+          "2. *Tag Tide* (tag_tide): inset top 17 → 27",
+        ];
+        assert.deepStrictEqual(said, {
+          "in an element": saying(24),
+          "in none": saying(27),
+        });
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** The button's icon before it, where the design draws it inside. */
+    const outside = (write: Button) =>
+      `${glyph(PATHS.Tide)}${write("Tide", { start: "" })}`;
+    const BESIDE = [
+      "1. *Tag Tide* (tag_tide): inset top 5 → 0",
+      "   - follows from it: *Tags* (tags): inset left 0 → 24",
+      "2. *Tag Tide* (tag_tide): inset left 11 → -24",
+      "3. *Tag Tide* (tag_tide): gap 6 → 19",
+      "4. *Tag Tide* (tag_tide): inset top 7 → 0",
+    ];
+    it.each<[where: string, others: string[]]>([
+      ["straight before it", []],
+      ["straight before it, with others in the row", ["Wind"]],
+    ])(
+      "has its icon told by its place where the build puts it %s",
+      async (_, others) => {
+        const said = await saidOfBoth(
+          ["Tide", ...others].map((word) => drawnButton(word)).join(""),
+          (write) => outside(write) + others.map((word) => write(word)).join("")
+        );
+        assert.deepStrictEqual(said, inBoth(BESIDE));
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its icon told by its place where the build puts it in a wrapper of the two",
+      async () => {
+        const said = await saidOfBoth(
+          drawnButton("Tide"),
+          (write) => `<div style="${ALIGNED}">${outside(write)}</div>`
+        );
+        assert.deepStrictEqual(said, {
+          // The wrapper holds all that the design's box does, so it is the box that lost its looks.
+          "in an element": [
+            "1. *Tag Tide* (tag_tide): fill #f4f4f5 → none",
+            "2. *Tag Tide* (tag_tide): border 1 #a1a1aa → none",
+            "3. *Tag Tide* (tag_tide): radius 6 → 0",
+            "4. *Tag Tide* (tag_tide): gap 6 → 17",
+            "   - follows from it: *Tag Tide* (tag_tide): inset left 11 → 0",
+          ],
+          "in none": [
+            "1. *Tag Tide* (tag_tide): inset left 11 → -22",
+            "   - follows from it: *Tags* (tags): inset left 0 → 22",
+            "2. *Tag Tide* (tag_tide): gap 6 → 17",
+          ],
+        });
+      },
+      BROWSER_TIMEOUT
+    );
+  });
 });
 
 describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {

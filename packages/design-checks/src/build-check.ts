@@ -1909,14 +1909,50 @@ const checkSides = (
   /** Whether the size of the build's `first`, holding `d`'s one text, says that it is `d` as well. */
   const isBoxBySize = (d: Node, want: number[], first: Node) =>
     drawsBox(d, want, first) || fillsBox(d, want, first);
+  /** Whether the build's `first` keeps more space than its text around its words and `besides`. */
+  const isPaddedAround = (
+    itsText: Node,
+    first: Node,
+    besides: readonly Node[]
+  ) => {
+    const own = insetsOf(itsText, span([wordsOf(itsText)]));
+    return insetsOf(first, span([wordsOf(first), ...besides])).some(
+      (space, side) => space > (own[side] as number) + NEAR
+    );
+  };
+  /**
+   * Whether `d` draws nothing and a box that is seen is around it and no other text, so that an
+   * element with that text may be the one around it.
+   */
+  const isInOneAlone = (d: Node) =>
+    !draws(lookOf(stackOf(D, dTexts, d))) &&
+    wrappersOf(D, d).some(
+      (o) => draws(o) && dTexts[o.i]?.size === dTexts[d.i]?.size
+    );
+  /**
+   * Whether the build's `first`, holding `d`'s one text and `besides`, as an icon, is `d` as well
+   * where its looks do not say so. It is no text's own element, so it is, where nothing that is
+   * seen is around that text alone and it is as large as what is, or padded and no worse in size:
+   * not where it may be the box that is seen around a `d` that draws nothing.
+   */
+  const isBoxOfMore = (d: Node, first: Node, besides: readonly Node[]) => {
+    const itsText = D[taken.get(first.i) as number] as Node;
+    const others = aroundAlone(first).filter((n) => !isBoxOfAnother(d, n));
+    return (
+      !(others.some(draws) || isInOneAlone(d)) &&
+      (others.every((n) => sameBox(n, first)) ||
+        (isPaddedAround(itsText, first, besides) &&
+          (isSizedAs(d, first) || !others.some((n) => isSizedAs(d, n)))))
+    );
+  };
   /**
    * Whether the build's `first`, holding `d`'s one text, is `d` as well where its size does not say
    * so, as with another padding or another word. It is, where it shares its border, its fill or,
    * drawn in other colours, its corners, and no other box around that text alone does, or is as
-   * large as `d` and has part of its look; or where it is drawn or padded, and is the only element
-   * there that could be the box. It is not where it holds other layers' texts too, where `d` holds
-   * more that is seen, as an icon, where the text itself has that look in the design, or where a
-   * layer between the two may be what the build drew.
+   * large as `d` and has part of its look; or where nothing that is seen is around that text alone,
+   * and it is drawn or padded, or holds something seen besides the word, as an icon. It is not
+   * where it or `d` holds other texts too, where the text itself has that look in the design, or
+   * where a layer between the two may be what the build drew.
    */
   const isBoxByLook = (d: Node, want: number[], first: Node) => {
     const itsText = D[taken.get(first.i) ?? -1];
@@ -1927,18 +1963,18 @@ const checkSides = (
       return false;
     }
     const boxes = new Set(stackOf(D, dTexts, d));
-    const within = upTo(
+    const inside = upTo(
       ancestors(D, itsText).map((k) => D[k] as Node),
       (n) => boxes.has(n)
     );
-    const known = new Set([itsText, ...within, ...boxes]);
+    const known = new Set([itsText, ...inside, ...boxes]);
     if (
-      within.some(
+      inside.some(
         (n) =>
           (pair.get(n.i) === first.i && !isBoxOfAnother(n, first)) ||
           (n.id === undefined && draws(n))
       ) ||
-      seenOf(d).some((n) => !known.has(n))
+      seenOf(d).some((n) => n.text !== "" && !known.has(n))
     ) {
       return false;
     }
@@ -1970,13 +2006,15 @@ const checkSides = (
           !isBoxOfAnother(d, n)
       );
     }
-    const own = insetsOf(itsText, span([wordsOf(itsText)]));
-    const isPadded = insetsOf(first, span([wordsOf(first)])).some(
-      (space, side) => space > (own[side] as number) + NEAR
-    );
+    const besides = [...within(first.i)]
+      .map((k) => B[k] as Node)
+      .filter((n) => n !== first && n.text === "" && isSeen(n));
+    if (besides.length > 0) {
+      return isBoxOfMore(d, first, besides);
+    }
     return (
       draws(look) &&
-      (draws(first) || isPadded) &&
+      (draws(first) || isPaddedAround(itsText, first, [])) &&
       around.every((n) => !draws(n) && sameBox(n, first))
     );
   };
@@ -2841,6 +2879,10 @@ const checkSides = (
     }
   };
   markDrawnWithBox();
+  /** Whether the build's element of the text `d` holds a picture too, where the design's holds nothing. */
+  const isWithPicture = (d: Node, b: Node) =>
+    d.kids.length === 0 &&
+    [...within(b.i)].some((k) => k !== b.i && isPicture(B[k] as Node));
 
   /**
    * A page none of whose texts is in the build is the build itself: its outermost element, or the
@@ -3864,9 +3906,42 @@ const checkSides = (
   pairBesideAdded();
   pairTurnedRound();
   /**
+   * What the build draws with no text beside its `PB`: in what is around that and no other text, and
+   * straight before and after a box of one text, up to the next text there.
+   */
+  const drawnBeside = (PB: number) => {
+    const own = (bTexts[PB] as Set<number>).size;
+    const isTextless = (n: Node) => bTexts[n.i]?.size === 0;
+    const drawnIn = (n: Node) =>
+      [...within(n.i)]
+        .map((k) => B[k] as Node)
+        .filter((b) => isSeen(b) && isTextless(b));
+    const around = upTo(
+      ancestors(B, B[PB] as Node).map((k) => B[k] as Node),
+      (n) => (bTexts[n.i] as Set<number>).size > own
+    ).at(-1);
+    const out = around ?? (B[PB] as Node);
+    const row = (own === 1 && B[out.parent]?.kids) || [];
+    const at = row.indexOf(out.i);
+    const nextTo = (kids: readonly number[]) =>
+      upTo(
+        kids.map((k) => B[k] as Node),
+        (n) => !isTextless(n)
+      ).flatMap(drawnIn);
+    const inside = within(PB);
+    return {
+      after: nextTo(row.slice(at + 1)),
+      around:
+        own === 0 || around === undefined
+          ? []
+          : drawnIn(around).filter((b) => !inside.has(b.i)),
+      before: nextTo(row.slice(0, Math.max(at, 0)).reverse()),
+    };
+  };
+  /**
    * Pairs what of `asked`, lost in `holder` with the others of `lost`, is there by itself: the
    * build's one there that it may be, where no other lost one may be that one, nor one like it
-   * whose place it may have taken.
+   * whose place it may have taken. One that is seen and is not in the box is looked for beside it.
    */
   const pairMovedIn = (
     holder: number,
@@ -3875,8 +3950,16 @@ const checkSides = (
   ) => {
     const PB = pair.get(holder) as number;
     const free = directlyIn(PB).filter((b) => isSpare(inBuild, b));
+    const isBeforeText = (d: Node) =>
+      [...(dTexts[holder] as Set<number>)].every((t) => d.i < t);
+    let beside: ReturnType<typeof drawnBeside> | undefined;
     for (const d of asked) {
-      const b = onlyOneFor(d, free, mayBe);
+      let b = onlyOneFor(d, free, mayBe);
+      if (b === undefined && isSeen(d)) {
+        beside ??= drawnBeside(PB);
+        const ownSide = isBeforeText(d) ? beside.before : beside.after;
+        b = onlyOneFor(d, [...beside.around, ...ownSide], mayBe);
+      }
       if (
         b &&
         !lost.some(
@@ -6573,8 +6656,13 @@ const checkSides = (
       );
     };
     /** The design's element `b` is listed on: the box its nearest holder stands for. */
-    const layerAround = (holder: number) =>
-      layerOf(D[standsFor(holder) as number] as Node);
+    const layerAround = (holder: number) => {
+      const d = D[standsFor(holder) as number] as Node;
+      const box = drawnWithBox.has(d.i)
+        ? ancestors(D, d).find((k) => pair.get(k) === holder)
+        : undefined;
+      return layerOf(D[box ?? d.i] as Node);
+    };
     const report = (b: Node, holder: number, places: readonly CheckBox[]) => {
       const at = layerAround(holder);
       const box = B[pair.get(at) ?? holder] as Node;
@@ -6898,6 +6986,36 @@ const checkSides = (
     const x = isAtStart ? seenWordsOf(d, b).x : lines.x;
     return { ...lines, height, width: lines.x + lines.width - x, x, y };
   };
+  /** Whether what `k` shows is one line of words, or lines each in an element of its own. */
+  const isOnOneLine = (k: number): boolean => {
+    const n = D[k] as Node;
+    const b = B[pair.get(k) as number] as Node;
+    return n.text === ""
+      ? pairedKids(n).every(isOnOneLine)
+      : isField(b) ||
+          [n, b].every((of) => wordsOf(of).height <= of.fontSize * 1.8 + NEAR);
+  };
+  /** Whether the build's element of the text `di` is more than the text, which is where its words are. */
+  const isAtItsWords = (di: number) =>
+    drawnWithBox.has(di) ||
+    isWithPicture(D[di] as Node, B[pair.get(di) as number] as Node);
+  /**
+   * Where the words of the text `d` are in `b`, which is more than the text. How far the room of
+   * words that break into lines reaches is seen nowhere: it is as far as the design's.
+   */
+  const wordsPlaceOf = (d: Node, b: Node): Node => {
+    const theirs = wordsOf(b);
+    if (isOnOneLine(d.i)) {
+      return { ...b, ...theirs };
+    }
+    const ours = wordsOf(d);
+    return {
+      ...b,
+      ...theirs,
+      width: theirs.width + d.width - ours.width,
+      x: theirs.x - (ours.x - d.x),
+    };
+  };
   /**
    * Where the build draws a design element: its pair, or for a text, the box its words sit in, or
    * the edge of a field that is its own box, or what a group it leaves out holds.
@@ -6922,8 +7040,8 @@ const checkSides = (
     if (laidOver.has(di)) {
       return seenAround(d, b);
     }
-    if (drawnWithBox.has(di) && b.words) {
-      return { ...b, ...b.words };
+    if (b.words && isAtItsWords(di)) {
+      return wordsPlaceOf(d, b);
     }
     return ownPlaceOf(d, b);
   };
@@ -7838,14 +7956,21 @@ const checkSides = (
         (k, i) => i === 0 || k < (line[i - 1] as number) === (side === 1)
       )
     );
-  /** Those of `kids` whose element in the build has those of two others or more in it. */
+  /**
+   * Those of `kids` whose element in the build has those of two others or more in it. A text whose
+   * element holds more than its words is around none of what stands beside them, as an icon on each
+   * side.
+   */
   const heldAround = (kids: readonly number[]) => {
     const at = new Map(kids.map((k) => [pair.get(k) as number, k]));
     const held = new Map<number, number>();
     for (const k of kids) {
       for (const n of ancestors(B, placeOf(k))) {
         const around = at.get(n);
-        if (around !== undefined) {
+        if (
+          around !== undefined &&
+          !(isAtItsWords(around) && !isOver(placeOf(k), placeOf(around)))
+        ) {
           held.set(around, (held.get(around) ?? 0) + 1);
         }
       }
@@ -8020,15 +8145,6 @@ const checkSides = (
   /** Whether the build leaves out the group `k`, which has free space on `side`. */
   const hasFreeSide = (k: number, side: number) =>
     leftOut.has(k) && freeIn(k).has(side);
-  /** Whether what `k` shows is one line of words, or lines each in an element of its own. */
-  const isOnOneLine = (k: number): boolean => {
-    const n = D[k] as Node;
-    const b = B[pair.get(k) as number] as Node;
-    return n.text === ""
-      ? pairedKids(n).every(isOnOneLine)
-      : isField(b) ||
-          [n, b].every((of) => wordsOf(of).height <= of.fontSize * 1.8 + NEAR);
-  };
   /**
    * The space the design has on both sides of what is seen of `k`: a padding, or what is around
    * centred words, not room left over after some.
@@ -8364,6 +8480,37 @@ const checkSides = (
       : [];
   };
   /**
+   * Whether the space between `p` and `k` after it in a row is beside words that the build holds in
+   * no element of their own and breaks into other lines than the design: how far the room for them
+   * reaches shows nowhere. As the same words in as much room for the two, they say that the space
+   * is another.
+   */
+  const isBesideOtherLines = (p: number, k: number) => {
+    const isBrokenElsewhere = (n: number) => {
+      const d = D[n] as Node;
+      const b = B[pair.get(n) as number] as Node;
+      return (
+        d.text !== "" &&
+        isAtItsWords(n) &&
+        !isOnOneLine(n) &&
+        Math.abs(wordsOf(b).width - wordsOf(d).width) > NEAR &&
+        !(
+          b.text === d.text &&
+          b.fontSize === d.fontSize &&
+          Math.abs(
+            boxAt(span([placeOf(p), placeOf(k)])).width -
+              boxAt(span([designPlaceOf(p), designPlaceOf(k)])).width
+          ) <= NEAR
+        )
+      );
+    };
+    const built = B[pair.get(k) as number] as Node;
+    return (
+      isBrokenElsewhere(p) ||
+      (isBrokenElsewhere(k) && (isCentred(built) || isAtRight(built)))
+    );
+  };
+  /**
    * The gaps along the axis between what stands on one line in both: from the end of a line to the
    * start of the next is none. Children that overlap along it are not spaced by a gap; a layer the
    * build lacks between two, a spacer that fills, hands out the space between them.
@@ -8425,6 +8572,7 @@ const checkSides = (
         isDrawnAlike: () =>
           words === undefined && isGapDrawnAlike(p, k, pos, len),
         isNoGap:
+          (pos === "x" && isBesideOtherLines(p, k)) ||
           words?.isInPlace ||
           (words?.isLeftOver && (isHeld || words.isOwnAlike)),
         // The space a group left out hands out is what the rest leaves: it may be less by what the
