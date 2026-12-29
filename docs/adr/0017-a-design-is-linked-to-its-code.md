@@ -169,9 +169,10 @@ same way on both sides.
   than the design in a row or a column, each of the design's is paired by its picture with its own,
   where every other of the row shows the picture of the design's one at its turn and none is another
   layer's of the design. The one left is the added one: it is listed at its own place, with the
-  space it takes, or the line it makes the row break into, under it. Of two that show one picture it
-  is the one in other looks or of another size, or else either; one the design draws as one with the
-  icon beside it is not taken for added. A row that draws nothing and is of another size than the
+  space it takes, or the line it makes the row break into, under it, whatever else of the row is
+  wrong. Of two that show one picture it is the one in other looks or of another size, or else
+  either; one the design draws as one with the icon beside it is not taken for added. A row that
+  draws nothing and is of another size than the
   design's by more than the added one is told of by the box around it, as a row with none added is.
   By their places alone each stood for the one beside it, so a row beside that lost one of its own
   to it, and the groups around both, are paired again. Where one of the others is another drawing or

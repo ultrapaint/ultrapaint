@@ -3315,7 +3315,10 @@ const checkSides = (
       );
     });
   };
-  /** Whether the design draws the item `at` of `built` and one beside it as one, as large as both. */
+  /**
+   * Whether the design draws the item `at` of `built` and one beside it as one, as large as both:
+   * not where the one beside it is of the design's size by itself.
+   */
   const isPartOfOne = (
     built: readonly Node[],
     drawn: readonly Node[],
@@ -3324,7 +3327,7 @@ const checkSides = (
     [at - 1, at].some((d) => {
       const one = drawn[d];
       const beside = built[d === at ? at + 1 : at - 1];
-      if (!(one && beside)) {
+      if (!(one && beside) || isSizeOf(beside, one)) {
         return false;
       }
       const both = span([built[at] as Node, beside]);
@@ -3531,8 +3534,10 @@ const checkSides = (
       for (const n of wrong) {
         takeBack(n);
       }
+      // One value for all of the item: what tells whether a holder is in the same one.
+      const item = [d, b] as const;
       for (const n of mine) {
-        itemsKnown.set(n, [d, b]);
+        itemsKnown.set(n, item);
       }
     };
     /** Pairs the items `drawn` of `line` with `its`, those of its row `around` in the build. */
@@ -8988,6 +8993,20 @@ const checkSides = (
   /** Whether `f`, or what it follows from, is about `at`. */
   const isCausedAt = (f: Found | undefined, at: number): boolean =>
     f !== undefined && (f.at === at || isCausedAt(f.cause, at));
+  /**
+   * Whether the space `g` follows from `f`, an icon the build adds to a row, before all else: the
+   * icon is drawn in that gap, or the space at a side is another by what the icon takes.
+   */
+  const isOfAdded = (f: Found, g: Found) => {
+    const b = f.kind === "extra" ? B[f.buildAt ?? -1] : undefined;
+    return (
+      b !== undefined &&
+      addedToRow.has(b.i) &&
+      (g.side === undefined
+        ? (g.spaces ?? []).some((s) => meets(s, b))
+        : isTakenByAdded(g, b))
+    );
+  };
   const linkKnockOns = () => {
     const movers = found.filter(
       (f) => !(f.kind === "extra" && overPage.has(f.buildAt ?? -1))
@@ -9013,7 +9032,9 @@ const checkSides = (
           f !== g && f.at === g.at && f.kind === "size" && g.kind !== "size"
       );
       const nearest =
-        inside.sort((a, b) => depthOf(b) - depthOf(a))[0] ?? sameLayerSize;
+        inside.find((f) => isOfAdded(f, g)) ??
+        inside.sort((a, b) => depthOf(b) - depthOf(a))[0] ??
+        sameLayerSize;
       if (nearest && rootOf(nearest) !== g) {
         g.cause = nearest;
       }
