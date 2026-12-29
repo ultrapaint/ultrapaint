@@ -111,7 +111,8 @@ same way on both sides.
   texts, deepest first, and a box whose one text the build draws in the same element (a button
   holding its label) pairs with that element, its words measured where they sit, from their first
   letter to their last: a blank there that the page draws only to keep them apart is no part of
-  them. That element is the box whatever its padding or its word is: where its size does not say so,
+  them, nor is one it keeps past the end of a line that breaks after it. That element is the box
+  whatever its padding or its word is: where its size does not say so,
   it is the box, one that draws a fill or a border, when it shares its fill, its border or, drawing
   both of them or the same one, its corners, and no element around that text alone does, or is as
   large as the box where this one has only a part of its look; or when nothing that is seen is
