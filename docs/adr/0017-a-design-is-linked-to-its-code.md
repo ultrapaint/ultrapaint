@@ -130,15 +130,23 @@ same way on both sides.
   from its edge as the design's page has, or that starts beside a bar about as wide as the page or a
   sidebar taller than wide, or the page's box fills the rest of the window from where the bar or the
   sidebar ends. And so is everything around a box that is itself painted as the design's page, on
-  paper of another colour, or wider with the words no closer to their place. The page's box is the
-  build's page: its body with the space around it, or the body alone where that is a box drawn on
-  the page, with a border or painted otherwise than the page. Where all it holds is out of the
-  layout, it is as tall as the window. Its fill is the background of `body`, or of `html` where
-  `body` has none. A page ends with its window or with what it holds, so it pairs by its width and
-  by as much of its height as both have, whether it scrolls inside an element or is held to the
-  window's height and longer. Of two boxes at its place, the page is the one that shows a fill: a
-  short wrapper with none, in a longer body that has it, is what the page holds. A space whose two
-  values read the same is no difference.
+  paper of another colour, or wider with the words no closer to their place. A bar or a sidebar that
+  shows no words, at the window's edge beside, above or below the page, is the application's as
+  well, and the page is what is inside. It is the design's own where something of the design's page
+  that is lost inside is found outside, in its place or near it, as a phone's tab bar of icons is.
+  Where the page is not told from the paper by its colour, that bar is as long as the page and holds
+  an icon or another small thing; an empty box, or a picture as long as the page, is listed as
+  added. So is a rim of paper up to 16 px around a box painted as the design's page the
+  application's. Further in from the window with no bar beside it, a box in the page's own colour is
+  a card, and the paper around it is the page. The page's box is the build's page: its body with the
+  space around it, or the body alone where that is a box drawn on the page, with a border or painted
+  otherwise than the page. Where all it holds is out of the layout, it is as tall as the window. Its
+  fill is the background of `body`, or of `html` where `body` has none, and a page that draws no
+  fill has the one seen behind it where that is the design's. A page ends with its window or with
+  what it holds, so it pairs by its width and by as much of its height as both have, whether it
+  scrolls inside an element or is held to the window's height and longer. Of two boxes at its place,
+  the page is the one that shows a fill: a short wrapper with none, in a longer body that has it, is
+  what the page holds. A space whose two values read the same is no difference.
 - **What a lost picture is, is asked last, when it can be only one.** Where one of a row's icon
   buttons is left out, its neighbour slides into its place and is paired with it by that. A lost
   layer whose pictures stand so for another's takes them back, and the one left out is what is

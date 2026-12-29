@@ -146,12 +146,15 @@ const NEAR = 1.5;
 /** How far apart a browser may draw two edges that are one, in CSS pixels. */
 const ROUNDED = 0.75;
 /**
- * How far from the edge of an application's bar or sidebar its page may start, in px, and how far
- * from the other side of the window it may end.
+ * How far from the edge of an application's bar or sidebar its page may start, in px, how far from
+ * the other side of the window it may end, how far from the window's edge the bar may be, and how
+ * thick a rim the application may show around its page.
  */
 const BESIDE = 16;
 /** The share of its size two boxes that are one may differ by. */
 const ALIKE = 0.3;
+/** The share of its size a part of the design may be off by and still be it, near its place. */
+const RESIZED = 0.6;
 /** How far from its place, in px, a box is still at it, and how far one may have moved. */
 const AT_PLACE = 4;
 const MOVED = 48;
@@ -2069,28 +2072,30 @@ const checkSides = (
       });
     });
   };
+  /** How far the words both sides have are from their place on the page, on `sides` of `n`. */
+  const wordsOff = (n: Node, sides: readonly number[]) => {
+    const { wordsDrawn, wordsIn } = sharedWords(pageLayer as Node);
+    const at = insetsOf(n, wordsIn);
+    return sides.reduce(
+      (off, side) =>
+        off + Math.abs((at[side] as number) - (wordsDrawn[side] as number)),
+      0
+    );
+  };
   /**
    * Whether `holder` itself shows the fill of the design's page, and what is `around` it is another
    * page: in another colour, or wider with the words no closer to their place across it.
    */
   const isPaintedAsPage = (holder: Node, around: Node) => {
     const page = pageLayer as Node;
-    const { wordsDrawn, wordsIn } = sharedWords(page);
-    const offIn = (n: Node) => {
-      const at = insetsOf(n, wordsIn);
-      return [1, 3].reduce(
-        (off, side) =>
-          off + Math.abs((at[side] as number) - (wordsDrawn[side] as number)),
-        0
-      );
-    };
+    const across = [1, 3];
     return (
       isPageWide(page, holder) &&
       holder.fill !== undefined &&
       sameColour(page.fill, holder.fill) &&
       (!sameColour(holder.fill, around.fill) ||
         (around.width - holder.width > NEAR &&
-          offIn(holder) <= offIn(around) + NEAR))
+          wordsOff(holder, across) <= wordsOff(around, across) + NEAR))
     );
   };
   /** Leaves the texts of `over` out of what `around` and the elements around it hold. */
@@ -2201,6 +2206,197 @@ const checkSides = (
       apart(drawn, seen),
     ];
   };
+  const seenInBuild = seenIn(B);
+  /** The fill seen behind `n` of the build: that of the nearest element around it with one. */
+  const fillBehind = (n: Node) =>
+    ancestors(B, n)
+      .map((k) => B[k]?.fill)
+      .find((fill) => fill !== undefined);
+  /** Whether `k` is as long as `n` on `side` of it, or a sidebar held to the window beside it. */
+  const isAsLong = (k: Node, side: number, n: Node) =>
+    side % 2 === 1
+      ? k.height >= n.height * (1 - ALIKE) || k.height > 2 * k.width
+      : k.width >= n.width * (1 - ALIKE);
+  /**
+   * What `n` has on `side` beyond the words that both sides have, which start `room` in from there,
+   * and that holds none of them.
+   */
+  const partsBeyond = (
+    n: Node,
+    side: number,
+    room: number,
+    isDrawn: boolean
+  ) => {
+    const [nodes, texts] = isDrawn ? [D, dTexts] : [B, bTexts];
+    const isShared = (t: number) => (isDrawn ? pair : taken).has(t);
+    const length = side % 2 === 1 ? n.width : n.height;
+    return [...within(n.i, nodes)]
+      .map((k) => nodes[k] as Node)
+      .filter((k) => {
+        const far = insetsOf(n, span([k]))[(side + 2) % 4] as number;
+        return (
+          k !== n &&
+          k.text === "" &&
+          length - far <= room + NEAR &&
+          ![...(texts[k.i] ?? [])].some(isShared)
+        );
+      });
+  };
+  /** Whether two elements are as large, either way within the share `off` of the larger. */
+  const isAboutAsLarge = (a: Node, b: Node, off: number) =>
+    Math.abs(a.width - b.width) <= off * Math.max(a.width, b.width) &&
+    Math.abs(a.height - b.height) <= off * Math.max(a.height, b.height);
+  /**
+   * What the design's page shows beside its words and `inside` of the build does not: each such
+   * part, and the boxes around it that hold no word either.
+   */
+  const partsLacked = (inside: Node) => {
+    const page = pageLayer as Node;
+    const { wordsDrawn, wordsIn } = sharedWords(page);
+    const wordsBuilt = insetsOf(inside, wordsIn);
+    return [0, 1, 2, 3].flatMap((side) => {
+      const drawn = partsBeyond(page, side, wordsDrawn[side] as number, true);
+      const seen = drawn.filter(isSeen);
+      const built = partsBeyond(
+        inside,
+        side,
+        wordsBuilt[side] as number,
+        false
+      ).filter(isSeen);
+      const lacked = seen.filter(
+        (k) =>
+          seen.filter((other) => isAboutAsLarge(other, k, ALIKE)).length >
+          built.filter((n) => isAboutAsLarge(n, k, ALIKE)).length
+      );
+      return drawn.filter((k) => {
+        const held = within(k.i, D);
+        return lacked.some((n) => held.has(n.i));
+      });
+    });
+  };
+  /**
+   * Whether `around` has a part of the design's page that `inside` lacks, in its place or near it
+   * and of its size or not far from it: what is outside `inside` is then the design's own.
+   */
+  const isDesigns = (around: Node, inside: Node) => {
+    const parts = partsLacked(inside);
+    if (parts.length === 0) {
+      return false;
+    }
+    const isInItsPlace = (n: Node, k: Node) => {
+      const built = insetsOf(around, span([n]));
+      const [top, right, bottom, left] = insetsOf(
+        pageLayer as Node,
+        span([k])
+      ).map((at, side) => Math.abs(at - (built[side] as number)) <= MOVED);
+      return (top || bottom) && (left || right);
+    };
+    const held = within(inside.i);
+    return [...within(around.i)]
+      .map((i) => B[i] as Node)
+      .some(
+        (n) =>
+          !held.has(n.i) &&
+          bTexts[n.i]?.size === 0 &&
+          parts.some((k) => isAboutAsLarge(n, k, RESIZED) && isInItsPlace(n, k))
+      );
+  };
+  /**
+   * Whether `around` is the frame an application draws around its page, which is in `inside`, the
+   * element of `around` that holds the design's texts. In the frame, outside the page and at the
+   * window's edge, is a bar or a sidebar without words that is not the design's own; or, around a
+   * page painted as the design's on paper of another colour, a rim no thicker than `BESIDE`.
+   *
+   * Such a painted page may be beside any of it. Another needs a bar as long as the page, which
+   * holds something shorter than that: an empty box, or a picture as long, is what the build adds.
+   * Above the page or on its left, where a bar moves the page, the words are also no closer to their
+   * place from the frame than from `inside`, or the design leaves no room for the bar, or the
+   * painted page fills the rest of the window beside it.
+   */
+  const isFrame = (around: Node, inside: Node, holders: readonly Node[]) => {
+    const page = pageLayer as Node;
+    if (!isPageWide(page, inside)) {
+      return false;
+    }
+    const paper = around.fill ?? fillBehind(around);
+    const shown = holders.findLast(
+      (n) => n.fill !== undefined && isPageWide(page, n)
+    )?.fill;
+    const isApart = shown !== undefined && !sameColour(shown, paper);
+    const isPainted = isApart && sameColour(shown, page.fill);
+    const { wordsDrawn } = sharedWords(page);
+    // A page starts at its top left, and ends with its window or with what it holds.
+    const start = [0, 3];
+    const isInPlace = wordsOff(inside, start) <= wordsOff(around, start) + NEAR;
+    const at = insetsOf(around, span([inside]));
+    const toWindow = insetsOf(B[0] as Node, span([around]));
+    const holdsMark = (k: Node, isBeside: boolean) =>
+      seenInBuild(k).some((n) =>
+        isBeside
+          ? n.height < inside.height * (1 - ALIKE)
+          : n.width < inside.width * (1 - ALIKE)
+      );
+    const isBar = (k: Node, side: number) => {
+      const isBeside = side % 2 === 1;
+      const deep = isBeside ? k.width : k.height;
+      const from = insetsOf(around, span([k]));
+      const isOutside =
+        deep > NEAR &&
+        (from[side] as number) + deep <= (at[side] as number) + NEAR;
+      const isLong = isAsLong(k, side, inside);
+      const isFilling =
+        isPainted && isLong && (at[(side + 2) % 4] as number) <= BESIDE;
+      // Where a page ends, what is empty may be the rest of the window: a bar is lower than it.
+      const isEdged = isApart && (side !== 2 || deep < inside.height);
+      return (
+        isOutside &&
+        (from[side] as number) + (toWindow[side] as number) <= BESIDE &&
+        (isPainted || isLong) &&
+        (isEdged || holdsMark(k, isBeside)) &&
+        (side === 1 ||
+          side === 2 ||
+          isFilling ||
+          isInPlace ||
+          (wordsDrawn[side] as number) < deep - NEAR)
+      );
+    };
+    const others = around.kids
+      .map((k) => B[k] as Node)
+      .filter((k) => k !== inside && bTexts[k.i]?.size === 0);
+    const isRimmed =
+      isPainted &&
+      isInPlace &&
+      [0, 1, 3].every((side) => (at[side] as number) <= BESIDE) &&
+      [0, 1, 3].some((side) => (at[side] as number) > NEAR);
+    return (
+      (isRimmed ||
+        [0, 1, 2, 3].some((side) => others.some((k) => isBar(k, side)))) &&
+      !isDesigns(around, inside)
+    );
+  };
+  /**
+   * Of `chain`, from a text of `d` out, what is inside the application's frame, if any: `texts` are
+   * the build's of `d`, and only what holds all the page's is around the page.
+   */
+  const inFrame = (
+    d: Node,
+    chain: readonly Node[],
+    texts: readonly number[]
+  ) => {
+    if (dTexts[d.i]?.size !== dTexts[pageLayer?.i ?? -1]?.size) {
+      return chain;
+    }
+    const from = chain.findIndex((n) =>
+      texts.every((t) => bTexts[n.i]?.has(t))
+    );
+    const frame = chain.findIndex(
+      (around, i) =>
+        i > from &&
+        from >= 0 &&
+        isFrame(around, chain[i - 1] as Node, chain.slice(from, i))
+    );
+    return frame < 0 ? chain : chain.slice(0, frame);
+  };
   /** The build's box that holds what `d` holds, the closest in texts, place and depth. */
   const holderOf = (d: Node): Node | undefined => {
     const want = [...(dTexts[d.i] as Set<number>)]
@@ -2211,7 +2407,8 @@ const checkSides = (
       return;
     }
     const itself = drawsBox(d, want, first) || fillsBox(d, want, first);
-    const chain = [first.i, ...ancestors(B, first)].map((k) => B[k] as Node);
+    const around = [first.i, ...ancestors(B, first)].map((k) => B[k] as Node);
+    const chain = inFrame(d, around, want);
     // A page may be held to the window's height by an element shorter than what it holds, unless
     // the page itself is painted inside that element.
     const isHeldBy = (b: Node) => {
@@ -2271,10 +2468,20 @@ const checkSides = (
     const field = fieldBesideGroup(d);
     return field !== undefined && bTexts[b.i]?.has(pair.get(field.i) as number);
   };
+  /** Gives the page `b`, which draws no fill, the one seen behind it where that is the design's. */
+  const showPaper = (b: Node) => {
+    const behind = b.fill === undefined ? fillBehind(b) : undefined;
+    if (behind !== undefined && sameColour(pageLayer?.fill, behind)) {
+      Object.assign(b, { fill: behind });
+    }
+  };
   const pairHolding = () => {
     for (const d of holding) {
       const best = pair.has(d.i) ? undefined : holderOf(d);
       if (best && !isPartOfEdge(d, best)) {
+        if (d === pageLayer) {
+          showPaper(best);
+        }
         pair.set(d.i, best.i);
         if (!taken.has(best.i)) {
           taken.set(best.i, d.i);
@@ -2437,7 +2644,6 @@ const checkSides = (
       over: new Set(B.filter((b) => isOver(b, PB)).map((b) => b.i)),
     };
   };
-  const seenInBuild = seenIn(B);
   /**
    * What the place of something in the layer `above` is told from, on each side: the box it is
    * in, or, for a group the build leaves out, where that would be around the texts it holds.

@@ -726,8 +726,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   line around it, whether the photo draws it, the box that holds it alone or one laid over it
   (`readFrames`). What the build **lays over** the page, out of its layout (`placed`), is a text it
   adds and nothing more, unless the page makes room for it, as for an application's own bar
-  (`makesRoom`). A field's **edge** is the element of
-  the build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
+  (`makesRoom`). An **application's frame** is what it draws around the page without words, a bar, a
+  sidebar or a thin rim, which is no part of the page (`isFrame`). A field's **edge** is the element
+  of the build that draws the box seen around its words (`edgeOf`). Here a **part** is what a component
   draws that is no layer, told of on the layer that shows it, whether it is lost or in other looks
   or of another size; what the build **adds** is a text, a box or a picture the design has not, told
   of on the layer around it, or, a layer's own picture,
