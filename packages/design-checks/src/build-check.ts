@@ -8466,24 +8466,33 @@ export const checkBuild = (
   if (!mayLoseFrame({ build: ofB, design: ofD })) {
     return check(new Set()).answer;
   }
+  const inPage = (found: ReadonlyMap<number, number>) =>
+    [...design.entries()].flatMap(([at, d]) => {
+      const b = isImage(d) ? build[found.get(at) ?? -1] : undefined;
+      return b && isImage(b) ? [[d, b] as const] : [];
+    });
   const framed = besideFramed(
     pairImages(ofD, ofB, isOfOneSize).map(
       ([d, b]) => [ofD[d], ofB[b]] as [RecordedElement, RecordedElement]
     )
   );
-  const { answer } = check(framed);
-  if (offIn(answer) === 0) {
-    return answer;
-  }
+  const { answer, pair } = check(framed);
   // The images alone may be paired wrong, where one picture is there many times and the build is
   // written in another order. The whole page says better which is which: its texts, its rows.
-  const { pair } = check(new Set([...ofD, ...ofB].filter(isInPadding)));
-  const framedInPage = besideFramed(
-    [...design.entries()].flatMap(([at, d]) => {
-      const b = isImage(d) ? build[pair.get(at) ?? -1] : undefined;
-      return b && isImage(b) ? [[d, b] as const] : [];
-    })
-  );
+  if (offIn(answer) === 0) {
+    // All is in its place: one that stands for an image without a frame either has lost none, and
+    // is as large as it is drawn.
+    const pairs = inPage(pair);
+    const beside = besideFramed(pairs);
+    const sized = new Set(
+      pairs.flat().filter((e) => framed.has(e) && !beside.has(e))
+    );
+    return sized.size > 0
+      ? check(new Set([...framed].filter((e) => !sized.has(e)))).answer
+      : answer;
+  }
+  const byBoxes = check(new Set([...ofD, ...ofB].filter(isInPadding)));
+  const framedInPage = besideFramed(inPage(byBoxes.pair));
   if (
     framedInPage.size === framed.size &&
     [...framed].every((e) => framedInPage.has(e))
