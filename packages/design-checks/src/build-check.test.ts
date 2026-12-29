@@ -21311,6 +21311,34 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    // Where one in the row would be, had nothing moved it, is not known.
+    const SLID = [
+      ["to its side", "transform:translateX(200%)"],
+      ["down", "translate:0 24px"],
+      ["by its offsets", "position:relative;right:-40px"],
+    ] as const;
+    it.each(SLID)(
+      "is missing where its button hides it, moved out of the row %s",
+      async (_, moved) => {
+        const slid = `.sort{overflow:hidden}.sort::after{${BOX};${mask()};${moved}}`;
+        assert.include(await listed(built(slid)), MISSING);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["moved a little in", "overflow:hidden", "transform:translateX(2px)"],
+      ["turned in", "overflow:hidden", "transform:rotate(360deg)"],
+      ["moved out of", "overflow:visible", "transform:translateX(200%)"],
+    ])(
+      "is found %s the row of a button that shows it",
+      async (_, css, moved) => {
+        const after = `.sort{${css}}.sort::after{${BOX};${mask()};${moved}}`;
+        assert.deepStrictEqual(await listed(built(after)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "is found outside a button that hides only what is placed in it",
       async () => {
