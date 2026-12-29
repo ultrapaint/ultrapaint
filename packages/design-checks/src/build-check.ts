@@ -16,7 +16,9 @@
  * its pictures (`glyph.ts`), one still lost that stands at another's place, those of a row or a
  * column each a place further on from one the build adds, or in each other's, or one that moved
  * far, where it can be only one; and last, a part of a component in another size, by its place, its
- * shape and what it is, where nothing else may be meant.
+ * shape and what it is, where nothing else may be meant. An icon that finds nothing may be one the
+ * build draws in the styles of its button: that is read as an element, and the pages paired again
+ * (`styled-pictures.ts`).
  *
  * A group that draws nothing may be left out: the build has no element for it, and draws what it
  * holds in the box around it, or draws the box it is around alone. It is then where what it holds
@@ -61,6 +63,7 @@ import { pairImages } from "./image-pairs.ts";
 import { linesIn, numbersIn, onOneLine } from "./lines.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
+import { withStyledPictures } from "./styled-pictures.ts";
 
 /** What the check reads of a design's layer: its name, and how it sizes and lays out. */
 export interface DesignLayer {
@@ -10111,22 +10114,25 @@ const isNearer = (other: BuildCheck, first: BuildCheck) => {
     : ofOther.missing < ofFirst.missing;
 };
 
-/** The build checked against the design: every difference, and how much was paired. */
-export const checkBuild = (
-  designRecords: readonly RecordedElement[],
-  buildRecords: readonly RecordedElement[],
+/** What a check found, and which element of the build stands for one of the design. */
+interface Checked extends Pick<PairedCheck, "pair"> {
+  readonly answer: BuildCheck;
+}
+
+/** The two sides checked as they are recorded, with their images read by the boxes they show. */
+const checkSeen = (
+  inSight: ReturnType<typeof seenRecordsOf>,
   layers: DesignLayers
-): BuildCheck => {
-  const inSight = seenRecordsOf(designRecords, buildRecords);
+): Checked => {
   const { build, design } = inSight;
-  const check = (whole: ReadonlySet<RecordedElement>) => {
+  const check = (whole: ReadonlySet<RecordedElement>): Checked => {
     const read = whole.size > 0 ? wholeIn(inSight, whole) : inSight;
     const { pair, ...answer } = checkSides(inSight, read, layers);
     return { answer, pair };
   };
   const [ofD, ofB] = [design.filter(isImage), build.filter(isImage)];
   if (!mayLoseFrame({ build: ofB, design: ofD })) {
-    return check(new Set()).answer;
+    return check(new Set());
   }
   const inPage = (found: ReadonlyMap<number, number>) =>
     [...design.entries()].flatMap(([at, d]) => {
@@ -10138,7 +10144,8 @@ export const checkBuild = (
       ([d, b]) => [ofD[d], ofB[b]] as [RecordedElement, RecordedElement]
     )
   );
-  const { answer, pair } = check(framed);
+  const first = check(framed);
+  const { answer, pair } = first;
   // The images alone may be paired wrong, where one picture is there many times and the build is
   // written in another order. The whole page says better which is which: its texts, its rows.
   if (mistakesIn(answer).all === 0) {
@@ -10150,8 +10157,8 @@ export const checkBuild = (
       pairs.flat().filter((e) => framed.has(e) && !beside.has(e))
     );
     return sized.size > 0
-      ? check(new Set([...framed].filter((e) => !sized.has(e)))).answer
-      : answer;
+      ? check(new Set([...framed].filter((e) => !sized.has(e))))
+      : first;
   }
   const byBoxes = check(new Set([...ofD, ...ofB].filter(isInPadding)));
   const framedInPage = besideFramed(inPage(byBoxes.pair));
@@ -10159,10 +10166,33 @@ export const checkBuild = (
     framedInPage.size === framed.size &&
     [...framed].every((e) => framedInPage.has(e))
   ) {
+    return first;
+  }
+  const other = check(framedInPage);
+  return isNearer(other.answer, answer) ? other : first;
+};
+
+/** The build checked against the design: every difference, and how much was paired. */
+export const checkBuild = (
+  designRecords: readonly RecordedElement[],
+  buildRecords: readonly RecordedElement[],
+  layers: DesignLayers
+): BuildCheck => {
+  const inSight = seenRecordsOf(designRecords, buildRecords);
+  const { answer, pair } = checkSeen(inSight, layers);
+  if (mistakesIn(answer).missing === 0) {
     return answer;
   }
-  const { answer: other } = check(framedInPage);
-  return isNearer(other, answer) ? other : answer;
+  // An icon that seems lost may be one the build draws in the styles of its button. Read so, the
+  // build lacks less, or it is read as it was.
+  const build = withStyledPictures(inSight.design, inSight.build, pair);
+  if (!build) {
+    return answer;
+  }
+  const { answer: other } = checkSeen({ ...inSight, build }, layers);
+  return mistakesIn(other).missing < mistakesIn(answer).missing
+    ? other
+    : answer;
 };
 
 /** A layer as a report names it: `*Search* (c_12)`. */

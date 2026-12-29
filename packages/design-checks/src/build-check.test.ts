@@ -20800,3 +20800,273 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
     BROWSER_TIMEOUT
   );
 });
+
+describe.skipIf(CHROME === undefined)(
+  "an icon that the styles of its button draw",
+  () => {
+    const CARET = "M4 6l4 4 4-4";
+    const CROSS = "M2 2l12 12M14 2l-12 12";
+    const INK = "#71717a";
+    /** The address of an icon's file, `px` large and drawn in `ink`. */
+    const fileOf = (d = CARET, { ink = INK, px = 16 } = {}) =>
+      `url("data:image/svg+xml,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${px}" height="${px}"><path d="${d}" fill="none" stroke="${ink}"/></svg>`
+      )}")`;
+    const LOOK =
+      "box-sizing:border-box;margin:0;border:1px solid #d4d4d8;border-radius:6px;padding:4px 10px;background-color:#fff;font:14px/20px sans-serif;color:#18181b";
+    const ROW = `display:flex;align-items:center;gap:6px;${LOOK}`;
+    const word = (text = "Sort", id = "") => `<span ${id}>${text}</span>`;
+    const NAMED = word("Sort", 'data-ed-node="word"');
+    /** The design's button: its word and its icon, each a layer. */
+    const drawn = (inside = NAMED + DRAWING, css = "") =>
+      `<div data-ed-node="button" style="${ROW};${css}">${inside}</div>`;
+    /** A build's button, with rules for what its class draws. */
+    const built = (rules: string, inside = "Sort") =>
+      `<style>.sort{${ROW}}${rules}</style><button class="sort">${inside}</button>`;
+    const LAYERS: DesignLayers = {
+      button: { crossAlign: "center", name: "Sort", type: "row" },
+      icon: { name: "Chevron", type: "icon" },
+      word: { name: "Word", type: "text" },
+    };
+    const listed = async (
+      build: string,
+      design = drawn(),
+      layers: DesignLayers = {}
+    ) => {
+      const lines = await against(design, build, { ...LAYERS, ...layers });
+      return lines.slice(1);
+    };
+    const BOX = "content:'';flex:none;width:16px;height:16px";
+    const mask = (d?: string, ink = INK) =>
+      `background:${ink};mask:${fileOf(d)} center/contain no-repeat`;
+    const image = (d?: string) =>
+      `background:${fileOf(d)} center/contain no-repeat`;
+    const PLACED =
+      "position:relative;padding-right:32px}.sort::after{position:absolute;right:10px;top:50%;translate:0 -50%";
+    const behind = (d?: string, at = "right 10px center/16px") =>
+      `.sort{padding-right:32px;background:#fff ${fileOf(d)} ${at} no-repeat}`;
+    const MISSING = "1. *Chevron* (icon) is missing";
+
+    it.each([
+      ["as a mask after it", `.sort::after{${BOX};${mask()}}`],
+      ["as an image after it", `.sort::after{${BOX};${image()}}`],
+      [
+        "as what the box after it holds",
+        `.sort::after{content:${fileOf()};height:16px}`,
+      ],
+      [
+        "as one of a sheet of icons",
+        `.sort::after{${BOX};background:${fileOf()} -32px 0/64px 16px no-repeat}`,
+      ],
+      ["placed by its offsets", `.sort{${PLACED};${BOX};${image()}}`],
+      [
+        "in the line of its words",
+        `.sort{display:inline-block}.sort::after{${BOX};display:inline-block;vertical-align:-3px;margin-left:6px;${mask()}}`,
+      ],
+      ["as the background of the button", behind()],
+    ])(
+      "is found %s",
+      async (_, rules) => {
+        assert.deepStrictEqual(await listed(built(rules)), []);
+        assert.deepStrictEqual(await listed(built(rules, word())), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found before its word, on each side of it, and on the word's own element",
+      async () => {
+        const before = `.sort::before{${BOX};${mask()}}`;
+        assert.deepStrictEqual(
+          await listed(built(before), drawn(DRAWING + NAMED)),
+          []
+        );
+        const cross = drawing('data-ed-node="cross"').replace(CARET, CROSS);
+        assert.deepStrictEqual(
+          await listed(
+            built(`${before}.sort::after{${BOX};${image(CROSS)}}`),
+            drawn(DRAWING + NAMED + cross),
+            { cross: { name: "Cross", type: "icon" } }
+          ),
+          []
+        );
+        const inWord = `.sort span{display:flex;align-items:center;gap:6px}.sort span::after{${BOX};${mask()}}`;
+        assert.deepStrictEqual(await listed(built(inWord, word())), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found as the background of a select and of a field",
+      async () => {
+        const select = (css: string) =>
+          `<style>select{appearance:none;${LOOK};${css}}</style><select><option>Sort</option></select>`;
+        const chevron = `padding-right:32px;background-image:${fileOf()};background-position:right 10px center;background-size:16px;background-repeat:no-repeat`;
+        const wide = "width:200px;justify-content:space-between";
+        assert.deepStrictEqual(
+          await listed(
+            select(`width:200px;${chevron}`),
+            drawn(undefined, wide),
+            { button: { ...LAYERS.button, width: 200 } as never }
+          ),
+          []
+        );
+        const magnifier = `padding-left:35px;background:${fileOf()} 11px center/16px no-repeat`;
+        assert.deepStrictEqual(
+          await against(
+            boxed(DRAWING + BARE),
+            unnamed(padded(magnifier.replaceAll('"', "'")))
+          ),
+          ["No differences. 5 of 5 layers found in the build (100%)."]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["after its word", (d: string) => `::after{${BOX};${mask(d)}}`],
+      ["as a background", (d: string) => behind(d).replace(".sort", "")],
+    ])(
+      "is told of as another of the design's where it shows that one, %s",
+      async (_, rules) => {
+        const other = drawing('data-ed-node="cross"').replace(CARET, CROSS);
+        const both = `${drawn()}<div data-ed-node="close" style="${ROW}">${word("Close", 'data-ed-node="closing"')}${other}</div>`;
+        const pair = (first: string, second: string, css = "") =>
+          `<style>.sort,.close{${ROW}}${css}</style><button class="sort">Sort${first}</button><button class="close">Close${second}</button>`;
+        const more: DesignLayers = {
+          close: { crossAlign: "center", name: "Close", type: "row" },
+          closing: { name: "Closing", type: "text" },
+          cross: { name: "Cross", type: "icon" },
+        };
+        const styled = (first: string, second: string) =>
+          pair("", "", `.sort${rules(first)}.close${rules(second)}`);
+        assert.deepStrictEqual(
+          await listed(styled(CARET, CROSS), both, more),
+          []
+        );
+        const own = await listed(
+          pair(drawing("").replace(CARET, CROSS), drawing("")),
+          both,
+          more
+        );
+        assert.include(own.join("\n"), "*Chevron* (icon)");
+        assert.deepStrictEqual(
+          await listed(styled(CROSS, CARET), both, more),
+          own
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["nothing", ""],
+      ["a fill", `.sort::after{${BOX};background:${INK}}`],
+      [
+        "a line",
+        `.sort::after{content:'';flex:none;width:16px;height:1px;background:${INK}}`,
+      ],
+      [
+        "a gradient",
+        `.sort::after{${BOX};background:linear-gradient(#fff,${INK})}`,
+      ],
+      [
+        "a gradient behind it",
+        ".sort{background:linear-gradient(#fff,#fff) right 10px center/16px no-repeat #fff}",
+      ],
+      [
+        "a pattern all over it",
+        `.sort{background:#fff ${fileOf()} 0 0/8px repeat}`,
+      ],
+      ["a sign", `.sort::after{content:"›"}`],
+    ])(
+      "is missing where the styles draw %s",
+      async (_, rules) => {
+        const design = await recordedWith(drawn());
+        const report = async (build: string) =>
+          reported(design, await recordedWith(build), LAYERS);
+        assert.include(await report(built(rules)), MISSING);
+        assert.notInclude(
+          await report(built(`.sort::after{${BOX};${mask()}}`)),
+          MISSING
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of once on the other side of the word",
+      async () => {
+        const own = await listed(built("", drawing("") + word()));
+        assert.strictEqual(own.length, 1);
+        const others = await Promise.all(
+          [
+            `.sort::before{${BOX};${mask()}}`,
+            `.sort::after{${BOX};order:-1;${image()}}`,
+            behind(undefined, "10px center/16px").replace(
+              "right:32",
+              "left:32"
+            ),
+          ].map((rules) => listed(built(rules, word())))
+        );
+        assert.deepStrictEqual(others, [own, own, own]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of by its size and its colour, as one in its own element is",
+      async () => {
+        const small = `.sort::after{${BOX.replaceAll("16px", "12px")};${mask()}}`;
+        assert.deepStrictEqual(await listed(built(small)), [
+          "1. *Chevron* (icon): size 16×16 → 12×12",
+        ]);
+        const red = `.sort::after{${BOX};${mask(CARET, "#dc2626")}}`;
+        assert.deepStrictEqual(await listed(built(red)), [
+          "1. *Chevron* (icon): colour #71717a → #dc2626",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["padding", ".sort{padding:4px 20px}", "Sort"],
+      ["word", "", "Sort by date"],
+    ])(
+      "is found where the %s of its button is another",
+      async (_, css, text) => {
+        const after = `.sort::after{${BOX};${mask()}}`;
+        const own = await listed(built(css, word(text) + drawing("")));
+        assert.isNotEmpty(own);
+        assert.deepStrictEqual(
+          await listed(built(css + after, word(text))),
+          own
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is not looked for in what the styles draw where the design has none",
+      async () => {
+        const design = drawn(NAMED);
+        const after = `.sort::after{${BOX};position:absolute;${mask()}}`;
+        assert.deepStrictEqual(await listed(built(after), design), []);
+        // A photo behind a card's words is the card's.
+        const behindIt = `background:${fileOf()} center/cover`.replaceAll(
+          '"',
+          "'"
+        );
+        const words = (id: string) =>
+          `<p ${id} style="margin:0;font:14px/20px sans-serif">Harbour</p>`;
+        const withPhoto = (css: string) => card("", "#f4f4f5", words(""), css);
+        const cardDrawn = card(
+          'data-ed-node="card"',
+          "#f4f4f5",
+          DRAWING + words('data-ed-node="word"')
+        );
+        assert.include(await listed(withPhoto(behindIt), cardDrawn), MISSING);
+      },
+      BROWSER_TIMEOUT
+    );
+  }
+);
