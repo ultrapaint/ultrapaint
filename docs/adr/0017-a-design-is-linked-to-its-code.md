@@ -109,24 +109,31 @@ same way on both sides.
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button
-  holding its label) pairs with that element, its words measured where they sit. That element is the
-  box whatever its padding or its word is: where its size does not say so, it is the box, one that
-  draws a fill or a border, when it shares its fill, its border or, drawing both of them or the
-  same one, its corners, and no element around that text alone does, or is as large as the box where
-  this one has only a part of its look; or when it is drawn or padded and is the only element there
-  that could be the box. It is not where the box holds something else that is seen, as an icon, or
-  where the text has that look itself in the design; an element that holds other layers' texts too,
-  as the row of tags around it, never is. How far down its
-  box a text is that draws nothing is told by its words, whatever wraps them on either side, and so
-  is the space before one set at the start of its box. A box
-  that is seen pairs with one that is seen and as large, wherever in the same row it is. Textless
-  boxes pair by their place within their parent's pair and their size; a control by its role and
-  label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs first,
-  what is at its place with its fill and border before what moved, and then what draws nothing and
-  only holds it; so a lost icon takes no neighbour's. One found nowhere there is looked for over its
-  place in what is further out, so a build with fewer elements around it is told of nothing missing
-  where it is still there. An element that shows nothing stands for no picture, nor does one that
-  holds another layer's.
+  holding its label) pairs with that element, its words measured where they sit, from their first
+  letter to their last: a blank there that the page draws only to keep them apart is no part of
+  them. That element is the box whatever its padding or its word is: where its size does not say so,
+  it is the box, one that draws a fill or a border, when it shares its fill, its border or, drawing
+  both of them or the same one, its corners, and no element around that text alone does, or is as
+  large as the box where this one has only a part of its look; or when nothing that is seen is
+  around that text alone and it is drawn or padded. An element that holds something else that is
+  seen beside the word, as an icon, is no text's own, so it is the box whatever its looks are, drawn
+  or not, where nothing that is seen is around the two. It is not the box where the text has that
+  look itself in the design, nor, for a group that draws nothing in a box that does, where it may be
+  that one; an element that holds other layers' texts too, as the row of tags around it, never is.
+  What the box holds beside its word is looked for in that element, then in what is around it and no
+  other text, then straight beside it: an icon drawn outside the box is that icon, told of by its
+  place. How far the room of words that break into lines reaches is seen nowhere where they have no
+  element of their own: it is taken to be the design's, and the space beside them is not told of
+  where they break elsewhere. How far down its box a text is that draws nothing is told by its
+  words, whatever wraps them on either side, and so is the space before one set at the start of its
+  box. A box that is seen pairs with one that is seen and as large, wherever in the same row it is.
+  Textless boxes pair by their place within their parent's pair and their size; a control by its
+  role and label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs
+  first, what is at its place with its fill and border before what moved, and then what draws
+  nothing and only holds it; so a lost icon takes no neighbour's. One found nowhere there is looked
+  for over its place in what is further out, so a build with fewer elements around it is told of
+  nothing missing where it is still there. An element that shows nothing stands for no picture, nor
+  does one that holds another layer's.
 - **The page is the design's, whatever else the build shows on it.** What the build lays over its
   page, out of its layout, as a cookie bar, a chat box or a drawer, is a text the design has not,
   and nothing else: it is left out of the texts of the elements around it, so the page pairs as it

@@ -581,13 +581,20 @@ export const recordInBrowser = (
     };
   };
 
-  // The lines of its own words, as the browser lays them out.
-  const linesOf = (el: Element) => {
+  // The lines of its own words, as the browser lays them out, without the blank at either end that
+  // it draws only to keep them apart from what is beside them, as an icon. A blank that is written
+  // to be kept, as in code or as a no-break space, is one of the words.
+  const linesOf = (el: Element, style: CSSStyleDeclaration) => {
+    const isKept = !["normal", "nowrap", "pre-line"].includes(style.whiteSpace);
+    const isDrawn = (sign: string) => isKept || !" \t\n\r\f".includes(sign);
     const range = document.createRange();
     let rects: DOMRect[] = [];
     for (const node of el.childNodes) {
-      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) {
-        range.selectNodeContents(node);
+      const text = (node.nodeType === Node.TEXT_NODE && node.textContent) || "";
+      if (text.trim()) {
+        const signs = text.split("");
+        range.setStart(node, signs.findIndex(isDrawn));
+        range.setEnd(node, signs.findLastIndex(isDrawn) + 1);
         rects = [...rects, ...range.getClientRects()].filter(
           (r) => r.width > 0 && r.height > 0
         );
@@ -2228,7 +2235,7 @@ export const recordInBrowser = (
     if (!(text !== "" || isWritten(el) || showsOption(el))) {
       return { text };
     }
-    const lines = isField(el) ? [] : linesOf(el);
+    const lines = isField(el) ? [] : linesOf(el, style);
     const words = wordsOf(el, style, lines);
     // A field's words are where its box is.
     const box = el.getBoundingClientRect();
