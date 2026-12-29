@@ -165,6 +165,16 @@ same way on both sides.
   Where the layer may be either of two, where two layers may be the one, where one like it may
   have taken its place and moved instead, or where a picture the design has not stands in the
   place of one beside it, it is missing: which one moved is never guessed.
+- **An icon a build adds to a row is told of where it stands.** With one icon or icon button more
+  than the design in a row or a column, each of the design's is paired by its place with the one
+  that now stands there, and the last is left over. Where each of the others shows the pictures of
+  the design's one at its turn, and none is another layer's of the design, each is paired with its
+  own, and the one left is the added one: it is listed at its own place, with the space it takes,
+  or the line it makes the row break into, under it. Of two that show one picture it is the one in
+  other looks or of another size, or else either. One added at the end of a group stood for the
+  first of the group beside it, which gets its own back. Where one of the others is another drawing
+  or cannot be compared, as those of another library, nothing says which one is added: one too many
+  is listed, the last by their places.
 - **A picture in another's place is told of, a strange one is not.** Two icon buttons of a row or
   a column that hold each other's pictures, or more turned round, are paired by those pictures, so
   what is listed is their order, once. Where the looks of the buttons (fill, border, corners,
