@@ -8107,6 +8107,32 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    /** An icon 4 px into an instance that shows `width` px of it. */
+    const cut = (of: typeof drawing, size: number, width: number) =>
+      `<div data-ed-node="control" style="overflow:hidden;width:${width}px;height:24px">${of("", inside(size, "padding:4px"))}</div>`;
+
+    it.each(kinds)(
+      "is of no size where all it draws is cut away: %s",
+      async (_, of) => {
+        const [away, shown] = [
+          await heldTo(cut(of, 24, 4), cut(of, 16, 4)),
+          await heldTo(cut(of, 24, 12), cut(of, 16, 12)),
+        ];
+        assert.notInclude(away.join(), "size");
+        assert.include(shown.join(), "size 16×16 → 8×8");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "moves nothing where all it draws is cut away",
+      async () => {
+        const [drawn, built] = [cut(drawing, 24, 4), cut(drawing, 16, 4)];
+        assert.deepStrictEqual(await heldTo(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
     const PART = "*Control* (control): a picture in it, 16×16 at 4, 4";
     const ALL = ["top", "right", "bottom", "left"];
     it.each(kinds)(

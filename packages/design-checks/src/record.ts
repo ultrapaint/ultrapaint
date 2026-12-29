@@ -2199,8 +2199,8 @@ export const recordInBrowser = (
     y: round((at.top - origin.top) / scale),
   });
 
-  // Where the image an element shows is drawn, its `box` or inside its padding, and whether what is
-  // recorded says how large it is.
+  // Where the image an element shows is drawn, its `box` or inside its padding, whether all of that
+  // is cut away, and whether what is recorded says how large it is.
   const sizingOf = (
     el: Element,
     tag: string,
@@ -2208,11 +2208,13 @@ export const recordInBrowser = (
     rect: DOMRect,
     box: RecordedPlace,
     around: Around
-  ): Pick<RecordedElement, "drawn" | "unsized"> => {
+  ): Pick<RecordedElement, "clipped" | "drawn" | "unsized"> => {
     const inside = insidePaddingOf(el, tag, style, rect);
+    const isAway = !!inside && isClipped(inside, around);
     return {
       ...(isImage(tag) ? { drawn: inside ? placeOf(inside) : box } : {}),
-      ...(isUnsized(el, tag, style, rect, inside, around)
+      ...(isAway ? { clipped: true } : {}),
+      ...(isAway || isUnsized(el, tag, style, rect, inside, around)
         ? { unsized: true }
         : {}),
     };
