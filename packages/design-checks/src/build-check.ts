@@ -1876,6 +1876,15 @@ const checkSides = (
         (isLike(o) || !isLike(d))
     );
   };
+  /** The build's elements around its text `first` that hold no other text of the design's. */
+  const aroundAlone = (first: Node) =>
+    upTo(
+      ancestors(B, first).map((k) => B[k] as Node),
+      (n) =>
+        [...(bTexts[n.i] as Set<number>)].some(
+          (t) => t !== first.i && taken.has(t)
+        )
+    );
   /**
    * Whether the build's `first`, holding the text that fills the box `d`, is `d` itself as well: it
    * is as large, and what the build has around that text alone is drawn no more than it is, or is
@@ -1893,15 +1902,68 @@ const checkSides = (
     ) {
       return false;
     }
-    const around = upTo(
-      ancestors(B, first).map((k) => B[k] as Node),
-      (n) =>
-        [...(bTexts[n.i] as Set<number>)].some(
-          (t) => t !== first.i && taken.has(t)
-        )
-    );
-    return !around.some((n) =>
+    return !aroundAlone(first).some((n) =>
       draws(n) ? !isBoxOfAnother(d, n) : !draws(first) && isSizedAs(d, n)
+    );
+  };
+  /** Whether the size of the build's `first`, holding `d`'s one text, says that it is `d` as well. */
+  const isBoxBySize = (d: Node, want: number[], first: Node) =>
+    drawsBox(d, want, first) || fillsBox(d, want, first);
+  /**
+   * Whether the build's `first`, holding `d`'s one text, is `d` as well where its size does not say
+   * so, as with another padding or another word. It is, where it shares its border, its fill or,
+   * drawn in other colours, its corners, and no other box around that text alone does; or where
+   * it is drawn or padded, and is the only element there that could be the box. It is not where `d`
+   * holds more that is seen, as an icon, where the text itself has that look in the design, or
+   * where a layer between the two may be what the build drew.
+   */
+  const isBoxByLook = (d: Node, want: number[], first: Node) => {
+    const itsText = D[taken.get(first.i) ?? -1];
+    if (want.length !== 1 || !itsText) {
+      return false;
+    }
+    const boxes = new Set(stackOf(D, dTexts, d));
+    const within = upTo(
+      ancestors(D, itsText).map((k) => D[k] as Node),
+      (n) => boxes.has(n)
+    );
+    const known = new Set([itsText, ...within, ...boxes]);
+    if (
+      within.some(
+        (n) => pair.get(n.i) === first.i || (n.id === undefined && draws(n))
+      ) ||
+      seenOf(d).some((n) => !known.has(n))
+    ) {
+      return false;
+    }
+    const look = lookOf([...boxes]);
+    type Look = Pick<Node, "border" | "fill" | "radius">;
+    // Corners tell only boxes that draw a border and a fill alike, whatever the colours: a mark
+    // on the text may have the corners of the box around it.
+    const isAsRound = (n: Node, of: Look) =>
+      (n.border === undefined) === (of.border === undefined) &&
+      (n.fill === undefined) === (of.fill === undefined) &&
+      of.radius > 0 &&
+      Math.abs(of.radius - n.radius) <= 0.5;
+    const isDrawnAs = (n: Node, of: Look) =>
+      (of.border !== undefined && sameBorder(of.border, n.border)) ||
+      (of.fill !== undefined && sameColour(of.fill, n.fill)) ||
+      isAsRound(n, of);
+    if (isDrawnAs(first, itsText)) {
+      return false;
+    }
+    const around = aroundAlone(first);
+    if (isDrawnAs(first, look)) {
+      return !around.some((n) => isDrawnAs(n, look) && !isBoxOfAnother(d, n));
+    }
+    const own = insetsOf(itsText, span([wordsOf(itsText)]));
+    const isPadded = insetsOf(first, span([wordsOf(first)])).some(
+      (space, side) => space > (own[side] as number) + NEAR
+    );
+    return (
+      draws(look) &&
+      (draws(first) || isPadded) &&
+      around.every((n) => !draws(n) && sameBox(n, first))
     );
   };
   /**
@@ -2595,7 +2657,11 @@ const checkSides = (
     if (!first) {
       return;
     }
-    const itself = drawsBox(d, want, first) || fillsBox(d, want, first);
+    const itself = isBoxBySize(d, want, first);
+    // The others are told apart by size and place, which say nothing of a box known by its look.
+    if (!itself && isBoxByLook(d, want, first)) {
+      return first;
+    }
     const around = [first.i, ...ancestors(B, first)].map((k) => B[k] as Node);
     const chain = inFrame(d, around, want);
     // A page may be held to the window's height by an element shorter than what it holds, unless
