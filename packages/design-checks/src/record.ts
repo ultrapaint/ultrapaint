@@ -581,6 +581,25 @@ export const recordInBrowser = (
     };
   };
 
+  // The boxes of the words in `node`, without that of a blank its styles keep where a line breaks
+  // after it: it hangs past the line's end, in a box of its own that shows nothing.
+  const withoutHangingBlanks = (
+    node: Node,
+    text: string,
+    rects: readonly DOMRect[]
+  ) => {
+    const range = document.createRange();
+    const placeOf = (r: DOMRect) => `${r.left} ${r.top} ${r.width}`;
+    const blanks = new Set(
+      [...text.matchAll(/\s+/g)].flatMap(({ 0: blank, index }) => {
+        range.setStart(node, index);
+        range.setEnd(node, index + blank.length);
+        return [...range.getClientRects()].map(placeOf);
+      })
+    );
+    return rects.filter((r) => !blanks.has(placeOf(r)));
+  };
+
   // The lines of its own words, as the browser lays them out, without the blank at either end that
   // it draws only to keep them apart from what is beside them, as an icon. A blank that is written
   // to be kept, as in code or as a no-break space, is one of the words.
@@ -595,9 +614,15 @@ export const recordInBrowser = (
         const signs = text.split("");
         range.setStart(node, signs.findIndex(isDrawn));
         range.setEnd(node, signs.findLastIndex(isDrawn) + 1);
-        rects = [...rects, ...range.getClientRects()].filter(
+        const boxes = [...range.getClientRects()].filter(
           (r) => r.width > 0 && r.height > 0
         );
+        rects = [
+          ...rects,
+          ...(style.whiteSpace === "pre-wrap" && boxes.length > 1
+            ? withoutHangingBlanks(node, text, boxes)
+            : boxes),
+        ];
       }
     }
     return rects;

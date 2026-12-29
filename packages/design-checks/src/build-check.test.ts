@@ -18281,6 +18281,26 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
         (write) => write("Tide and gusts", { css: WIDE(82) }),
         [],
       ],
+      ...["left", "center", "right"].map(
+        (side): [string, string, (write: Button) => string, string[]] => {
+          const css = `${WIDE(132)};text-align:${side}`;
+          return [
+            `a word at the ${side} that breaks into lines after a blank the design keeps`,
+            drawnButton(
+              "Tide and gusts",
+              `${css};white-space:pre-wrap`,
+              glyph(CROSS, 'data-ed-node="end"')
+            ),
+            (write) =>
+              write("Tide and gusts", {
+                css,
+                end: glyph(),
+                start: glyph(),
+              }),
+            [],
+          ];
+        }
+      ),
       [
         "neither border nor fill and more padding",
         drawnButton("Tide", PLAIN) + drawnButton("Wind", PLAIN),
