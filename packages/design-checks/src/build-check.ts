@@ -3415,6 +3415,28 @@ const checkSides = (
     return [...counts].sort(([, a], [, b]) => b - a).map(([around]) => around);
   };
   /**
+   * Whether the build's `b` is the group `d` but for what the added one takes in it: each way it is
+   * of its size, or has the space of `d` around what it holds. One that draws nothing and fills its
+   * box on one side only is left out, as where nothing is added: its width says nothing seen.
+   */
+  const isGroupGrown = (d: Node, b: Node) => {
+    const spaceIn = (n: Node, all: Node[]) => {
+      const held = span(n.kids.map((k) => all[k] as Node));
+      return {
+        across: n.width - (held.right - held.left),
+        down: n.height - (held.bottom - held.top),
+      };
+    };
+    const [mine, theirs] = [spaceIn(d, D), spaceIn(b, B)];
+    const isNear = (one: number, other: number) =>
+      Math.abs(one - other) <= NEAR;
+    return (
+      draws(d) ||
+      ((isNear(b.width, d.width) || isNear(theirs.across, mine.across)) &&
+        (isNear(b.height, d.height) || isNear(theirs.down, mine.down)))
+    );
+  };
+  /**
    * Gives the design's `line` the build's row `b`, that the added one made larger. By its size a
    * holder of `line` stood for `b`, and gets what is around `b`. One as large as its only item has
    * no pair of its own: what differs in it would be told of the item.
@@ -3435,7 +3457,11 @@ const checkSides = (
       taken.delete(b.i);
       take(holder.i, outer.i);
     }
-    if (isSpare(inBuild, b) && !isRoundOne(line, drawn)) {
+    if (
+      isSpare(inBuild, b) &&
+      !isRoundOne(line, drawn) &&
+      isGroupGrown(line, b)
+    ) {
       take(line.i, b.i);
     }
   };
@@ -3458,6 +3484,7 @@ const checkSides = (
         return (
           n.kids.length > 1 &&
           built.length === drawn.length &&
+          isGroupGrown(d, n) &&
           built.every((one, at) => isSamePicture(one.glyph, drawn[at]?.glyph))
         );
       });
