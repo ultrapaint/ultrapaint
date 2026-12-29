@@ -17151,11 +17151,11 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
   ) =>
     `<!doctype html><html style="${html}"><body class="ed-host" style="margin:0;${body}"><div style="${app}"><main style="max-width:890px;margin:0 auto;${COLUMN};${main}">${words(false)}</main></div>${added}</body></html>`;
   /** The differences listed of `built`, without their numbers and where an added text is. */
-  const listed = async (built: string, drawn = drawnPage) =>
+  const listed = async (built: string, drawn = drawnPage, as = layers) =>
     reported(
       await recorded(drawn, undefined),
       await recorded(built, undefined),
-      layers
+      as
     )
       .slice(1)
       .map((line) => line.slice(line.indexOf(" ") + 1).split(" (in ")[0] ?? "");
@@ -17541,6 +17541,518 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
     },
     BROWSER_TIMEOUT
   );
+
+  describe("in the frame of an application", () => {
+    const pageOf = (css = "") =>
+      `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="box-sizing:border-box;width:1440px;min-height:900px;padding:24px;${WHITE}"><div data-ed-node="column" style="${COLUMN};${css}">${words(true)}</div></div></body>`;
+    const FILLED: DesignLayers = {
+      ...layers,
+      column: { name: "Column", type: "column", width: "fill" },
+    };
+    const listedIn = (built: string, pageDrawn: string) =>
+      listed(built, pageDrawn, FILLED);
+    const lengthened = (html: string) =>
+      html.replace("#d4d4d8;", "#d4d4d8;height:1400px;");
+    const MARK = `<div style="flex:none;height:24px;width:24px;background:#71717a"></div>`;
+    const PAPER = "background:#e4e4e7";
+    const strip = (css: string, inside: string) =>
+      `<div style="box-sizing:border-box;flex:none;padding:16px;${css}">${inside}</div>`;
+    const rail = (inside: string) => strip("width:56px", inside);
+    const bar = (inside: string) => strip("height:56px", inside);
+    /** The page's own box in the frame, painted and padded as `css` says. */
+    const own = (css: string, column = "") =>
+      `<div style="box-sizing:border-box;flex:1;min-height:100%;padding:24px;${css}"><main style="${COLUMN};${column}">${words(false)}</main></div>`;
+    const shell = (css: string, inside: string) =>
+      `<!doctype html><body class="ed-host" style="margin:0"><div style="display:flex;${css}">${inside}</div></body>`;
+    const COLUMNS = "flex-direction:column";
+    const HELD = "height:100vh";
+    const scroller = (inside: string) =>
+      `<div style="flex:1;overflow:auto">${inside}</div>`;
+    type Framed = (inside: string, page: string, paper?: string) => string;
+    const FRAMES: readonly (readonly [string, Framed])[] = [
+      [
+        "a rail",
+        (inside, main, paper = PAPER) =>
+          shell(`${HELD};${paper}`, rail(inside) + main),
+      ],
+      [
+        "a rail beside what scrolls",
+        (inside, main, paper = PAPER) =>
+          shell(`${HELD};${paper}`, rail(inside) + scroller(main)),
+      ],
+      [
+        "a rail on the right",
+        (inside, main, paper = PAPER) =>
+          shell(`min-height:100vh;${paper}`, main + rail(inside)),
+      ],
+      [
+        "a header",
+        (inside, main, paper = PAPER) =>
+          shell(`${COLUMNS};min-height:100vh;${paper}`, bar(inside) + main),
+      ],
+      [
+        "a header above what scrolls",
+        (inside, main, paper = PAPER) =>
+          shell(`${COLUMNS};${HELD};${paper}`, bar(inside) + scroller(main)),
+      ],
+      [
+        "a footer",
+        (inside, main, paper = PAPER) =>
+          shell(`${COLUMNS};min-height:100vh;${paper}`, main + bar(inside)),
+      ],
+      [
+        "a rail held to the window beside a longer page",
+        (inside, main, paper = PAPER) =>
+          `<!doctype html><body class="ed-host" style="margin:0;${paper}">${strip("position:fixed;left:0;top:0;bottom:0;width:56px", inside)}<div style="margin-left:56px;height:100vh">${main}</div></body>`,
+      ],
+      [
+        "a header and a rail",
+        (inside, main, paper = PAPER) =>
+          shell(
+            `${COLUMNS};min-height:100vh;${paper}`,
+            `${bar(inside)}<div style="display:flex;flex:1">${rail(inside)}${main}</div>`
+          ),
+      ],
+    ];
+    /** What is listed with nothing in the frame, with an icon in it, and beside a longer page. */
+    const ofPage = async (
+      framed: Framed,
+      main: string,
+      { paper = PAPER, pageDrawn = pageOf() } = {}
+    ) => {
+      const said = async (inside: string, isLong: boolean) => {
+        const long = isLong ? lengthened : (html: string) => html;
+        return await listedIn(
+          long(framed(inside, main, paper)),
+          long(pageDrawn)
+        );
+      };
+      return {
+        empty: await said("", false),
+        marked: await said(MARK, false),
+        tall: await said(MARK, true),
+      };
+    };
+    const inAll = (lines: readonly string[]) => ({
+      empty: lines,
+      marked: lines,
+      tall: lines,
+    });
+
+    it.each(FRAMES)(
+      "is what is inside it, with nothing listed, with %s without words",
+      async (_, framed) => {
+        assert.deepStrictEqual(await ofPage(framed, own(WHITE)), inAll([]));
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FRAMES)(
+      "has its own fill and its own inset listed once, with %s without words",
+      async (_, framed) => {
+        assert.deepStrictEqual(
+          await ofPage(framed, own("background:#fef3c7")),
+          inAll(["*Page* (root): fill #ffffff → #fef3c7"])
+        );
+        const moved = ["*Page* (root): inset left 24 → 32"];
+        const wrong = await ofPage(framed, own(`${WHITE};padding-left:32px`));
+        assert.deepStrictEqual([wrong.empty, wrong.marked], [moved, moved]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    // Between a header and a rail, a longer page has it listed under the column it makes narrower.
+    it.each(FRAMES.slice(0, -1))(
+      "has its own inset listed where it is longer than the window, with %s without words",
+      async (_, framed) => {
+        const wrong = await ofPage(framed, own(`${WHITE};padding-left:32px`));
+        assert.deepStrictEqual(wrong.tall, [
+          "*Page* (root): inset left 24 → 32",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FRAMES)(
+      "has a fill it does not show listed, and not the paper's, beside an icon, with %s",
+      async (_, framed) => {
+        const unfilled = await ofPage(framed, own(""));
+        const lines = ["*Page* (root): fill #ffffff → none"];
+        assert.deepStrictEqual(
+          [unfilled.marked, unfilled.tall],
+          [lines, lines]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FRAMES)(
+      "is what is beside an icon on paper of its own colour, with %s",
+      async (_, framed) => {
+        const { marked, tall } = await ofPage(framed, own(WHITE), {
+          paper: WHITE,
+        });
+        assert.deepStrictEqual([marked, tall], [[], []]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["no words", bar(MARK), []],
+      ["words", bar(`<p style="${PLAIN}">Quay</p>`), [notDrawn("Quay")]],
+    ])(
+      "is in the colour of the paper it lets through, under a header with %s",
+      async (_, header, added) => {
+        const built = (paper: string) =>
+          `<!doctype html><body class="ed-host" style="margin:0;${paper}">${header}${own("")}</body>`;
+        assert.deepStrictEqual(await listedIn(built(WHITE), pageOf()), added);
+        assert.deepStrictEqual(await listedIn(built(PAPER), pageOf()), [
+          ...added,
+          "*Page* (root): fill #ffffff → none",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is all that is beside a rail without words, whatever it leaves around its words",
+      async () => {
+        const wide = pageOf().replace("padding:24px", "padding:24px 80px");
+        const beside: Framed = (inside, main, paper = PAPER) =>
+          shell(`${HELD};${paper}`, rail(inside) + main);
+        assert.deepStrictEqual(
+          await ofPage(beside, own(WHITE), { pageDrawn: wide }),
+          inAll(["*Page* (root): inset left 80 → 24"])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the box set a little in from the window, with its corners listed",
+      async () => {
+        const inset = own(
+          `${WHITE};margin:8px;border-radius:12px;min-height:0`
+        );
+        const lines = ["*Page* (root): radius 0 → 12"];
+        const beside: Framed = (inside, main) =>
+          shell(`min-height:100vh;${PAPER}`, rail(inside) + main);
+        assert.deepStrictEqual(await ofPage(beside, inset), inAll(lines));
+        const alone: Framed = (_, main) =>
+          shell(`min-height:100vh;${PAPER}`, main);
+        assert.deepStrictEqual(await ofPage(alone, inset), inAll(lines));
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the paper where a card in the page's own colour is on it, its wrong fill listed",
+      async () => {
+        const inWhite = `padding:16px;${WHITE}`;
+        const cards = pageOf(inWhite);
+        const fill = "*Page* (root): fill #ffffff → #e4e4e7";
+        const alone = shell(
+          `min-height:100vh;box-sizing:border-box;padding:24px;${PAPER}`,
+          `<main style="flex:1;${COLUMN};${inWhite}">${words(false)}</main>`
+        );
+        assert.deepStrictEqual(await listedIn(alone, cards), [fill]);
+        // The design's own strip of icons over the card is no application's bar.
+        const icons = (id: string) =>
+          `<div ${id} style="height:24px;width:24px;background:#71717a"></div>`;
+        const strips = (id: string) =>
+          `<div style="padding-bottom:16px">${icons(id)}</div>`;
+        const withStrip = cards.replace(
+          '<div data-ed-node="column"',
+          `${strips('data-ed-node="mark"')}<div data-ed-node="column"`
+        );
+        const built = shell(
+          `${COLUMNS};min-height:100vh;box-sizing:border-box;padding:24px;${PAPER}`,
+          `${strips("")}<main style="flex:1;${COLUMN};${inWhite}">${words(false)}</main>`
+        );
+        assert.deepStrictEqual(await listedIn(built, withStrip), [fill]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["rail", "", "width:56px"],
+      ["bar", COLUMNS, "height:56px"],
+    ])(
+      "is all of it where the design's page draws the %s itself",
+      async (_, css, part) => {
+        const both = (id: string, inside: string) =>
+          `<div style="display:flex;min-height:900px;${css}"><div ${id} style="flex:none;background:#18181b;${part}"></div><div style="box-sizing:border-box;flex:1;padding:24px"><div style="${COLUMN}">${inside}</div></div></div>`;
+        const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="width:1440px;${WHITE}">${both('data-ed-node="mark"', words(true))}</div></body>`;
+        const built = (fill: string) =>
+          `<!doctype html><body class="ed-host" style="margin:0;${fill}">${both("", words(false))}</body>`;
+        assert.deepStrictEqual(await listedIn(built(WHITE), pageDrawn), []);
+        assert.deepStrictEqual(await listedIn(built(PAPER), pageDrawn), [
+          "*Page* (root): fill #ffffff → #e4e4e7",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FRAMES)(
+      "has an icon it lost beside its words listed once, with %s without words",
+      async (_, framed) => {
+        // Much larger than the frame's icon, which would else stand for it.
+        const lost = `<div data-ed-node="mark" style="flex:none;height:64px;width:64px;background:#71717a"></div>`;
+        const beside = (first: string, column: string) =>
+          `<div style="display:flex;gap:16px">${first}${column}</div>`;
+        const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="box-sizing:border-box;width:1440px;min-height:900px;padding:24px;${WHITE}">${beside(lost, `<div style="flex:1;${COLUMN}">${words(true)}</div>`)}</div></body>`;
+        const main = `<div style="box-sizing:border-box;flex:1;min-height:100%;padding:24px;${WHITE}">${beside("", `<main style="flex:1;${COLUMN}">${words(false)}</main>`)}</div>`;
+        const said = await Promise.all(
+          ["", MARK].map((inside) =>
+            listed(framed(inside, main), pageDrawn, {
+              ...layers,
+              mark: { name: "Mark", type: "column" },
+            })
+          )
+        );
+        const lines = [
+          "*Mark* (mark) is missing",
+          "  - follows from it: *Page* (root): inset left 104 → 24",
+        ];
+        assert.deepStrictEqual(said, [lines, lines]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is all of it where the design draws a bar of icons itself, below a picture",
+      async () => {
+        const box = (id: string, look: string, inside = "") =>
+          `<div ${id} style="${look}">${inside}</div>`;
+        const both = (at: readonly string[], inside: string, tabs: string) =>
+          [
+            box(
+              "",
+              "flex:1;padding:24px",
+              `<div style="${COLUMN}">${inside}</div>${box(at[0] ?? "", "margin-top:16px;height:200px;width:300px;background:#2563eb")}`
+            ),
+            box(
+              at[1] ?? "",
+              `display:flex;padding:16px;${tabs}`,
+              box(at[2] ?? "", "height:24px;width:24px;background:#71717a")
+            ),
+          ].join("");
+        const css =
+          "display:flex;flex-direction:column;width:390px;height:844px";
+        const ids = ["picture", "tabs", "mark"];
+        const tone = "background:#f4f4f5";
+        const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="${css};${WHITE}">${both(
+          ids.map((id) => `data-ed-node="${id}"`),
+          words(true),
+          tone
+        )}</div></body>`;
+        const named: DesignLayers = {
+          ...layers,
+          mark: { name: "Mark", type: "column" },
+          picture: { name: "Picture", type: "column" },
+          tabs: { name: "Tabs", type: "row", width: "fill" },
+        };
+        const said = (paper: string, tabs: string) =>
+          listed(
+            `<!doctype html><body class="ed-host" style="margin:0;${paper}"><div style="${css}">${both([], words(false), tabs)}</div></body>`,
+            pageDrawn,
+            named
+          );
+        assert.deepStrictEqual(await said(WHITE, tone), []);
+        assert.deepStrictEqual(await said(PAPER, tone), [
+          "*Page* (root): fill #ffffff → #e4e4e7",
+        ]);
+        assert.deepStrictEqual(await said(WHITE, "background:#18181b"), [
+          "*Tabs* (tabs): fill #f4f4f5 → #18181b",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** Of the design (`id`) or of the build, which gives its space to other elements. */
+    type Drawn = (id: (name: string) => string) => string;
+    const ROOT = "display:flex;flex-direction:column;box-sizing:border-box";
+    const ADD =
+      "box-sizing:border-box;height:56px;width:56px;border-radius:28px;background:#2563eb";
+    const CARD = `box-sizing:border-box;padding:16px;border:1px solid #e4e4e7;border-radius:12px;${WHITE};${COLUMN}`;
+    const text = (id: (name: string) => string) => words(id("") !== "");
+    const photos = (id: (name: string) => string) =>
+      `<div ${id("photos")} style="display:flex;gap:16px">${"<i style='height:120px;width:90px;background:#0d9488'></i>".repeat(3)}</div>`;
+    const OWN: readonly (readonly [string, string, Drawn, Drawn])[] = [
+      [
+        "a row of pictures below its words",
+        "padding:24px;gap:24px",
+        (id) => `<div style="${COLUMN};flex:1">${text(id)}</div>${photos(id)}`,
+        (id) =>
+          `<div style="${COLUMN};flex:1;padding:24px 24px 0">${text(id)}</div><div style="padding:24px">${photos(id)}</div>`,
+      ],
+      [
+        "a card and a button below it",
+        "padding:16px;justify-content:space-between",
+        (id) =>
+          `<div ${id("card")} style="${CARD}">${text(id)}</div><div ${id("add")} style="align-self:flex-end;${ADD}"></div>`,
+        (id) =>
+          `<div style="${ROOT};flex:1;padding:16px;justify-content:space-between"><div style="${CARD}">${text(id)}</div><div style="align-self:flex-end;${ADD}"></div></div>`,
+      ],
+      [
+        "a button that the build has in a bar",
+        "padding:16px",
+        (id) =>
+          `<div style="${COLUMN};flex:1">${text(id)}</div><div ${id("add")} style="align-self:flex-end;${ADD}"></div>`,
+        (id) =>
+          `<div style="${COLUMN};flex:1;padding:16px 16px 0">${text(id)}</div><div style="display:flex;justify-content:flex-end;padding:0 16px 16px"><div style="${ADD}"></div></div>`,
+      ],
+      [
+        "a card close to its edges",
+        "padding:16px",
+        (id) => `<div ${id("card")} style="${CARD}">${text(id)}</div>`,
+        (id) =>
+          `<div style="padding:16px"><div style="${CARD}">${text(id)}</div></div>`,
+      ],
+    ];
+    const onPage = async (
+      css: string,
+      drawn: Drawn,
+      built: Drawn,
+      paper: string
+    ) => {
+      const named = Object.fromEntries(
+        ["photos", "card", "add", "back", "picture", "tabs"].map((name) => [
+          name,
+          { name, type: "column" as const },
+        ])
+      );
+      const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="${ROOT};width:1440px;min-height:900px;${css};${WHITE}">${drawn((name) => `data-ed-node="${name}"`)}</div></body>`;
+      const pageBuilt = `<!doctype html><body class="ed-host" style="margin:0;${paper}"><div style="${ROOT};min-height:900px">${built(() => "")}</div></body>`;
+      return await listed(pageBuilt, pageDrawn, { ...layers, ...named });
+    };
+
+    it.each(OWN)(
+      "is all of it where the design draws %s itself",
+      async (_, css, drawn, built) => {
+        assert.deepStrictEqual(await onPage(css, drawn, built, WHITE), []);
+        assert.deepStrictEqual(await onPage(css, drawn, built, PAPER), [
+          "*Page* (root): fill #ffffff → #e4e4e7",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["twice as high", "height:112px;width:56px", 16],
+      ["32 px off its place", "", 48],
+    ])(
+      "is all of it where the design's own button is %s",
+      async (_, look, room) => {
+        const both =
+          (space: number, size: string, main: string): Drawn =>
+          (id) =>
+            `<div style="${COLUMN};flex:1;padding:16px;${main}">${text(id)}</div><div style="display:flex;justify-content:flex-end;padding:0 ${space}px ${space}px"><div ${id("add")} style="${ADD};${size}"></div></div>`;
+        const lines = await onPage(
+          "",
+          both(16, "", ""),
+          both(room, look, WHITE),
+          PAPER
+        );
+        assert.include(lines, "*Page* (root): fill #ffffff → #e4e4e7");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is all of it where the build draws more above the design's own bar of icons",
+      async () => {
+        const both =
+          (look: string): Drawn =>
+          (id) =>
+            `<div style="${COLUMN};flex:1;padding:24px">${text(id)}<div style="${look}"><div ${id("picture")} style="height:120px;width:170px;background:#0d9488"></div></div><div style="${look}"></div></div><div ${id("tabs")} style="display:flex;padding:20px">${MARK}</div>`;
+        const built = both("background:#d4d4d8;padding:8px;height:120px");
+        const lines = await onPage("", both(""), built, PAPER);
+        assert.include(lines, "*Page* (root): fill #ffffff → #e4e4e7");
+        assert.notInclude(lines.join("\n"), "missing");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is all of it where the design's own button above it is in a bar of the build",
+      async () => {
+        const both =
+          (look: string, main: string): Drawn =>
+          (id) =>
+            `<div ${id("back")} style="padding:16px;${look}">${MARK}</div><div style="${COLUMN};flex:1;padding:8px 16px;${main}">${text(id)}</div>`;
+        const lines = await onPage(
+          "",
+          both("align-self:flex-start", ""),
+          both("display:flex", WHITE),
+          PAPER
+        );
+        assert.include(lines, "*Page* (root): fill #ffffff → #e4e4e7");
+        assert.notInclude(lines.join("\n"), "missing");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a strip below it", COLUMNS, "height:120px"],
+      ["a panel beside it", "", "width:320px"],
+    ])(
+      "is all of it where the build adds %s that holds nothing",
+      async (_, css, size) => {
+        const built = shell(
+          `min-height:100vh;${css};${WHITE}`,
+          `${own("")}<div style="flex:none;background:#cfe3d4;${size}"></div>`
+        );
+        const lines = await listedIn(built, pageOf());
+        assert.include(lines[0], "fill #cfe3d4, is not in the design");
+        assert.notInclude(lines.join("\n"), "fill #ffffff →");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is below a picture that is alone above it",
+      async () => {
+        const logo = `<svg width="40" height="40" style="display:block;flex:none"><rect width="40" height="40" fill="#2563eb"/></svg>`;
+        const built = shell(
+          `${COLUMNS};min-height:100vh;${PAPER}`,
+          logo + own(WHITE)
+        );
+        assert.deepStrictEqual(await listedIn(built, pageOf()), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FRAMES)(
+      "is what is inside it where a layer that fills it has its space, with %s",
+      async (_, framed) => {
+        const spaced = "box-sizing:border-box;padding:24px";
+        const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="display:flex;width:1440px;min-height:900px;${WHITE}"><div data-ed-node="column" style="flex:1;${spaced}"><div style="${COLUMN}">${words(true)}</div></div></div></body>`;
+        const main = `<div style="display:flex;flex:1;min-height:100%;${WHITE}"><main style="flex:1;${spaced}"><div style="${COLUMN}">${words(false)}</div></main></div>`;
+        const { empty, marked } = await ofPage(framed, main, { pageDrawn });
+        assert.deepStrictEqual([empty, marked], [[], []]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the fill of all of it listed where the design's own footer lost its words",
+      async () => {
+        const both = (inside: string, footer: string) =>
+          `<div style="box-sizing:border-box;flex:1;padding:24px"><div style="${COLUMN}">${inside}</div></div><div style="box-sizing:border-box;height:56px;padding:16px;background:#18181b">${footer}</div>`;
+        const css = "display:flex;flex-direction:column;min-height:900px";
+        const lost = `<p data-ed-node="lost" style="${PLAIN}">Quay</p>`;
+        const pageDrawn = `<body style="margin:0"><div class="ed-host" data-ed-node="root" style="${css};width:1440px;${WHITE}">${both(words(true), lost)}</div></body>`;
+        const built = `<!doctype html><body class="ed-host" style="margin:0;background:#fef3c7"><div style="${css}">${both(words(false), "")}</div></body>`;
+        const lines = await listed(built, pageDrawn, {
+          ...layers,
+          lost: { name: "Lost", type: "text" },
+        });
+        assert.include(lines, "*Page* (root): fill #ffffff → #fef3c7");
+      },
+      BROWSER_TIMEOUT
+    );
+  });
 
   it(
     "is found where it shows no words of its own",
