@@ -2564,6 +2564,24 @@ describe.skipIf(CHROME === undefined)("an icon a build adds to a row", () => {
   );
 
   it(
+    "tells nothing else of a row that fills the page in the design, and is as wide as its buttons in the build",
+    async () => {
+      const filling = (order: string, css = "") =>
+        `<div data-ed-node="main" style="display:flex;flex-direction:column;gap:16px;width:100%;${css}">${lineOf(order, boxedAs(BORDERED))}<p data-ed-node="foot" style="margin:0;font:16px/24px sans-serif">Back at noon</p></div>`;
+      const lines = await against(
+        filling("abcd"),
+        unnamed(filling("nabcd", "align-items:flex-start")),
+        { ...LAYERS, main: { name: "Main", type: "column" } }
+      );
+      assert.deepStrictEqual(lines.slice(1), [
+        "1. *Main* (main): a box in it, 32×32 at 0, 0, border 1 #a1a1aa, is not in the design",
+        "   - follows from it: *Bar* (bar): inset left 0 → 40",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "is named where it stands in a row a component draws, whose icons are no layers",
     async () => {
       const inRow = (letters: string) => lineOf(letters, (k) => glyph(k));
