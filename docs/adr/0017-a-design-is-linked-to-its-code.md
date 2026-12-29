@@ -438,14 +438,15 @@ same way on both sides.
   a picture beside them in its own styles: before or after them, or as a background that has a place
   of its own in it, as a select's chevron. Such a picture stands for an icon or an image that the
   build has nothing else for, in the element that stands for the box around that icon or for the
-  words beside it, and is compared as one in an element of its own is. Nothing is said of one the
-  design does not have, and an icon lost where the styles draw no picture, but a fill, a line or a
+  words beside it, or in one right around that, and is compared as one in an element of its own is.
+  Nothing is said of one the design does not have. A background behind the words, as a photo is,
+  stands for no icon, and an icon lost where the styles draw no picture, but a fill, a line or a
   gradient, is missing. What styles draw in the row, or in the line of the words, has no place that
-  a page tells: the side it is on is compared, and its distance from the words is not. A page with
-  none of its texts in the build is the build's outermost element, or the one inside it that alone
-  holds the rest, where that is about as wide and nearer the page's box; a box or a picture that
-  fills the page in the design too is not the page, and words the build adds beside a page that
-  shows none do not hold it.
+  a page tells: the side it is on is compared, where the layout tells it, and its distance from the
+  words is not. A page with none of its texts in the build is the build's outermost element, or the
+  one inside it that alone holds the rest, where that is about as wide and nearer the page's box; a
+  box or a picture that fills the page in the design too is not the page, and words the build adds
+  beside a page that shows none do not hold it.
 - **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
   a **part**. One the build lacks is listed on the nearest layer around it, most often its
   instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a

@@ -20,6 +20,25 @@ export interface Glyph {
   readonly turn?: string;
 }
 
+/** Tags of elements that are a picture themselves, whatever box they draw. */
+export const PICTURES: ReadonlySet<string> = new Set([
+  "audio",
+  "canvas",
+  "embed",
+  "iframe",
+  "img",
+  "object",
+  "svg",
+  "video",
+]);
+
+/** Whether an element is a picture: an icon, an image, a drawing or a control. */
+export const isPicture = (e: {
+  readonly cutOut?: true;
+  readonly picture?: true;
+  readonly tag: string;
+}) => e.cutOut === true || e.picture === true || PICTURES.has(e.tag);
+
 /** What a bundler puts in a name: a word as long has no digit in it, and no second capital. */
 const DIGEST = /^[-.](?=.*(\d|[A-Z].*[A-Z]))[\w-]{8,}$/;
 
