@@ -123,10 +123,11 @@ same way on both sides.
   What the box holds beside its word is looked for in that element, then in what is around it and no
   other text, then straight beside it: an icon drawn outside the box is that icon, told of by its
   place. How far the room of words that break into lines reaches is seen nowhere where they have no
-  element of their own: it is taken to be the design's, and the space beside them is not told of
-  where they break elsewhere. How far down its box a text is that draws nothing is told by its
-  words, whatever wraps them on either side, and so is the space before one set at the start of its
-  box. A box that is seen pairs with one that is seen and as large, wherever in the same row it is.
+  element of their own: it is taken to be the design's. The space seen on their open side is the gap
+  or what the next word left there, so it is told of only as less than the design's gap, as more than
+  it by more than their longest word could take, or where the room is known to be as large. How far
+  down its box a text is that draws nothing is told by its words, whatever wraps them on either side,
+  and so is the space before one set at the start of its box. A box that is seen pairs with one that is seen and as large, wherever in the same row it is.
   Textless boxes pair by their place within their parent's pair and their size; a control by its
   role and label, an image by its file or alt text. What is seen (a fill, a border, a picture) pairs
   first, what is at its place with its fill and border before what moved, and then what draws
