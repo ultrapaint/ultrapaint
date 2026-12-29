@@ -17542,6 +17542,442 @@ const bordersOf = (differences: readonly Difference[]) =>
     .filter((d) => d.what === "border")
     .map((d) => `${d.layer?.name}: ${d.design} → ${d.build}`);
 
+describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
+  const TEXT = "font:14px/20px sans-serif";
+  const LOOK =
+    "padding:4px 10px;border:1px solid #a1a1aa;border-radius:6px;background:#f4f4f5";
+  type Tag = (word: string, css?: string) => string;
+  const idOf = (word: string) => word.split(" ")[0]?.toLowerCase();
+  /** A tag as the design draws it: a box with its text in it. */
+  const asDrawn: Tag = (word, css = "") =>
+    `<div data-ed-node="tag_${idOf(word)}" style="display:flex;${LOOK};${css}"><span data-ed-node="${idOf(word)}" style="display:block;${TEXT}">${word}</span></div>`;
+  const alone: Tag = (word, css = "") =>
+    `<span style="display:block;${TEXT};${LOOK};${css}">${word}</span>`;
+  /** Each way a build has of writing a tag: all are told of alike. */
+  const WAYS: Record<string, Tag> = {
+    "a box around its text": asDrawn,
+    "a button": (word, css = "") =>
+      `<button style="display:block;margin:0;color:inherit;${TEXT};${LOOK};${css}">${word}</button>`,
+    "one element": alone,
+    "one element in a wrapper": (word, css) => `<div>${alone(word, css)}</div>`,
+  };
+  const WEATHER = ["Rain", "Wind", "Tide", "Fog"];
+  /** The tags, each `css` of its own or of all, in what `holder` lays out. */
+  const tagsOf = (
+    tag: Tag,
+    css: string | Record<string, string> = "",
+    words: readonly string[] = WEATHER
+  ) =>
+    words
+      .map((word) => tag(word, typeof css === "string" ? css : css[word]))
+      .join("");
+  const ROW = "display:flex;align-items:flex-start;gap:8px";
+  const page = (inside: string, holder = ROW) =>
+    `<div data-ed-node="root" style="box-sizing:border-box;width:600px;height:400px;padding:24px"><div data-ed-node="band" style="height:20px;margin-bottom:16px;background:#1d4ed8"></div><div data-ed-node="tags" style="${holder}">${inside}</div></div>`;
+  const LAYERS: DesignLayers = {
+    band: { name: "Band", type: "rectangle" },
+    card: { name: "Card", type: "row" },
+    root: { name: "Page", type: "page" },
+    tags: { name: "Tags", type: "row" },
+    ...Object.fromEntries(
+      WEATHER.flatMap((word) => [
+        [idOf(word), { name: word, type: "text" as const }],
+        [`tag_${idOf(word)}`, { name: `Tag ${word}`, type: "row" as const }],
+      ])
+    ),
+  };
+  /** What the check says of `built` in each way of writing a tag, held to `drawn`. */
+  const saidOf = async (drawn: string, built: (tag: Tag) => string) => {
+    const design = await recordedWith(drawn);
+    return Object.fromEntries(
+      await Promise.all(
+        Object.entries(WAYS).map(async ([way, tag]) => {
+          const build = await recordedWith(unnamed(built(tag)));
+          return [way, reported(design, build, LAYERS).slice(1)] as const;
+        })
+      )
+    );
+  };
+  /** `lines` for every way of writing a tag. */
+  const inEveryWay = (lines: string[]) =>
+    Object.fromEntries(Object.keys(WAYS).map((way) => [way, lines]));
+  type Case = [
+    what: string,
+    built: (tag: Tag) => string,
+    lines: string[],
+    holder?: string,
+  ];
+  const lists = (cases: readonly Case[]) => {
+    it.each(cases)(
+      "%s",
+      async (_, built, lines, holder) => {
+        const drawn = page(tagsOf(asDrawn), holder);
+        assert.deepStrictEqual(
+          await saidOf(drawn, (tag) => page(built(tag), holder)),
+          inEveryWay(lines)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  };
+  const numbered = (lines: readonly string[]) =>
+    lines.map((line, at) => `${at + 1}. ${line}`);
+  /** The change of each side of each tag. */
+  const sidesOf = (words: readonly string[], ...sides: string[]) =>
+    words.flatMap((word) =>
+      sides.map((side) => `*Tag ${word}* (tag_${idOf(word)}): inset ${side}`)
+    );
+  /** The lines of each side of each tag, numbered in their order. */
+  const insets = (words: readonly string[], ...sides: string[]) =>
+    numbered(sidesOf(words, ...sides));
+
+  describe("has no differences where it is built right", () => {
+    lists([
+      ["in a row", (tag) => tagsOf(tag), []],
+      ["in a column", (tag) => tagsOf(tag), [], `${ROW};flex-direction:column`],
+    ]);
+  });
+
+  describe("has its padding listed on it, once", () => {
+    lists([
+      [
+        "one with more beside its word",
+        (tag) => tagsOf(tag, { Tide: "padding:4px 24px" }),
+        insets(["Tide"], "left 11 → 25"),
+      ],
+      [
+        "one with less beside its word",
+        (tag) => tagsOf(tag, { Tide: "padding:4px 4px" }),
+        insets(["Tide"], "left 11 → 5"),
+      ],
+      [
+        "all with more beside their words",
+        (tag) => tagsOf(tag, "padding:4px 16px"),
+        insets(WEATHER, "left 11 → 17"),
+      ],
+      [
+        "all with more over and under their words",
+        (tag) => tagsOf(tag, "padding:8px 10px"),
+        insets(WEATHER, "top 5 → 9", "bottom 5 → 9"),
+      ],
+      [
+        "all with none",
+        (tag) => tagsOf(tag, "padding:0"),
+        insets(WEATHER, "top 5 → 1", "bottom 5 → 1", "left 11 → 1"),
+      ],
+      [
+        "all with more in a grid",
+        (tag) => tagsOf(tag, "padding:8px 10px"),
+        [
+          "1. *Tag Rain* (tag_rain): inset top 5 → 9",
+          "   - follows from it: *Tags* (tags): inset bottom 30 → 22",
+          ...insets(WEATHER, "top 5 → 9", "bottom 5 → 9").slice(1),
+        ],
+        "display:grid;grid-template-columns:repeat(2,200px);grid-auto-rows:60px;align-items:start;justify-items:start",
+      ],
+    ]);
+  });
+
+  describe("has its word listed on it, once", () => {
+    lists([
+      [
+        "a longer one",
+        (tag) => tagsOf(tag, "", ["Rain", "Wind", "Tide and gusts", "Fog"]),
+        ['1. Text "Tide" → "Tide and gusts" (tide)'],
+      ],
+      [
+        "a shorter one",
+        (tag) => tagsOf(tag, "", ["Rain", "Wind", "Ti", "Fog"]),
+        ['1. Text "Tide" → "Ti" (tide)'],
+      ],
+    ]);
+  });
+
+  describe("has what it lost listed on it, once", () => {
+    lists([
+      [
+        "its border",
+        (tag) => tagsOf(tag, { Tide: "border-color:transparent" }),
+        ["1. *Tag Tide* (tag_tide): border 1 #a1a1aa → none"],
+      ],
+      [
+        "its corners",
+        (tag) => tagsOf(tag, { Tide: "border-radius:0" }),
+        ["1. *Tag Tide* (tag_tide): radius 6 → 0"],
+      ],
+      [
+        "its fill, with more padding",
+        (tag) =>
+          tagsOf(tag, { Tide: "background:transparent;padding:4px 24px" }),
+        [
+          "1. *Tag Tide* (tag_tide): fill #f4f4f5 → none",
+          "2. *Tag Tide* (tag_tide): inset left 11 → 25",
+        ],
+      ],
+    ]);
+  });
+
+  it(
+    "has its padding listed on it where a wrapper has its border",
+    async () => {
+      const inBorder: Tag = (word) =>
+        `<div style="border:1px solid #a1a1aa;border-radius:6px"><span style="display:block;${TEXT};padding:4px 24px">${word}</span></div>`;
+      const drawn = page(tagsOf(asDrawn, "background:none"));
+      const report = await against(
+        drawn,
+        unnamed(page(tagsOf(inBorder))),
+        LAYERS
+      );
+      assert.deepStrictEqual(report.slice(1), insets(WEATHER, "left 11 → 25"));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A tag as a wrapper with `css` around its word with `own` looks. */
+  const wrapping =
+    (css: string, own: string): Tag =>
+    (word) =>
+      `<div style="${css}"><span style="display:block;${TEXT};${own}">${word}</span></div>`;
+  const MARK = "background:#fde68a;border-radius:6px";
+  const EDGE = "border:1px solid #a1a1aa;border-radius:6px";
+  /** Each change of all the tags at once. */
+  const everyTag = (...changes: string[]) =>
+    changes.map(
+      (change) =>
+        `*Tag Rain* (tag_rain) and 3 more like it (tag_wind, tag_tide, tag_fog): ${change}`
+    );
+  const MARKED_WORDS =
+    "*Rain* (rain) and 3 more like it (wind, tide, fog): fill none → #fde68a";
+  const UNFILLED = "background:none";
+  const FILLED = "border:0;padding:5px 11px";
+  it.each<
+    [what: string, tag: Tag, lines: string[], drawn?: string, holder?: string]
+  >([
+    [
+      "the wrapper, whose word has corners that show nothing",
+      wrapping("padding:5px 11px", "border-radius:6px"),
+      everyTag("border 1 #a1a1aa → none", "radius 6 → 0"),
+    ],
+    [
+      "the wrapper, whose word is marked",
+      wrapping("padding:5px 11px", MARK),
+      [MARKED_WORDS, ...everyTag("border 1 #a1a1aa → none", "radius 6 → 0")],
+    ],
+    [
+      "the wrapper of filled tags, whose word has corners that show nothing",
+      wrapping("padding:5px 11px", "border-radius:6px"),
+      everyTag("fill #f4f4f5 → none", "radius 6 → 0"),
+      FILLED,
+    ],
+    [
+      "the wrapper of filled tags with a border, whose word is marked",
+      wrapping("padding:5px 11px", MARK),
+      [
+        MARKED_WORDS,
+        ...everyTag(
+          "fill #f4f4f5 → none",
+          "border 1 #a1a1aa → none",
+          "radius 6 → 0"
+        ),
+      ],
+      "",
+    ],
+    [
+      "the wrapper of square filled tags, whose word is marked",
+      wrapping("padding:5px 11px", "background:#fde68a"),
+      [MARKED_WORDS, ...everyTag("fill #f4f4f5 → none")],
+      `${FILLED};border-radius:0`,
+    ],
+    [
+      "the wrapper with more padding, whose word has its fill too",
+      wrapping(
+        `${EDGE};background:#f4f4f5;padding:4px 24px`,
+        "background:#f4f4f5"
+      ),
+      sidesOf(WEATHER, "left 11 → 25"),
+      "",
+    ],
+    [
+      "the wrapper with more padding, whose word is marked",
+      wrapping(`${EDGE};padding:4px 24px`, MARK),
+      [MARKED_WORDS, ...sidesOf(WEATHER, "left 11 → 25")],
+    ],
+    [
+      "the word, whose wrapper holds the gap",
+      wrapping(
+        "padding-right:8px",
+        `${EDGE};border-color:#dc2626;padding:4px 24px`
+      ),
+      [
+        ...everyTag("border 1 #a1a1aa → 1 #dc2626"),
+        ...sidesOf(WEATHER, "left 11 → 25"),
+      ],
+      UNFILLED,
+      "display:flex;align-items:flex-start",
+    ],
+  ])(
+    "is %s",
+    async (_, tag, lines, look = UNFILLED, holder = ROW) => {
+      const report = await against(
+        page(tagsOf(asDrawn, look)),
+        unnamed(page(tagsOf(tag), holder)),
+        LAYERS
+      );
+      assert.deepStrictEqual(report.slice(1), numbered(lines));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A card with the look of a tag around what it holds. */
+  const inCard = (tag: string) =>
+    page(
+      `<div data-ed-node="card" style="display:flex;${LOOK};padding:20px">${tag}</div>`
+    );
+
+  it.each([
+    ["has no differences", "", []],
+    [
+      "has its padding listed on it",
+      "padding:4px 24px",
+      insets(["Tide"], "left 11 → 25"),
+    ],
+  ])(
+    "%s where it is alone in a card with the look of a tag",
+    async (_, css, lines) => {
+      assert.deepStrictEqual(
+        await saidOf(inCard(asDrawn("Tide")), (tag) =>
+          inCard(tag("Tide", css))
+        ),
+        inEveryWay(lines)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has no part in the lost border of a component's box around it",
+    async () => {
+      // The component's own box is the one layer: the tag in it has no name.
+      const BORDER = "display:flex;border:1px solid #a1a1aa;padding:20px";
+      const built = page(
+        `<div style="${BORDER};border-color:transparent">${alone("Tide", "background:none")}</div>`
+      );
+      const drawn = page(
+        `<div data-ed-node="card" style="${BORDER}">${unnamed(asDrawn("Tide", "background:none"))}</div>`
+      );
+      const report = await against(drawn, unnamed(built), {
+        ...LAYERS,
+        card: { name: "Card", type: "instance" },
+      });
+      assert.include(
+        report.join("\n"),
+        "*Card* (card): border 1 #a1a1aa → none"
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A link that draws nothing, its padding on its wrapper and its corners on itself. */
+  const quietLink = (word: string) =>
+    `<div style="padding:4px 10px"><a style="display:block;border-radius:6px;${TEXT}">${word}</a></div>`;
+  const quietTag = (word: string) =>
+    `<div data-ed-node="tag_${idOf(word)}" style="display:flex;padding:4px 10px;border-radius:6px"><span data-ed-node="${idOf(word)}" style="display:block;${TEXT}">${word}</span></div>`;
+  it.each([
+    [
+      "in a menu",
+      WEATHER.map(quietTag).join(""),
+      WEATHER.map(quietLink).join(""),
+      "display:flex;flex-direction:column;gap:8px;width:240px",
+    ],
+    [
+      "beside a button",
+      quietTag("Rain") + asDrawn("Wind"),
+      quietLink("Rain") + alone("Wind"),
+      ROW,
+    ],
+  ])(
+    "is not the word of a link that draws nothing, %s",
+    async (_, drawn, built, holder) => {
+      const report = await against(
+        page(drawn, holder),
+        unnamed(page(built, holder)),
+        LAYERS
+      );
+      assert.deepStrictEqual(report.slice(1), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not taken for the card around it that the build has lost",
+    async () => {
+      const built = page(alone("Tide", "padding:4px 24px"));
+      const report = await against(
+        inCard(asDrawn("Tide")),
+        unnamed(built),
+        LAYERS
+      );
+      assert.deepStrictEqual(report.slice(1), [
+        "1. *Card* (card): fill #f4f4f5 → none",
+        "2. *Card* (card): border 1 #a1a1aa → none",
+        "3. *Card* (card): radius 6 → 0",
+        "4. *Tag Tide* (tag_tide): inset left 11 → 25",
+        "   - follows from it: *Card* (card): inset top 21 → 0",
+        "   - follows from it: *Card* (card): inset bottom 21 → 0",
+        "   - follows from it: *Card* (card): inset left 21 → 0",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has no icon told missing that the build puts beside it",
+    async () => {
+      const look = `display:flex;align-items:center;gap:6px;${LOOK}`;
+      const drawn = page(
+        `<div data-ed-node="tag_tide" style="${look}">${icon('data-ed-node="icon"')}<span data-ed-node="tide" style="display:block;${TEXT}">Tide</span></div>`
+      );
+      const built = page(
+        `<div style="display:flex;align-items:center;gap:6px">${icon("")}${alone("Tide")}</div>`
+      );
+      const report = await against(drawn, unnamed(built), {
+        ...LAYERS,
+        icon: { name: "Icon", type: "icon" },
+      });
+      assert.deepStrictEqual(
+        report.filter((line) => line.includes("*Icon*")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["with no look of its own", ""],
+    ["with a fill of its own", "background:#fde68a;border-radius:3px"],
+  ])(
+    "is told as lost where the build has its text alone, %s",
+    async (_, css) => {
+      const text = (word: string, id = "") =>
+        `<span ${id} style="display:block;${TEXT};${css}">${word}</span>`;
+      const boxes = WEATHER.map(
+        (word) =>
+          `<div data-ed-node="tag_${idOf(word)}" style="display:flex;${LOOK};background:none">${text(word, `data-ed-node="${idOf(word)}"`)}</div>`
+      ).join("");
+      const built = WEATHER.map((word) => text(word)).join("");
+      const report = await against(page(boxes), unnamed(page(built)), LAYERS);
+      const said = report.join("\n");
+      assert.include(
+        said,
+        "*Tag Wind* (tag_wind) and 2 more like it (tag_tide, tag_fog): border 1 #a1a1aa → none"
+      );
+      // The text is not taken for it: its looks are no change of the tag's.
+      assert.notInclude(said, "fill none → #fde68a");
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
   /** A tag 50 px wide, or as wide as a longer word makes it. */
   const tag = (word: string, css = "") =>

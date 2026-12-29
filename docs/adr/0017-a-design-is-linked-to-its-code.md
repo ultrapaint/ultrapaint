@@ -109,7 +109,13 @@ same way on both sides.
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button
-  holding its label) pairs with that element, its words measured where they sit. How far down its
+  holding its label) pairs with that element, its words measured where they sit. That element is the
+  box whatever its padding or its word is: where its size does not say so, it is the box, one that
+  draws a fill or a border, when it shares its fill, its border or, drawing both of them or the
+  same one, its corners, and no element around that text alone does, or when it is drawn or padded
+  and is the only element there that could be the box. It is not where the box holds something else
+  that is seen, as an icon, or where the text has that look itself in the design; an element that
+  holds other layers' texts too, as the row of tags around it, never is. How far down its
   box a text is that draws nothing is told by its words, whatever wraps them on either side, and so
   is the space before one set at the start of its box. A box
   that is seen pairs with one that is seen and as large, wherever in the same row it is. Textless
