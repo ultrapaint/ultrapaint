@@ -133,13 +133,14 @@ same way on both sides.
   paper of another colour, or wider with the words no closer to their place. A bar or a sidebar that
   shows no words, at the window's edge beside, above or below the page, is the application's as
   well, and the page is what is inside. It is the design's own where something of the design's page
-  that is lost inside is found outside, in its place or near it, as a phone's tab bar of icons is.
-  Where the page is not told from the paper by its colour, that bar is as long as the page and holds
-  an icon or another small thing; an empty box, or a picture as long as the page, is listed as
-  added. So is a rim of paper up to 16 px around a box painted as the design's page the
-  application's. Further in from the window with no bar beside it, a box in the page's own colour is
-  a card, and the paper around it is the page. The page's box is the build's page: its body with the
-  space around it, or the body alone where that is a box drawn on the page, with a border or painted
+  that is lost inside is found outside, in its place or near it, as a phone's tab bar of icons is,
+  even where the build adds something of its size inside. Where the page is not told from the paper
+  by its colour, that bar is as long as the page and holds an icon or another small thing; an empty
+  box, or a picture as long as the page, is listed as added. So is a rim of paper up to 16 px, from
+  the window or from the bar beside it, around a box painted as the design's page the application's.
+  Further in from the window with no bar beside it, a box in the page's own colour is a card, and
+  the paper around it is the page. The page's box is the build's page: its body with the space
+  around it, or the body alone where that is a box drawn on the page, with a border or painted
   otherwise than the page. Where all it holds is out of the layout, it is as tall as the window. Its
   fill is the background of `body`, or of `html` where `body` has none, and a page that draws no
   fill has the one seen behind it where that is the design's. A page ends with its window or with
