@@ -105,12 +105,14 @@ const Glyph = Schema.Struct({
   turn: Schema.optional(Schema.String),
 });
 
-const StyledPicture = Schema.Struct({
+/** A picture an element's own styles draw, as a tick in a checkbox (`RecordedElement.styled`). */
+export const StyledPicture = Schema.Struct({
   border: Schema.optional(Schema.String),
   by: Schema.Literals(["after", "background", "before"]),
   corners: Schema.optional(Schema.Array(Schema.Number)),
   cutOut: Schema.optional(Schema.Literal(true)),
   fill: Schema.optional(Schema.String),
+  fitted: Schema.optional(Schema.Literal(true)),
   glyph: Schema.optional(Glyph),
   height: Schema.optional(Schema.Number),
   opacity: Schema.optional(Schema.Number),
@@ -155,6 +157,7 @@ export const RecordedElement = Schema.Struct({
   ),
   edged: Schema.optional(Schema.Array(Schema.String)),
   fill: Schema.optional(Schema.String),
+  fitted: Schema.optional(Schema.Literal(true)),
   flow: Schema.Literals(["row", "column", "grid", "block"]),
   fontFamily: Schema.String,
   fontSize: Schema.Number,

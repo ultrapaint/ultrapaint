@@ -21390,6 +21390,28 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    // A drawing 12 wide and 10 high, which a square icon shows as it is, with room above it.
+    const SHALLOW = "M1 5l3.5 3.5L11 1.5";
+    const shallowOf = (ink: string) =>
+      `url("data:image/svg+xml,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 10"><path d="${SHALLOW}" fill="none" stroke="${ink}"/></svg>`
+      )}")`;
+
+    it(
+      "is as large as an icon that is wider than its drawing is high",
+      async () => {
+        const wide = drawing('data-ed-node="icon"', "width:16px;height:16px")
+          .replace("0 0 16 16", "0 0 12 10")
+          .replace(CARET, SHALLOW);
+        const rules = `.sort::after{${BOX};background:${shallowOf(INK)} center/contain no-repeat}`;
+        assert.deepStrictEqual(
+          await listed(built(rules), drawn(NAMED + wide)),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
     describe("in a box without words", () => {
       const TICK = "M3 8l3 3 7-7";
       const FRAME =
@@ -21419,11 +21441,8 @@ describe.skipIf(CHROME === undefined)(
         );
       const ID = 'data-ed-node="icon"';
       const NAME = word("Keep it", 'data-ed-node="word"');
-      const checkedRow = row(
-        CHECKED,
-        iconOf(TICK, ID, { ink: "#ffffff", px: 12 }),
-        NAME
-      );
+      const WHITE = { ink: "#ffffff", px: 12 };
+      const checkedRow = row(CHECKED, iconOf(TICK, ID, WHITE), NAME);
       const closing = (look = BORDERED, css = "") =>
         row(look, iconOf(CROSS, ID, { css }));
       const IN_ROW: DesignLayers = {
@@ -21442,7 +21461,6 @@ describe.skipIf(CHROME === undefined)(
         const lines = await against(design, build, { ...IN_ROW, ...layers });
         return lines.slice(1);
       };
-      const WHITE = { ink: "#ffffff", px: 12 };
       const TICKED = `content:'';width:12px;height:12px;background:${fileOf(TICK, WHITE)}`;
       const CLOSED = `${BOX};${image(CROSS)}`;
       const LOST = "1. *Mark* (icon) is missing";
@@ -21466,7 +21484,7 @@ describe.skipIf(CHROME === undefined)(
           `.box{display:grid;place-content:center}.box::after{content:'';width:12px;height:12px;background:#fff;mask:${fileOf(TICK)} center/contain no-repeat}`,
         ],
       ])(
-        "is found %s, be it a field or an element with its role",
+        "is found %s, be it a field, a button or a plain element",
         async (_, rules) => {
           const from = (box: string) =>
             told(
@@ -21529,7 +21547,7 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
 
-      it.each([
+      const LAID = [
         [
           "in a flow",
           `.box{display:block;padding:7px}.box::before{display:block;${CLOSED}}`,
@@ -21548,32 +21566,204 @@ describe.skipIf(CHROME === undefined)(
           `.box{display:grid;place-items:center}.box::after{${CLOSED}}`,
         ],
         [
+          "in a grid whose lines have names",
+          `.box{display:grid;grid-template:[top] 100% [bottom]/[start] 100% [end];place-items:center}.box::after{${CLOSED}}`,
+        ],
+        [
           "by its margins",
           `.box{display:flex}.box::before{${CLOSED};margin:auto}`,
+        ],
+        [
+          "in a block that aligns what it holds",
+          `.box{display:block;padding:0 7px;align-content:center}.box::before{${CLOSED};display:block}`,
         ],
         [
           "beside another box that widens where it is pressed",
           `.box{position:relative;${CENTRED}}.box::before{${CLOSED}}.box::after{content:'';position:absolute;inset:-6px}`,
         ],
-      ])(
-        "is found where it is laid %s, and told of where it is moved",
+      ];
+      it.each(LAID)(
+        "is found where it is laid %s",
         async (_, rules) => {
-          const own = `.box{${BORDERED}}${rules}`;
+          assert.deepStrictEqual(
+            await told(closing(), `.box{${BORDERED}}${rules}`, named),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(LAID)(
+        "is told of once where it is moved, laid %s",
+        async (_, rules) => {
           const by = rules.includes("::before") ? "before" : "after";
-          const moved = `${own}.box::${by}{position:relative;left:5px}`;
-          assert.deepStrictEqual(await told(closing(), own, named), []);
-          assert.deepStrictEqual(await told(closing(), moved, named), [
-            "1. *Box* (box): inset left 8 → 13",
-          ]);
+          const moved = `.box::${by}{position:relative;left:5px}`;
+          assert.deepStrictEqual(
+            await told(closing(), `.box{${BORDERED}}${rules}${moved}`, named),
+            ["1. *Box* (box): inset left 8 → 13"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        [
+          "in a line of text",
+          `.box{display:inline-block;text-align:center}.box::before{${CLOSED};display:inline-block;margin-top:7px}`,
+        ],
+        [
+          "where it floats",
+          `.box{display:block;padding:7px}.box::before{${CLOSED};float:left}`,
+        ],
+      ])(
+        "is not told of another place where the page does not tell its place, %s",
+        async (_, rules) => {
+          assert.deepStrictEqual(
+            await told(closing(), `.box{${BORDERED}}${rules}`, named),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      const WHOLE = "content:'';width:12px;height:12px";
+      it.each([
+        [
+          "before the box",
+          `.box::before{${WHOLE};background:${shallowOf("#ffffff")} center/contain no-repeat}`,
+        ],
+        [
+          "as a mask",
+          `.box::before{${WHOLE};background:#fff;mask:${shallowOf("#000000")} center/contain no-repeat}`,
+        ],
+        [
+          "as the background of the box",
+          `.box{background:#2563eb ${shallowOf("#ffffff")} center/12px no-repeat}`,
+        ],
+      ])(
+        "is as large as an icon that is wider than its drawing is high, %s",
+        async (_, rules) => {
+          const wide = iconOf(SHALLOW, ID, WHITE).replace(
+            "0 0 16 16",
+            "0 0 12 10"
+          );
+          assert.deepStrictEqual(
+            await told(
+              row(CHECKED, wide, NAME),
+              `.box{appearance:none;${CHECKED};${CENTRED}}${rules}`,
+              `<input class="box" type="checkbox" checked>${word("Keep it")}`
+            ),
+            []
+          );
         },
         BROWSER_TIMEOUT
       );
 
       it(
-        "is not told of another place where the page does not tell its place",
+        "is told of at another size where it is wider than its drawing is high",
         async () => {
-          const inLine = `.box{${BORDERED};display:inline-block;text-align:center}.box::before{${CLOSED};display:inline-block;margin-top:7px}`;
-          assert.deepStrictEqual(await told(closing(), inLine, named), []);
+          const wide = iconOf(SHALLOW, ID).replace("0 0 16 16", "0 0 12 10");
+          assert.deepStrictEqual(
+            await told(
+              row(BORDERED, wide),
+              `.box{${BORDERED};${CENTRED}}.box::before{${WHOLE};background:${shallowOf(INK)} center/contain no-repeat}`,
+              named
+            ),
+            [
+              "1. *Mark* (icon): size 16×16 → 12×12",
+              "   - follows from it: *Box* (box): inset top 8 → 10",
+              "   - follows from it: *Box* (box): inset bottom 8 → 10",
+              "   - follows from it: *Box* (box): inset left 8 → 10",
+            ]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is missing where the browser draws the checkbox over it",
+        async () => {
+          const lines = await told(
+            checkedRow,
+            `.box{${CHECKED};background:${fileOf(TICK, WHITE)} center no-repeat}`,
+            `<input class="box" type="checkbox">${word("Keep it")}`
+          );
+          assert.deepStrictEqual(lines, [
+            LOST,
+            "2. *Box* (box): fill #2563eb → none",
+            "3. *Box* (box): radius 4 → 0",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(["16px", "contain"])(
+        "is found in a button of no look that it is as high as, sized %s",
+        async (size) => {
+          const look = `${GHOST};width:32px;height:16px`;
+          assert.deepStrictEqual(
+            await told(
+              closing(look),
+              `.box{${look};background:${fileOf(CROSS)} center/${size} no-repeat}`,
+              named
+            ),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["contain", [120, 40], "contain", [120, 40], []],
+        [
+          "cover",
+          [90, 60],
+          "contain",
+          [90, 60],
+          ["1. *Mark* (icon): size 90×60 → 72×60"],
+        ],
+        [
+          "cover",
+          [120, 80],
+          "120px",
+          [120, 100],
+          ["1. *Mark* (icon): size 120×80 → 120×100"],
+        ],
+      ])(
+        "is as large as it is drawn where it is an image that fits its box as %s, %s, and is drawn as %s",
+        async (fit, size, drawnAs, room, expected) => {
+          const ownBox = ([width, height]: number[]) =>
+            `display:block;flex:none;width:${width}px;height:${height}px`;
+          const file = shallowOf(INK);
+          const picture = `<img ${ID} src=${file.slice(4, -1)} style="${ownBox(size)};object-fit:${fit}">`;
+          const look = `${BORDERED};width:200px;height:120px`;
+          const lines = await told(
+            row(look, picture),
+            `.box{${look};${CENTRED}}.box::before{content:'';${ownBox(room)};background:${file} center/${drawnAs} no-repeat}`,
+            named
+          );
+          assert.deepStrictEqual(
+            lines.filter((one) => !one.includes("follows from it")),
+            expected
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["16px", undefined],
+        ["20px", "1. *Mark* (icon): size 16×16 → 20×20"],
+      ])(
+        "is as large as the image that a tint is seen through, sized %s",
+        async (size, expected) => {
+          const file = shallowOf("#000").replaceAll('"', "'");
+          const tinted = `<span ${ID} style="display:block;flex:none;width:16px;height:16px;background:${INK};mask:${file} center/contain no-repeat"></span>`;
+          const [first] = await told(
+            row(BORDERED, tinted),
+            `.box{${BORDERED};${CENTRED}}.box::before{content:'';width:32px;height:32px;background:${INK};mask:${file} center/${size} no-repeat}`,
+            named
+          );
+          assert.strictEqual(first, expected);
         },
         BROWSER_TIMEOUT
       );
@@ -21609,20 +21799,53 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
 
-      it.each<[string, string, Parameters<typeof iconOf>[2], string]>([
-        ["size", "", { px: 12 }, "width:12px;height:12px"],
-        ["border", "border:2px solid #16a34a", {}, ""],
-        ["fill", "background-color:#fde68a", {}, ""],
-        ["radius", "border-radius:0", {}, ""],
-        ["faintness", "", { css: "opacity:0.5" }, "opacity:.5"],
-      ])(
+      it.each<[string, string, Parameters<typeof iconOf>[2], string, string[]]>(
+        [
+          [
+            "size",
+            "",
+            { px: 12 },
+            "width:12px;height:12px",
+            [
+              "1. *Mark* (icon): size 16×16 → 12×12",
+              "   - follows from it: *Box* (box): inset top 8 → 10",
+              "   - follows from it: *Box* (box): inset bottom 8 → 10",
+              "   - follows from it: *Box* (box): inset left 8 → 10",
+            ],
+          ],
+          [
+            "border",
+            "border:2px solid #16a34a",
+            {},
+            "",
+            ["1. *Box* (box): border 1 #d4d4d8 → 2 #16a34a"],
+          ],
+          [
+            "fill",
+            "background-color:#fde68a",
+            {},
+            "",
+            ["1. *Box* (box): fill #ffffff → #fde68a"],
+          ],
+          [
+            "radius",
+            "border-radius:0",
+            {},
+            "",
+            ["1. *Box* (box): radius 6 → 0"],
+          ],
+        ]
+      )(
         "is told of with another %s as an element of its own is",
-        async (_, css, asIcon, own) => {
+        async (_, css, asIcon, own, expected) => {
           const look = `.box{${BORDERED};${CENTRED};${css}}`;
-          const asElement = await told(
-            closing(),
-            look,
-            `<button class="box">${iconOf(CROSS, "", asIcon)}</button>`
+          assert.deepStrictEqual(
+            await told(
+              closing(),
+              look,
+              `<button class="box">${iconOf(CROSS, "", asIcon)}</button>`
+            ),
+            expected
           );
           assert.deepStrictEqual(
             await told(
@@ -21630,52 +21853,67 @@ describe.skipIf(CHROME === undefined)(
               `${look}.box::before{${CLOSED};${own}}`,
               named
             ),
-            asElement
-          );
-          assert.isAtMost(
-            asElement.filter((l) => !l.includes("follows")).length,
-            1
+            expected
           );
         },
         BROWSER_TIMEOUT
       );
 
-      it.each([
+      /** A row of two buttons with a `look`, the first closing and the second keeping. */
+      const toldOfTwo = (look: string, first: string, second: string) => {
+        const box = (id: string, inside: string) =>
+          `<div data-ed-node="${id}" style="${look};${CENTRED}">${inside}</div>`;
+        const closes = box("box", iconOf(CROSS, ID));
+        const keeps = box("other", iconOf(TICK, 'data-ed-node="tick"'));
+        return told(
+          line(closes + keeps + NAME, 'data-ed-node="row"'),
+          `.box{${look};${CENTRED}}.close::before{${CLOSED}}.keep::before{${BOX};${image(TICK)}}`,
+          `<button class="box ${first}"></button><button class="box ${second}"></button>${word("Keep it")}`,
+          {
+            other: { name: "Other", type: "row" },
+            tick: { name: "Tick", type: "icon" },
+          }
+        );
+      };
+      const LOOKS = [
         ["a look of their own", BORDERED],
         ["none", GHOST],
         ["none, a little larger than it", `${GHOST};width:20px;height:20px`],
-      ])(
+      ];
+
+      it.each(LOOKS)(
         "is each button's own of two with %s",
         async (_, look) => {
-          const two = line(
-            [
-              ["box", iconOf(CROSS, ID)],
-              ["other", iconOf(TICK, 'data-ed-node="tick"')],
-            ]
-              .map(
-                ([id, inside]) =>
-                  `<div data-ed-node="${id}" style="${look};${CENTRED}">${inside}</div>`
-              )
-              .join("") + NAME,
-            'data-ed-node="row"'
-          );
-          const layers: DesignLayers = {
-            other: { name: "Other", type: "row" },
-            tick: { name: "Tick", type: "icon" },
-          };
-          const buttons = (first: string, second: string) =>
-            told(
-              two,
-              `.box{${look};${CENTRED}}.close::before{${CLOSED}}.keep::before{${BOX};${image(TICK)}}`,
-              `<button class="box ${first}"></button><button class="box ${second}"></button>${word("Keep it")}`,
-              layers
-            );
-          assert.deepStrictEqual(await buttons("close", "keep"), []);
-          assert.deepStrictEqual(await buttons("close", ""), [
+          assert.deepStrictEqual(await toldOfTwo(look, "close", "keep"), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(LOOKS)(
+        "is missing in the one of two buttons that lost it, with %s",
+        async (_, look) => {
+          assert.deepStrictEqual(await toldOfTwo(look, "", "keep"), [LOST]);
+          assert.deepStrictEqual(await toldOfTwo(look, "close", ""), [
             "1. *Tick* (tick) is missing",
           ]);
-          assert.deepStrictEqual(await buttons("", "keep"), [LOST]);
-          assert.deepStrictEqual(await buttons("keep", "close"), [
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(LOOKS)(
+        "is told of where two buttons draw the same one, with %s",
+        async (_, look) => {
+          assert.deepStrictEqual(await toldOfTwo(look, "close", "close"), [
+            "1. *Tick* (tick): picture its own → that of *Mark* (icon)",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(LOOKS)(
+        "is in its own button where two change places, with %s",
+        async (_, look) => {
+          assert.deepStrictEqual(await toldOfTwo(look, "keep", "close"), [
             "1. *Row* (row): order Box, Other → Other, Box (the stretch that moved, 2 of 3 children)",
           ]);
         },
@@ -21713,6 +21951,25 @@ describe.skipIf(CHROME === undefined)(
               '<button class="box"><i></i></button>'
             ),
             []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the empty element made for it, whatever room its drawing leaves in that",
+        async () => {
+          const wide = iconOf(SHALLOW, ID, { px: 24 }).replace(
+            "0 0 16 16",
+            "0 0 12 10"
+          );
+          assert.deepStrictEqual(
+            await told(
+              row("display:flex", wide, NAME),
+              `i{flex:none;width:24px;height:24px;background:${shallowOf(INK)} center/contain no-repeat}b{font-weight:700}`,
+              "<i></i><b>Keep it</b>"
+            ),
+            ['1. Text "Keep it" (word): weight 400 → 700']
           );
         },
         BROWSER_TIMEOUT

@@ -18,6 +18,7 @@ type Pairs = ReadonlyMap<number, number>;
 const showsPicture = (e: RecordedElement) => e.text === "" && isPicture(e);
 
 const FIELDS = new Set(["input", "select", "textarea"]);
+/** The roles of what a person ticks: a checkbox and a radio, `isToggle` in the recorder, among them. */
 const TOGGLES = new Set([
   "checkbox",
   "menuitemcheckbox",
@@ -114,21 +115,67 @@ const lostIn = (design: readonly RecordedElement[], pairs: Pairs): Lost[] =>
     return holder < 0 ? [] : [{ at, holder }];
   });
 
-/** Whether the only picture an element's styles draw leaves room beside it in the element. */
-const isInItsBox = ({ height, styled = [], width }: RecordedElement) => {
+/** How much room the only picture an element's styles draw leaves in it: undefined where not told. */
+const roomIn = ({ height, styled = [], width }: RecordedElement) => {
   const [picture, ...others] = styled;
-  return (
-    picture?.height !== undefined &&
-    picture.width !== undefined &&
-    others.length === 0 &&
-    Math.max(height - picture.height, width - picture.width) >= 1
-  );
+  return picture?.height === undefined ||
+    picture.width === undefined ||
+    others.length > 0
+    ? undefined
+    : [height - picture.height, width - picture.width];
+};
+
+/** Whether the only picture an element's styles draw leaves room beside it in the element. */
+const isInItsBox = (e: RecordedElement) => Math.max(...(roomIn(e) ?? [0])) >= 1;
+
+const isAsLarge = (a: Box, b: Box) =>
+  Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
+
+/**
+ * Whether the picture an element's styles draw fills one side of it, as the file's shape has it, in
+ * an element as wide for its height as the design's `icon` is: made for the icon, it is no box.
+ */
+const isFilledAs = (e: RecordedElement, icon: Box) =>
+  !!e.styled?.[0]?.fitted &&
+  Math.min(...(roomIn(e) ?? [1])) < 1 &&
+  Math.abs(e.width - (icon.width * e.height) / icon.height) < 1;
+
+/**
+ * What of the build that stands for nothing may stand for each of the boxes in `free`: one in what
+ * stands for the same box around them, first of all one that draws the same icon.
+ */
+const foundFor = (
+  free: ReadonlyMap<number, Map<number, RecordedElement>>,
+  build: readonly RecordedElement[],
+  built: ReadonlySet<number>
+) => {
+  const found = new Map<number, number>();
+  for (const [b, e] of build.entries()) {
+    if (built.has(b) || e.text !== "" || !isInItsBox(e)) {
+      continue;
+    }
+    const holder = pairedAround(build, b, (at) => built.has(at));
+    const boxes = free.get(holder);
+    const inIt = [...(boxes ?? [])].filter(([, icon]) => !isFilledAs(e, icon));
+    const [box] =
+      inIt.find(([, icon]) =>
+        isSamePicture(e.styled?.[0]?.glyph, icon.glyph)
+      ) ??
+      inIt[0] ??
+      [];
+    if (box !== undefined) {
+      found.set(box, b);
+      boxes?.delete(box);
+    }
+  }
+  return found;
 };
 
 /**
- * What stands for what, but that an element which draws a picture smaller than itself in its own
- * styles, and shows nothing else, stands for a box right around an icon where nothing else does: a
- * button of no look of its own is read as the icon in it, or as nothing.
+ * What stands for what, but that an element of the build which draws a picture smaller than itself in
+ * its own styles, and shows no words, stands for a box right around an icon where nothing else does:
+ * a button of no look of its own is read as the icon in it, or as nothing. One as large as the icon
+ * it is read as, or that the picture fills as the icon's drawing fills it, is that icon.
  */
 const asBoxes = (
   design: readonly RecordedElement[],
@@ -136,7 +183,6 @@ const asBoxes = (
   pairs: Pairs
 ): Pairs => {
   const boxes = new Map(pairs);
-  const built = new Set(pairs.values());
   // One the build seems to leave out is read as what stands for the box around it.
   const isFree = (box: number) => {
     const { id, parent = -1 } = design[box] ?? {};
@@ -149,10 +195,12 @@ const asBoxes = (
   };
   for (const [d, b] of pairs) {
     const icon = design[d] as RecordedElement;
+    const e = build[b] as RecordedElement;
     if (
       showsPicture(icon) &&
       isFree(icon.parent) &&
-      isInItsBox(build[b] as RecordedElement)
+      isInItsBox(e) &&
+      !(isAsLarge(icon, e) || isFilledAs(e, icon))
     ) {
       boxes.delete(d);
       boxes.set(icon.parent, b);
@@ -167,26 +215,9 @@ const asBoxes = (
       free.set(by, (free.get(by) ?? new Map()).set(icon.parent, icon));
     }
   }
-  if (free.size === 0) {
-    return boxes;
-  }
-  for (const [b, e] of build.entries()) {
-    if (built.has(b) || e.text !== "" || !isInItsBox(e)) {
-      continue;
-    }
-    const holder = pairedAround(build, b, (at) => built.has(at));
-    const inIt = free.get(holder) ?? new Map<number, RecordedElement>();
-    const [first] = inIt.keys();
-    const [alike = first] =
-      [...inIt].find(([, icon]) =>
-        isSamePicture(e.styled?.[0]?.glyph, icon.glyph)
-      ) ?? [];
-    if (alike !== undefined) {
-      boxes.set(alike, b);
-      inIt.delete(alike);
-    }
-  }
-  return boxes;
+  return free.size === 0
+    ? boxes
+    : new Map([...boxes, ...foundFor(free, build, new Set(pairs.values()))]);
 };
 
 /** Where what each element holds ends in their list: the place after the last in it. */
@@ -212,6 +243,38 @@ const alignedAs = (
     icon[0] + icon[1] * part - drawn[0] - drawn[1] * part;
   const share = [0.5, 0, 1].find((at) => Math.abs(off(at)) <= 1) ?? 0;
   return to[0] + to[1] * share + off(share) - size * share;
+};
+
+/**
+ * A `picture` as large as the design's `icon` would be, were it drawn as that: a drawing leaves part
+ * of its box where it has another shape, as an image does that is drawn whole in it. A square box is
+ * known by the longer side of what is drawn in it, any other only where that fills a side of it: else
+ * the picture is as large as it is drawn.
+ */
+const framedAs = (
+  picture: StyledPicture,
+  icon: RecordedElement
+): StyledPicture => {
+  const { height, width, x, y } = picture;
+  const isWhole = icon.tag === "svg" || icon.fitted;
+  if (!(picture.fitted && isWhole && height && width)) {
+    return picture;
+  }
+  const isSquare = icon.height === icon.width;
+  const side = Math.max(height, width);
+  const framed = isSquare
+    ? { height: side, width: side }
+    : { height: icon.height, width: icon.width };
+  const [over, beside] = [framed.height - height, framed.width - width];
+  if (Math.abs(Math.min(over, beside)) >= 1) {
+    return picture;
+  }
+  return {
+    ...picture,
+    ...framed,
+    ...(x === undefined ? {} : { x: x - beside / 2 }),
+    ...(y === undefined ? {} : { y: y - over / 2 }),
+  };
 };
 
 /** What stands beside a picture: all that the element that draws it shows. */
@@ -504,7 +567,7 @@ const readIn = (
     while (match) {
       const { one, picture } = match;
       const icon = design[one.at] as RecordedElement;
-      const box = boxOf(picture, icon, beside, {
+      const box = boxOf(framedAs(picture, icon), icon, beside, {
         build: build[pairs.get(one.holder) ?? 0] as RecordedElement,
         design: design[one.holder] as RecordedElement,
       });

@@ -9,11 +9,15 @@
  * session `ultrapaint login` keeps in the state directory (`SESSION_PROFILE`); without one, in a
  * profile of its own, gone with the check.
  */
-import { RecordedElement } from "@ultrapaint/contracts/screenshots";
+import {
+  RecordedElement,
+  StyledPicture,
+} from "@ultrapaint/contracts/screenshots";
 import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
 import {
   type RecordedElement as Recorded,
   recordInBrowser,
+  type StyledPicture as Styled,
 } from "@ultrapaint/design-checks/record";
 import {
   Context,
@@ -124,11 +128,20 @@ const Evaluated = Schema.Struct({
   result: Schema.Struct({ value: Schema.optional(Schema.Unknown) }),
 });
 const decodeEvaluated = Schema.decodeUnknownEffect(Evaluated);
-/** Holds the schema to every field the page records: it would drop one it does not name. */
-const EveryField = RecordedElement satisfies {
-  readonly fields: Record<keyof Recorded, unknown>;
+interface Names<T> {
+  readonly fields: Record<keyof T, unknown>;
+}
+/** Holds each schema to every field the page records: it would drop one it does not name. */
+const EVERY_FIELD = {
+  element: RecordedElement,
+  picture: StyledPicture,
+} satisfies {
+  readonly element: Names<Recorded>;
+  readonly picture: Names<Styled>;
 };
-const decodeElements = Schema.decodeUnknownEffect(Schema.Array(EveryField));
+const decodeElements = Schema.decodeUnknownEffect(
+  Schema.Array(EVERY_FIELD.element)
+);
 
 /** Waits for the page's faces, then for its document to stop changing, then for two frames. */
 const SETTLE = `(async () => {

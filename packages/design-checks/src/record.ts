@@ -45,10 +45,15 @@ export interface StyledPicture extends Partial<RecordedPlace> {
   /** As an element's: whether its fill is seen only in the shape a mask cuts. */
   readonly cutOut?: true;
   readonly fill?: string;
+  /**
+   * Whether it is as large as its file's shape allows in the room it has, which it may leave part
+   * of: its size is not that room's.
+   */
+  readonly fitted?: true;
   readonly glyph?: Glyph;
   readonly opacity?: number;
   readonly radius: number;
-  /** The side of what the element shows it is on, where it has no place that the page tells. */
+  /** The side of what the element shows it is on, where styles do not place it by its offsets. */
   readonly side?: "bottom" | "left" | "right" | "top";
   /** Whether its box does not say how large the picture in it is. */
   readonly unsized?: true;
@@ -91,6 +96,8 @@ export interface RecordedElement {
   readonly edged?: readonly string[];
   /** Its background colour; absent when none shows. A gradient is `gradient`. */
   readonly fill?: string;
+  /** Whether it is an image, or a fill cut to one, whole in a box it may leave part of: `contain`. */
+  readonly fitted?: true;
   /** How it lays out what it holds: a flex row or column, a grid, or blocks one under another. */
   readonly flow: Flow;
   /** The first face it asks for, in lower case. */
@@ -173,12 +180,12 @@ export interface RecordedElement {
    */
   readonly unread?: readonly UnreadPlace[];
   /**
-   * Whether nobody sees its own words, for the same reasons as `clipped`: `surely`, or `maybe`
-   * where they may be seen after all. They are then moving or moved inside the box that hides them
-   * (a banner, a slider), cut from a line or a text cut short that is seen, past the end of a page
-   * that scrolls sideways or under the window in something fixed there that is seen, before the
-   * start of a box that scrolls, which one drawn flipped does scroll to, or less than half a letter
-   * of them shows.
+   * Whether nobody sees its own words, for the same reasons as `clipped` or as they have no size:
+   * `surely`, or `maybe` where they may be seen after all. They are then moving or moved inside the
+   * box that hides them (a banner, a slider), cut from a line or a text cut short that is seen, past
+   * the end of a page that scrolls sideways or under the window in something fixed there that is
+   * seen, before the start of a box that scrolls, which one drawn flipped does scroll to, or less
+   * than half a letter of them shows.
    */
   readonly unseen?: "maybe" | "surely";
   /**
@@ -402,7 +409,8 @@ export const recordInBrowser = (
     el instanceof HTMLTextAreaElement ||
     showsOption(el);
 
-  // One a person ticks, which shows no words whatever its value is.
+  // One a person ticks, which shows no words whatever its value is. `TOGGLES` in
+  // `styled-pictures.ts` tells the same ones by their roles: the two must agree.
   const isToggle = (el: Element) =>
     el instanceof HTMLInputElement && ["checkbox", "radio"].includes(el.type);
 
@@ -775,6 +783,9 @@ export const recordInBrowser = (
     }
     return around;
   };
+  // How a thing is laid across the row it is in, or down the cell.
+  const acrossOf = (own: CSSStyleDeclaration, around: CSSStyleDeclaration) =>
+    own.alignSelf === "auto" ? around.alignItems : own.alignSelf;
   // Whether what is around an element says how high it is, whatever it holds.
   const isGiven = (el: Element, style: CSSStyleDeclaration, high: number) => {
     const around = layoutAround(el);
@@ -798,12 +809,10 @@ export const recordInBrowser = (
     if (flow === "column") {
       return Number(style.flexGrow) > 0;
     }
-    const align =
-      style.alignSelf === "auto" ? around.alignItems : style.alignSelf;
     return (
       own === "auto" &&
       flow !== "block" &&
-      ["normal", "stretch"].includes(align)
+      ["normal", "stretch"].includes(acrossOf(style, around))
     );
   };
   // How high what styles draw under all that `el` holds is.
@@ -1671,6 +1680,9 @@ export const recordInBrowser = (
   // The parts of one of them, `calc(100% - max(10px, 4%))` being one.
   const partsOf = (css: string) =>
     css.match(/([^\s()]|\(([^()]|\([^()]*\))*\))+/g) ?? [];
+  // How large each column or row of a grid is, without the names of the lines between them.
+  const tracksOf = (tracks: string) =>
+    partsOf(tracks.replaceAll(/\[[^\]]*\]/g, ""));
   // A length styles come to, with a share of `whole` in it: `calc(100% - 10px)`.
   const lengthOf = (css: string, whole: number) => {
     if (/m(ax|in)\(|clamp/g.test(css)) {
@@ -1792,6 +1804,17 @@ export const recordInBrowser = (
       : "part";
   };
 
+  // Whether a picture is `fitted`: styles leave it to its file how high it is for its width.
+  const isFitted = (style: CSSStyleDeclaration, { as, at }: StyledImage) => {
+    const sizes = listOf(as === "mask" ? style.maskSize : style.backgroundSize);
+    const [across, down = "auto"] = partsOf(sizes[at % sizes.length] ?? "");
+    return (
+      as !== "content" &&
+      across !== "cover" &&
+      (across === "auto" || down === "auto")
+    );
+  };
+
   // The part of a box its background or its mask is laid in, from the corner of the box.
   const areaOf = (
     style: CSSStyleDeclaration,
@@ -1845,7 +1868,7 @@ export const recordInBrowser = (
     const [rows, columns] = [
       style.gridTemplateRows,
       style.gridTemplateColumns,
-    ].map((tracks) => partsOf(tracks.replaceAll(/\[[^\]]*\]/g, "")).length);
+    ].map((tracks) => tracksOf(tracks).length);
     if (
       held.some(
         (one) => one.gridRowStart !== "auto" || one.gridColumnStart !== "auto"
@@ -1962,9 +1985,7 @@ export const recordInBrowser = (
     }
     const isReversed = style.flexDirection.endsWith("reverse");
     const along = [shareOf(style.justifyContent, isReversed)];
-    const across = [
-      shareOf(own.alignSelf === "auto" ? style.alignItems : own.alignSelf),
-    ];
+    const across = [shareOf(acrossOf(own, style))];
     return flowOf(style) === "row"
       ? { x: along, y: across }
       : { x: across, y: along };
@@ -1976,21 +1997,15 @@ export const recordInBrowser = (
     const [columns = [], rows = []] = [
       style.gridTemplateColumns,
       style.gridTemplateRows,
-    ].map((tracks) =>
-      partsOf(tracks)
-        .filter((track) => !track.startsWith("["))
-        .map(Number.parseFloat)
-    );
+    ].map((tracks) => tracksOf(tracks).map(Number.parseFloat));
     const [[width = Number.NaN], [height = Number.NaN]] = [columns, rows];
-    const [across, down] = [
-      own.justifySelf === "auto" ? style.justifyItems : own.justifySelf,
-      own.alignSelf === "auto" ? style.alignItems : own.alignSelf,
-    ];
+    const across =
+      own.justifySelf === "auto" ? style.justifyItems : own.justifySelf;
     return columns.length === 1 && rows.length === 1
       ? {
           cell: { height, width },
           x: [shareOf(style.justifyContent), shareOf(across)],
-          y: [shareOf(style.alignContent), shareOf(down)],
+          y: [shareOf(style.alignContent), shareOf(acrossOf(own, style))],
         }
       : undefined;
   };
@@ -2001,9 +2016,10 @@ export const recordInBrowser = (
   ): Shares | undefined => {
     // A button has what it holds at the middle of its height.
     const isButton = el instanceof HTMLButtonElement;
+    const isAligned = style.alignContent !== "normal";
     // A space over the first thing in a box is over the box where nothing of it is between them.
     const isLoose =
-      !isButton &&
+      !(isButton || isAligned) &&
       spaceAt(style, "Top") === 0 &&
       Number.parseFloat(own.marginTop) !== 0;
     return isLoose ||
@@ -2011,7 +2027,10 @@ export const recordInBrowser = (
       own.display.startsWith("inline") ||
       own.float !== "none"
       ? undefined
-      : { x: [0], y: [isButton ? 0.5 : 0] };
+      : {
+          x: [0],
+          y: [isButton && !isAligned ? 0.5 : shareOf(style.alignContent)],
+        };
   };
   const sharesIn = (
     el: Element,
@@ -2286,7 +2305,8 @@ export const recordInBrowser = (
   };
 
   // Where the `part` of a box beside the words that shows its picture is, or how large alone where
-  // no style says where. Undefined for one whose size nothing tells.
+  // neither its styles nor the layout of the element say where. Undefined for one whose size nothing
+  // tells.
   const placeBeside = (
     el: Element,
     own: CSSStyleDeclaration,
@@ -2312,20 +2332,24 @@ export const recordInBrowser = (
     };
   };
 
-  // What the picture in a box beside the words is drawn from, and whether its size is not told: a
-  // box that is seen itself, `isBoxed`, is as large as it is, whatever is in it.
+  // What the picture in a box beside the words is drawn from, whether it is `fitted`, and
+  // whether its size is not told: a box that is seen itself, `isBoxed`, is as large as it is,
+  // whatever is in it.
   const drawnFrom = (
     el: Element,
     own: CSSStyleDeclaration,
-    { address }: StyledImage,
+    image: StyledImage,
     laid: Laid,
     isBoxed: boolean
-  ): Pick<StyledPicture, "glyph" | "unsized"> => {
-    const from = laid === "part" ? styledFrom(own) : pictureAt(address);
+  ): Pick<StyledPicture, "fitted" | "glyph" | "unsized"> => {
+    const from = laid === "part" ? styledFrom(own) : pictureAt(image.address);
+    const isLaidFitted =
+      typeof laid === "object" && !isBoxed && isFitted(own, image);
     const isUnsized =
       isReshaped(own) || laid === "part" || (isBoxed && laid !== "all");
     const glyph = turnedAs(from, el, own);
     return {
+      ...(isLaidFitted ? { fitted: true as const } : {}),
       ...(glyph ? { glyph } : {}),
       ...(isUnsized ? { unsized: true as const } : {}),
     };
@@ -2350,13 +2374,12 @@ export const recordInBrowser = (
     }
     const isBoxed =
       looks.border !== undefined || (!looks.cutOut && looks.fill !== undefined);
-    const isAlone = typeof laid === "object" && !isBoxed;
     const place = placeBeside(
       el,
       own,
       by,
       size,
-      isAlone ? laid : { ...size, x: 0, y: 0 }
+      typeof laid === "object" && !isBoxed ? laid : { ...size, x: 0, y: 0 }
     );
     const isSeen = place
       ? place.height * place.width > 0 &&
@@ -2383,7 +2406,12 @@ export const recordInBrowser = (
     style: CSSStyleDeclaration,
     isAlone: boolean
   ): StyledPicture[] => {
-    if (!style.backgroundImage.includes("url(") || el === document.body) {
+    // What the browser draws of a checkbox is over its background.
+    const isDrawn = !isToggle(el) || style.appearance === "none";
+    if (
+      !(isDrawn && style.backgroundImage.includes("url(")) ||
+      el === document.body
+    ) {
       return [];
     }
     const { height, left, top, width } = el.getBoundingClientRect();
@@ -2404,6 +2432,7 @@ export const recordInBrowser = (
       const glyph = turnedAs(pictureAt(image.address), el);
       return {
         by: "background" as const,
+        ...(isFitted(style, image) ? { fitted: true as const } : {}),
         ...(glyph ? { glyph } : {}),
         radius: 0,
         ...toldOf({
@@ -2638,6 +2667,16 @@ export const recordInBrowser = (
     !showsImage(el, style) &&
     !CONTENT.includes(tag) &&
     showsNothingInside(el);
+
+  // Whether an element is `fitted`: an image drawn whole in it, or that its fill is cut to.
+  const isWholeIn = (
+    tag: string,
+    style: CSSStyleDeclaration,
+    cutOut: boolean
+  ) =>
+    cutOut
+      ? style.maskSize === "contain"
+      : tag === "img" && style.objectFit === "contain";
 
   const GROUPS = ["a", "g", "svg", "switch"];
   const SHAPES = [
@@ -3338,6 +3377,7 @@ export const recordInBrowser = (
       ...box,
       ...sizingOf(el, tag, style, rect, box, around),
       ...looks,
+      ...(isWholeIn(tag, style, cutOut) ? { fitted: true } : {}),
       ...(glyph === undefined ? {} : { glyph }),
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
