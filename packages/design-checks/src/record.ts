@@ -1913,8 +1913,26 @@ export const recordInBrowser = (
         .map(([of, length]) => [of, round(length)])
     ) as { [Of in keyof Place]?: number };
 
-  // The corner of a box that styles place by its offsets, from the root's.
-  const offsetsOf = (el: Element, own: CSSStyleDeclaration) => {
+  // How much larger than it is laid out an element is drawn, as one in a card that is scaled up is: 1
+  // where it is not, or not by as much each way.
+  const growthOf = (el: Element, style: CSSStyleDeclaration) => {
+    const laid = outerOf(style);
+    const drawn = el.getBoundingClientRect();
+    const across = drawn.width / scale / laid.width;
+    const down = drawn.height / scale / laid.height;
+    return Math.abs(across - down) < 0.01 && Math.abs(across - 1) >= 0.01
+      ? across
+      : 1;
+  };
+
+  // Where from the root's corner a `part` is of a box that styles place by its offsets, in what is
+  // drawn `growth` as large.
+  const placedAt = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    part: Pick<RecordedPlace, "x" | "y">,
+    growth: number
+  ) => {
     const [left = 0, top = 0, marginLeft = 0, marginTop = 0] = [
       own.left,
       own.top,
@@ -1931,14 +1949,15 @@ export const recordInBrowser = (
     return {
       x:
         (rect.left - origin.left) / scale +
-        Number.parseFloat(borderLeftWidth) +
-        left +
-        (marginLeft || 0),
+        growth *
+          (Number.parseFloat(borderLeftWidth) +
+            left +
+            (marginLeft || 0) +
+            part.x),
       y:
         (rect.top - origin.top) / scale +
-        Number.parseFloat(borderTopWidth) +
-        top +
-        (marginTop || 0),
+        growth *
+          (Number.parseFloat(borderTopWidth) + top + (marginTop || 0) + part.y),
     };
   };
 
@@ -2082,12 +2101,12 @@ export const recordInBrowser = (
     if (!Number.isFinite(size.width + size.height)) {
       return;
     }
-    const { height, width, x, y } = movedTo(own, size, part);
-    const corner = offsetsOf(el, own);
+    const moved = movedTo(own, size, part);
+    const growth = growthOf(el, getComputedStyle(el));
     return {
-      height: round(height),
-      width: round(width),
-      ...(corner ? toldOf({ x: corner.x + x, y: corner.y + y }) : {}),
+      height: round(moved.height * growth),
+      width: round(moved.width * growth),
+      ...toldOf(placedAt(el, own, moved, growth) ?? {}),
     };
   };
 
@@ -2110,11 +2129,12 @@ export const recordInBrowser = (
     };
   };
 
-  // The picture styles draw before or after what an element shows, and nothing else there.
+  // The picture styles draw before or after what an element shows, and nothing else there: not one
+  // that is where what the element is in, or the element itself, hides it, as `clips` say.
   const pictureBeside = (
     el: Element,
     by: "after" | "before",
-    around: Around
+    clips: Clips
   ): StyledPicture | undefined => {
     const found = imageBeside(el, by);
     if (!found) {
@@ -2136,7 +2156,8 @@ export const recordInBrowser = (
       isAlone ? laid : { ...size, x: 0, y: 0 }
     );
     const isSeen = place
-      ? place.height * place.width > 0 && !isPlacedOutside(place, around)
+      ? place.height * place.width > 0 &&
+        !isPlacedOutside(place, clipOf(own, clips))
       : image.as === "content";
     if (!isSeen) {
       return;
@@ -2160,9 +2181,10 @@ export const recordInBrowser = (
       return [];
     }
     const { height, left, top, width } = el.getBoundingClientRect();
+    const growth = growthOf(el, style);
     const area = areaOf(style, "background", {
-      height: height / scale,
-      width: width / scale,
+      height: height / scale / growth,
+      width: width / scale / growth,
     });
     return imagesIn(style).flatMap((image) => {
       const laid =
@@ -2176,10 +2198,10 @@ export const recordInBrowser = (
         ...(glyph ? { glyph } : {}),
         radius: 0,
         ...toldOf({
-          height: laid.height,
-          width: laid.width,
-          x: (left - origin.left) / scale + area.x + laid.x,
-          y: (top - origin.top) / scale + area.y + laid.y,
+          height: laid.height * growth,
+          width: laid.width * growth,
+          x: (left - origin.left) / scale + (area.x + laid.x) * growth,
+          y: (top - origin.top) / scale + (area.y + laid.y) * growth,
         }),
       };
     });
@@ -2190,11 +2212,11 @@ export const recordInBrowser = (
   const styledIn = (
     el: Element,
     style: CSSStyleDeclaration,
-    around: Around
+    clips: Clips
   ): StyledPicture[] => {
     const pictures = [
       ...(["before", "after"] as const).flatMap(
-        (by) => pictureBeside(el, by, around) ?? []
+        (by) => pictureBeside(el, by, clips) ?? []
       ),
       ...picturesBehind(el, style),
     ];
@@ -2339,15 +2361,17 @@ export const recordInBrowser = (
     });
   };
 
-  // What is drawn of an element that no element here is: where, and the colours of its lines.
+  // What is drawn of an element that no element here is: where, and the colours of its lines. What it
+  // draws before and after what it holds is seen as that is, `inside` it.
   const unreadOf = (
     el: Element,
     tag: string,
     style: CSSStyleDeclaration,
     box: RecordedPlace,
-    around: Around
+    around: Around,
+    inside: Clips
   ): Pick<RecordedElement, "edged" | "ring" | "styled" | "unread"> => {
-    const styled = styledIn(el, style, around);
+    const styled = styledIn(el, style, inside);
     const beside = (["before", "after"] as const).map((by) => {
       const { line, place } = besideOf(el, `::${by}`, box);
       const isRead = styled.some((picture) => picture.by === by);
@@ -3077,7 +3101,8 @@ export const recordInBrowser = (
     rect: DOMRect,
     parent: number,
     depth: number,
-    around: Around
+    around: Around,
+    inside: Clips
   ): Omit<RecordedElement, "text"> => {
     const box = placeOf(drawnAt(el, style, rect));
     const { height, width } = box;
@@ -3102,7 +3127,7 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
-      ...unreadOf(el, tag, style, box, around),
+      ...unreadOf(el, tag, style, box, around, inside),
       ...meaningOf(el, tag),
     };
   };
@@ -3148,7 +3173,7 @@ export const recordInBrowser = (
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
       const wording = wordingOf(el, style, around, within);
       records.push({
-        ...recordOf(el, tag, style, rect, parent, depth, around),
+        ...recordOf(el, tag, style, rect, parent, depth, around, shown),
         ...wording,
         ...spareOf(el, tag, style, rect, wording.words),
         ...seenIn(rect, around, opacity),
