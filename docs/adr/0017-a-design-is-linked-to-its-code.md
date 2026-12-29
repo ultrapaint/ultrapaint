@@ -392,10 +392,12 @@ same way on both sides.
   seen, and compared, as is one a mask or a background draws; and where the image that stands for it
   on the other side is as large and has such a frame, both are compared by their whole boxes, so
   that a lost frame is told of by itself. Which image stands for which is read before anything else
-  is paired: the same picture, in the order of the page and nearest in size, then in any order.
-  Where that leaves something missing, of another size or out of its place, the images are paired
-  once more, as the texts and the rows of the whole page pair them, and the reading with the fewest
-  of those differences holds: a build written in another order has lost nothing. A box with
+  is paired: the same picture, in the order of the page and where it can as large, then in any
+  order. Where that leaves nothing missing, of another size or out of its place, one that the page's
+  texts and rows pair with an image that has no frame either is compared by what it draws after
+  all: a build written in another order hides no wrong size. Where it does leave something, the
+  images are paired once more, as the whole page pairs them, and the reading with the fewest of
+  those differences holds: a build written in another order has lost nothing. A box with
   a component's words in it, a button's or a badge's, is a part too; where several of one layer
   that write their words themselves are wrong alike, the one line for them all names none. One that
   has moved is told of nowhere, and neither is one the build may draw another way (below), nor one

@@ -8507,6 +8507,26 @@ describe.skipIf(CHROME === undefined)(
       );
 
       it.each(pictures)(
+        "is told of by the size it is drawn at, wherever the rows are: %s",
+        async (_, ofDesign, ofBuild) => {
+          const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
+          const drawn = listOf([d("icon"), d("plate", FILLED)]);
+          const [plate, smaller] = [b("plate", FILLED), "padding:6px"];
+          const inOrder = await linesOf(
+            drawn,
+            listOf([b("icon", smaller), plate])
+          );
+          const inAnother = await linesOf(
+            drawn,
+            listOf([plate, b("icon", smaller, BEFORE)])
+          );
+          assert.include(inOrder[0], "*Icon* (icon): size 16×16 → 12×12");
+          assert.deepStrictEqual(inAnother, inOrder);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each(pictures)(
         "is itself where its row has moved: %s",
         async (_, ofDesign, ofBuild) => {
           const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
