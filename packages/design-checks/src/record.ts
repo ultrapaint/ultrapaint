@@ -2064,8 +2064,16 @@ export const recordInBrowser = (
       !["none", "normal"].includes(other.content) &&
       other.display !== "none" &&
       !isTakenOut(other);
+    // Words of no size take no room in a row that has no space between what it holds.
+    const areWordsNothing =
+      style.fontSize === "0px" &&
+      style.display.endsWith("flex") &&
+      style.flexWrap === "nowrap" &&
+      flowOf(style) === "row" &&
+      !style.justifyContent.includes("space") &&
+      !Number.parseFloat(style.columnGap);
     const isAlone =
-      ownText(el).trim() === "" &&
+      (areWordsNothing || ownText(el).trim() === "") &&
       [...el.children].every((child) => {
         const held = getComputedStyle(child);
         return held.display === "none" || isTakenOut(held);
@@ -2118,13 +2126,47 @@ export const recordInBrowser = (
     };
   };
 
-  // Where from the root's corner a `part` is of a box that styles place by its offsets, in what is
-  // drawn `growth` as large.
+  // Where from the root's corner a `part` of an element is, from the corner of its box as it is laid
+  // out, where it is drawn `growth` as large: turned about its middle with it.
+  const drawnIn = (
+    el: Element,
+    { height, width, x, y }: RecordedPlace,
+    growth: number
+  ): RecordedPlace => {
+    const rect = el.getBoundingClientRect();
+    const { a, b, c, d } = turnedBy(el);
+    const size = Math.sqrt(Math.abs(a * d - b * c)) || 1;
+    const isTurned = turnOf(el, undefined) !== undefined;
+    const outer = outerOf(getComputedStyle(el));
+    if (!(isTurned && Number.isFinite(outer.width + outer.height))) {
+      return {
+        height: height * growth,
+        width: width * growth,
+        x: (rect.left - origin.left) / scale + growth * x,
+        y: (rect.top - origin.top) / scale + growth * y,
+      };
+    }
+    const by = growth / size;
+    const across = x + (width - outer.width) / 2;
+    const down = y + (height - outer.height) / 2;
+    const wide = by * (Math.abs(a) * width + Math.abs(c) * height);
+    const high = by * (Math.abs(b) * width + Math.abs(d) * height);
+    const midX = ((rect.left + rect.right) / 2 - origin.left) / scale;
+    const midY = ((rect.top + rect.bottom) / 2 - origin.top) / scale;
+    return {
+      height: high,
+      width: wide,
+      x: midX + by * (a * across + c * down) - wide / 2,
+      y: midY + by * (b * across + d * down) - high / 2,
+    };
+  };
+
+  // Where a `part` is of a box that styles place by its offsets, and in which element: from the
+  // corner of that.
   const placedAt = (
     el: Element,
     own: CSSStyleDeclaration,
-    part: Pick<RecordedPlace, "x" | "y">,
-    growth: number
+    part: Pick<RecordedPlace, "x" | "y">
   ) => {
     const [left = 0, top = 0, marginLeft = 0, marginTop = 0] = [
       own.left,
@@ -2136,21 +2178,12 @@ export const recordInBrowser = (
       return;
     }
     const around = placedIn(el);
-    const rect = around.getBoundingClientRect();
     // An element in a line has a border, though the page gives it none (`clientLeft`).
     const { borderLeftWidth, borderTopWidth } = getComputedStyle(around);
     return {
-      x:
-        (rect.left - origin.left) / scale +
-        growth *
-          (Number.parseFloat(borderLeftWidth) +
-            left +
-            (marginLeft || 0) +
-            part.x),
-      y:
-        (rect.top - origin.top) / scale +
-        growth *
-          (Number.parseFloat(borderTopWidth) + top + (marginTop || 0) + part.y),
+      around,
+      x: Number.parseFloat(borderLeftWidth) + left + (marginLeft || 0) + part.x,
+      y: Number.parseFloat(borderTopWidth) + top + (marginTop || 0) + part.y,
     };
   };
 
@@ -2319,16 +2352,23 @@ export const recordInBrowser = (
     }
     const moved = movedTo(own, size, part);
     const growth = growthOf(el, getComputedStyle(el));
-    const { left, top } = el.getBoundingClientRect();
     const alone = laidAlone(el, own, by, size);
     const inIt = alone && {
-      x: (left - origin.left) / scale + growth * (alone.x + moved.x),
-      y: (top - origin.top) / scale + growth * (alone.y + moved.y),
+      around: el,
+      x: alone.x + moved.x,
+      y: alone.y + moved.y,
     };
+    const {
+      around = el,
+      x = Number.NaN,
+      y = Number.NaN,
+    } = placedAt(el, own, moved) ?? inIt ?? {};
+    const { height, width } = moved;
+    const drawn = drawnIn(around, { height, width, x, y }, growth);
     return {
-      height: round(moved.height * growth),
-      width: round(moved.width * growth),
-      ...toldOf(placedAt(el, own, moved, growth) ?? inIt ?? {}),
+      height: round(drawn.height),
+      width: round(drawn.width),
+      ...toldOf({ x: drawn.x, y: drawn.y }),
     };
   };
 
@@ -2414,12 +2454,19 @@ export const recordInBrowser = (
     ) {
       return [];
     }
-    const { height, left, top, width } = el.getBoundingClientRect();
+    const { height, width } = el.getBoundingClientRect();
     const growth = growthOf(el, style);
-    const area = areaOf(style, "background", {
-      height: height / scale / growth,
-      width: width / scale / growth,
-    });
+    const outer = outerOf(style);
+    const isTurned =
+      turnOf(el, undefined) !== undefined &&
+      Number.isFinite(outer.width + outer.height);
+    const area = areaOf(
+      style,
+      "background",
+      isTurned
+        ? outer
+        : { height: height / scale / growth, width: width / scale / growth }
+    );
     return imagesIn(style).flatMap((image) => {
       if (image.as !== "background") {
         return [];
@@ -2435,12 +2482,13 @@ export const recordInBrowser = (
         ...(isFitted(style, image) ? { fitted: true as const } : {}),
         ...(glyph ? { glyph } : {}),
         radius: 0,
-        ...toldOf({
-          height: laid.height * growth,
-          width: laid.width * growth,
-          x: (left - origin.left) / scale + (area.x + laid.x) * growth,
-          y: (top - origin.top) / scale + (area.y + laid.y) * growth,
-        }),
+        ...toldOf(
+          drawnIn(
+            el,
+            { ...laid, x: area.x + laid.x, y: area.y + laid.y },
+            growth
+          )
+        ),
       };
     });
   };

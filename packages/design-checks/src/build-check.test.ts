@@ -21547,6 +21547,59 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
 
+      it(
+        "is told of in another place in a row whose words have no size",
+        async () => {
+          const from = (css: string) =>
+            told(
+              closing(),
+              `.box{${BORDERED};font-size:0;${CENTRED}}.box::before{${CLOSED};flex:none;${css}}`,
+              '<button class="box">Close</button>'
+            );
+          assert.deepStrictEqual(await from(""), []);
+          assert.deepStrictEqual(await from("position:relative;left:-5px"), [
+            "1. *Box* (box): inset left 8 → 3",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["on its side", "rotate(90deg)", "inset top 4 → 12"],
+        ["upside down", "rotate(180deg)", "inset left 28 → 20"],
+        ["seen in a mirror", "scaleX(-1)", "inset left 28 → 20"],
+      ])(
+        "is where it is seen in a box that is %s",
+        async (_, transform, moved) => {
+          const look = `${FRAME};width:48px;height:32px;border:0;border-radius:6px;background-color:#e4e4e7;transform:${transform}`;
+          const design = line(
+            `<div data-ed-node="box" style="${look};display:flex;align-items:center;padding-left:4px">${iconOf(CROSS, ID)}</div>`,
+            'data-ed-node="row"'
+          );
+          const from = (rules: string) =>
+            told(design, `.box{${look}}${rules}`, named);
+          const inRow = (left: number) =>
+            `.box{display:flex;align-items:center;padding-left:${left}px}.box::before{${CLOSED}}`;
+          const placed = (left: number) =>
+            `.box{position:relative}.box::before{${CLOSED};position:absolute;left:${left}px;top:8px}`;
+          const asGround = (left: number) =>
+            `.box{background:#e4e4e7 ${fileOf(CROSS)} ${left}px center no-repeat}`;
+          const inElement = await told(
+            design,
+            `.box{${look};display:flex;align-items:center;padding-left:12px}`,
+            `<div class="box">${iconOf(CROSS)}</div>`
+          );
+          assert.include(inElement[0], moved);
+          assert.deepStrictEqual(await from(inRow(4)), []);
+          assert.deepStrictEqual(await from(placed(4)), []);
+          assert.deepStrictEqual(await from(asGround(4)), []);
+          assert.deepStrictEqual(await from(inRow(12)), inElement);
+          assert.deepStrictEqual(await from(placed(12)), inElement);
+          assert.deepStrictEqual(await from(asGround(12)), inElement);
+        },
+        BROWSER_TIMEOUT
+      );
+
       const LAID = [
         [
           "in a flow",
