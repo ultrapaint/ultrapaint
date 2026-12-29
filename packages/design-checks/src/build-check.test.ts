@@ -6434,6 +6434,38 @@ describe.skipIf(CHROME === undefined)(
     );
 
     const TALL = '<i style="flex:none;height:200px;width:80px"></i>';
+    /** A card whose body, a box with a line, takes what is left of its height. */
+    const bodied = (css: string) =>
+      framed(
+        `${css};display:flex;flex-direction:column`,
+        framed(`${SPACE};width:auto;flex:1`, text(), "body")
+      );
+    it.each([
+      ["more", MORE, TOLD],
+      ["none", "padding:12px 12px 0", "1. *Card* (card): inset bottom 13 → 1"],
+    ])(
+      "is as seen under a box that grows in the card: %s",
+      async (_, css, told) => {
+        assert.deepStrictEqual(
+          await listed(row(bodied(SPACE) + TALL), row(bodied(css) + TALL)),
+          [told]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is the card's own where its styles hide what they draw under the text",
+      async () => {
+        const hiding = `<style>.hiding::after{content:"";display:none;height:40px}</style>${framed().replace("<div", '<div class="hiding"')}`;
+        assert.deepStrictEqual(
+          await listed(row(framed() + other()), row(hiding + wider())),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
     it.each([
       [
         "a height of its own",
