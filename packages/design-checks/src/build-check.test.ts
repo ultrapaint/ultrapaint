@@ -2500,6 +2500,259 @@ describe.skipIf(CHROME === undefined)("what a build adds", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("an icon a build adds to a row", () => {
+  /** The design's four icons, by the letter a test orders them by, and `n`, which it has nowhere. */
+  const SHAPES = {
+    a: "M2 2h12v12H2z",
+    b: "M8 2v12M2 8h12",
+    c: "M2 14L8 2l6 12z",
+    d: "M3 8h10M9 4l4 4-4 4",
+    n: "M2 5h12M2 11h12",
+  };
+  type Letter = keyof typeof SHAPES;
+  /** An icon, `more` added to its drawing where another library draws it a little differently. */
+  const glyph = (k: Letter, css = "", more = "") =>
+    `<svg data-ed-node="${k}" viewBox="0 0 16 16" style="display:block;flex:none;width:16px;height:16px;fill:none;stroke:#18181b;${css}"><path d="${SHAPES[k]}${more}"/></svg>`;
+  const boxedAs = (css: string) => (k: Letter) =>
+    `<button data-ed-node="${k}_button" style="box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;background:none;${css}">${glyph(k)}</button>`;
+  const BORDERED = "border:1px solid #a1a1aa;border-radius:6px";
+  /** What draws one icon of a row, by its letter. */
+  type Drawn = (k: Letter) => string;
+  const lineOf = (order: string, drawn: Drawn, css = "") =>
+    `<div data-ed-node="bar" style="display:flex;align-items:center;gap:8px;${css}">${([...order] as Letter[]).map(drawn).join("")}</div>`;
+  const page = (inside: string) =>
+    `<div style="display:flex;flex-direction:column;align-items:flex-start;gap:16px"><h1 data-ed-node="title" style="margin:0;font:700 24px/36px sans-serif">Moorings</h1>${inside}<p data-ed-node="foot" style="margin:0;font:16px/24px sans-serif">Back at noon</p></div>`;
+  const LAYERS: DesignLayers = {
+    ...Object.fromEntries(
+      Object.keys(SHAPES).flatMap((k) => [
+        [k, { name: `Icon ${k}`, type: "image" }],
+        [`${k}_button`, { name: `Button ${k}`, type: "row" }],
+      ])
+    ),
+    bar: { name: "Bar", type: "row" },
+    foot: { name: "Foot", type: "text" },
+    title: { name: "Title", type: "text" },
+    tools: { name: "Tools", type: "row" },
+  };
+  const COLUMN: DesignLayers = {
+    ...LAYERS,
+    bar: { name: "Bar", type: "column" },
+  };
+  const listed = async (drawn: string, built: string, layers = LAYERS) =>
+    (await against(page(drawn), unnamed(page(built)), layers)).slice(1);
+  const DOWN = "flex-direction:column";
+  /** What is listed of `what` the build adds, and of what the space it takes `moved`, if it did. */
+  const added = (what: string, moved = "") => [
+    `1. *Bar* (bar): ${what}, is not in the design`,
+    ...(moved === "" ? [] : [`   - follows from it: *Bar* (bar): ${moved}`]),
+  ];
+  const icon16 = (at: string, moved?: string) =>
+    added(`a picture in it, 16×16 at ${at}`, moved);
+
+  it.each([
+    ["at its start", "nabcd", icon16("0, 0", "inset left 0 → 24")],
+    ["between two others", "abncd", icon16("48, 0", "gap 8 → 32")],
+    ["before the last", "abcnd", icon16("72, 0", "gap 8 → 32")],
+    ["at its end", "abcdn", icon16("96, 0")],
+  ])(
+    "is named where it stands: %s",
+    async (_, order, lines) => {
+      const inRow = (letters: string) => lineOf(letters, (k) => glyph(k));
+      assert.deepStrictEqual(await listed(inRow("abcd"), inRow(order)), lines);
+      // What is left once it is taken out is the design's.
+      assert.deepStrictEqual(
+        await listed(inRow("abcd"), inRow(order.replace("n", ""))),
+        []
+      );
+      // Drawn by a component, no icon of it is a layer.
+      assert.deepStrictEqual(
+        await listed(
+          inRow("abcd").replaceAll(/<svg data-ed-node="\w"/g, "<svg"),
+          inRow(order)
+        ),
+        lines
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is named where it stands in a column",
+    async () => {
+      const inColumn = (letters: string) =>
+        lineOf(letters, (k) => glyph(k), DOWN);
+      assert.deepStrictEqual(
+        await listed(inColumn("abcd"), inColumn("anbcd"), COLUMN),
+        icon16("0, 24", "gap 8 → 32")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe.each([
+    ["a border", BORDERED, "border 1 #a1a1aa"],
+    ["a fill", "background:#e4e4e7", "fill #e4e4e7"],
+  ])("is named with its button's box, which has %s", (_, css, looks) => {
+    it.each([
+      ["at its start", "nabcd", "0, 0", "inset left 0 → 40"],
+      ["between two others", "abncd", "80, 0", "gap 8 → 48"],
+      ["at its end", "abcdn", "160, 0", ""],
+    ])(
+      "%s",
+      async (_where, order, at, moved) => {
+        const inRow = (letters: string) => lineOf(letters, boxedAs(css));
+        assert.deepStrictEqual(
+          await listed(inRow("abcd"), inRow(order)),
+          added(`a box in it, 32×32 at ${at}, ${looks}`, moved)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it(
+    "is named where it stands in a button that draws nothing",
+    async () => {
+      const inRow = (letters: string) => lineOf(letters, boxedAs(""));
+      assert.deepStrictEqual(
+        await listed(inRow("abcd"), inRow("abncd")),
+        icon16("88, 8", "gap 8 → 48")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["one", "a", "na", icon16("0, 0")],
+    ["two", "ab", "nab", icon16("0, 0", "inset left 0 → 24")],
+    ["three", "abc", "nabc", icon16("0, 0", "inset left 0 → 24")],
+  ])(
+    "is named where it stands in a row of %s",
+    async (_, drawn, built, lines) => {
+      const inRow = (letters: string) => lineOf(letters, (k) => glyph(k));
+      assert.deepStrictEqual(await listed(inRow(drawn), inRow(built)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["at the start", "nabcd", icon16("0, 4", "inset left 0 → 24")],
+    ["between two others", "abncd", icon16("56, 4", "gap 8 → 32")],
+  ])(
+    "leaves the sizes, the gaps and the order of the others right, among two sizes: %s",
+    async (_, order, lines) => {
+      const inRow = (letters: string) =>
+        lineOf(letters, (k) =>
+          glyph(k, "bd".includes(k) ? "width:24px;height:24px" : "")
+        );
+      assert.deepStrictEqual(await listed(inRow("abcd"), inRow(order)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves another's wrong colour on that one",
+    async () => {
+      const red: Drawn = (k) => glyph(k, k === "c" ? "stroke:#dc2626" : "");
+      assert.deepStrictEqual(
+        await listed(
+          lineOf("abcd", (k) => glyph(k)),
+          lineOf("nabcd", red)
+        ),
+        [
+          "1. *Icon c* (c): colour #18181b → #dc2626",
+          "2. *Bar* (bar): a picture in it, 16×16 at 0, 0, is not in the design",
+          "   - follows from it: *Bar* (bar): inset left 0 → 24",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leaves another's wrong size on that one",
+    async () => {
+      const small: Drawn = (k) =>
+        glyph(k, k === "c" ? "width:14px;height:14px" : "");
+      assert.deepStrictEqual(
+        await listed(
+          lineOf("abcd", (k) => glyph(k)),
+          lineOf("nabcd", small)
+        ),
+        [
+          "1. *Bar* (bar): a picture in it, 16×16 at 0, 0, is not in the design",
+          "2. *Icon c* (c): size 16×16 → 14×14",
+          "   - follows from it: *Bar* (bar): inset left 0 → 24",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["of its first", "aabcd", icon16("24, 0", "gap 8 → 32")],
+    ["of one further in", "abcbd", icon16("72, 0", "gap 8 → 32")],
+  ])(
+    "is named alone where it is a second copy %s",
+    async (_, order, lines) => {
+      const inRow = (letters: string) => lineOf(letters, (k) => glyph(k));
+      assert.deepStrictEqual(await listed(inRow("abcd"), inRow(order)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["at its start", "nab", icon16("0, 0", "inset left 0 → 24")],
+    ["at its end", "abn", icon16("48, 0")],
+  ])(
+    "is named in its group, and nothing in the group beside it: %s",
+    async (_, first, lines) => {
+      const groups = (letters: string) =>
+        `<div data-ed-node="tools" style="display:flex;gap:24px">${lineOf(letters, (k) => glyph(k))}<div style="display:flex;gap:8px">${glyph("c")}${glyph("d")}</div></div>`;
+      assert.deepStrictEqual(await listed(groups("ab"), groups(first)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has the gaps of a row it breaks further on listed under it",
+    async () => {
+      const inRow = (letters: string) =>
+        lineOf(letters, (k) => glyph(k), "flex-wrap:wrap;width:88px");
+      assert.deepStrictEqual(
+        await listed(inRow("abcd"), inRow("abncd")),
+        icon16("48, 0", "gap 8, 8 → 32, -88")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is counted, and none of the others told of, where they are another library's",
+    async () => {
+      const other: Drawn = (k) => glyph(k, "", "M1 1h.5");
+      assert.deepStrictEqual(
+        await listed(
+          lineOf("abcd", (k) => glyph(k)),
+          lineOf("nabcd", other)
+        ),
+        icon16("96, 0")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not told of in a row that has as many as the design",
+    async () => {
+      const inRow = (letters: string) => lineOf(letters, (k) => glyph(k));
+      assert.deepStrictEqual(await listed(inRow("abcd"), inRow("nabc")), []);
+      assert.deepStrictEqual(await listed(inRow("abcd"), inRow("abcd")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("what the cells of a row draw", () => {
   const FILL = "background:#f4f4f5";
   const BLUE = "background:#dbeafe";
