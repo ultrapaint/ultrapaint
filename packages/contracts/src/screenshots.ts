@@ -178,6 +178,12 @@ export const RecordedElement = Schema.Struct({
       y: Schema.Number,
     })
   ),
+  wraps: Schema.optional(
+    Schema.Struct({
+      fromRight: Schema.optional(Schema.Literal(true)),
+      gap: Schema.Number,
+    })
+  ),
   x: Schema.Number,
   y: Schema.Number,
 });

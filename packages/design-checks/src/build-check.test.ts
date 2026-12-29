@@ -17714,12 +17714,53 @@ describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
         "1. *Row* (row): size 230×68 → 230×30",
       ],
       [
+        "a smaller space before what comes up to its first line, as its size",
+        row(tags(WEATHER), "width:220px"),
+        row(
+          `${tags("Rain, Wind, Tide")}${tag("Fog", "margin-left:-4px")}`,
+          "width:220px"
+        ),
+        "1. *Row* (row): size 220×68 → 220×30",
+      ],
+      [
+        "a smaller space before a photo that comes up to its first line, as its size",
+        row(photos("abcd"), "width:220px"),
+        row(
+          `${photos("abc")}<div style="margin-left:-4px">${photos("d")}</div>`,
+          "width:220px"
+        ),
+        "1. *Row* (row): size 220×108 → 220×50",
+        "   - follows from it: *Page* (root): inset right 214 → 160",
+      ],
+      [
+        "a smaller space before what comes up, where each was on a line of its own",
+        row(tags("Rain, Wind, Tide"), "width:105px"),
+        row(
+          `${tag("Rain")}${tag("Wind", "margin-left:-4px")}${tag("Tide")}`,
+          "width:105px"
+        ),
+        "1. *Row* (row): size 105×106 → 105×68",
+      ],
+      [
         "each thing on a line of its own, as its size",
         ONE_LINE,
         row(tags(WEATHER), "flex-direction:column;align-items:flex-start"),
         "1. *Row* (row): size 230×30 → 230×144",
       ],
     ]);
+    const shared = (css: string) =>
+      row(tags(WEATHER), `justify-content:space-between;width:220px;${css}`);
+    lists(
+      [
+        [
+          "a smaller gap in a row that shares out its space, as its size",
+          shared(""),
+          shared("gap:4px"),
+          "1. *Row* (row): size 220×68 → 220×30",
+        ],
+      ],
+      { ...ROW, align: "between" }
+    );
     lists(
       [
         [
@@ -17764,7 +17805,30 @@ describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
         row(tags(`${WEATHER}, Sleet, Hail, Calm`)),
         "1. *Row* (row): order Hail, Sleet → Sleet, Hail (the stretch that moved, 2 of 7 children)",
       ],
+      [
+        "on one line, where each was on its own",
+        row(tags("Rain, Wind, Tide"), "width:100px"),
+        row(tags("Tide, Wind, Rain"), "width:180px"),
+        "1. *Row* (row): order Rain, Wind, Tide → Tide, Wind, Rain",
+        "   - follows from it: *Page* (root): inset right 280 → 200",
+      ],
     ]);
+    const middle = (words: string, css: string) =>
+      row(
+        tags(words, `min-width:0;${css}`),
+        "justify-content:center;width:90px"
+      );
+    lists(
+      [
+        [
+          "on one line for a narrower face, where each was in the middle of its own",
+          middle("Rain, Wind", ""),
+          middle("Wind, Rain", "letter-spacing:-0.6px"),
+          "1. *Row* (row): order Rain, Wind → Wind, Rain",
+        ],
+      ],
+      { ...ROW, align: "center" }
+    );
   });
 
   describe("lists once what is wrong with its lines", () => {
@@ -17811,11 +17875,23 @@ describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
         tags(WEATHER, `min-width:0;letter-spacing:${letters}`),
         `width:178px;${css}`
       );
+    const spaced = (css: string) =>
+      row(
+        tag("Rain", `min-width:170px;${css}`) +
+          tag("Wind", css) +
+          tag("Tide", `margin-left:16px;${css}`),
+        "width:220px"
+      );
     lists([
       [
         "on one line written from its right, in a wider face",
         row(tags(WEATHER, "min-width:0"), "direction:rtl"),
         row(tags(WEATHER, "min-width:0;letter-spacing:0.4px"), "direction:rtl"),
+      ],
+      [
+        "on fewer lines in a narrower face, with more space before its last thing",
+        spaced(""),
+        spaced("letter-spacing:-0.6px"),
       ],
       [
         "with lines that reach a little into one another",
@@ -18010,6 +18086,35 @@ describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
         fromRight("Rain, Wind, Tide", "width:110px"),
         fromRight("Rain, Tide", "width:110px"),
         '1. Text "Wind" is missing (*Wind* (wind))',
+      ],
+    ]);
+    // Alone on a line, a thing says nothing of which side its row is written from.
+    const THREE = "Rain, Wind, Tide";
+    const ROOM = "width:180px";
+    const BESIDE = "   - follows from it: *Page* (root): inset right 280 → 200";
+    const WIDER = "1. *Row* (row): size 100×106 → 180×30";
+    const PADDED = "padding:0 40px 0 10px";
+    lists([
+      [
+        "lists a wider row alone, where each was on a line of its own",
+        fromRight(THREE, "width:100px"),
+        fromRight(THREE, ROOM),
+        WIDER,
+        BESIDE,
+      ],
+      [
+        "lists a wider row alone, where each was so in a row turned round",
+        row(tags(THREE), "width:100px;flex-direction:row-reverse"),
+        row(tags(THREE), `${ROOM};flex-direction:row-reverse`),
+        WIDER,
+        BESIDE,
+      ],
+      [
+        "lists a wider row alone, where each was so beside more padding",
+        fromRight(THREE, `${PADDED};width:120px`),
+        fromRight(THREE, `${PADDED};width:260px`),
+        "1. *Row* (row): size 120×106 → 260×30",
+        "   - follows from it: *Page* (root): inset right 260 → 120",
       ],
     ]);
     const atItsEnd = (letters: string) =>

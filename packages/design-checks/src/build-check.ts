@@ -7468,7 +7468,7 @@ const checkSides = (
     if (!(isInRow && kids.includes(k) && isCentred(D[k] as Node))) {
       return false;
     }
-    const laid = laidAlong(kids, "x");
+    const laid = laidAlong(d, kids, "x");
     if (!isBrokenAlike(laid)) {
       return false;
     }
@@ -7772,8 +7772,9 @@ const checkSides = (
     }
     return new Set([...held].filter(([, n]) => n > 1).map(([k]) => k));
   };
-  /** The lines of `kids` in both, which their box lays out along `pos`, with `lost` beside them. */
+  /** The lines of `kids` in both, which `d` lays out along `pos`, with `lost` beside them. */
   const laidAlong = (
+    d: Node,
     kids: readonly number[],
     pos: "x" | "y",
     lost: readonly number[] = []
@@ -7796,11 +7797,16 @@ const checkSides = (
     const design = drawn
       .map((line) => line.filter((k) => kept.has(k)))
       .filter((line) => line.length > 0);
+    // Alone on its line, a thing does not say which side it is written from: the row's styles do.
+    const isFromRight =
+      drawn.length < written.length
+        ? isWrittenFrom(1, drawn)
+        : d.wraps?.fromRight === true;
     return {
       around,
       build: linesIn(design.flat(), placeOf),
       design,
-      isFromRight: drawn.length < written.length && isWrittenFrom(1, drawn),
+      isFromRight,
     };
   };
   /** Whether the build breaks the lines of what is laid out where the design does. */
@@ -8018,7 +8024,7 @@ const checkSides = (
    */
   const isAsWideAsItsGaps = (d: Node) => {
     const kids = pairedKids(d);
-    const laid = laidAlong(kids, "x");
+    const laid = laidAlong(d, kids, "x");
     if (!isUnbroken(laid)) {
       return false;
     }
@@ -9234,7 +9240,7 @@ const checkSides = (
     }
     const axis = axisOf(d, kids);
     const lost = layerKids(d).filter((k) => !pair.has(k));
-    const laid = laidAlong(kids, axis[0], lost);
+    const laid = laidAlong(d, kids, axis[0], lost);
     if (leftOut.has(d.i)) {
       compareOffset(d);
     } else {
@@ -9319,6 +9325,19 @@ const checkSides = (
     return { built, isLonger, line, next };
   };
   /**
+   * The least space the row `d` of the design keeps between two things on a line: its gap, or less
+   * where two on one of its `lines` are nearer.
+   */
+  const leastBetween = (d: Node, lines: Laid["design"]) =>
+    Math.min(
+      d.wraps?.gap ?? 0,
+      ...lines.flatMap((line) =>
+        line
+          .slice(1)
+          .map((k, i) => spaceBetween(line[i] as number, k, placesOf).design)
+      )
+    );
+  /**
    * Whether the build breaks a line of the row `d` where nothing it draws there says why: not the
    * width of the row, nor its face, which may have made the words on it wider or narrower, but for
    * those on several lines, which are as wide as their box lets them. Only the first line that
@@ -9351,11 +9370,12 @@ const checkSides = (
     if (boxAt(span(built.map(placeOf))).width > b.width + ROUNDED) {
       return true;
     }
-    // The space a row shares out is there to take: what is on it needs none.
+    // The space a row shares out is there to take: what is on it needs no more than its gap.
+    const gap = leastBetween(d, laid.design);
     const last = designPlaceOf(next.at(-1) as number).width;
     const least = sharesOut(d)
-      ? next.reduce((sum, k) => sum + designPlaceOf(k).width, 0)
-      : widthOf(line) + last;
+      ? next.reduce((sum, k) => sum + designPlaceOf(k).width + gap, -gap)
+      : widthOf(line) + gap + last;
     return least - face > d.width - beside + wider + ROUNDED;
   };
   /** What breaks a row by being wider or narrower itself, which its face is not why of. */

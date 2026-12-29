@@ -178,6 +178,11 @@ export interface RecordedElement {
     readonly line?: number;
     readonly side?: "center" | "right";
   };
+  /**
+   * Of a flex row that wraps: the space it keeps between two things on a line, 0 where it says a
+   * share of itself, and whether it writes each line from its right.
+   */
+  readonly wraps?: { readonly fromRight?: true; readonly gap: number };
   readonly x: number;
   readonly y: number;
 }
@@ -2357,8 +2362,23 @@ export const recordInBrowser = (
     hasRoom(tag, style, inside) ||
     isCut(inside ?? rect, around);
 
+  const wrapsOf = (
+    style: CSSStyleDeclaration
+  ): Pick<RecordedElement, "wraps"> => {
+    const isRow = style.display.endsWith("flex") && flowOf(style) === "row";
+    if (!isRow || style.flexWrap === "nowrap") {
+      return {};
+    }
+    const isTurned = style.flexDirection === "row-reverse";
+    const fromRight = isTurned !== (style.direction === "rtl");
+    const gap = style.columnGap.endsWith("px")
+      ? round(Number.parseFloat(style.columnGap))
+      : 0;
+    return { wraps: { gap, ...(fromRight ? { fromRight } : {}) } };
+  };
   const layoutOf = (style: CSSStyleDeclaration) => ({
     flow: flowOf(style),
+    ...wrapsOf(style),
     ...(isTakenOut(style) ? { placed: true as const } : {}),
   });
 
