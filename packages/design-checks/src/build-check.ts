@@ -8443,11 +8443,26 @@ const checkSides = (
 };
 
 /**
- * How many differences of a check are of more than a look: an image read by the wrong box is told
- * of as missing, or by its size or the space around it.
+ * How many differences of a check are of more than a look, and how many of them say that something
+ * is missing: an image read by the wrong box is told of as missing, or by its size or the space
+ * around it.
  */
-const offIn = ({ differences }: BuildCheck) =>
-  differences.filter(({ kind }) => kind !== "look").length;
+const mistakesIn = ({ differences }: BuildCheck) => ({
+  all: differences.filter(({ kind }) => kind !== "look").length,
+  missing: differences.filter(({ kind }) => kind === "missing").length,
+});
+
+/**
+ * Whether the `other` reading of a build holds before the first: it finds more of the design, or as
+ * much and less of it out of its place. One lost thing hides what else is wrong with it and around
+ * it, so it counts for more than any number of other mistakes.
+ */
+const isNearer = (other: BuildCheck, first: BuildCheck) => {
+  const [ofOther, ofFirst] = [mistakesIn(other), mistakesIn(first)];
+  return ofOther.missing === ofFirst.missing
+    ? ofOther.all < ofFirst.all
+    : ofOther.missing < ofFirst.missing;
+};
 
 /** The build checked against the design: every difference, and how much was paired. */
 export const checkBuild = (
@@ -8479,7 +8494,7 @@ export const checkBuild = (
   const { answer, pair } = check(framed);
   // The images alone may be paired wrong, where one picture is there many times and the build is
   // written in another order. The whole page says better which is which: its texts, its rows.
-  if (offIn(answer) === 0) {
+  if (mistakesIn(answer).all === 0) {
     // All is in its place: one that stands for an image without a frame either has lost none, and
     // is as large as it is drawn.
     const pairs = inPage(pair);
@@ -8500,7 +8515,7 @@ export const checkBuild = (
     return answer;
   }
   const { answer: other } = check(framedInPage);
-  return offIn(other) < offIn(answer) ? other : answer;
+  return isNearer(other, answer) ? other : answer;
 };
 
 /** A layer as a report names it: `*Search* (c_12)`. */

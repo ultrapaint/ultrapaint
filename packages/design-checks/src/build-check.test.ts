@@ -8578,6 +8578,43 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
 
+      const redrawn: typeof drawing = (id, css) =>
+        drawing(id, css).replace("M4 6l4 4 4-4", "M3 3h10v10H3z");
+      it.each([
+        ["drawing", drawing, redrawn],
+        ["photo", photoOf("#dc2626"), photoOf("#1d4ed8")],
+      ] as const)(
+        "is there where another picture is drawn in its place, its frame is lost and all has moved: %s",
+        async (_, ofDesign, ofBuild) => {
+          const [d, b] = [rowsOf(ofDesign), rowsOf(ofBuild)];
+          const LOST = [
+            "1. *Icon* (icon): fill #e4e4e7 → none",
+            "2. *Icon* (icon): radius 6 → 0",
+          ];
+          const drawn = listOf(
+            [d("icon", FILLED), d("plate", FILLED)],
+            "",
+            LIST
+          );
+          const rows = [b("icon"), b("plate", FILLED)];
+          const spread = await linesOf(drawn, listOf(rows, "gap:20px", LIST));
+          assert.deepStrictEqual(spread, [
+            ...LOST,
+            "3. *List* (list): gap 8 → 20",
+          ]);
+          const moved = await linesOf(
+            drawn,
+            listOf(rows, "gap:20px;margin-left:32px", LIST)
+          );
+          assert.deepStrictEqual(
+            moved.filter((line) => !line.startsWith(" ")).slice(0, 2),
+            LOST
+          );
+          assert.deepStrictEqual(missingIn(moved), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
       it.each(kinds)(
         "is itself below a row the build adds, in a design an earlier version recorded: %s",
         async (_, of) => {
