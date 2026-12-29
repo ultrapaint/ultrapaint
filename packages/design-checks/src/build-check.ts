@@ -259,40 +259,31 @@ const mayLoseFrame = ({ build, design }: Sides) => {
   return mayBeside(design, build) || mayBeside(build, design);
 };
 
-/** The two sides with the images `isWhole` says by their whole box, not as they are drawn. */
-const wholeIn = (
-  sides: Sides,
-  isWhole: (e: RecordedElement) => boolean
-): Sides => {
+/** The two sides with the images in `whole` by their whole box, not as they are drawn. */
+const wholeIn = (sides: Sides, whole: ReadonlySet<RecordedElement>): Sides => {
   const seen = (side: readonly RecordedElement[]) =>
     side.map((e) =>
-      isInPadding(e) && isWhole(e)
-        ? { ...e, drawn: undefined, unsized: true as const }
-        : e
+      whole.has(e) ? { ...e, drawn: undefined, unsized: true as const } : e
     );
   return { build: seen(sides.build), design: seen(sides.design) };
 };
 
 /**
- * The elements of the two sides, an image inside its padding by its whole box where the one that
- * stands for it on the other side, by `pairs`, is as large and seen whole: it has lost the frame
- * that shows it, or has one too many, or an earlier version recorded the other, which says nothing
- * of its padding.
+ * The images inside their padding that are read by their whole box: the one that stands for each on
+ * the other side, by `pairs`, is as large and seen whole. It has lost the frame that shows it, or
+ * has one too many, or an earlier version recorded the other, which says nothing of its padding.
  */
 const besideFramed = (
-  sides: Sides,
   pairs: readonly (readonly [RecordedElement, RecordedElement])[]
-): Sides => {
-  const whole = new Set<RecordedElement>();
-  for (const [d, b] of pairs) {
-    if (isBesideFramed(d, b)) {
-      whole.add(d);
-    } else if (isBesideFramed(b, d)) {
-      whole.add(b);
-    }
-  }
-  return wholeIn(sides, (e) => whole.has(e));
-};
+): ReadonlySet<RecordedElement> =>
+  new Set(
+    pairs.flatMap(([d, b]) => {
+      if (isBesideFramed(d, b)) {
+        return [d];
+      }
+      return isBesideFramed(b, d) ? [b] : [];
+    })
+  );
 
 /**
  * The elements of a page, an image's as large and where it is `drawn`, not with the padding around
@@ -8466,33 +8457,40 @@ export const checkBuild = (
 ): BuildCheck => {
   const inSight = seenRecordsOf(designRecords, buildRecords);
   const { build, design } = inSight;
-  const check = (sides: Sides) => {
-    const { pair, ...answer } = checkSides(inSight, sides, layers);
+  const check = (whole: ReadonlySet<RecordedElement>) => {
+    const read = whole.size > 0 ? wholeIn(inSight, whole) : inSight;
+    const { pair, ...answer } = checkSides(inSight, read, layers);
     return { answer, pair };
   };
   const [ofD, ofB] = [design.filter(isImage), build.filter(isImage)];
   if (!mayLoseFrame({ build: ofB, design: ofD })) {
-    return check(inSight).answer;
+    return check(new Set()).answer;
   }
-  const { answer } = check(
-    besideFramed(
-      inSight,
-      pairImages(ofD, ofB, isOfOneSize).map(
-        ([d, b]) => [ofD[d], ofB[b]] as [RecordedElement, RecordedElement]
-      )
+  const framed = besideFramed(
+    pairImages(ofD, ofB, isOfOneSize).map(
+      ([d, b]) => [ofD[d], ofB[b]] as [RecordedElement, RecordedElement]
     )
   );
+  const { answer } = check(framed);
   if (offIn(answer) === 0) {
     return answer;
   }
   // The images alone may be paired wrong, where one picture is there many times and the build is
   // written in another order. The whole page says better which is which: its texts, its rows.
-  const { pair } = check(wholeIn(inSight, () => true));
-  const pairs = [...design.entries()].flatMap(([at, d]) => {
-    const b = isImage(d) ? build[pair.get(at) ?? -1] : undefined;
-    return b && isImage(b) ? [[d, b] as const] : [];
-  });
-  const { answer: other } = check(besideFramed(inSight, pairs));
+  const { pair } = check(new Set([...ofD, ...ofB].filter(isInPadding)));
+  const framedInPage = besideFramed(
+    [...design.entries()].flatMap(([at, d]) => {
+      const b = isImage(d) ? build[pair.get(at) ?? -1] : undefined;
+      return b && isImage(b) ? [[d, b] as const] : [];
+    })
+  );
+  if (
+    framedInPage.size === framed.size &&
+    [...framed].every((e) => framedInPage.has(e))
+  ) {
+    return answer;
+  }
+  const { answer: other } = check(framedInPage);
   return offIn(other) < offIn(answer) ? other : answer;
 };
 
