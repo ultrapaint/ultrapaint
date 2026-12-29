@@ -17959,6 +17959,38 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
       BROWSER_TIMEOUT
     );
 
+    const rimmed = (px: number, inside: string) =>
+      `<div style="box-sizing:border-box;flex:1;min-height:100%;padding:${px}px">${inside}</div>`;
+
+    it.each([
+      ["a rail", "", rail],
+      ["a header", COLUMNS, bar],
+    ] as const)(
+      "is what is inside a thin rim of paper beside %s",
+      async (_, css, beside) => {
+        const built = shell(
+          `min-height:100vh;${css};${PAPER}`,
+          beside(MARK) + rimmed(8, own(WHITE))
+        );
+        assert.deepStrictEqual(await listedIn(built, pageOf()), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is all of it around a card whose thin rim is itself further in",
+      async () => {
+        const built = shell(PAPER, rimmed(24, rimmed(8, own(WHITE))));
+        const lines = await listedIn(built, pageOf());
+        assert.deepStrictEqual(lines, [
+          "*Page* (root): fill #ffffff → #e4e4e7",
+          "*Column* (column): inset top 0 → 32",
+          "*Column* (column): inset left 0 → 32",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "is all of it where the build draws more above the design's own bar of icons",
       async () => {
@@ -17970,6 +18002,24 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
         const lines = await onPage("", both(""), built, PAPER);
         assert.include(lines, "*Page* (root): fill #ffffff → #e4e4e7");
         assert.notInclude(lines.join("\n"), "missing");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["of another colour", MARK.replace("#71717a", "#2563eb")],
+      ["that is just as drawn", MARK],
+    ])(
+      "is all of it where the build adds a mark %s as the design's own bar of icons has",
+      async (_, added) => {
+        const both =
+          (main: string, more: string): Drawn =>
+          (id) =>
+            `<div style="${COLUMN};flex:1;padding:24px;${main}">${text(id)}${more}</div><div ${id("tabs")} style="display:flex;padding:20px">${MARK}</div>`;
+        const lines = await onPage("", both("", ""), both(WHITE, added), PAPER);
+        assert.include(lines, "*Page* (root): fill #ffffff → #e4e4e7");
+        assert.notInclude(lines.join("\n"), "missing");
+        assert.include(lines.join("\n"), "is not in the design");
       },
       BROWSER_TIMEOUT
     );

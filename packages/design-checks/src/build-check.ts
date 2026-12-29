@@ -2246,23 +2246,46 @@ const checkSides = (
   const isAboutAsLarge = (a: Node, b: Node, off: number) =>
     Math.abs(a.width - b.width) <= off * Math.max(a.width, b.width) &&
     Math.abs(a.height - b.height) <= off * Math.max(a.height, b.height);
+  /** Whether insets are within `off` of others, on one side across and on one side down. */
+  const isPlacedAs = (
+    a: readonly number[],
+    b: readonly number[],
+    off: number
+  ) => {
+    const isNear = (side: number) =>
+      Math.abs((a[side] as number) - (b[side] as number)) <= off;
+    return (isNear(0) || isNear(2)) && (isNear(1) || isNear(3));
+  };
+  /** Each of `nodes`, with its insets in `n`. */
+  const placedIn = (n: Node, nodes: readonly Node[]) =>
+    nodes.map((k) => ({ at: insetsOf(n, span([k])), n: k }));
+  /** Whether two elements show the same: the fill, the border's colour and an icon's. */
+  const isLookingAs = (a: Node, b: Node) =>
+    sameColour(a.fill, b.fill) &&
+    sameColour(a.ink, b.ink) &&
+    sameBorder(a.border, b.border);
   /**
-   * What the design's page shows beside its words and `inside` of the build does not: each such
-   * part, and the boxes around it that hold no word either.
+   * What the design's page shows beside its words on each side, and what `inside` of the build
+   * does: `drawn` is each such part and the boxes around it that hold no word either.
    */
-  const partsLacked = (inside: Node) => {
+  const partsBeside = (inside: Node) => {
     const page = pageLayer as Node;
     const { wordsDrawn, wordsIn } = sharedWords(page);
     const wordsBuilt = insetsOf(inside, wordsIn);
-    return [0, 1, 2, 3].flatMap((side) => {
+    return [0, 1, 2, 3].map((side) => {
       const drawn = partsBeyond(page, side, wordsDrawn[side] as number, true);
-      const seen = drawn.filter(isSeen);
       const built = partsBeyond(
         inside,
         side,
         wordsBuilt[side] as number,
         false
       ).filter(isSeen);
+      return { built, drawn, seen: drawn.filter(isSeen) };
+    });
+  };
+  /** Of the parts of the design's page, those that `inside` has fewer of their size of. */
+  const partsLacked = (sides: ReturnType<typeof partsBeside>) =>
+    sides.flatMap(({ built, drawn, seen }) => {
       const lacked = seen.filter(
         (k) =>
           seen.filter((other) => isAboutAsLarge(other, k, ALIKE)).length >
@@ -2273,39 +2296,77 @@ const checkSides = (
         return lacked.some((n) => held.has(n.i));
       });
     });
-  };
   /**
-   * Whether `around` has a part of the design's page that `inside` lacks, in its place or near it
-   * and of its size or not far from it: what is outside `inside` is then the design's own.
+   * Whether `around` has a part of the design's page that `inside` lacks: what is outside `inside`
+   * is then the design's own. Of a part `inside` has none of its size of, that is one in its place
+   * or near it, and of its size or not far from it. Another of its size inside may be something the
+   * build adds: it is not the part where one outside is just as drawn, and the one inside is
+   * neither in that place, nor near it with the same look.
    */
   const isDesigns = (around: Node, inside: Node) => {
-    const parts = partsLacked(inside);
-    if (parts.length === 0) {
-      return false;
-    }
-    const isInItsPlace = (n: Node, k: Node) => {
-      const built = insetsOf(around, span([n]));
-      const [top, right, bottom, left] = insetsOf(
-        pageLayer as Node,
-        span([k])
-      ).map((at, side) => Math.abs(at - (built[side] as number)) <= MOVED);
-      return (top || bottom) && (left || right);
-    };
+    const page = pageLayer as Node;
+    const sides = partsBeside(inside);
     const held = within(inside.i);
-    return [...within(around.i)]
-      .map((i) => B[i] as Node)
-      .some(
-        (n) =>
-          !held.has(n.i) &&
-          bTexts[n.i]?.size === 0 &&
-          parts.some((k) => isAboutAsLarge(n, k, RESIZED) && isInItsPlace(n, k))
+    const outside = placedIn(
+      around,
+      [...within(around.i)]
+        .map((i) => B[i] as Node)
+        .filter((n) => !held.has(n.i) && bTexts[n.i]?.size === 0)
+    );
+    const lacked = placedIn(page, partsLacked(sides));
+    if (
+      outside.some(({ at, n }) =>
+        lacked.some(
+          (k) => isAboutAsLarge(n, k.n, RESIZED) && isPlacedAs(at, k.at, MOVED)
+        )
+      )
+    ) {
+      return true;
+    }
+    return sides.some(({ built, seen }) => {
+      const shown = placedIn(inside, built);
+      return placedIn(page, seen).some(
+        (k) =>
+          outside.some(
+            ({ at, n }) =>
+              Math.abs(n.width - k.n.width) <= NEAR &&
+              Math.abs(n.height - k.n.height) <= NEAR &&
+              isPlacedAs(at, k.at, NEAR) &&
+              isLookingAs(n, k.n)
+          ) &&
+          !shown.some(
+            ({ at, n }) =>
+              isAboutAsLarge(n, k.n, ALIKE) &&
+              (isPlacedAs(at, k.at, NEAR) ||
+                (isPlacedAs(at, k.at, MOVED) && isLookingAs(n, k.n)))
+          )
       );
+    });
+  };
+  /**
+   * How far `n` is from what is beside it on `side`: the application's bar that is as long as it,
+   * with or without words, or else the window's edge.
+   */
+  const rimOf = (n: Node, side: number) => {
+    const toWindow = (k: Node) => insetsOf(B[0] as Node, span([k]));
+    const at = toWindow(n)[side] as number;
+    const ends = ancestors(B, n)
+      .flatMap((i) => (B[i] as Node).kids)
+      .map((k) => B[k] as Node)
+      .filter((k) => isAsLong(k, side, n))
+      .map(
+        (k) =>
+          (toWindow(k)[side] as number) + (side % 2 === 1 ? k.width : k.height)
+      )
+      .filter((end) => end <= at + NEAR);
+    return at - Math.max(0, ...ends);
   };
   /**
    * Whether `around` is the frame an application draws around its page, which is in `inside`, the
    * element of `around` that holds the design's texts. In the frame, outside the page and at the
    * window's edge, is a bar or a sidebar without words that is not the design's own; or, around a
-   * page painted as the design's on paper of another colour, a rim no thicker than `BESIDE`.
+   * page painted as the design's on paper of another colour, a rim no thicker than `BESIDE`, from
+   * the window's edge or from the bar beside it.
    *
    * Such a painted page may be beside any of it. Another needs a bar as long as the page, which
    * holds something shorter than that: an empty box, or a picture as long, is what the build adds.
@@ -2366,8 +2427,8 @@ const checkSides = (
     const isRimmed =
       isPainted &&
       isInPlace &&
-      [0, 1, 3].every((side) => (at[side] as number) <= BESIDE) &&
-      [0, 1, 3].some((side) => (at[side] as number) > NEAR);
+      [0, 1, 3].some((side) => (at[side] as number) > NEAR) &&
+      [0, 1, 3].every((side) => rimOf(inside, side) <= BESIDE);
     return (
       (isRimmed ||
         [0, 1, 2, 3].some((side) => others.some((k) => isBar(k, side)))) &&
