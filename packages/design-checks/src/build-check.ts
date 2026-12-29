@@ -509,6 +509,18 @@ const heightsIn = (
     }
     return n.spare;
   });
+  /** How much of the `space` under what `n` holds that is: none in a box it is measured to. */
+  const roomIn = (n: Node, space: number): number => {
+    if (n.spare !== 0) {
+      return n.spare ?? 0;
+    }
+    const end = n.y + n.height - space;
+    const rooms = lowestIn(n).map((k) => {
+      const inside = k.y + k.height - end;
+      return inside > 1 ? roomIn(k, inside) : 0;
+    });
+    return rooms.length > 0 ? Math.min(...rooms) : 0;
+  };
   const isEvened = oncePerNode(
     (n): boolean =>
       roomUnder(n) > 0 ||
@@ -540,7 +552,7 @@ const heightsIn = (
         beside.every((k) => Math.abs(k.height - n.height) <= 1))
     );
   };
-  return { giverOf, mayFollow, roomUnder };
+  return { giverOf, mayFollow, roomIn };
 };
 
 /** Whether `n` is drawn over `box`: its middle is inside it. */
@@ -7548,15 +7560,16 @@ const checkSides = (
     side: number,
     [mine, theirs]: readonly [number, number]
   ): Spaces => {
-    const [left, leftOver] = [ofDesign.roomUnder(d), ofBuild.roomUnder(b)];
+    const seen = { built: theirs, drawn: mine, left: 0 };
     if (
       side !== 2 ||
       Math.abs(mine - theirs) <= NEAR ||
-      (left === 0 && leftOver === 0) ||
       !(ofDesign.mayFollow(d) && ofBuild.mayFollow(b))
     ) {
-      return { built: theirs, drawn: mine, left: 0 };
+      return seen;
     }
+    const left = ofDesign.roomIn(d, mine);
+    const leftOver = ofBuild.roomIn(b, theirs);
     const own = {
       built: theirs - leftOver,
       drawn: mine - left,
@@ -7572,7 +7585,7 @@ const checkSides = (
       theirsBy ?? B[pair.get(mineBy?.i ?? -1) ?? -1]
     )
       ? own
-      : { built: theirs, drawn: mine, left: 0 };
+      : seen;
   };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[]) => {

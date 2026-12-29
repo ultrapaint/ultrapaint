@@ -743,6 +743,7 @@ export const recordInBrowser = (
     const isUnder =
       ["block", "column"].includes(flowOf(style)) &&
       !["none", "normal"].includes(after.content) &&
+      after.display !== "none" &&
       !after.display.startsWith("inline") &&
       !isTakenOut(after);
     return isUnder ? Number.parseFloat(after.height) || 0 : 0;
