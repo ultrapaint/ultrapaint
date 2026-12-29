@@ -17931,6 +17931,77 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
   );
 
   it(
+    "is not the element that holds the word beside it too",
+    async () => {
+      const beside = `<span data-ed-node="rain" style="display:block;${TEXT}">Rain</span>`;
+      const drawn = page(asDrawn("Tide") + beside, `${ROW};align-items:center`);
+      const built = page("").replace(
+        "</div></div>",
+        `</div><div style="display:flex;gap:8px;${TEXT};${LOOK}">Tide<span>Rain</span></div></div>`
+      );
+      const report = await against(drawn, unnamed(built), LAYERS);
+      assert.include(
+        report.join("\n"),
+        "*Tag Tide* (tag_tide): border 1 #a1a1aa → none"
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["with its look", LOOK],
+    ["with its border", `${EDGE};background:#e0f2fe`],
+  ])(
+    "is told of alike where the card %s holds the bare word, in an element or not",
+    async (_, look) => {
+      const holding = (inside: string, css: string) =>
+        page(
+          `<div data-ed-node="card" style="display:flex;width:max-content;${css};padding:20px">${inside}</div>`,
+          ""
+        );
+      const design = await recordedWith(holding(asDrawn("Tide"), look));
+      const word = `<span style="${TEXT}">Tide</span>`;
+      const [inElement, itself] = await Promise.all(
+        [holding(word, look), holding("Tide", `${TEXT};${look}`)].map(
+          async (built) =>
+            reported(design, await recordedWith(unnamed(built)), LAYERS).slice(
+              1
+            )
+        )
+      );
+      assert.deepStrictEqual(itself, inElement);
+      assert.include(itself?.join("\n"), "*Tag Tide* (tag_tide): inset left");
+      assert.notInclude(itself?.join("\n"), "*Card* (card): border");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the box of its size where its fill is on its word",
+    async () => {
+      const built = wrapping(
+        `${LOOK};background:none;border-color:#dc2626`,
+        "background:#f4f4f5"
+      );
+      const report = await against(
+        page(tagsOf(asDrawn)),
+        unnamed(
+          page(
+            alone("Rain") + built("Wind") + tagsOf(alone, "", ["Tide", "Fog"])
+          )
+        ),
+        LAYERS
+      );
+      assert.deepStrictEqual(report.slice(1), [
+        "1. *Wind* (wind): fill none → #f4f4f5",
+        "2. *Tag Wind* (tag_wind): fill #f4f4f5 → none",
+        "3. *Tag Wind* (tag_wind): border 1 #a1a1aa → 1 #dc2626",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "has no icon told missing that the build puts beside it",
     async () => {
       const look = `display:flex;align-items:center;gap:6px;${LOOK}`;

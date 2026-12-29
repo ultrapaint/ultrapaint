@@ -1912,14 +1912,18 @@ const checkSides = (
   /**
    * Whether the build's `first`, holding `d`'s one text, is `d` as well where its size does not say
    * so, as with another padding or another word. It is, where it shares its border, its fill or,
-   * drawn in other colours, its corners, and no other box around that text alone does; or where
-   * it is drawn or padded, and is the only element there that could be the box. It is not where `d`
-   * holds more that is seen, as an icon, where the text itself has that look in the design, or
-   * where a layer between the two may be what the build drew.
+   * drawn in other colours, its corners, and no other box around that text alone does, or is as
+   * large as `d` and has part of its look; or where it is drawn or padded, and is the only element
+   * there that could be the box. It is not where it holds other layers' texts too, where `d` holds
+   * more that is seen, as an icon, where the text itself has that look in the design, or where a
+   * layer between the two may be what the build drew.
    */
   const isBoxByLook = (d: Node, want: number[], first: Node) => {
     const itsText = D[taken.get(first.i) ?? -1];
-    if (want.length !== 1 || !itsText) {
+    const holdsOthers = [...(bTexts[first.i] as Set<number>)].some(
+      (t) => t !== first.i && taken.has(t)
+    );
+    if (want.length !== 1 || !itsText || holdsOthers) {
       return false;
     }
     const boxes = new Set(stackOf(D, dTexts, d));
@@ -1930,7 +1934,9 @@ const checkSides = (
     const known = new Set([itsText, ...within, ...boxes]);
     if (
       within.some(
-        (n) => pair.get(n.i) === first.i || (n.id === undefined && draws(n))
+        (n) =>
+          (pair.get(n.i) === first.i && !isBoxOfAnother(n, first)) ||
+          (n.id === undefined && draws(n))
       ) ||
       seenOf(d).some((n) => !known.has(n))
     ) {
@@ -1954,7 +1960,15 @@ const checkSides = (
     }
     const around = aroundAlone(first);
     if (isDrawnAs(first, look)) {
-      return !around.some((n) => isDrawnAs(n, look) && !isBoxOfAnother(d, n));
+      // Drawn as `d` only in part, it gives way to a box of its size: a fill may be on the text.
+      const isWholly =
+        sameBorder(look.border, first.border) &&
+        sameColour(look.fill, first.fill);
+      return !around.some(
+        (n) =>
+          (isDrawnAs(n, look) || (!isWholly && draws(n) && isSizedAs(d, n))) &&
+          !isBoxOfAnother(d, n)
+      );
     }
     const own = insetsOf(itsText, span([wordsOf(itsText)]));
     const isPadded = insetsOf(first, span([wordsOf(first)])).some(
