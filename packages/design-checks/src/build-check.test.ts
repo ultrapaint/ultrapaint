@@ -18520,6 +18520,38 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
       BROWSER_TIMEOUT
     );
 
+    it.each<
+      [what: string, word: string, widths: [number, number], css: string]
+    >([
+      ["the next word and its blank are wide", "W W W", [70, 73], ""],
+      [
+        "letters set apart leave more room",
+        "WM MW WM",
+        [90, 102],
+        "letter-spacing:1px",
+      ],
+      ["a line less fits, in as much room", "W W W", [90, 93], ""],
+      ["a line more is needed, in a little less room", "I W W", [90, 81], ""],
+    ])(
+      "has no gap listed beside a bare word where %s",
+      async (_, word, [design, build], css) => {
+        const sized = (width: number) =>
+          `box-sizing:border-box;width:${width}px;${css}`;
+        const { "in none": said } = await saidOfBoth(
+          drawnButton("Tide", sized(design), glyph(CROSS, 'data-ed-node="end"'))
+            .replace(glyph(PATHS.Tide, 'data-ed-node="icon_tide"'), "")
+            .replace(">Tide<", `>${word}<`),
+          (write) =>
+            write("Tide", { css: sized(build), end: glyph(), start: "", word })
+        );
+        assert.deepStrictEqual(
+          said?.filter((line) => line.includes(": gap ")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
     it.each<[what: string, css: string]>([
       ["draws a border", "border:1px solid #a1a1aa;padding:6px 12px"],
       ["draws a fill", "background:#fde68a;padding:6px 12px"],

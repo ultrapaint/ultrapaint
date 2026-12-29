@@ -126,7 +126,8 @@ same way on both sides.
   place. How far the room of words that break into lines reaches is seen nowhere where they have no
   element of their own: it is taken to be the design's. The space seen on their open side is the gap
   or what the next word left there, so it is told of only as less than the design's gap, as more than
-  it by more than their longest word could take, or where the room is known to be as large. How far
+  it by more than their longest word and its blank could take, or where the room is known to be as
+  large: it is not where a little less of it makes a line more, or the build has fewer lines. How far
   down its box a text is that draws nothing is told by its words, whatever wraps them on either side,
   and so is the space before one set at the start of its box. A box that is seen pairs with one that is seen and as large, wherever in the same row it is.
   Textless boxes pair by their place within their parent's pair and their size; a control by its
