@@ -2062,6 +2062,27 @@ export const recordInBrowser = (
       around
     );
 
+  // Whether the styles of a box in the row of the words move it by its own size or more, in an
+  // element that hides what stands out of it: as an icon that slides in under the pointer. Nothing
+  // tells where in the row it would be.
+  const isSlidOut = (el: Element, own: CSSStyleDeclaration, size: Size) => {
+    if (isTakenOut(own)) {
+      return false;
+    }
+    const { height, width, x, y } = movedTo(own, size, { ...size, x: 0, y: 0 });
+    const [left = 0, top = 0] =
+      own.position === "relative"
+        ? [own.left, own.top].map((at) => Number.parseFloat(at) || 0)
+        : [];
+    const across = left + x + (width - size.width) / 2;
+    const down = top + y + (height - size.height) / 2;
+    return (
+      (Math.abs(across) >= size.width || Math.abs(down) >= size.height) &&
+      holderOf(el, getComputedStyle(el), el.getBoundingClientRect()) !==
+        undefined
+    );
+  };
+
   // What a box beside the words shows but the picture in it: undefined where that is cut out of
   // nothing.
   const looksBeside = (
@@ -2157,7 +2178,8 @@ export const recordInBrowser = (
     );
     const isSeen = place
       ? place.height * place.width > 0 &&
-        !isPlacedOutside(place, clipOf(own, clips))
+        !isPlacedOutside(place, clipOf(own, clips)) &&
+        !isSlidOut(el, own, size)
       : image.as === "content";
     if (!isSeen) {
       return;
