@@ -24,8 +24,33 @@ export interface RecordedPlace {
  * large as its element, over it or seen behind it, has that `fill` and its corners.
  */
 export interface UnreadPlace extends RecordedPlace {
+  /** The box beside the words that draws it, where `styled` says what picture that is. */
+  readonly by?: "after" | "before";
   readonly corners?: readonly number[];
   readonly fill?: string;
+}
+
+/**
+ * A picture the styles of an element draw in it beside what it shows: a chevron after its word, a
+ * magnifier behind a field's. It is what an element of its own drawing the same would be recorded
+ * as, but for what no page tells of a box that is no element: its place, where it stands in the row
+ * or in the line of the words, and the size of a file that was not read.
+ */
+export interface StyledPicture extends Partial<RecordedPlace> {
+  readonly border?: string;
+  /** What draws it: the box before or after what the element shows, or its background. */
+  readonly by: "after" | "background" | "before";
+  readonly corners?: readonly number[];
+  /** As an element's: whether its fill is seen only in the shape a mask cuts. */
+  readonly cutOut?: true;
+  readonly fill?: string;
+  readonly glyph?: Glyph;
+  readonly opacity?: number;
+  readonly radius: number;
+  /** The side of what the element shows it is on, where it has no place that the page tells. */
+  readonly side?: "bottom" | "left" | "right" | "top";
+  /** Whether its box does not say how large the picture in it is. */
+  readonly unsized?: true;
 }
 
 /**
@@ -129,6 +154,8 @@ export interface RecordedElement {
    * address.
    */
   readonly src?: string;
+  /** The pictures its styles draw in it beside its words or what it holds, each in a place of its own. */
+  readonly styled?: readonly StyledPicture[];
   readonly tag: string;
   /**
    * The words it shows itself, outside its children, as shown (in capitals when it shows them
@@ -1103,6 +1130,29 @@ export const recordInBrowser = (
       : digestOf([frameOf(svg), ...parts.sort()].join(";"));
   };
 
+  // How large a drawing is by itself, as its file says, and how wide for its height.
+  interface Natural {
+    readonly height?: number;
+    readonly ratio?: number;
+    readonly width?: number;
+  }
+  const naturalOf = (svg: Element): Natural => {
+    const [width, height] = ["width", "height"].map((name) => {
+      const said = svg.getAttribute(name) ?? "";
+      return /^[\d.]+(px)?$/g.test(said) ? Number.parseFloat(said) : undefined;
+    });
+    const [, , wide = 0, high = 0] = frameOf(svg).split(" ").map(Number);
+    const ratio = wide > 0 && high > 0 ? wide / high : undefined;
+    const across = width ?? (ratio && height && height * ratio);
+    const down = height ?? (ratio && width && width / ratio);
+    return {
+      ...(across ? { width: across } : {}),
+      ...(down ? { height: down } : {}),
+      ...(ratio ? { ratio } : {}),
+    };
+  };
+
+  const naturals = new Map<string, Natural>();
   const shapes = new Map<string, string | undefined>();
   const shapeAt = (address: string) => {
     const source = options.drawings?.[address];
@@ -1110,6 +1160,7 @@ export const recordInBrowser = (
       try {
         const file = new DOMParser().parseFromString(source, "image/svg+xml");
         shapes.set(address, shapeOf(file.documentElement, paintIn(file)));
+        naturals.set(address, naturalOf(file.documentElement));
       } catch {
         // A page may let no source be parsed (Trusted Types): the file is told by its name.
         shapes.set(address, undefined);
@@ -1580,6 +1631,487 @@ export const recordInBrowser = (
       : { place };
   };
 
+  // What a style lists, one for each image: a comma in brackets or in an address divides nothing.
+  const listOf = (css: string) =>
+    css.match(
+      /(url\("([^"\\]|\\.)*"\)|[^(),]|\(([^()]|\(([^()]|\([^()]*\))*\))*\))+/g
+    ) ?? [];
+  const wordsIn = (css: string) => css.match(/([^\s()]|\([^()]*\))+/g) ?? [];
+  // A length styles come to, with a share of `whole` in it: `calc(100% - 10px)`.
+  const lengthOf = (css: string, whole: number) => {
+    if (/m(ax|in)\(|clamp/g.test(css)) {
+      return Number.NaN;
+    }
+    const terms = [...css.matchAll(/([+-]?)\s*([\d.]+)(px|%)/g)];
+    return terms.reduce((sum, [, sign, n, unit]) => {
+      const size = unit === "%" ? (Number(n) * whole) / 100 : Number(n);
+      return sum + (sign === "-" ? -size : size);
+    }, 0);
+  };
+
+  interface Size {
+    readonly height: number;
+    readonly width: number;
+  }
+  /** What styles draw an image as: which of their properties, its address, its place among them. */
+  interface StyledImage {
+    readonly address: string;
+    readonly as: "background" | "content" | "mask";
+    readonly at: number;
+  }
+  const imagesIn = (style: CSSStyleDeclaration): StyledImage[] =>
+    (
+      [
+        ["mask", style.maskImage],
+        ["background", style.backgroundImage],
+        ["content", style.content],
+      ] as const
+    ).flatMap(([as, css]) =>
+      css.includes("url(")
+        ? listOf(css).flatMap((image, at) =>
+            [...image.matchAll(/url\("(([^"\\]|\\.)*)"\)/g)]
+              .slice(0, 1)
+              .map(([, address = ""]) => ({
+                address: address.replaceAll(/\\(.)/g, "$1"),
+                as,
+                at,
+              }))
+          )
+        : []
+    );
+
+  // How large styles draw an image in an `area`, which it may cover: not a number where that is as
+  // its file says, and the file was not read.
+  const drawnAs = (
+    said: string,
+    natural: Natural,
+    area: Size
+  ): Size | "cover" => {
+    const {
+      height = Number.NaN,
+      ratio = Number.NaN,
+      width = Number.NaN,
+    } = natural;
+    const [across = "auto", down = "auto"] = wordsIn(said);
+    const isOwn = across === "auto" && down === "auto";
+    if (said === "contain" || (isOwn && !natural.width && ratio)) {
+      const wide = Math.min(area.width, area.height * ratio);
+      return ratio ? { height: wide / ratio, width: wide } : "cover";
+    }
+    if (said === "cover" || isOwn) {
+      return isOwn ? { height, width } : "cover";
+    }
+    const [wide, high] = [
+      lengthOf(across, area.width),
+      lengthOf(down, area.height),
+    ];
+    return {
+      height: down === "auto" ? wide / ratio : high,
+      width: across === "auto" ? high * ratio : wide,
+    };
+  };
+
+  // How far from the start of the room along one side styles put an image, which has `left` of it.
+  const startOf = (said: readonly string[], left: number) => {
+    const [from = "", off] = said;
+    return off !== undefined && ["bottom", "right"].includes(from)
+      ? left - lengthOf(off, left)
+      : lengthOf(off ?? from, left);
+  };
+
+  // Where in an `area` styles draw an image once: `all` over it, in a `place` of its own there, or
+  // `part` of it, or many of it. Undefined where its size is its file's, which was not read.
+  type Laid = "all" | "part" | RecordedPlace | undefined;
+  const laidIn = (
+    style: CSSStyleDeclaration,
+    { address, as, at }: StyledImage,
+    area: Size
+  ): Laid => {
+    const kind = as === "mask" ? "mask" : "background";
+    const said = (of: "Position" | "Repeat" | "Size") => {
+      const list = listOf(style[`${kind}${of}`]);
+      return (list[at % list.length] ?? "").trim();
+    };
+    shapeAt(address);
+    const size = drawnAs(said("Size"), naturals.get(address) ?? {}, area);
+    if (size === "cover") {
+      return "all";
+    }
+    const { height, width } = size;
+    if (!Number.isFinite(width + height)) {
+      return;
+    }
+    const words = wordsIn(said("Position"));
+    const half = words.length / 2;
+    const x = startOf(words.slice(0, half), area.width - width);
+    const y = startOf(words.slice(half), area.height - height);
+    const ends = [x, y, area.width - x - width, area.height - y - height];
+    const isInside = Math.min(...ends) > -0.5;
+    if (Math.max(...ends) < 0.5) {
+      return isInside ? "all" : "part";
+    }
+    return isInside && said("Repeat") === "no-repeat"
+      ? { height, width, x, y }
+      : "part";
+  };
+
+  // The part of a box its background or its mask is laid in, from the corner of the box.
+  const areaOf = (
+    style: CSSStyleDeclaration,
+    as: StyledImage["as"],
+    box: Size
+  ) => {
+    const kind = as === "mask" ? style.maskOrigin : style.backgroundOrigin;
+    const [top, right, bottom, left] = SIDES.map((side) => {
+      const border = Number.parseFloat(style[`border${side}Width`]) || 0;
+      if (kind.startsWith("border")) {
+        return 0;
+      }
+      return kind.startsWith("content") ? spaceAt(style, side) : border;
+    }) as [number, number, number, number];
+    return {
+      height: box.height - top - bottom,
+      width: box.width - left - right,
+      x: left,
+      y: top,
+    };
+  };
+
+  const isRightToLeft = (style: CSSStyleDeclaration) =>
+    style.direction === "rtl";
+
+  // The side of its words that a box before or after them is on, in a flow of lines and blocks.
+  const besideInFlow = (
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration,
+    isBefore: boolean
+  ): StyledPicture["side"] => {
+    if (own.float !== "none") {
+      return own.float === "right" ? "right" : "left";
+    }
+    if (own.display.startsWith("inline")) {
+      return isBefore === isRightToLeft(style) ? "right" : "left";
+    }
+    return isBefore ? "top" : "bottom";
+  };
+
+  // The side of what an element shows that a box before or after it stands on, where one box follows
+  // another: a grid's cells do not say.
+  const besideWhich = (
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration,
+    by: "after" | "before"
+  ): StyledPicture["side"] => {
+    const flow = flowOf(style);
+    if (flow === "grid") {
+      return;
+    }
+    if (flow === "block") {
+      return besideInFlow(style, own, by === "before");
+    }
+    const order = Number(own.order) || 0;
+    const isBefore = order === 0 ? by === "before" : order < 0;
+    const isReversed = style.flexDirection.endsWith("reverse");
+    if (flow === "row") {
+      const isFromRight = isReversed !== isRightToLeft(style);
+      return isBefore === isFromRight ? "right" : "left";
+    }
+    return isBefore === isReversed ? "bottom" : "top";
+  };
+
+  // The corner of a box that styles place by its offsets, from the root's.
+  const cornerOf = (el: Element, own: CSSStyleDeclaration) => {
+    const [left = 0, top = 0, marginLeft = 0, marginTop = 0] = [
+      own.left,
+      own.top,
+      own.marginLeft,
+      own.marginTop,
+    ].map(Number.parseFloat);
+    if (own.position !== "absolute" || !Number.isFinite(left + top)) {
+      return;
+    }
+    const around = placedIn(el);
+    const rect = around.getBoundingClientRect();
+    // An element in a line has a border, though the page gives it none (`clientLeft`).
+    const { borderLeftWidth, borderTopWidth } = getComputedStyle(around);
+    return {
+      x:
+        (rect.left - origin.left) / scale +
+        Number.parseFloat(borderLeftWidth) +
+        left +
+        (marginLeft || 0),
+      y:
+        (rect.top - origin.top) / scale +
+        Number.parseFloat(borderTopWidth) +
+        top +
+        (marginTop || 0),
+    };
+  };
+
+  // Where its own styles move and turn a `part` of a box so large to, from its corner.
+  const movedTo = (
+    own: CSSStyleDeclaration,
+    size: Size,
+    { height, width, x, y }: RecordedPlace
+  ): RecordedPlace => {
+    const [across = "", down = ""] =
+      own.translate === "none" ? [] : wordsIn(own.translate);
+    const [midX = 0, midY = 0] = own.transformOrigin
+      .split(" ")
+      .map(Number.parseFloat);
+    const turn = turnIn(own);
+    const ends = [x, x + width].flatMap((atX) =>
+      [y, y + height].map((atY) =>
+        turn.transformPoint(new DOMPoint(atX - midX, atY - midY))
+      )
+    );
+    const [left, top] = [
+      Math.min(...ends.map((end) => end.x)),
+      Math.min(...ends.map((end) => end.y)),
+    ];
+    return {
+      height: Math.max(...ends.map((end) => end.y)) - top,
+      width: Math.max(...ends.map((end) => end.x)) - left,
+      x: left + midX + lengthOf(across, size.width),
+      y: top + midY + lengthOf(down, size.height),
+    };
+  };
+
+  // How large a box beside the words is out to its border: nothing tells of one in a line.
+  const outerOf = (own: CSSStyleDeclaration): Size => {
+    const isOuter = own.boxSizing === "border-box";
+    const [top, right, bottom, left] = SIDES.map((side) =>
+      isOuter ? 0 : spaceAt(own, side)
+    ) as [number, number, number, number];
+    return {
+      height: Number.parseFloat(own.height) + top + bottom,
+      width: Number.parseFloat(own.width) + left + right,
+    };
+  };
+
+  // The one image the styles of a box beside the words draw, where they write nothing there.
+  const imageBeside = (el: Element, by: "after" | "before") => {
+    const own = getComputedStyle(el, `::${by}`);
+    if (["none", "normal"].includes(own.content)) {
+      return;
+    }
+    const [image] = imagesIn(own);
+    const isWords =
+      !own.content.startsWith("url(") &&
+      own.content.replace(/["\s\u200B]/g, "") !== "";
+    return image && !isWords && drawnBeside(el, `::${by}`)
+      ? { image, own }
+      : undefined;
+  };
+
+  // How large the box is that draws an `image` beside the words, and where in it the image is.
+  const laidBeside = (own: CSSStyleDeclaration, image: StyledImage) => {
+    const size = outerOf(own);
+    if (image.as !== "content") {
+      const area = areaOf(own, image.as, size);
+      const laid = laidIn(own, image, area);
+      return typeof laid === "object"
+        ? { laid: { ...laid, x: laid.x + area.x, y: laid.y + area.y }, size }
+        : { laid, size };
+    }
+    // One that is the content is as large as its file says, and so is its box, unless told.
+    shapeAt(image.address);
+    const { height = Number.NaN, width = Number.NaN } =
+      naturals.get(image.address) ?? {};
+    const laid: Laid = Number.isFinite(width + height)
+      ? { height, width, x: spaceAt(own, "Left"), y: spaceAt(own, "Top") }
+      : undefined;
+    return {
+      laid,
+      size: Number.isFinite(size.width + size.height)
+        ? size
+        : { height, width },
+    };
+  };
+
+  // Whether a box in a place that styles say is where what is around it cuts it all off.
+  const isPlacedOutside = (
+    { height, width, x, y }: Partial<RecordedPlace> & Size,
+    around: Around
+  ) =>
+    x !== undefined &&
+    y !== undefined &&
+    isClipped(
+      new DOMRect(
+        x * scale + origin.left,
+        y * scale + origin.top,
+        width * scale,
+        height * scale
+      ),
+      around
+    );
+
+  // What a box beside the words shows but the picture in it: undefined where that is cut out of
+  // nothing.
+  const looksBeside = (
+    own: CSSStyleDeclaration,
+    { as }: StyledImage,
+    size: Size
+  ) => {
+    const fill = own.backgroundImage.includes("gradient")
+      ? "gradient"
+      : colourOf(own.backgroundColor);
+    const isCutOut = as === "mask" && !own.backgroundImage.includes("url(");
+    if (isCutOut && fill === undefined) {
+      return;
+    }
+    const border = borderOf(own);
+    const corners = cornersOf(own, size.width, size.height);
+    const radius = Math.max(0, ...corners);
+    const opacity = Number(own.opacity);
+    return {
+      ...(border === undefined ? {} : { border }),
+      ...(corners.some((c) => c !== radius) ? { corners } : {}),
+      ...(isCutOut ? { cutOut: true as const } : {}),
+      ...(fill === undefined ? {} : { fill }),
+      ...(opacity < 1 ? { opacity } : {}),
+      radius,
+    };
+  };
+
+  // What the picture at an address is drawn from, as an element or a box beside its words turns it.
+  const glyphAt = (from: Glyph | undefined, turn: string | undefined) => {
+    if (!from) {
+      return {};
+    }
+    return { glyph: turn === undefined ? from : { ...from, turn } };
+  };
+
+  // Where the `part` of a box beside the words that shows its picture is, or how large alone where
+  // no style says where. Undefined for one whose size nothing tells.
+  const placeBeside = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    size: Size,
+    part: RecordedPlace
+  ): (Partial<RecordedPlace> & Size) | undefined => {
+    if (!Number.isFinite(size.width + size.height)) {
+      return;
+    }
+    const { height, width, x, y } = movedTo(own, size, part);
+    const corner = cornerOf(el, own);
+    return {
+      height: round(height),
+      width: round(width),
+      ...(corner ? { x: round(corner.x + x), y: round(corner.y + y) } : {}),
+    };
+  };
+
+  // What the picture in a box beside the words is drawn from, and whether its size is not told: a
+  // box that is seen itself, `isBoxed`, is as large as it is, whatever is in it.
+  const drawnFrom = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    { address }: StyledImage,
+    laid: Laid,
+    isBoxed: boolean
+  ): Pick<StyledPicture, "glyph" | "unsized"> => {
+    const from = laid === "part" ? styledFrom(own) : pictureAt(address);
+    const isUnsized =
+      isReshaped(own) || laid === "part" || (isBoxed && laid !== "all");
+    return {
+      ...glyphAt(from, from && turnOf(el, own)),
+      ...(isUnsized ? { unsized: true as const } : {}),
+    };
+  };
+
+  // The picture styles draw before or after what an element shows, and nothing else there.
+  const pictureBeside = (
+    el: Element,
+    by: "after" | "before",
+    style: CSSStyleDeclaration,
+    around: Around
+  ): StyledPicture | undefined => {
+    const found = imageBeside(el, by);
+    if (!found) {
+      return;
+    }
+    const { image, own } = found;
+    const { laid, size } = laidBeside(own, image);
+    const looks = looksBeside(own, image, size);
+    if (!looks) {
+      return;
+    }
+    const isBoxed =
+      looks.border !== undefined || (!looks.cutOut && looks.fill !== undefined);
+    const isAlone = typeof laid === "object" && !isBoxed;
+    const place = placeBeside(
+      el,
+      own,
+      size,
+      isAlone ? laid : { ...size, x: 0, y: 0 }
+    );
+    const isSeen = place
+      ? place.height * place.width > 0 && !isPlacedOutside(place, around)
+      : image.as === "content";
+    if (!isSeen) {
+      return;
+    }
+    const side = isTakenOut(own) ? undefined : besideWhich(style, own, by);
+    return {
+      ...looks,
+      ...drawnFrom(el, own, image, laid, isBoxed),
+      ...(laid === undefined ? {} : place),
+      by,
+      ...(side ? { side } : {}),
+    };
+  };
+
+  // The pictures that are the background of an element, each in a place of its own there.
+  const picturesBehind = (
+    el: Element,
+    style: CSSStyleDeclaration
+  ): StyledPicture[] => {
+    if (!style.backgroundImage.includes("url(") || el === document.body) {
+      return [];
+    }
+    const { height, left, top, width } = el.getBoundingClientRect();
+    const area = areaOf(style, "background", {
+      height: height / scale,
+      width: width / scale,
+    });
+    return imagesIn(style).flatMap((image) => {
+      const laid =
+        image.as === "background" ? laidIn(style, image, area) : "all";
+      if (typeof laid !== "object") {
+        return [];
+      }
+      const from = pictureAt(image.address);
+      return {
+        by: "background" as const,
+        ...glyphAt(from, from && turnOf(el, undefined)),
+        height: round(laid.height),
+        radius: 0,
+        width: round(laid.width),
+        x: round((left - origin.left) / scale + area.x + laid.x),
+        y: round((top - origin.top) / scale + area.y + laid.y),
+      };
+    });
+  };
+
+  // The pictures the styles of an element draw beside what it shows. One that shows nothing else is
+  // the picture itself, and a photo all over it is what it is on.
+  const styledIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    around: Around
+  ): StyledPicture[] => {
+    const pictures = [
+      ...(["before", "after"] as const).flatMap(
+        (by) => pictureBeside(el, by, style, around) ?? []
+      ),
+      ...picturesBehind(el, style),
+    ];
+    return pictures.length > 0 && (isField(el) || !showsNothingInside(el))
+      ? pictures
+      : [];
+  };
+
   // A line as wide all along the edge of an element, on one side of it, that is not its border.
   interface EdgeRing {
     readonly colour: string;
@@ -1723,10 +2255,16 @@ export const recordInBrowser = (
     style: CSSStyleDeclaration,
     box: RecordedPlace,
     around: Around
-  ): Pick<RecordedElement, "edged" | "ring" | "unread"> => {
-    const beside = (["::before", "::after"] as const).map((side) =>
-      besideOf(el, side, box)
-    );
+  ): Pick<RecordedElement, "edged" | "ring" | "styled" | "unread"> => {
+    const styled = styledIn(el, style, around);
+    const beside = (["::before", "::after"] as const).map((side) => {
+      const { line, place } = besideOf(el, side, box);
+      const by = styled.find((picture) => `::${picture.by}` === side)?.by;
+      return {
+        line,
+        place: place && by && by !== "background" ? { ...place, by } : place,
+      };
+    });
     const { isFilled, lines, rings } = shadowsOf(style, box);
     const ring = ringOf(el, style, rings, around);
     const isTinted =
@@ -1756,6 +2294,7 @@ export const recordInBrowser = (
     return {
       ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
       ...(ring ? { ring } : {}),
+      ...(styled.length > 0 ? { styled } : {}),
       ...(places.length > 0 ? { unread: places } : {}),
     };
   };

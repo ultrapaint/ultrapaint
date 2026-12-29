@@ -97,7 +97,33 @@ export const RenderedFinding = Schema.Union([
 ]);
 export type RenderedFinding = typeof RenderedFinding.Type;
 
+const Glyph = Schema.Struct({
+  at: Schema.optional(Schema.String),
+  file: Schema.optional(Schema.String),
+  shape: Schema.optional(Schema.String),
+  sign: Schema.optional(Schema.String),
+  turn: Schema.optional(Schema.String),
+});
+
+const StyledPicture = Schema.Struct({
+  border: Schema.optional(Schema.String),
+  by: Schema.Literals(["after", "background", "before"]),
+  corners: Schema.optional(Schema.Array(Schema.Number)),
+  cutOut: Schema.optional(Schema.Literal(true)),
+  fill: Schema.optional(Schema.String),
+  glyph: Schema.optional(Glyph),
+  height: Schema.optional(Schema.Number),
+  opacity: Schema.optional(Schema.Number),
+  radius: Schema.Number,
+  side: Schema.optional(Schema.Literals(["bottom", "left", "right", "top"])),
+  unsized: Schema.optional(Schema.Literal(true)),
+  width: Schema.optional(Schema.Number),
+  x: Schema.optional(Schema.Number),
+  y: Schema.optional(Schema.Number),
+});
+
 const UnreadPlace = Schema.Struct({
+  by: Schema.optional(Schema.Literals(["after", "before"])),
   corners: Schema.optional(Schema.Array(Schema.Number)),
   fill: Schema.optional(Schema.String),
   height: Schema.Number,
@@ -133,15 +159,7 @@ export const RecordedElement = Schema.Struct({
   fontFamily: Schema.String,
   fontSize: Schema.Number,
   fontWeight: Schema.Number,
-  glyph: Schema.optional(
-    Schema.Struct({
-      at: Schema.optional(Schema.String),
-      file: Schema.optional(Schema.String),
-      shape: Schema.optional(Schema.String),
-      sign: Schema.optional(Schema.String),
-      turn: Schema.optional(Schema.String),
-    })
-  ),
+  glyph: Schema.optional(Glyph),
   height: Schema.Number,
   id: Schema.optional(Schema.String),
   ink: Schema.optional(Schema.String),
@@ -162,6 +180,7 @@ export const RecordedElement = Schema.Struct({
   rounds: Schema.optional(Schema.Literal(true)),
   spare: Schema.optional(Schema.Number),
   src: Schema.optional(Schema.String),
+  styled: Schema.optional(Schema.Array(StyledPicture)),
   tag: Schema.String,
   text: Schema.String,
   unread: Schema.optional(Schema.Array(UnreadPlace)),
