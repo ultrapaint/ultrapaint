@@ -713,7 +713,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   values, its **knock-ons** listed under the mistake they follow from, an order by the **stretch**
   of children that moved, and a side-by-side picture, the differences numbered on both. A thing's
   **place** is where in its box the layout holds it, its start, middle or end, as it is seen
-  (`awayBy`). An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a
+  (`awayBy`). A **line** of a row is what stands side by side where the row breaks, the lines read
+  from the top (`lines.ts`). An icon's **ink** is the one colour it is seen in, whether a mask cuts it out of a
   fill (`cutOut`) or an inline drawing is painted in it. A picture's **glyph** is what it is
   drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`); a
   layer that surely shows another's differs in its **picture** (`shownInsteadOf`). An image or an

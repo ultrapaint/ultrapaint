@@ -2965,7 +2965,7 @@ describe.skipIf(CHROME === undefined)("an icon a build adds to a row", () => {
         lineOf(letters, (k) => glyph(k), "flex-wrap:wrap;width:88px");
       assert.deepStrictEqual(
         await listed(inRow("abcd"), inRow("abncd")),
-        icon16("48, 0", "gap 8, 8 → 32, -88")
+        icon16("48, 0", "gap 8 → 32")
       );
     },
     BROWSER_TIMEOUT
@@ -13808,7 +13808,7 @@ describe.skipIf(CHROME === undefined)("a thing out of its place", () => {
         "start",
         panel(row(`${press("cancel", "width:70px")}${narrow(60)}`, WRAPS)),
         panel(row(`${press("cancel", "width:70px")}${narrow(76)}`, WRAPS)),
-        "1. *Row* (row): gap 8 → -70",
+        "1. *Save* (save): size 60×32 → 76×32",
       ],
     ]);
     lists(
@@ -17541,6 +17541,515 @@ const bordersOf = (differences: readonly Difference[]) =>
   differences
     .filter((d) => d.what === "border")
     .map((d) => `${d.layer?.name}: ${d.design} → ${d.build}`);
+
+describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
+  /** A tag 50 px wide, or as wide as a longer word makes it. */
+  const tag = (word: string, css = "") =>
+    `<div data-ed-node="${word.split(" ")[0]?.toLowerCase()}" style="box-sizing:border-box;flex:none;min-width:50px;padding:4px 5px;border:1px solid #a1a1aa;border-radius:6px;font:14px/20px sans-serif;white-space:nowrap;${css}">${word}</div>`;
+  const tags = (words: string, css = "") =>
+    words
+      .split(", ")
+      .map((word) => tag(word, css))
+      .join("");
+  /** A photo 50 px wide, of its own colour, `down` px high. */
+  const shot = (id: string, down = 50) =>
+    `<img data-ed-node="${id}" src="data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="50" height="${down}"><rect width="50" height="${down}" fill="#38bdf8"/><path d="M0 0h${id.charCodeAt(0) - 90}v9h-9z"/></svg>`)}" style="display:block;flex:none;width:50px;height:${down}px">`;
+  const photos = (ids: string) => [...ids].map((id) => shot(id)).join("");
+  /** Things 8 px apart in a row 230 px wide, which four of 50 px fit on one line of. */
+  const row = (inside: string, css = "") =>
+    `<div data-ed-node="row" style="box-sizing:border-box;display:flex;flex-wrap:wrap;gap:8px;width:230px;${css}">${inside}</div>`;
+  const page = (inside: string) =>
+    `<div data-ed-node="root" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;width:400px;height:360px;padding:20px">${inside}</div>`;
+  const nameOf = (word: string) => [
+    word.toLowerCase(),
+    { name: word, type: "text" as const },
+  ];
+  const WEATHER = "Rain, Wind, Tide, Fog";
+  const MORE = `${WEATHER}, Hail, Sleet, Calm`;
+  const layersOf = (layer: DesignLayers[string]): DesignLayers => ({
+    root: { name: "Page", type: "page" },
+    row: layer,
+    ...Object.fromEntries(MORE.split(", ").map(nameOf)),
+    ...Object.fromEntries(
+      [..."abcdefg"].map((id) => [
+        id,
+        { name: `Photo ${id}`, type: "image" as const },
+      ])
+    ),
+  });
+  const ROW = { name: "Row", type: "row" } as const;
+  type Case = [what: string, drawn: string, built: string, ...lines: string[]];
+  const lists = (cases: readonly Case[], layer: DesignLayers[string] = ROW) => {
+    for (const [what, drawn, built, ...lines] of cases) {
+      it(
+        what,
+        async () => {
+          const report = await against(
+            page(drawn),
+            unnamed(page(built)),
+            layersOf(layer)
+          );
+          assert.deepStrictEqual(report.slice(1), lines);
+        },
+        BROWSER_TIMEOUT
+      );
+    }
+  };
+  const ONE_LINE = row(tags(WEATHER));
+  const TWO_LINES = row(tags(MORE));
+  const FOUR_PHOTOS = row(photos("abcd"));
+  const SNOW = '1. Text "Snow" is not in the design (in *Row* (row))';
+  const NARROWER = "width:180px";
+  const CENTRED = "justify-content:center;width:320px";
+
+  describe("lists what was added alone", () => {
+    lists([
+      ["a tag at its start", ONE_LINE, row(tags(`Snow, ${WEATHER}`)), SNOW],
+      [
+        "a tag between two that go apart",
+        ONE_LINE,
+        row(tags("Rain, Wind, Snow, Tide, Fog")),
+        SNOW,
+        "   - follows from it: *Row* (row): gap 8 → 66",
+      ],
+      ["a tag at its end", ONE_LINE, row(tags(`${WEATHER}, Snow`)), SNOW],
+      [
+        "a tag on the first line of two",
+        TWO_LINES,
+        row(tags(`Snow, ${MORE}`)),
+        SNOW,
+      ],
+      [
+        "a photo at its start",
+        FOUR_PHOTOS,
+        row(photos("eabcd")),
+        "1. *Page* (root): a picture in it, 50×50 at 20, 20, is not in the design",
+      ],
+    ]);
+  });
+
+  describe("lists what is lost alone", () => {
+    lists([
+      [
+        "a tag at the start of two lines",
+        TWO_LINES,
+        row(tags("Wind, Tide, Fog, Hail, Sleet, Calm")),
+        '1. Text "Rain" is missing (*Rain* (rain))',
+      ],
+      [
+        "a photo at the start of two lines",
+        row(photos("abcdefg")),
+        row(photos("bcdefg")),
+        "1. *Photo a* (a) is missing",
+      ],
+    ]);
+  });
+
+  describe("lists what broke it alone", () => {
+    lists([
+      [
+        "a longer word",
+        ONE_LINE,
+        row(tags("Rain, Wind and gusts, Tide, Fog")),
+        '1. Text "Wind" → "Wind and gusts" (wind)',
+      ],
+      [
+        "more room in a tag",
+        ONE_LINE,
+        row(
+          `${tag("Rain")}${tag("Wind", "padding-right:29px")}${tags("Tide, Fog")}`
+        ),
+        "1. *Wind* (wind): size 50×30 → 68×30",
+      ],
+      [
+        "a wider gap",
+        ONE_LINE,
+        row(tags(WEATHER), "gap:20px"),
+        "1. *Row* (row): gap 8, 8 → 20, 20",
+      ],
+      [
+        "a wider gap in a row that breaks further on",
+        TWO_LINES,
+        row(tags(MORE), "gap:20px"),
+        "1. *Row* (row): gap 8, 8, 8 → 20, 20, 20",
+      ],
+      [
+        "a wider gap between photos",
+        FOUR_PHOTOS,
+        row(photos("abcd"), "gap:20px"),
+        "1. *Row* (row): gap 8, 8 → 20, 20",
+        "   - follows from it: *Page* (root): inset right 156 → 190",
+      ],
+      [
+        "a narrower row",
+        ONE_LINE,
+        row(tags(WEATHER), NARROWER),
+        "1. *Row* (row): size 230×30 → 180×68",
+        "   - follows from it: *Page* (root): inset right 150 → 200",
+      ],
+      [
+        "a wider row",
+        TWO_LINES,
+        row(tags(MORE), "width:300px"),
+        "1. *Row* (row): size 230×68 → 300×68",
+        "   - follows from it: *Page* (root): inset right 150 → 80",
+      ],
+      [
+        "a wrong space between its lines in a narrower row",
+        TWO_LINES,
+        row(tags(MORE), `${NARROWER};row-gap:20px`),
+        "1. *Row* (row): gap 8 → 20",
+        "   - follows from it: *Page* (root): inset right 150 → 200",
+      ],
+      [
+        "what it does not draw, as its size",
+        ONE_LINE,
+        row(tags(WEATHER), "padding-right:20px"),
+        "1. *Row* (row): size 230×30 → 230×68",
+      ],
+      [
+        "nothing breaking it where the design does, as its size",
+        TWO_LINES,
+        row(tags(MORE), "flex-wrap:nowrap"),
+        "1. *Row* (row): size 230×68 → 230×30",
+      ],
+      [
+        "each thing on a line of its own, as its size",
+        ONE_LINE,
+        row(tags(WEATHER), "flex-direction:column;align-items:flex-start"),
+        "1. *Row* (row): size 230×30 → 230×144",
+      ],
+    ]);
+    lists(
+      [
+        [
+          "a photo row the build leaves out, as its size",
+          row(photos("abcd"), CENTRED),
+          row(
+            `${photos("ab")}<i style="flex-basis:100%"></i>${photos("cd")}`,
+            CENTRED
+          ),
+          "1. *Row* (row): size 320×50 → 320×116",
+          "   - follows from it: *Page* (root): inset left 68 → 126",
+        ],
+      ],
+      { ...ROW, align: "center" }
+    );
+  });
+
+  describe("lists another order", () => {
+    lists([
+      [
+        "on one line",
+        ONE_LINE,
+        row(tags("Rain, Tide, Wind, Fog")),
+        "1. *Row* (row): order Wind, Tide → Tide, Wind (the stretch that moved, 2 of 4 children)",
+      ],
+      [
+        "over two lines, where the design has one",
+        ONE_LINE,
+        row(tags("Rain, Fog, Tide, Wind"), NARROWER),
+        "1. *Row* (row): order Wind, Tide, Fog → Fog, Tide, Wind (the stretch that moved, 3 of 4 children)",
+        "   - follows from it: *Page* (root): inset right 150 → 200",
+      ],
+      [
+        "from one line to the next",
+        TWO_LINES,
+        row(tags("Rain, Hail, Tide, Fog, Wind, Sleet, Calm")),
+        "1. *Row* (row): order Wind, Tide, Fog, Hail → Hail, Tide, Fog, Wind (the stretch that moved, 4 of 7 children)",
+      ],
+      [
+        "on the second line",
+        TWO_LINES,
+        row(tags(`${WEATHER}, Sleet, Hail, Calm`)),
+        "1. *Row* (row): order Hail, Sleet → Sleet, Hail (the stretch that moved, 2 of 7 children)",
+      ],
+    ]);
+  });
+
+  describe("lists once what is wrong with its lines", () => {
+    lists([
+      [
+        "each further from the one before",
+        row(tags(MORE), "width:120px"),
+        row(tags(MORE), "width:120px;row-gap:20px"),
+        "1. *Row* (row): inset top 38 → 50",
+      ],
+      [
+        "in the middle, not at the start",
+        row(tags(MORE), "width:120px"),
+        row(tags(MORE), "width:120px;justify-content:center"),
+        "1. *Row* (row): inset left 0 → 6",
+      ],
+    ]);
+  });
+
+  describe("is no difference where it is the design's row", () => {
+    /** Things of other heights, two lines of them, held to one another as `align` says. */
+    const uneven = (align: string) =>
+      row(
+        shot("a", 30) +
+          shot("b", 70) +
+          shot("c") +
+          shot("d", 24) +
+          shot("e", 20) +
+          shot("f", 40),
+        `align-items:${align}`
+      );
+    lists([
+      ["on two lines", TWO_LINES, TWO_LINES],
+      ...["flex-start", "center", "flex-end"].map(
+        (align): Case => [
+          `with things of other heights, held at ${align}`,
+          uneven(align),
+          uneven(align),
+        ]
+      ),
+    ]);
+    const inFace = (letters: string, css: string) =>
+      row(
+        tags(WEATHER, `min-width:0;letter-spacing:${letters}`),
+        `width:178px;${css}`
+      );
+    lists([
+      [
+        "on one line written from its right, in a wider face",
+        row(tags(WEATHER, "min-width:0"), "direction:rtl"),
+        row(tags(WEATHER, "min-width:0;letter-spacing:0.4px"), "direction:rtl"),
+      ],
+      [
+        "with lines that reach a little into one another",
+        row(tags(MORE), "row-gap:0"),
+        row(tags(MORE, "margin-bottom:-4px"), "row-gap:4px"),
+      ],
+      [
+        "with lines 4 px into one another on both sides",
+        row(tags(MORE, "margin-bottom:-4px"), "row-gap:0"),
+        row(tags(MORE, "margin-top:-4px"), "row-gap:0;padding-top:4px"),
+      ],
+    ]);
+    for (const [css, align] of [
+      ["justify-content:flex-start", "start"],
+      ["justify-content:center", "center"],
+      ["justify-content:flex-end", "end"],
+      ["justify-content:space-between", "between"],
+      ["justify-content:space-around", "around"],
+      ["direction:rtl", "start"],
+      ["flex-direction:row-reverse", "start"],
+    ] as const) {
+      lists(
+        [
+          [
+            `broken by a wider face, with ${css}`,
+            inFace("0", css),
+            inFace("1px", css),
+          ],
+          [
+            `on fewer lines in a narrower face, with ${css}`,
+            inFace("1px", css),
+            inFace("0", css),
+          ],
+        ],
+        { ...ROW, align }
+      );
+    }
+  });
+
+  describe("lists where its first line ends, in a row of one height", () => {
+    const HIGH = "height:100px";
+    lists(
+      [
+        [
+          "that no longer breaks",
+          row(tags(MORE), HIGH),
+          row(tags(MORE), `${HIGH};flex-wrap:nowrap`),
+          "1. *Row* (row): inset right 6 → -168",
+        ],
+        [
+          "that breaks now",
+          row(tags(WEATHER), HIGH),
+          row(tags(WEATHER), `${HIGH};padding-right:20px`),
+          "1. *Row* (row): inset right 6 → 64",
+        ],
+      ],
+      { ...ROW, height: 100 }
+    );
+    lists([
+      [
+        "that breaks elsewhere on as many lines",
+        row(photos("abcde")),
+        row(photos("abcde"), "padding-right:20px"),
+        "1. *Row* (row): inset right 6 → 64",
+      ],
+    ]);
+  });
+
+  it(
+    "lists no order and no gap beside a tag with wider padding",
+    async () => {
+      const chip = (word: string, more: string) =>
+        `<div data-ed-node="chip-${word}" style="display:flex;flex:none;padding:4px 10px;border:1px solid #a1a1aa;border-radius:6px">${more}</div>`;
+      const said = (word: string, css = "") =>
+        `<p data-ed-node="${word.toLowerCase()}" style="flex:none;margin:0;font:14px/20px sans-serif;${css}">${word}</p>`;
+      const words = MORE.split(", ");
+      const drawn = words.map((word) => chip(word, said(word))).join("");
+      const built = words
+        .map((word) =>
+          said(
+            word,
+            `padding:4px ${word === "Tide" ? 24 : 10}px;border:1px solid #a1a1aa;border-radius:6px`
+          )
+        )
+        .join("");
+      const report = await against(
+        page(row(drawn)),
+        unnamed(page(row(built))),
+        {
+          ...layersOf(ROW),
+          ...Object.fromEntries(
+            words.map((word) => [
+              `chip-${word}`,
+              { name: `Chip ${word}`, type: "row" as const },
+            ])
+          ),
+        }
+      );
+      assert.notInclude(report.join("\n"), "*Row* (row)");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "lists its size where cards of sentences are on more lines",
+    async () => {
+      const cards = (least: number) =>
+        page(
+          row(
+            ["Rain", "Wind", "Tide"]
+              .map(
+                (word) =>
+                  `<div data-ed-node="card-${word}" style="box-sizing:border-box;flex:1 1 ${least}px;padding:10px;border:1px solid #a1a1aa"><p data-ed-node="${word.toLowerCase()}" style="margin:0;font:12px/16px sans-serif">${word} is said to come by the evening</p></div>`
+              )
+              .join(""),
+            "width:360px"
+          )
+        );
+      const report = await against(cards(100), unnamed(cards(150)), {
+        ...layersOf(ROW),
+        ...Object.fromEntries(
+          ["Rain", "Wind", "Tide"].map((word) => [
+            `card-${word}`,
+            { name: `Card ${word}`, type: "column" as const, width: "fill" },
+          ])
+        ),
+      });
+      assert.deepStrictEqual(report.slice(1), [
+        "1. *Row* (row): size 360×70 → 360×100",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "lists once the card two of them are in, where that is narrower",
+    async () => {
+      const inCard = (across: number) =>
+        page(
+          `<div data-ed-node="card" style="width:${across}px;padding:10px;border:1px solid #a1a1aa">${row(tags(WEATHER), "width:auto")}<div data-ed-node="photos" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${photos("abcd")}</div></div>`
+        );
+      const report = await against(inCard(230), unnamed(inCard(180)), {
+        ...layersOf(ROW),
+        card: { name: "Card", type: "column" },
+        photos: { name: "Photos", type: "row" },
+      });
+      assert.deepStrictEqual(report.slice(1), [
+        "1. *Card* (card): size 252×110 → 202×206",
+        "   - follows from it: *Page* (root): inset right 128 → 178",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe("written from its right", () => {
+    const fromRight = (words: string, css = "") =>
+      row(tags(words), `direction:rtl;${css}`);
+    lists([
+      [
+        "lists a tag added alone",
+        fromRight(WEATHER),
+        fromRight(`Snow, ${WEATHER}`),
+        SNOW,
+      ],
+      [
+        "lists a tag lost alone, where the next one starts a line",
+        fromRight(MORE, "width:120px"),
+        fromRight("Rain, Wind, Tide, Fog, Sleet, Calm", "width:120px"),
+        '1. Text "Hail" is missing (*Hail* (hail))',
+      ],
+      [
+        "lists the wider gap that breaks it",
+        fromRight(WEATHER),
+        fromRight(WEATHER, "gap:20px"),
+        "1. *Row* (row): gap 8, 8 → 20, 20",
+      ],
+      [
+        "lists another order",
+        fromRight(WEATHER),
+        fromRight("Rain, Fog, Tide, Wind", NARROWER),
+        "1. *Row* (row): order Wind, Tide, Fog → Fog, Tide, Wind (the stretch that moved, 3 of 4 children)",
+        "   - follows from it: *Page* (root): inset right 150 → 200",
+      ],
+      [
+        "lists the order alone where the build writes it from its left",
+        fromRight(WEATHER),
+        ONE_LINE,
+        "1. *Row* (row): order Fog, Tide, Wind, Rain → Rain, Wind, Tide, Fog",
+      ],
+      [
+        "lists a tag lost alone, where the other two were on a line each",
+        fromRight("Rain, Wind, Tide", "width:110px"),
+        fromRight("Rain, Tide", "width:110px"),
+        '1. Text "Wind" is missing (*Wind* (wind))',
+      ],
+    ]);
+    const atItsEnd = (letters: string) =>
+      row(
+        tags(WEATHER, `min-width:0;letter-spacing:${letters}`),
+        "direction:rtl;justify-content:flex-end"
+      );
+    lists(
+      [
+        [
+          "is no difference at its end in a wider face",
+          atItsEnd("0"),
+          atItsEnd("0.4px"),
+        ],
+      ],
+      { ...ROW, align: "end" }
+    );
+  });
+
+  describe("lists once that its space is shared out otherwise", () => {
+    const shared = (by: string) => row(tags(MORE), `justify-content:${by}`);
+    for (const [align, by, instead, line] of [
+      ["between", "space-between", "center", "inset left 0 → 3"],
+      ["around", "space-around", "flex-start", "inset right 1 → 6"],
+      ["center", "center", "flex-start", "inset left 3 → 0"],
+    ] as const) {
+      lists(
+        [
+          [
+            `${instead} for ${by}`,
+            shared(by),
+            shared(instead),
+            `1. *Row* (row): ${line}`,
+          ],
+        ],
+        { ...ROW, align }
+      );
+    }
+  });
+});
 
 describe("a list whose rows changed places", () => {
   const [first = "", second = "", third = "", ...rest] = BOATS;

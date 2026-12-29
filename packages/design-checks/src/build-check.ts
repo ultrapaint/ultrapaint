@@ -58,6 +58,7 @@ import {
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
 import { isOtherPicture, isSamePicture, isToldByName } from "./glyph.ts";
 import { pairImages } from "./image-pairs.ts";
+import { linesIn, numbersIn, onOneLine } from "./lines.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 
@@ -669,13 +670,6 @@ const ICON_FACE = /icon|symbol/;
 /** Whether a text is a sign alone, a `×` or an icon font's: it may be the picture of a design. */
 const isSign = (n: Node) =>
   n.text !== BLANK && (!LETTER.test(n.text) || ICON_FACE.test(n.fontFamily));
-
-/** Whether one of the two is beside the other: the middle of the lower is on the other's height. */
-const onOneLine = (a: CheckBox, b: CheckBox) => {
-  const [short, tall] = a.height < b.height ? [a, b] : [b, a];
-  const middle = short.y + short.height / 2;
-  return middle >= tall.y && middle <= tall.y + tall.height;
-};
 
 /** Whether `n`, which is no picture, fills `around` up to its border, however wide that is. */
 const fillsInside = (around: Node, n: Node) =>
@@ -1362,6 +1356,25 @@ interface Spaces {
   readonly built: number;
   readonly drawn: number;
   readonly left: number;
+}
+
+/**
+ * What a box lays out in both, by the lines it is on, each from its start: one line but where a row
+ * breaks. `isFromRight` where the design writes each line of a row from its right. `around` is what
+ * is on none of them, as the build has the others in it.
+ */
+interface Laid {
+  readonly around: ReadonlySet<number>;
+  readonly build: readonly (readonly number[])[];
+  readonly design: readonly (readonly number[])[];
+  readonly isFromRight: boolean;
+}
+
+/** What is laid out in the design's order and the build's, each line read one way: 1 from its left. */
+interface Reading {
+  readonly built: readonly number[];
+  readonly drawn: readonly number[];
+  readonly way: number;
 }
 
 /** Children the build shows in another order: the difference saying so, and them in each order. */
@@ -6862,6 +6875,19 @@ const checkSides = (
         (isFilled && isOfSize(around ?? d, outer, NEAR)))
     );
   };
+  /** Lists the size the build's `b` has for the design's `d`, once. */
+  const listSize = (d: Node, b: Node) => {
+    if (!found.some((f) => f.at === d.i && f.kind === "size")) {
+      found.push({
+        at: d.i,
+        build: sizeOf(b),
+        buildAt: b.i,
+        design: sizeOf(d),
+        kind: "size",
+        what: "size",
+      });
+    }
+  };
   const compareSizes = () => {
     for (const [di] of pair) {
       const d = designPlaceOf(di);
@@ -6896,14 +6922,7 @@ const checkSides = (
           (fixedH && Math.abs(d.height - b.height) > NEAR)) &&
         !isSizedInFrame(d, b)
       ) {
-        found.push({
-          at: di,
-          build: `${round(b.width)}×${round(b.height)}`,
-          buildAt: b.i,
-          design: `${round(d.width)}×${round(d.height)}`,
-          kind: "size",
-          what: "size",
-        });
+        listSize(d, b);
       }
     }
   };
@@ -7444,13 +7463,18 @@ const checkSides = (
    * the space that what is beside them in the row `d` leaves them.
    */
   const isStillCentred = (d: Node, k: number) => {
-    const kids = inOrder(pairedKids(d), "x");
-    const i = kids.indexOf(k);
+    const kids = pairedKids(d);
     const isInRow = kids.length < 2 || axisOf(d, kids)[0] === "x";
-    if (i < 0 || !isInRow || !isCentred(D[k] as Node)) {
+    if (!(isInRow && kids.includes(k) && isCentred(D[k] as Node))) {
       return false;
     }
-    const [ahead, behind] = [kids[i - 1], kids[i + 1]];
+    const laid = laidAlong(kids, "x");
+    if (!isBrokenAlike(laid)) {
+      return false;
+    }
+    const line = laid.design.find((of) => of.includes(k)) ?? [];
+    const i = line.indexOf(k);
+    const [ahead, behind] = [line[i - 1], line[i + 1]];
     const spaceIn = (side: keyof Places) => {
       const row = placesOf(d.i)[side];
       const x =
@@ -7587,12 +7611,25 @@ const checkSides = (
       ? own
       : seen;
   };
+  /**
+   * The sides free of what `free` says, by the lines that are laid out: those written from the
+   * right start there, so what is free at one side is free at the other. Where the build writes them
+   * from the left it holds them at the other side, which their order tells of.
+   */
+  const freeByLines = (free: Set<number>, laid: Laid) => {
+    if (!laid.isFromRight) {
+      return free;
+    }
+    return isWrittenFrom(3, laid.build) && !isWrittenFrom(1, laid.build)
+      ? new Set([...free, 1, 3])
+      : new Set([...free].map((side) => (side % 2 === 1 ? 4 - side : side)));
+  };
   /** The space around `d`'s children, on the sides the layout fixes. */
-  const compareInsets = (d: Node, b: Node, kids: number[]) => {
+  const compareInsets = (d: Node, b: Node, kids: number[], laid: Laid) => {
     const du = span(kids.map(designPlaceOf));
     const dIn = insetsOf(d, du);
     const bIn = insetsOf(b, span(kids.map(placeOf)));
-    const free = freeOf(d, kids, du, dIn);
+    const free = freeByLines(freeOf(d, kids, du, dIn), laid);
     // A box that centres what it holds leaves the space over and under it free, but a field places
     // its words itself: an input in the middle of its padding, a textarea under it. Padding that
     // differs moves them off the design's line, which is one mistake over and under them.
@@ -7624,6 +7661,46 @@ const checkSides = (
           left: spaces.left,
         });
       }
+    }
+    compareStarts(d, b, laid, free);
+  };
+  /**
+   * The space each line of the row `d` starts after, where the row breaks alike in both: the first
+   * line that starts elsewhere tells of them all, unless the space around them all does. Lines that
+   * all end at one place and start at others are held by their end.
+   */
+  const compareStarts = (
+    d: Node,
+    b: Node,
+    laid: Laid,
+    free: ReadonlySet<number>
+  ) => {
+    const [point] = heldAt(d, HORIZONTAL);
+    const side = laid.isFromRight && point !== END ? 1 : 3;
+    const isHeld = !free.has(side) && (laid.isFromRight || point === START);
+    const isTold = found.some((f) => f.at === d.i && f.side === side);
+    if (isUnbroken(laid) || !isBrokenAlike(laid) || !isHeld || isTold) {
+      return;
+    }
+    const startsOf = (
+      lines: Laid["build"],
+      of: (k: number) => CheckBox,
+      at: Node,
+      edge = side
+    ) => lines.map((line) => insetsOf(at, span(line.map(of)))[edge] as number);
+    const built = startsOf(laid.build, placeOf, b);
+    const drawn = startsOf(laid.design, designPlaceOf, d);
+    const isLevelAt = (spaces: readonly number[]) =>
+      Math.max(...spaces) - Math.min(...spaces) <= NEAR;
+    const ends = startsOf(laid.design, designPlaceOf, d, 4 - side);
+    if (isLevelAt(ends) && !isLevelAt(drawn)) {
+      return;
+    }
+    const n = drawn.findIndex(
+      (start, i) => Math.abs((built[i] as number) - start) > NEAR
+    );
+    if (n >= 0) {
+      listInset(d.i, b.i, side, [drawn[n] as number, built[n] as number]);
     }
   };
   /**
@@ -7673,40 +7750,129 @@ const checkSides = (
     const isBeside = (k: number) => onOneLine(B[k] as Node, b);
     return beside.some(isBeside) && !beside.every(isBeside);
   };
-  /**
-   * Whether the build has `ordered` in their order in its row `b`, read line by line, where one it
-   * adds to the row is what moved the last of them down to another line.
-   */
-  const isBrokenByAdded = (b: Node, ordered: readonly number[]) =>
-    ordered.slice(1).every((k, n) => {
-      const [own, ahead] = [placeOf(k), placeOf(ordered[n] as number)];
-      return onOneLine(own, ahead) ? own.x > ahead.x : own.y > ahead.y;
-    }) && [...within(b.i)].some((n) => breaksRow(B[n] as Node));
   const reordered: Reordered[] = [];
-  /** Whether the build shows `ordered` in another order along `pos`, reported if so. */
-  const compareOrder = (
-    d: Node,
-    b: Node,
-    ordered: number[],
+  /** Whether each of `lines`, read from its left, is written from `side`, 1 the right, 3 the left. */
+  const isWrittenFrom = (side: 1 | 3, lines: Laid["design"]) =>
+    lines.every((line) =>
+      line.every(
+        (k, i) => i === 0 || k < (line[i - 1] as number) === (side === 1)
+      )
+    );
+  /** Those of `kids` whose element in the build has those of two others or more in it. */
+  const heldAround = (kids: readonly number[]) => {
+    const at = new Map(kids.map((k) => [pair.get(k) as number, k]));
+    const held = new Map<number, number>();
+    for (const k of kids) {
+      for (const n of ancestors(B, placeOf(k))) {
+        const around = at.get(n);
+        if (around !== undefined) {
+          held.set(around, (held.get(around) ?? 0) + 1);
+        }
+      }
+    }
+    return new Set([...held].filter(([, n]) => n > 1).map(([k]) => k));
+  };
+  /** The lines of `kids` in both, which their box lays out along `pos`, with `lost` beside them. */
+  const laidAlong = (
+    kids: readonly number[],
+    pos: "x" | "y",
+    lost: readonly number[] = []
+  ): Laid => {
+    if (pos === "y") {
+      const ordered = inOrder(kids, "y");
+      const built = [...ordered].sort((p, q) => placeOf(p).y - placeOf(q).y);
+      return {
+        around: new Set(),
+        build: [built],
+        design: [ordered],
+        isFromRight: false,
+      };
+    }
+    // What the build lacks is on the design's lines too, and says where the next one starts.
+    const around = heldAround(kids);
+    const kept = new Set(kids.filter((k) => !around.has(k)));
+    const written = [...new Set([...kids, ...lost])].sort((p, q) => p - q);
+    const drawn = linesIn(written, designPlaceOf);
+    const design = drawn
+      .map((line) => line.filter((k) => kept.has(k)))
+      .filter((line) => line.length > 0);
+    return {
+      around,
+      build: linesIn(design.flat(), placeOf),
+      design,
+      isFromRight: drawn.length < written.length && isWrittenFrom(1, drawn),
+    };
+  };
+  /** Whether the build breaks the lines of what is laid out where the design does. */
+  const isBrokenAlike = ({ build, design }: Laid) =>
+    build.length === design.length &&
+    design.every((line, n) => {
+      const built = new Set(build[n]);
+      return built.size === line.length && line.every((k) => built.has(k));
+    });
+  /** Whether what is laid out is on one line in both. */
+  const isUnbroken = ({ build, design }: Laid) =>
+    build.length === 1 && design.length === 1;
+  /**
+   * The orders `laid` is read in, the design's and the build's: line by line, each from its left,
+   * and before that from its right where the design writes a row that breaks from there.
+   */
+  const readingsOf = (laid: Laid): readonly Reading[] => {
+    const { build, design } = laid;
+    const fromLeft = { built: build.flat(), drawn: design.flat(), way: 1 };
+    return laid.isFromRight && !isUnbroken(laid)
+      ? [
+          {
+            built: build.flatMap((line) => line.toReversed()),
+            drawn: design.flatMap((line) => line.toReversed()),
+            way: -1,
+          },
+          fromLeft,
+        ]
+      : [fromLeft];
+  };
+  /** Each thing and the one after it on its line, where they are on one line in both. */
+  const neighboursIn = ({ build, design }: Laid) => {
+    const at = numbersIn(build);
+    return design.flatMap((line) =>
+      line
+        .slice(1)
+        .map((k, i) => [line[i] as number, k] as const)
+        .filter(([p, k]) => at.get(p) === at.get(k))
+    );
+  };
+  /** Whether the build has what is laid out along `pos` in the design's order, so read. */
+  const isReadInOrder = (
+    { build, design }: Laid,
+    { drawn, way }: Reading,
     pos: "x" | "y"
   ) => {
-    const places = ordered.map((k) => placeOf(k)[pos]);
-    const tied = ordered.some(
-      (k, n) =>
-        n > 0 &&
-        Math.abs(
-          designPlaceOf(k)[pos] - designPlaceOf(ordered[n - 1] as number)[pos]
-        ) < 2
+    // Two at one place are in no order there.
+    const isTied = design.some((line) =>
+      line.some((k, i) => {
+        const ahead = designPlaceOf(line[i - 1] ?? k)[pos];
+        return i > 0 && Math.abs(designPlaceOf(k)[pos] - ahead) < 2;
+      })
     );
-    const swapped =
-      !tied &&
-      places.some((v, n) => n > 0 && v < (places[n - 1] as number) - 2);
-    if (!swapped || (pos === "x" && isBrokenByAdded(b, ordered))) {
+    const at = numbersIn(build);
+    return (
+      isTied ||
+      drawn.slice(1).every((k, i) => {
+        const p = drawn[i] as number;
+        const down = (at.get(k) as number) - (at.get(p) as number);
+        return down === 0
+          ? (placeOf(k)[pos] - placeOf(p)[pos]) * way >= -2
+          : down > 0;
+      })
+    );
+  };
+  /** Lists what the build shows in another order in `d`, and says whether it does. */
+  const compareOrder = (d: Node, b: Node, laid: Laid, pos: "x" | "y") => {
+    const readings = readingsOf(laid);
+    if (readings.some((reading) => isReadInOrder(laid, reading, pos))) {
       return false;
     }
-    const byBuild = [...ordered].sort(
-      (p, q) => placeOf(p)[pos] - placeOf(q)[pos]
-    );
+    const { built: byBuild, drawn: ordered } = readings[0] as Reading;
     // Only the stretch that moved, each child by its name, with its id where names repeat.
     let from = 0;
     while (ordered[from] === byBuild[from]) {
@@ -7851,9 +8017,13 @@ const checkSides = (
    * holds: a box as wide as what it holds, with a wrong gap in it that moves what is after it.
    */
   const isAsWideAsItsGaps = (d: Node) => {
-    const kids = inOrder(pairedKids(d), "x");
-    const change = kids.slice(1).reduce((sum, k, i) => {
-      const { build, design } = spaceBetween(kids[i] as number, k, placesOf);
+    const kids = pairedKids(d);
+    const laid = laidAlong(kids, "x");
+    if (!isUnbroken(laid)) {
+      return false;
+    }
+    const change = neighboursIn(laid).reduce((sum, [p, k]) => {
+      const { build, design } = spaceBetween(p, k, placesOf);
       return sum + build - design;
     }, 0);
     const grown = kids.reduce((sum, k) => sum + widerBy(k), 0);
@@ -8063,14 +8233,59 @@ const checkSides = (
     };
   };
   /**
-   * The gaps between `ordered` along the axis. Children that overlap along it are not spaced by
-   * a gap; a layer the build lacks between two, a spacer that fills, hands out the space
-   * between them.
+   * How far down the build has a line of the row `d` from its place, as most of what is on it says:
+   * one thing on it may have moved by itself.
+   */
+  const lineAwayBy = (d: Node, line: readonly number[]): number => {
+    const offs = line.map((k) => awayBy(d, [k], VERTICAL, [START]));
+    const alike = (off: number) =>
+      offs.filter((o) => Math.abs(o - off) <= NEAR).length;
+    return offs.reduce((most, off) => (alike(off) > alike(most) ? off : most));
+  };
+  /**
+   * The space between the lines of the row `d`, where the build breaks them elsewhere and each side
+   * has them all as far apart: a row that hands out its height, or has lost a thing, has none.
+   */
+  const spaceOfLines = (d: Node, laid: Laid, lost: readonly Node[]) => {
+    const height = layers[d.id ?? ""]?.height;
+    const isHandedOut = typeof height === "number" || height === "fill";
+    if (isBrokenAlike(laid) || isHandedOut || lost.length > 0) {
+      return [];
+    }
+    const spacesIn = (lines: Laid["build"], of: (k: number) => CheckBox) => {
+      const boxes = lines.map((line) => boxAt(span(line.map(of))));
+      return boxes.slice(1).map((next, i) => {
+        const { height: high, y } = boxes[i] as CheckBox;
+        return { height: next.y - y - high, y: y + high };
+      });
+    };
+    const drawn = spacesIn(laid.design, designPlaceOf);
+    const built = spacesIn(laid.build, placeOf);
+    const [mine, theirs] = [drawn[0], built[0]];
+    const isOneSpace = [drawn, built].every((spaces) =>
+      spaces.every(
+        (of) => Math.abs(of.height - (spaces[0]?.height ?? 0)) <= ROUNDED
+      )
+    );
+    return mine && theirs && isOneSpace
+      ? [
+          {
+            build: theirs.height,
+            design: mine.height,
+            space: { ...boxOf(placeOf(d.i)), ...theirs },
+          },
+        ]
+      : [];
+  };
+  /**
+   * The gaps along the axis between what stands on one line in both: from the end of a line to the
+   * start of the next is none. Children that overlap along it are not spaced by a gap; a layer the
+   * build lacks between two, a spacer that fills, hands out the space between them.
    */
   const compareGaps = (
     d: Node,
     b: Node,
-    ordered: number[],
+    laid: Laid,
     [pos, len]: readonly ["x", "width"] | readonly ["y", "height"]
   ) => {
     const isHeld = holdsAlong(d);
@@ -8098,15 +8313,14 @@ const checkSides = (
         : 0;
     };
     // All that takes from the space left in the box: what it holds, and an inset listed already.
-    const filledBy = ordered.reduce(
-      (sum, k) => sum + grownBy(k),
-      insetBy + grownBeside(d)
-    );
-    const lost = layerKids(d)
-      .filter((k) => !pair.has(k))
-      .map((k) => D[k] as Node);
-    const gaps = ordered.slice(1).map((k, n) => {
-      const p = ordered[n] as number;
+    const filledBy = laid.design
+      .flat()
+      .reduce((sum, k) => sum + grownBy(k), insetBy + grownBeside(d));
+    const lost = [
+      ...layerKids(d).filter((k) => !pair.has(k)),
+      ...laid.around,
+    ].map((k) => D[k] as Node);
+    const gaps = neighboursIn(laid).map(([p, k]) => {
       const dp = designPlaceOf(p);
       const dk = designPlaceOf(k);
       const bp = placeOf(p);
@@ -8146,14 +8360,26 @@ const checkSides = (
           g.design - g.build > Math.max(...g.slack) + NEAR) &&
         !g.isDrawnAlike()
     );
-    if (offGaps.length > 0) {
+    // Lines as far apart as the things on them, for one gap, are told of with those.
+    const offLines = spaceOfLines(d, laid, lost).filter(
+      (g) =>
+        g.design >= 0 &&
+        Math.abs(g.design - g.build) > NEAR &&
+        !offGaps.some((o) =>
+          [o.design - g.design, o.build - g.build].every(
+            (change) => Math.abs(change) <= NEAR
+          )
+        )
+    );
+    const off = [...offGaps, ...offLines];
+    if (off.length > 0) {
       found.push({
         at: d.i,
-        build: offGaps.map((g) => round(g.build)).join(", "),
+        build: off.map((g) => round(g.build)).join(", "),
         buildAt: b.i,
-        design: offGaps.map((g) => round(g.design)).join(", "),
+        design: off.map((g) => round(g.design)).join(", "),
         kind: "gap",
-        spaces: offGaps.map((g) => g.space),
+        spaces: off.map((g) => g.space),
         what: "gap",
       });
     }
@@ -8261,14 +8487,11 @@ const checkSides = (
         ] as number);
   };
   /**
-   * Lists an inset of `d` along `pos` under the order of `ordered`, its children, where it is what
+   * Lists an inset of `d` along `pos` under the order of its children where it is what
    * the order makes of it: the space of a group left out went with what the group holds.
    */
-  const linkToOrder = (d: Node, ordered: readonly number[], pos: "x" | "y") => {
+  const linkToOrder = (d: Node, laid: Laid, pos: "x" | "y") => {
     const cause = found.find((f) => f.at === d.i && f.kind === "order");
-    const built = [...ordered].sort(
-      (p, q) => placeOf(p)[pos] - placeOf(q)[pos]
-    );
     for (const [side, end] of pos === "x"
       ? ([
           [3, 0],
@@ -8279,8 +8502,8 @@ const checkSides = (
           [2, -1],
         ] as const)) {
       const inset = found.find((f) => f.at === d.i && f.side === side);
-      const [was, is] = [ordered, built].map((of) =>
-        spaceOfGroup(d, of.at(end) as number, side)
+      const [was, is] = [laid.design, laid.build].map((of) =>
+        spaceOfGroup(d, of.flat().at(end) as number, side)
       ) as [number, number];
       const change = Number(inset?.build) - Number(inset?.design);
       if (cause && inset && Math.abs(change - (is - was)) <= NEAR) {
@@ -8482,6 +8705,11 @@ const checkSides = (
       theirs: boxAt(span(places.map((p) => p.theirs))),
     };
   };
+  /** Whether the layer `d` shares out the space left in it between the things it holds. */
+  const sharesOut = (d: Node) => {
+    const align = layers[d.id ?? ""]?.align;
+    return align === "between" || align === "around";
+  };
   /** How much wider or narrower the build's face makes the words in `kids`. */
   const faceIn = (kids: readonly number[]): number =>
     kids
@@ -8558,11 +8786,10 @@ const checkSides = (
       : off;
   };
   /**
-   * Whether `kids`, laid out along `way`, are on more than one line, and whether the build breaks
-   * the lines where the design does.
+   * Whether `kids`, laid out from the top down, are in more than one column, and whether the build
+   * has the columns the design does.
    */
-  const linesOf = (kids: readonly number[], way: Way) => {
-    const other = way === HORIZONTAL ? VERTICAL : HORIZONTAL;
+  const columnsOf = (kids: readonly number[]) => {
     const meet = (a: CheckBox, b: CheckBox, { len, pos }: Way) =>
       Math.min(a[pos] + a[len], b[pos] + b[len]) - Math.max(a[pos], b[pos]) >
       NEAR;
@@ -8571,13 +8798,14 @@ const checkSides = (
     );
     const isWrapped = [designPlaceOf, placeOf].some((of) =>
       pairs.some(
-        ([k, o]) => meet(of(k), of(o), way) && !meet(of(k), of(o), other)
+        ([k, o]) =>
+          meet(of(k), of(o), VERTICAL) && !meet(of(k), of(o), HORIZONTAL)
       )
     );
     const isAlike = pairs.every(
       ([k, o]) =>
-        meet(designPlaceOf(k), designPlaceOf(o), other) ===
-        meet(placeOf(k), placeOf(o), other)
+        meet(designPlaceOf(k), designPlaceOf(o), HORIZONTAL) ===
+        meet(placeOf(k), placeOf(o), HORIZONTAL)
     );
     return { isAlike: !isWrapped || isAlike, isWrapped };
   };
@@ -8633,23 +8861,50 @@ const checkSides = (
     );
   };
   /**
+   * Whether something in the row `d` moved with its line for what is listed already: the wrong space
+   * over a line above it, or the same gap between its things.
+   */
+  const togetherOnLines = (d: Node, { design }: Laid) => {
+    const offs = design.map((line, n) => (n === 0 ? 0 : lineAwayBy(d, line)));
+    const steps = offs.map((off, n) => off - (offs[n - 1] ?? 0));
+    const gap = found.find((f) => f.at === d.i && f.kind === "gap");
+    const told = [
+      0,
+      Number(gap?.build.split(", ")[0]) - Number(gap?.design.split(", ")[0]),
+    ];
+    const isTold = steps.map((step, n) =>
+      [...told, ...steps.slice(1, n)].some((o) => Math.abs(step - o) <= NEAR)
+    );
+    const at = numbersIn(design);
+    return ({ k, off }: Moved) => {
+      const n = at.get(k) ?? 0;
+      return (
+        n > 0 &&
+        isTold[n] === true &&
+        Math.abs(off - (offs[n] as number)) <= NEAR
+      );
+    };
+  };
+  /**
    * Holds each thing in the box `d` to its own place in it across the way `main` it is laid out,
    * whatever is beside it. A box that aligns them all otherwise is one difference.
    */
-  const compareAcross = (
-    d: Node,
-    b: Node,
-    kids: readonly number[],
-    main: Way
-  ) => {
+  const compareAcross = (d: Node, b: Node, laid: Laid, main: Way) => {
     const way = main === HORIZONTAL ? VERTICAL : HORIZONTAL;
-    const { isAlike, isWrapped } = linesOf(kids, main);
+    const kids = laid.design.flat();
+    const { isAlike, isWrapped } =
+      main === HORIZONTAL
+        ? { isAlike: isBrokenAlike(laid), isWrapped: !isUnbroken(laid) }
+        : columnsOf(kids);
     // A field drawn as one with its box says how high what is beside it sits.
     const isOnFieldLine = way === VERTICAL && fieldAmong(kids) !== undefined;
     if (isOnFieldLine || !isAlike) {
       return;
     }
-    const moved = movedAcross(d, kids, way, isWrapped);
+    const isTogether = togetherOnLines(d, laid);
+    const moved = movedAcross(d, kids, way, isWrapped).filter(
+      (one) => !isTogether(one)
+    );
     const isOne = moved.length > 1 && isLevel(kids, way);
     // Its own space tells of that too.
     const isTold =
@@ -8845,8 +9100,7 @@ const checkSides = (
     ordered: readonly number[],
     main: Way
   ): readonly Moved[] => {
-    const align = layers[d.id ?? ""]?.align;
-    if ((align === "between" || align === "around") && ordered.length > 1) {
+    if (sharesOut(d) && ordered.length > 1) {
       return movedApart(d, ordered, main);
     }
     const [point] = heldAt(d, main);
@@ -8871,16 +9125,18 @@ const checkSides = (
     return [{ isAtEnd: false, k: first, off: awayBy(d, ordered, main) }];
   };
   /** Holds what is in the box `d` to its place along the way `main` it is laid out. */
-  const compareAlong = (
-    d: Node,
-    b: Node,
-    kids: readonly number[],
-    main: Way
-  ) => {
-    if (!holdsAlong(d)) {
+  const compareAlong = (d: Node, b: Node, laid: Laid, main: Way) => {
+    // A row written from its right and set at its end is held at its left, as its insets are.
+    const isAtLeft = laid.isFromRight && heldAt(d, main)[0] === END;
+    if (!(holdsAlong(d) && isBrokenAlike(laid)) || isAtLeft) {
       return;
     }
-    for (const one of movedAlong(d, inOrder(kids, main.pos), main)) {
+    const moved = laid.design.map((line) => movedAlong(d, line, main));
+    // The first line that moved tells of them all, unless the space around them all does.
+    const isTold =
+      !isUnbroken(laid) &&
+      found.some((f) => f.at === d.i && (f.side ?? 0) % 2 === 1);
+    for (const one of isTold ? [] : (moved.find((of) => of.length > 0) ?? [])) {
       listMoved({ at: d.i, mine: d, theirs: b }, main, one);
     }
   };
@@ -8901,19 +9157,19 @@ const checkSides = (
   const compareNext = (
     d: Node,
     b: Node,
-    kids: readonly number[],
+    laid: Laid,
     axis: ReturnType<typeof axisOf>
   ): boolean => {
-    const align = layers[d.id ?? ""]?.align;
-    const ordered = inOrder(kids, axis[0]);
-    if (compareOrder(d, b, ordered, axis[0])) {
-      linkToOrder(d, ordered, axis[0]);
+    if (compareOrder(d, b, laid, axis[0])) {
+      linkToOrder(d, laid, axis[0]);
       return false;
     }
-    if (!(align === "between" || align === "around")) {
-      compareGaps(d, b, ordered, axis);
-      linkToGap(d, kids, axis[0]);
-      linkMovedEnd(d, ordered, axis);
+    if (!sharesOut(d)) {
+      compareGaps(d, b, laid, axis);
+      linkToGap(d, laid.design.flat(), axis[0]);
+      if (isUnbroken(laid)) {
+        linkMovedEnd(d, laid.design.flat(), axis);
+      }
     }
     return true;
   };
@@ -8958,6 +9214,8 @@ const checkSides = (
         sameBox(designPlaceOf(only), d))
     );
   };
+  /** The rows the build breaks elsewhere than the design does, with its things in their order. */
+  const brokenElsewhere = new Map<number, Laid>();
   /** Space around and between a box's children, and their order. */
   const compareSpacing = (d: Node, b: Node) => {
     const mixed = mixedKids(d);
@@ -8974,10 +9232,13 @@ const checkSides = (
     ) {
       return;
     }
+    const axis = axisOf(d, kids);
+    const lost = layerKids(d).filter((k) => !pair.has(k));
+    const laid = laidAlong(kids, axis[0], lost);
     if (leftOut.has(d.i)) {
       compareOffset(d);
     } else {
-      compareInsets(d, b, kids);
+      compareInsets(d, b, kids, laid);
     }
     // A photo is where its frame holds it: how it is set there says nothing more.
     if (
@@ -8986,12 +9247,14 @@ const checkSides = (
     ) {
       return;
     }
-    const axis = axisOf(d, kids);
     // What each thing's place is depends on which is beside it, so a wrong order comes first.
-    if (kids.length < 2 || compareNext(d, b, kids, axis)) {
+    if (kids.length < 2 || compareNext(d, b, laid, axis)) {
       const main = axis[0] === "x" ? HORIZONTAL : VERTICAL;
-      compareAcross(d, b, kids, main);
-      compareAlong(d, b, kids, main);
+      if (!isBrokenAlike(laid)) {
+        brokenElsewhere.set(d.i, laid);
+      }
+      compareAcross(d, b, laid, main);
+      compareAlong(d, b, laid, main);
     }
   };
   const compareAllSpacing = () => {
@@ -9007,6 +9270,160 @@ const checkSides = (
     }
   };
   compareAllSpacing();
+  /** What of the build holds all of the row `d`, which has no pair, and nothing of another layer. */
+  const boxOfItems = (d: Node, { build }: Laid): Node | undefined => {
+    const [first, ...others] = build
+      .flat()
+      .map((k) => B[pair.get(k) as number] as Node);
+    let inside: ReadonlySet<number> = new Set();
+    const box = ancestors(B, first as Node).find((n) => {
+      inside = within(n);
+      return others.every((o) => inside.has(o.i));
+    });
+    const isOfAnother = [...pair].some(
+      ([k, n]) => inside.has(n) && !(leftOut.has(k) || under(k, d.i))
+    );
+    return isOfAnother ? undefined : B[box ?? -1];
+  };
+  /**
+   * What the build has wider or narrower than the design, where that is why the row `d` is: the
+   * outermost box around it as much so, or itself. Nothing where that fills what it is in, or the
+   * words beside it may be why.
+   */
+  const ofOtherWidth = (d: Node, b: Node) => {
+    const off = b.width - d.width;
+    const around = holdersOf(d);
+    const last = around.findIndex((k) => Math.abs(widerBy(k) - off) > NEAR);
+    const its = [d.i, ...around.slice(0, Math.max(last, 0))].at(-1) as number;
+    const beside = pairedKids(D[around[last] ?? 0] as Node);
+    const isItsOwn =
+      last >= 0 &&
+      layers[D[its]?.id ?? ""]?.width !== "fill" &&
+      Math.abs(off) > NEAR + faceIn(beside);
+    return isItsOwn ? its : undefined;
+  };
+  /**
+   * The first line that differs of a row, each from where the design writes it, and what comes on it
+   * up to where the build breaks it, or up to what the build has on it still.
+   */
+  const breakOf = ({ build, design, isFromRight }: Laid) => {
+    const asWritten = (lines: Laid["build"]) =>
+      isFromRight ? lines.map((of) => of.toReversed()) : lines;
+    const [mine, theirs] = [asWritten(design), asWritten(build)];
+    const n = mine.findIndex((of, i) => of.length !== theirs[i]?.length);
+    const [line, built] = [mine[n] ?? [], theirs[n] ?? []];
+    const isLonger = built.length > line.length;
+    const next = isLonger
+      ? [...line, ...(mine[n + 1] ?? []).slice(0, 1)]
+      : line.slice(0, built.length + 1);
+    return { built, isLonger, line, next };
+  };
+  /**
+   * Whether the build breaks a line of the row `d` where nothing it draws there says why: not the
+   * width of the row, nor its face, which may have made the words on it wider or narrower, but for
+   * those on several lines, which are as wide as their box lets them. Only the first line that
+   * differs is asked of, as those after it start elsewhere for that.
+   */
+  const isBrokenByItself = (d: Node, b: Node, laid: Laid) => {
+    const { built, isLonger, line, next } = breakOf(laid);
+    const spaces = insetsOf(d, span(laid.design.flat().map(designPlaceOf)));
+    const face = faceIn(next.filter(isOnOneLine));
+    // What is over beside things in the middle is no padding: more may stand there in another face.
+    const align = layers[d.id ?? ""]?.align;
+    const isMiddle = align === "center" || align === "around";
+    const beside =
+      face > 0 && isMiddle
+        ? 0
+        : Math.min(spaces[1] as number, spaces[3] as number);
+    const wider = b.width - d.width;
+    const widthOf = (kids: readonly number[]) =>
+      boxAt(span(kids.map(designPlaceOf))).width;
+    if (!isLonger) {
+      const room = Math.max(
+        d.width - 2 * beside,
+        ...laid.design.map((of) => widthOf(of))
+      );
+      // Where another face is all but as wide as the room, it may be why.
+      const spare = face > 0 ? -ROUNDED : ROUNDED;
+      return widthOf(next) + face <= room + wider + spare;
+    }
+    // A row that breaks lets nothing out of it but what is alone on its line.
+    if (boxAt(span(built.map(placeOf))).width > b.width + ROUNDED) {
+      return true;
+    }
+    // The space a row shares out is there to take: what is on it needs none.
+    const last = designPlaceOf(next.at(-1) as number).width;
+    const least = sharesOut(d)
+      ? next.reduce((sum, k) => sum + designPlaceOf(k).width, 0)
+      : widthOf(line) + last;
+    return least - face > d.width - beside + wider + ROUNDED;
+  };
+  /** What breaks a row by being wider or narrower itself, which its face is not why of. */
+  const breakerOf = (laid: Laid) => {
+    const { isLonger, next } = breakOf(laid);
+    return next.find(
+      (k) =>
+        layers[D[k]?.id ?? ""]?.width !== "fill" &&
+        widerBy(k) * (isLonger ? -1 : 1) > NEAR + faceIn([k])
+    );
+  };
+  /** Whether something listed says why the row `d`, the build's `b`, breaks elsewhere. */
+  const isBreakTold = (d: Node, b: Node) =>
+    found.some(
+      (f) =>
+        !(f.kind === "look" || f.kind === "order") &&
+        (under(f.at, d.i) ||
+          (f.kind === "extra" && within(b.i).has(f.buildAt ?? -1)))
+    );
+  /**
+   * Lists why the row `d` breaks elsewhere than the design's where nothing else says so: the size of
+   * a box around it, of a thing on it or its own, or, where it is as large, the space under what it
+   * holds, or else after what is on the first line that differs.
+   */
+  const compareBreak = (d: Node, b: Node, laid: Laid) => {
+    const wrong = ofOtherWidth(d, b);
+    if (wrong !== undefined) {
+      listSize(D[wrong] as Node, wrong === d.i ? b : placeOf(wrong));
+      return;
+    }
+    const breaker = breakerOf(laid);
+    if (breaker !== undefined) {
+      listSize(D[breaker] as Node, placeOf(breaker));
+      return;
+    }
+    if (!isBrokenByItself(d, b, laid)) {
+      return;
+    }
+    if (!isOfSize(d, b, NEAR)) {
+      listSize(d, b);
+      return;
+    }
+    const [mine, theirs] = [
+      insetsOf(d, span(laid.design.flat().map(designPlaceOf))),
+      insetsOf(b, span(laid.build.flat().map(placeOf))),
+    ];
+    const space = [mine[2] as number, theirs[2] as number] as const;
+    if (Math.abs(space[0] - space[1]) > NEAR) {
+      listInset(d.i, b.i, 2, space);
+      return;
+    }
+    const { built, line } = breakOf(laid);
+    const end = heldAt(d, HORIZONTAL)[0] === END || laid.isFromRight ? 3 : 1;
+    listInset(d.i, b.i, end, [
+      insetsOf(d, span(line.map(designPlaceOf)))[end] as number,
+      insetsOf(b, span(built.map(placeOf)))[end] as number,
+    ]);
+  };
+  const compareBreaks = () => {
+    for (const [di, laid] of brokenElsewhere) {
+      const d = D[di] as Node;
+      const b = leftOut.has(di) ? boxOfItems(d, laid) : placeOf(di);
+      if (b && !isBreakTold(d, b)) {
+        compareBreak(d, b, laid);
+      }
+    }
+  };
+  compareBreaks();
   /**
    * Lists the space inside a box under that of a group left out, where what the group holds is what
    * was nearest to that side and has moved by itself: the box's space tells of the same move. The
@@ -9082,11 +9499,12 @@ const checkSides = (
     if (g.side === undefined) {
       return (g.spaces ?? []).some((s) => meets(s, b)) || breaksRow(b);
     }
-    // The space a group left out tells of is from what it holds to the box it was in.
+    // The space a group left out tells of is from what it holds, or the one thing of it that moved,
+    // to the box it was in.
     const around = leftOut.has(g.at) ? inJoined.get(g.at) : undefined;
     const box = placeOf(around?.i ?? g.at);
     const space = around
-      ? (insetsOf(box, span([placeOf(g.at)]))[g.side] as number)
+      ? (insetsOf(box, span([placeOf(g.of ?? g.at)]))[g.side] as number)
       : Number(g.build) + (g.left ?? 0);
     const strips: readonly CheckBox[] = [
       { ...boxOf(box), height: space },
