@@ -2879,11 +2879,6 @@ const checkSides = (
     }
   };
   markDrawnWithBox();
-  /** Whether the build's element of the text `d` holds a picture too, where the design's holds nothing. */
-  const isWithPicture = (d: Node, b: Node) =>
-    d.kids.length === 0 &&
-    [...within(b.i)].some((k) => k !== b.i && isPicture(B[k] as Node));
-
   /**
    * A page none of whose texts is in the build is the build itself: its outermost element, or the
    * one inside it that alone holds the rest and is most alike in its box, about as wide. Words the
@@ -6995,10 +6990,20 @@ const checkSides = (
       : isField(b) ||
           [n, b].every((of) => wordsOf(of).height <= of.fontSize * 1.8 + NEAR);
   };
-  /** Whether the build's element of the text `di` is more than the text, which is where its words are. */
-  const isAtItsWords = (di: number) =>
-    drawnWithBox.has(di) ||
-    isWithPicture(D[di] as Node, B[pair.get(di) as number] as Node);
+  /**
+   * Whether the build's element of the text `di` is more than the text, which is where its words
+   * are: it is the box too, or holds a picture that the design draws beside the text.
+   */
+  const isAtItsWords = (di: number) => {
+    const { kids } = D[di] as Node;
+    return (
+      drawnWithBox.has(di) ||
+      (kids.length === 0 &&
+        [...within(pair.get(di) as number)].some(
+          (k) => taken.has(k) && taken.get(k) !== di && isPicture(B[k] as Node)
+        ))
+    );
+  };
   /**
    * Where the words of the text `d` are in `b`, which is more than the text. How far the room of
    * words that break into lines reaches is seen nowhere: it is as far as the design's.
@@ -8480,34 +8485,75 @@ const checkSides = (
       : [];
   };
   /**
-   * Whether the space between `p` and `k` after it in a row is beside words that the build holds in
-   * no element of their own and breaks into other lines than the design: how far the room for them
-   * reaches shows nowhere. As the same words in as much room for the two, they say that the space
-   * is another.
+   * The space seen in the row `d` between `p` and `k` after it, where it is on the open side of
+   * words on several lines that the build holds in no element of their own: how far the room for
+   * them reaches shows nowhere. It is no other gap than the design's, unless it is less, or more by
+   * more than the longest word, which would be on that line. The same words in as much room, for
+   * the two or in a row as wide with the other at its place, say what the gap is.
    */
-  const isBesideOtherLines = (p: number, k: number) => {
-    const isBrokenElsewhere = (n: number) => {
-      const d = D[n] as Node;
-      const b = B[pair.get(n) as number] as Node;
-      return (
-        d.text !== "" &&
-        isAtItsWords(n) &&
-        !isOnOneLine(n) &&
-        Math.abs(wordsOf(b).width - wordsOf(d).width) > NEAR &&
-        !(
-          b.text === d.text &&
-          b.fontSize === d.fontSize &&
+  const besideLines = (d: Node, p: number, k: number, design: number) => {
+    const [first, last] = [p, k].map(
+      (n) => B[pair.get(n) as number] as Node
+    ) as [Node, Node];
+    const isOnLines = (n: number) =>
+      (D[n] as Node).text !== "" && isAtItsWords(n) && !isOnOneLine(n);
+    const isBeforeOpen = isOnLines(p) && !isAtRight(first);
+    const isAfterOpen = isOnLines(k) && (isCentred(last) || isAtRight(last));
+    if (!(isBeforeOpen || isAfterOpen)) {
+      return;
+    }
+    const [text, words] = isBeforeOpen
+      ? [D[p] as Node, first]
+      : [D[k] as Node, last];
+    const row = B[pair.get(d.i) as number] as Node;
+    const outer = (of: Node, one: Node) =>
+      isBeforeOpen ? of.x + of.width - one.x - one.width : one.x - of.x;
+    const other = isBeforeOpen ? k : p;
+    const isInSameRoom =
+      words.text === text.text &&
+      words.fontSize === text.fontSize &&
+      (Math.abs(
+        boxAt(span([placeOf(p), placeOf(k)])).width -
+          boxAt(span([designPlaceOf(p), designPlaceOf(k)])).width
+      ) <= NEAR ||
+        (Math.abs(row.width - d.width) <= NEAR &&
           Math.abs(
-            boxAt(span([placeOf(p), placeOf(k)])).width -
-              boxAt(span([designPlaceOf(p), designPlaceOf(k)])).width
-          ) <= NEAR
-        )
-      );
+            outer(row, placeOf(other)) - outer(d, designPlaceOf(other))
+          ) <= NEAR));
+    if (isInSameRoom) {
+      return;
+    }
+    const from = isBeforeOpen ? wordsOf(first) : placeOf(p);
+    const to = isAfterOpen ? wordsOf(last) : placeOf(k);
+    const build = to.x - (from.x + from.width);
+    const longest = Math.max(
+      ...words.text.split(" ").map((word) => word.length)
+    );
+    return {
+      build,
+      isNoGap:
+        build >= design - NEAR &&
+        build <= design + longest * words.fontSize + NEAR,
     };
-    const built = B[pair.get(k) as number] as Node;
+  };
+  /** The space in the row `d` between `p` and `k` after it, where words are what is on a side of it. */
+  const besideText = (
+    d: Node,
+    [p, k]: readonly [number, number],
+    design: number
+  ) => {
+    const lines = besideLines(d, p, k, design);
+    if (lines) {
+      return lines;
+    }
+    const words = besideWords(d, p, k);
     return (
-      isBrokenElsewhere(p) ||
-      (isBrokenElsewhere(k) && (isCentred(built) || isAtRight(built)))
+      words && {
+        ...words,
+        isNoGap:
+          words.isInPlace ||
+          (words.isLeftOver && (holdsAlong(d) || words.isOwnAlike)),
+      }
     );
   };
   /**
@@ -8521,7 +8567,6 @@ const checkSides = (
     laid: Laid,
     [pos, len]: readonly ["x", "width"] | readonly ["y", "height"]
   ) => {
-    const isHeld = holdsAlong(d);
     const grownBy = (k: number) => placeOf(k)[len] - designPlaceOf(k)[len];
     const insetBy = found
       .filter(
@@ -8561,20 +8606,18 @@ const checkSides = (
       const spaced = lost.some(
         (l) => l[pos] >= dp[pos] + dp[len] - 1 && l[pos] + l[len] <= dk[pos] + 1
       );
+      const design = dk[pos] - (dp[pos] + dp[len]);
       const build = bk[pos] - (bp[pos] + bp[len]);
-      const words = pos === "x" ? besideWords(d, p, k) : undefined;
+      const words = pos === "x" ? besideText(d, [p, k], design) : undefined;
       // Beside words, it is from what is seen in the one before, which may end short of its box.
       const seen = Math.max(build, words?.build ?? build);
       return {
         build,
-        design: dk[pos] - (dp[pos] + dp[len]),
+        design,
         ...words,
         isDrawnAlike: () =>
           words === undefined && isGapDrawnAlike(p, k, pos, len),
-        isNoGap:
-          (pos === "x" && isBesideOtherLines(p, k)) ||
-          words?.isInPlace ||
-          (words?.isLeftOver && (isHeld || words.isOwnAlike)),
+        isNoGap: words?.isNoGap === true,
         // The space a group left out hands out is what the rest leaves: it may be less by what the
         // two beside it have grown, or by all in the box, or by a part of that where it centres.
         slack:

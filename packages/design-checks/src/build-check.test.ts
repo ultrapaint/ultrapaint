@@ -18319,6 +18319,34 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
         ],
       ],
       [
+        "no border and no fill, stretched in a wrapper of its own",
+        ["Tide", "Wind"].map((word) => drawnButton(word)).join(""),
+        (write) =>
+          ["Tide", "Wind"]
+            .map(
+              (word) =>
+                `<div>${write(word, { css: `${PLAIN};text-align:center` })}</div>`
+            )
+            .join(""),
+        [
+          "1. *Tag Tide* (tag_tide) and 1 more like it (tag_wind): fill #f4f4f5 → none",
+          "2. *Tag Tide* (tag_tide) and 1 more like it (tag_wind): border 1 #a1a1aa → none",
+          "3. *Tag Tide* (tag_tide) and 1 more like it (tag_wind): radius 6 → 0",
+        ],
+        "display:flex;flex-direction:column;gap:8px;width:220px",
+      ],
+      [
+        "a shorter word, in one element with its icon",
+        drawnButton("Tide") + drawnButton("Wind"),
+        (write) =>
+          write("Tide", {
+            css: "text-align:center",
+            start: "",
+            word: `<span style="${ALIGNED}">${glyph(PATHS.Tide)}Ti</span>`,
+          }) + write("Wind"),
+        ['1. Text "Tide" → "Ti" (tide)'],
+      ],
+      [
         "no border, no fill and more padding, in a wider wrapper",
         drawnButton("Tide"),
         (write) =>
@@ -18344,7 +18372,7 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
               write("Tide and gusts until late", {
                 css,
                 end: glyph(),
-                start: glyph(PATHS.Tide),
+                start: glyph(),
               }),
             [],
           ];
@@ -18421,6 +18449,80 @@ describe.skipIf(CHROME === undefined)("a tag built as one element", () => {
           "in an element": saying(24),
           "in none": saying(27),
         });
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[what: string, css: string, gap: string, inBare: string[]]>([
+      ["no gap where the button is narrower", "width:100px", "6px", []],
+      [
+        "a gap far wider than the design's",
+        "width:190px",
+        "100px",
+        ["*Tag Tide* (tag_tide): gap 6 → 119"],
+      ],
+      [
+        "a gap far wider before words set right",
+        "width:190px;flex-direction:row-reverse;text-align:right",
+        "100px",
+        ["*Tag Tide* (tag_tide): gap 6 → 119"],
+      ],
+      [
+        "the gap itself after words set right",
+        "width:190px;text-align:right",
+        "100px",
+        ["*Tag Tide* (tag_tide): gap 6 → 100"],
+      ],
+    ])(
+      "has %s listed beside a bare word that breaks into lines",
+      async (_, css, gap, inBare) => {
+        const sides = css.split(";").slice(1).join(";");
+        const { "in none": said } = await saidOfBoth(
+          drawnButton(
+            "Tide and gusts",
+            `box-sizing:border-box;width:110px;${sides}`,
+            glyph(CROSS, 'data-ed-node="end"')
+          ).replace(glyph(CROSS, 'data-ed-node="icon_tide"'), ""),
+          (write) =>
+            write("Tide and gusts", {
+              css: `box-sizing:border-box;${css};gap:${gap}`,
+              end: glyph(),
+              start: "",
+            })
+        );
+        assert.deepStrictEqual(
+          said
+            ?.filter((line) => line.includes(": gap "))
+            .map((line) => line.slice(line.indexOf("*"))),
+          inBare
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[what: string, css: string]>([
+      ["draws a border", "border:1px solid #a1a1aa;padding:6px 12px"],
+      ["draws a fill", "background:#fde68a;padding:6px 12px"],
+      ["is padded and draws nothing", "padding:6px 12px"],
+      ["is its words", ""],
+    ])(
+      "has only the icon listed that the build adds in a text that %s",
+      async (_, css) => {
+        const column = (first: string) =>
+          `<div data-ed-node="card" style="display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:10px">${first}<span data-ed-node="wind" style="display:block;${TEXT}">Wind</span></div>`;
+        const label = (attrs: string, inner: string) =>
+          `<span ${attrs} style="display:flex;align-items:center;gap:6px;${TEXT};${css}">${inner}</span>`;
+        const report = await against(
+          page(column(label('data-ed-node="tide"', "Tide"))),
+          unnamed(page(column(label("", `Tide${glyph()}`)))),
+          ICONS
+        );
+        assert.strictEqual(report.length, 2);
+        assert.include(report[0], "1 difference. 7 of 7 layers");
+        assert.include(
+          report[1],
+          "1. *Tide* (tide): a picture in it, 16×16 at"
+        );
       },
       BROWSER_TIMEOUT
     );
