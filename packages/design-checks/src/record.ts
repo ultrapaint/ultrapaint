@@ -31,10 +31,11 @@ export interface UnreadPlace extends RecordedPlace {
 }
 
 /**
- * A picture the styles of an element draw in it beside what it shows: a chevron after its word, a
- * magnifier behind a field's. It is what an element of its own drawing the same would be recorded
- * as, but for what no page tells of a box that is no element: its place, where it stands in the row
- * or in the line of the words, and the size of a file that was not read.
+ * A picture the styles of an element draw in it, beside what it shows or alone: a chevron after its
+ * word, a magnifier behind a field's, the tick in a checkbox. It is what an element of its own
+ * drawing the same would be recorded as, but for what no page tells of a box that is no element: its
+ * place, where it stands beside others in a row or in a line, and the size of a file that was not
+ * read.
  */
 export interface StyledPicture extends Partial<RecordedPlace> {
   readonly border?: string;
@@ -154,7 +155,7 @@ export interface RecordedElement {
    * address.
    */
   readonly src?: string;
-  /** The pictures its styles draw in it beside its words or what it holds, each in a place of its own. */
+  /** The pictures its styles draw in it: beside what it shows, each in a place of its own, or alone. */
   readonly styled?: readonly StyledPicture[];
   readonly tag: string;
   /**
@@ -400,6 +401,10 @@ export const recordInBrowser = (
     el instanceof HTMLInputElement ||
     el instanceof HTMLTextAreaElement ||
     showsOption(el);
+
+  // One a person ticks, which shows no words whatever its value is.
+  const isToggle = (el: Element) =>
+    el instanceof HTMLInputElement && ["checkbox", "radio"].includes(el.type);
 
   // The types of input a person writes in, which show a placeholder when empty, and all those that
   // show their value as it is. Any other shows none, or words it its own way: `on`, `2026-03-04`.
@@ -1328,9 +1333,9 @@ export const recordInBrowser = (
   };
 
   // Whether none of what it holds is shown: words, or elements but those only a reader is told of
-  // and those empty and of no size.
-  const showsNothingInside = (el: Element) =>
-    ownText(el).trim() === "" &&
+  // and those empty and of no size. Its own words are none of it where they are `isUnseen`.
+  const showsNothingInside = (el: Element, isUnseen = false) =>
+    (isUnseen || ownText(el).trim() === "") &&
     [...el.children].every((child) => {
       const rect = child.getBoundingClientRect();
       return (
@@ -1925,6 +1930,175 @@ export const recordInBrowser = (
       : 1;
   };
 
+  // How far along the room it is given styles put a thing: 0 at its start, 1 at its end.
+  const shareOf = (said: string, isReversed = false) => {
+    const words: readonly string[] = partsOf(said);
+    const isSaid = (...any: string[]) => any.some((one) => words.includes(one));
+    if (isSaid("center", "space-around", "space-evenly")) {
+      return 0.5;
+    }
+    // What runs the other way starts at the end, but where styles name a side of the box itself.
+    const isTurned = isReversed && !isSaid("end", "left", "right", "start");
+    return isSaid("end", "flex-end", "right", "self-end") === isTurned ? 0 : 1;
+  };
+
+  // Where the only thing in an element is laid: its share of the room left along each side, that of
+  // its cell first in a grid. Undefined where more than that says so.
+  interface Shares {
+    readonly cell?: Size;
+    readonly x: readonly number[];
+    readonly y: readonly number[];
+  }
+  const sharesInFlex = (
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration
+  ): Shares | undefined => {
+    const isOneLine =
+      style.flexWrap === "nowrap" ||
+      (style.flexWrap === "wrap" &&
+        ["normal", "stretch"].includes(style.alignContent));
+    if (!isOneLine) {
+      return;
+    }
+    const isReversed = style.flexDirection.endsWith("reverse");
+    const along = [shareOf(style.justifyContent, isReversed)];
+    const across = [
+      shareOf(own.alignSelf === "auto" ? style.alignItems : own.alignSelf),
+    ];
+    return flowOf(style) === "row"
+      ? { x: along, y: across }
+      : { x: across, y: along };
+  };
+  const sharesInGrid = (
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration
+  ): Shares | undefined => {
+    const [columns = [], rows = []] = [
+      style.gridTemplateColumns,
+      style.gridTemplateRows,
+    ].map((tracks) =>
+      partsOf(tracks)
+        .filter((track) => !track.startsWith("["))
+        .map(Number.parseFloat)
+    );
+    const [[width = Number.NaN], [height = Number.NaN]] = [columns, rows];
+    const [across, down] = [
+      own.justifySelf === "auto" ? style.justifyItems : own.justifySelf,
+      own.alignSelf === "auto" ? style.alignItems : own.alignSelf,
+    ];
+    return columns.length === 1 && rows.length === 1
+      ? {
+          cell: { height, width },
+          x: [shareOf(style.justifyContent), shareOf(across)],
+          y: [shareOf(style.alignContent), shareOf(down)],
+        }
+      : undefined;
+  };
+  const sharesInFlow = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration
+  ): Shares | undefined => {
+    // A button has what it holds at the middle of its height.
+    const isButton = el instanceof HTMLButtonElement;
+    // A space over the first thing in a box is over the box where nothing of it is between them.
+    const isLoose =
+      !isButton &&
+      spaceAt(style, "Top") === 0 &&
+      Number.parseFloat(own.marginTop) !== 0;
+    return isLoose ||
+      !["block", "flow-root", "inline-block"].includes(style.display) ||
+      own.display.startsWith("inline") ||
+      own.float !== "none"
+      ? undefined
+      : { x: [0], y: [isButton ? 0.5 : 0] };
+  };
+  const sharesIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration
+  ) => {
+    if (isRightToLeft(style) || style.writingMode !== "horizontal-tb") {
+      return;
+    }
+    if (style.display.endsWith("flex")) {
+      return sharesInFlex(style, own);
+    }
+    return style.display.endsWith("grid")
+      ? sharesInGrid(style, own)
+      : sharesInFlow(el, style, own);
+  };
+
+  // Where from an element's corner a box before or after it is, where that is the only thing in it.
+  const laidAlone = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    by: "after" | "before",
+    size: Size
+  ) => {
+    const style = getComputedStyle(el);
+    const other = getComputedStyle(
+      el,
+      by === "before" ? "::after" : "::before"
+    );
+    const isWithOther =
+      !["none", "normal"].includes(other.content) &&
+      other.display !== "none" &&
+      !isTakenOut(other);
+    const isAlone =
+      ownText(el).trim() === "" &&
+      [...el.children].every((child) => {
+        const held = getComputedStyle(child);
+        return held.display === "none" || isTakenOut(held);
+      });
+    const shares =
+      isWithOther || !isAlone || isTakenOut(own)
+        ? undefined
+        : sharesIn(el, style, own);
+    if (!shares) {
+      return;
+    }
+    const [top, right, bottom, left] = SIDES.map((side) =>
+      spaceAt(style, side)
+    ) as [number, number, number, number];
+    const [marginTop, marginRight, marginBottom, marginLeft] = SIDES.map(
+      (side) => Number.parseFloat(own[`margin${side}`]) || 0
+    ) as [number, number, number, number];
+    const isMoved = own.position === "relative";
+    const outer = outerOf(style);
+    const along = (
+      [first = 0, second]: readonly number[],
+      room: number,
+      cell: number,
+      long: number
+    ) =>
+      second === undefined
+        ? (room - long) * first
+        : (room - cell) * first + (cell - long) * second;
+    return {
+      x:
+        left +
+        marginLeft +
+        (isMoved ? Number.parseFloat(own.left) || 0 : 0) +
+        along(
+          shares.x,
+          outer.width - left - right,
+          shares.cell?.width ?? 0,
+          size.width + marginLeft + marginRight
+        ),
+      y:
+        top +
+        marginTop +
+        (isMoved ? Number.parseFloat(own.top) || 0 : 0) +
+        along(
+          shares.y,
+          outer.height - top - bottom,
+          shares.cell?.height ?? 0,
+          size.height + marginTop + marginBottom
+        ),
+    };
+  };
+
   // Where from the root's corner a `part` is of a box that styles place by its offsets, in what is
   // drawn `growth` as large.
   const placedAt = (
@@ -2116,6 +2290,7 @@ export const recordInBrowser = (
   const placeBeside = (
     el: Element,
     own: CSSStyleDeclaration,
+    by: "after" | "before",
     size: Size,
     part: RecordedPlace
   ): (Partial<RecordedPlace> & Size) | undefined => {
@@ -2124,10 +2299,16 @@ export const recordInBrowser = (
     }
     const moved = movedTo(own, size, part);
     const growth = growthOf(el, getComputedStyle(el));
+    const { left, top } = el.getBoundingClientRect();
+    const alone = laidAlone(el, own, by, size);
+    const inIt = alone && {
+      x: (left - origin.left) / scale + growth * (alone.x + moved.x),
+      y: (top - origin.top) / scale + growth * (alone.y + moved.y),
+    };
     return {
       height: round(moved.height * growth),
       width: round(moved.width * growth),
-      ...toldOf(placedAt(el, own, moved, growth) ?? {}),
+      ...toldOf(placedAt(el, own, moved, growth) ?? inIt ?? {}),
     };
   };
 
@@ -2173,6 +2354,7 @@ export const recordInBrowser = (
     const place = placeBeside(
       el,
       own,
+      by,
       size,
       isAlone ? laid : { ...size, x: 0, y: 0 }
     );
@@ -2194,10 +2376,12 @@ export const recordInBrowser = (
     };
   };
 
-  // The pictures that are the background of an element, each in a place of its own there.
+  // The pictures that are the background of an element, each in a place of its own there. In one that
+  // shows nothing else, `isAlone`, that is also all of it.
   const picturesBehind = (
     el: Element,
-    style: CSSStyleDeclaration
+    style: CSSStyleDeclaration,
+    isAlone: boolean
   ): StyledPicture[] => {
     if (!style.backgroundImage.includes("url(") || el === document.body) {
       return [];
@@ -2209,8 +2393,11 @@ export const recordInBrowser = (
       width: width / scale / growth,
     });
     return imagesIn(style).flatMap((image) => {
-      const laid =
-        image.as === "background" ? laidIn(style, image, area) : "all";
+      if (image.as !== "background") {
+        return [];
+      }
+      const found = laidIn(style, image, area);
+      const laid = isAlone && found === "all" ? { ...area, x: 0, y: 0 } : found;
       if (typeof laid !== "object") {
         return [];
       }
@@ -2229,23 +2416,23 @@ export const recordInBrowser = (
     });
   };
 
-  // The pictures the styles of an element draw beside what it shows. One that shows nothing else is
-  // the picture itself, and a photo all over it is what it is on.
+  // The pictures the styles of an element draw: beside what it shows, or alone in its box. A photo
+  // all over what it shows is what that is on.
   const styledIn = (
     el: Element,
     style: CSSStyleDeclaration,
-    clips: Clips
-  ): StyledPicture[] => {
-    const pictures = [
-      ...(["before", "after"] as const).flatMap(
-        (by) => pictureBeside(el, by, clips) ?? []
-      ),
-      ...picturesBehind(el, style),
-    ];
-    return pictures.length > 0 && (isField(el) || !showsNothingInside(el))
-      ? pictures
-      : [];
-  };
+    clips: Clips,
+    isUnseen: boolean
+  ): StyledPicture[] => [
+    ...(["before", "after"] as const).flatMap(
+      (by) => pictureBeside(el, by, clips) ?? []
+    ),
+    ...picturesBehind(
+      el,
+      style,
+      (isToggle(el) || !isField(el)) && showsNothingInside(el, isUnseen)
+    ),
+  ];
 
   // A line as wide all along the edge of an element, on one side of it, that is not its border.
   interface EdgeRing {
@@ -2391,9 +2578,10 @@ export const recordInBrowser = (
     style: CSSStyleDeclaration,
     box: RecordedPlace,
     around: Around,
-    inside: Clips
+    inside: Clips,
+    isUnseen: boolean
   ): Pick<RecordedElement, "edged" | "ring" | "styled" | "unread"> => {
-    const styled = styledIn(el, style, inside);
+    const styled = styledIn(el, style, inside, isUnseen);
     const beside = (["before", "after"] as const).map((by) => {
       const { line, place } = besideOf(el, `::${by}`, box);
       const isRead = styled.some((picture) => picture.by === by);
@@ -2890,6 +3078,10 @@ export const recordInBrowser = (
     if (around === NOTHING && !isOnItsWay(el, places)) {
       return "surely";
     }
+    // Words of no size are drawn nowhere.
+    if (style.fontSize === "0px" && !isOnItsWay(el, places)) {
+      return "surely";
+    }
     if (places.length === 0) {
       return;
     }
@@ -3124,7 +3316,8 @@ export const recordInBrowser = (
     parent: number,
     depth: number,
     around: Around,
-    inside: Clips
+    inside: Clips,
+    isUnseen: boolean
   ): Omit<RecordedElement, "text"> => {
     const box = placeOf(drawnAt(el, style, rect));
     const { height, width } = box;
@@ -3149,7 +3342,7 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
-      ...unreadOf(el, tag, style, box, around, inside),
+      ...unreadOf(el, tag, style, box, around, inside, isUnseen),
       ...meaningOf(el, tag),
     };
   };
@@ -3194,8 +3387,19 @@ export const recordInBrowser = (
     // A box with no width and no height draws nothing itself; one with either takes space.
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
       const wording = wordingOf(el, style, around, within);
+      const isUnseen = wording.unseen === "surely";
       records.push({
-        ...recordOf(el, tag, style, rect, parent, depth, around, shown),
+        ...recordOf(
+          el,
+          tag,
+          style,
+          rect,
+          parent,
+          depth,
+          around,
+          shown,
+          isUnseen
+        ),
         ...wording,
         ...spareOf(el, tag, style, rect, wording.words),
         ...seenIn(rect, around, opacity),

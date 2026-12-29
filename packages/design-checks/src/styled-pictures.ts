@@ -1,8 +1,8 @@
 /**
  * The pictures a build's elements draw in their own styles (ADR 0017): an icon after a button's
- * word, a chevron that is a select's background. Each is recorded on the element that draws it
- * (`styled`). Here, one that may be an icon the build seems to lack is read as an element of its
- * own, so that it is paired and compared as any other icon is. Pure.
+ * word, a chevron that is a select's background, the tick in a checkbox. Each is recorded on the
+ * element that draws it (`styled`). Here, one that may be an icon the build seems to lack is read as
+ * an element of its own, so that it is paired and compared as any other icon is. Pure.
  */
 
 import { isPicture, isSamePicture } from "./glyph.ts";
@@ -18,9 +18,20 @@ type Pairs = ReadonlyMap<number, number>;
 const showsPicture = (e: RecordedElement) => e.text === "" && isPicture(e);
 
 const FIELDS = new Set(["input", "select", "textarea"]);
+const TOGGLES = new Set([
+  "checkbox",
+  "menuitemcheckbox",
+  "menuitemradio",
+  "radio",
+  "switch",
+]);
+
+/** Whether a person writes in it, or picks its words: not one they tick, which is a box. */
+const isField = (e: RecordedElement) =>
+  FIELDS.has(e.tag) && !TOGGLES.has(e.role ?? "");
 
 /** Whether it shows words of its own, or those a person writes in it. */
-const showsWords = (e: RecordedElement) => e.text !== "" || FIELDS.has(e.tag);
+const showsWords = (e: RecordedElement) => e.text !== "" || isField(e);
 
 /** The box around all of `boxes`. */
 const around = (boxes: readonly Box[]): Box | undefined => {
@@ -74,6 +85,19 @@ const sideOf = (b: Box, beside: Box): Side | undefined => {
 const isAcross = (side: Side | undefined) =>
   side === "left" || side === "right";
 
+/** The nearest element around the one at `i` that is paired: -1 where none is. */
+const pairedAround = (
+  records: readonly RecordedElement[],
+  i: number,
+  isPaired: (at: number) => boolean
+) => {
+  let at = records[i]?.parent ?? -1;
+  while (at >= 0 && !isPaired(at)) {
+    at = records[at]?.parent ?? -1;
+  }
+  return at;
+};
+
 /** An icon of the design that the build seems to lack. */
 interface Lost {
   readonly at: number;
@@ -86,12 +110,84 @@ const lostIn = (design: readonly RecordedElement[], pairs: Pairs): Lost[] =>
     if (pairs.has(at) || !showsPicture(e)) {
       return [];
     }
-    let holder = e.parent;
-    while (holder >= 0 && !pairs.has(holder)) {
-      holder = design[holder]?.parent ?? -1;
-    }
+    const holder = pairedAround(design, at, (box) => pairs.has(box));
     return holder < 0 ? [] : [{ at, holder }];
   });
+
+/** Whether the only picture an element's styles draw leaves room beside it in the element. */
+const isInItsBox = ({ height, styled = [], width }: RecordedElement) => {
+  const [picture, ...others] = styled;
+  return (
+    picture?.height !== undefined &&
+    picture.width !== undefined &&
+    others.length === 0 &&
+    Math.max(height - picture.height, width - picture.width) >= 1
+  );
+};
+
+/**
+ * What stands for what, but that an element which draws a picture smaller than itself in its own
+ * styles, and shows nothing else, stands for a box right around an icon where nothing else does: a
+ * button of no look of its own is read as the icon in it, or as nothing.
+ */
+const asBoxes = (
+  design: readonly RecordedElement[],
+  build: readonly RecordedElement[],
+  pairs: Pairs
+): Pairs => {
+  const boxes = new Map(pairs);
+  const built = new Set(pairs.values());
+  // One the build seems to leave out is read as what stands for the box around it.
+  const isFree = (box: number) => {
+    const { id, parent = -1 } = design[box] ?? {};
+    const by = boxes.get(box);
+    return (
+      id !== undefined &&
+      parent >= 0 &&
+      (by === undefined || by === boxes.get(parent))
+    );
+  };
+  for (const [d, b] of pairs) {
+    const icon = design[d] as RecordedElement;
+    if (
+      showsPicture(icon) &&
+      isFree(icon.parent) &&
+      isInItsBox(build[b] as RecordedElement)
+    ) {
+      boxes.delete(d);
+      boxes.set(icon.parent, b);
+    }
+  }
+  // The boxes that nothing stands for, by what stands for the nearest around each.
+  const free = new Map<number, Map<number, RecordedElement>>();
+  for (const [d, icon] of design.entries()) {
+    if (!pairs.has(d) && showsPicture(icon) && isFree(icon.parent)) {
+      const holder = pairedAround(design, icon.parent, (at) => pairs.has(at));
+      const by = pairs.get(holder) ?? -1;
+      free.set(by, (free.get(by) ?? new Map()).set(icon.parent, icon));
+    }
+  }
+  if (free.size === 0) {
+    return boxes;
+  }
+  for (const [b, e] of build.entries()) {
+    if (built.has(b) || e.text !== "" || !isInItsBox(e)) {
+      continue;
+    }
+    const holder = pairedAround(build, b, (at) => built.has(at));
+    const inIt = free.get(holder) ?? new Map<number, RecordedElement>();
+    const [first] = inIt.keys();
+    const [alike = first] =
+      [...inIt].find(([, icon]) =>
+        isSamePicture(e.styled?.[0]?.glyph, icon.glyph)
+      ) ?? [];
+    if (alike !== undefined) {
+      boxes.set(alike, b);
+      inIt.delete(alike);
+    }
+  }
+  return boxes;
+};
 
 /** Where what each element holds ends in their list: the place after the last in it. */
 const endsOf = (records: readonly RecordedElement[]) => {
@@ -125,6 +221,8 @@ interface Beside {
   readonly drawnAll: Box;
   /** Whether a field is among it, whose words may end anywhere in it. */
   readonly hasField: boolean;
+  /** Whether that is nothing: the pictures are alone in the box. */
+  readonly isAlone: boolean;
   /** In the build, the box around all of it. */
   readonly shown: Box;
 }
@@ -141,15 +239,33 @@ const insetsOf = (outer: Box, b: Box): Record<Side, number> => ({
  * The box of a `picture`. Where the page does not tell all of it, it is as far from what its element
  * shows as the design's `icon` is, on the side the picture is on, so nothing is said of what was not
  * measured; beside a field, whose words may end anywhere, it is as far from the side of the box
- * around them, `holder`, on each side.
+ * around them, `holder`, on each side. One that is alone in its box is where in that the icon is.
  */
 const boxOf = (
   picture: StyledPicture,
   icon: Box,
-  { drawn, drawnAll, hasField, shown }: Beside,
+  { drawn, drawnAll, hasField, isAlone, shown }: Beside,
   holder: { readonly build: Box; readonly design: Box }
 ): Box => {
   const { height = icon.height, width = icon.width } = picture;
+  if (isAlone) {
+    const { build, design } = holder;
+    const inIt = {
+      x: alignedAs(
+        [icon.x, icon.width],
+        [design.x, design.width],
+        [build.x, build.width],
+        width
+      ),
+      y: alignedAs(
+        [icon.y, icon.height],
+        [design.y, design.height],
+        [build.y, build.height],
+        height
+      ),
+    };
+    return { height, width, x: picture.x ?? inIt.x, y: picture.y ?? inIt.y };
+  }
   const drawnOn = sideOf(icon, drawnAll);
   const side = picture.side ?? drawnOn ?? "right";
   const gap = drawnOn
@@ -231,7 +347,10 @@ interface Read {
   readonly icon: RecordedElement;
 }
 
-/** An element without the pictures its styles draw that are `read` as elements of their own. */
+/**
+ * An element without the pictures its styles draw that are `read` as elements of their own. One that
+ * shows nothing else was recorded as a picture for them.
+ */
 const bareOf = (
   { styled: _, unread, ...e }: RecordedElement,
   read: readonly Read[]
@@ -239,9 +358,15 @@ const bareOf = (
   const isRead = (by: StyledPicture["by"] | undefined) =>
     read.some((one) => one.by === by);
   const left = unread?.filter(({ by }) => !isRead(by)) ?? [];
+  const isItself =
+    isRead("background") ||
+    read.some(
+      ({ element }) =>
+        element.glyph === e.glyph || isSamePicture(element.glyph, e.glyph)
+    );
   const { glyph: __, picture: ___, ...plain } = e;
   return {
-    ...(isRead("background") ? plain : e),
+    ...(isItself ? plain : e),
     ...(left.length > 0 ? { unread: left } : {}),
   };
 };
@@ -322,17 +447,18 @@ const readIn = (
     ]);
     const drawn = paired.length > 0 ? paired : drawnIn(of);
     const box = design[of[0] ?? 0] as RecordedElement;
+    const shownAll = around(
+      shown.flatMap(({ boxes, found }) => [
+        ...boxes,
+        ...found.map(({ element }) => element),
+      ])
+    );
     return {
       drawn: drawn.length > 0 ? drawn : [box],
       drawnAll: around(drawn) ?? box,
-      hasField: inIt.some((e) => FIELDS.has(e.tag)),
-      shown:
-        around(
-          shown.flatMap(({ boxes, found }) => [
-            ...boxes,
-            ...found.map(({ element }) => element),
-          ])
-        ) ?? (build[i] as RecordedElement),
+      hasField: inIt.some(isField),
+      isAlone: !shownAll,
+      shown: shownAll ?? (build[i] as RecordedElement),
     };
   };
 
@@ -385,6 +511,7 @@ const readIn = (
       pictures.delete(picture);
       // One that is behind what its element shows is what that is on, as a photo is.
       const isBehind =
+        !beside.isAlone &&
         picture.by === "background" &&
         sideOf(box, beside.shown) === undefined &&
         isOverMiddle(box, beside.shown);
@@ -423,6 +550,12 @@ const readIn = (
     return at;
   };
 
+  // Whether elements of the design, `of`, one of which stands for what draws the pictures alone, are
+  // the box right around one of `mine`, and no picture themselves.
+  const isBoxAround = (of: readonly number[], mine: ReadonlySet<Lost>) =>
+    !of.some((d) => showsPicture(design[d] as RecordedElement)) &&
+    [...mine].some(({ at, holder }) => design[at]?.parent === holder);
+
   // What is in an element is read before it: its own pictures stand beside those too.
   for (let i = build.length - 1; i >= 0; i -= 1) {
     if (!build[i]?.styled) {
@@ -430,7 +563,11 @@ const readIn = (
     }
     const of = standsFor.get(hostOf(i)) ?? [];
     const mine = mineOf(of);
-    const found = mine.size > 0 ? foundIn(i, mine, besideIn(i, of)) : [];
+    const beside = mine.size > 0 ? besideIn(i, of) : undefined;
+    const found =
+      beside && (!beside.isAlone || isBoxAround(of, mine))
+        ? foundIn(i, mine, beside)
+        : [];
     if (found.length > 0) {
       read.set(i, found);
     }
@@ -445,11 +582,12 @@ const readIn = (
 export const withStyledPictures = (
   design: readonly RecordedElement[],
   build: readonly RecordedElement[],
-  pairs: Pairs
+  found: Pairs
 ): readonly RecordedElement[] | undefined => {
   if (!build.some((e) => e.styled)) {
     return;
   }
+  const pairs = asBoxes(design, build, found);
   const lost = lostIn(design, pairs);
   const pictures =
     lost.length > 0
@@ -479,7 +617,7 @@ export const withStyledPictures = (
       open.push({ end: () => undefined, i });
       continue;
     }
-    const holder = FIELDS.has(e.tag) ? parent : at;
+    const holder = isField(e) ? parent : at;
     const put = (isFirst: boolean) => {
       for (const { by, element } of mine) {
         if ((by === "before") === isFirst) {
