@@ -21280,6 +21280,47 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    // How far one in the row is from its word is not told.
+    it.each([
+      ["after it", `.sort::after{${BOX};${mask()}}`, false],
+      ["placed by its offsets", `.sort{${PLACED};${BOX};${image()}}`, true],
+      ["as the background of the button", behind(), true],
+    ])(
+      "is found %s where its button is drawn larger than it is laid out",
+      async (_, rules, isPlaced) => {
+        const larger = ".sort{transform:scale(1.25);transform-origin:0 0}";
+        const own = await listed(built(larger, word() + drawing("")));
+        assert.include(own, "1. *Chevron* (icon): size 16×16 → 20×20");
+        assert.deepStrictEqual(
+          await listed(built(larger + rules)),
+          own.filter((line) => isPlaced || !line.includes("gap"))
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["by its offsets", "left:-40px"],
+      ["by a move", "left:10px;translate:-40px"],
+    ])(
+      "is missing where its button hides it, put outside %s",
+      async (_, at) => {
+        const away = `.sort{position:relative;overflow:hidden}.sort::before{${BOX};position:absolute;top:6px;${at};${mask()}}`;
+        assert.include(await listed(built(away)), MISSING);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found outside a button that hides only what is placed in it",
+      async () => {
+        const outside = `.sort{overflow:hidden}.sort::after{${BOX};position:absolute;left:100%;top:6px;${mask()}}`;
+        const build = `<div style="position:relative;width:max-content">${built(outside)}</div>`;
+        assert.notInclude(await listed(build), MISSING);
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "is not looked for in what the styles draw where the design has none",
       async () => {
