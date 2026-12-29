@@ -1168,6 +1168,10 @@ export const recordInBrowser = (
     }
     return shapes.get(address);
   };
+  const naturalAt = (address: string): Natural => {
+    shapeAt(address);
+    return naturals.get(address) ?? {};
+  };
 
   // The picture at an address: its shapes, and its file's name or a digest of what it holds. One
   // that names no file and could not be read tells nothing.
@@ -1190,15 +1194,18 @@ export const recordInBrowser = (
   const isWhole = (size: string) =>
     /^(contain|cover|100%( 100%)?)$/g.test(size);
 
+  // The addresses of the images a style names.
+  const addressesIn = (css: string) =>
+    [...css.matchAll(/url\("([^"\\]*(?:\\.[^"\\]*)*)"\)/g)].map(
+      ([, address = ""]) => address.replaceAll(/\\(.)/g, "$1")
+    );
+
   // What its styles draw it from: an image, with the part they show where that is not all of it,
   // or a sign.
   const styledFrom = (style: CSSStyleDeclaration): Glyph | undefined => {
     const { backgroundImage, content, maskImage } = style;
     const drawn = `${maskImage} ${backgroundImage} ${content}`;
-    const address = drawn
-      .match(/url\("[^"\\]*(\\.[^"\\]*)*"\)/g)?.[0]
-      .slice(5, -2)
-      .replaceAll(/\\(.)/g, "$1");
+    const [address] = addressesIn(drawn);
     if (address === undefined) {
       return content.startsWith('"') && !content.startsWith('""')
         ? { sign: content }
@@ -1274,6 +1281,16 @@ export const recordInBrowser = (
     return turn.join() === "1,0,0,1" ? undefined : turn.join();
   };
 
+  // What a picture is drawn from, as its element turns it, or the box `beside` that draws it.
+  const turnedAs = (
+    from: Glyph | undefined,
+    el: Element,
+    beside?: CSSStyleDeclaration
+  ) => {
+    const turn = from && turnOf(el, beside);
+    return turn === undefined ? from : { ...from, turn };
+  };
+
   // What the picture an element shows is drawn from.
   const glyphOf = (el: Element, tag: string, style: CSSStyleDeclaration) => {
     const shape = tag === "svg" ? shapeOf(el, paintInPage) : undefined;
@@ -1290,8 +1307,7 @@ export const recordInBrowser = (
         }
       }
     }
-    const turn = from && turnOf(el, beside);
-    return turn === undefined ? from : { ...from, turn };
+    return turnedAs(from, el, beside);
   };
 
   const drawnBeside = (el: Element, side: "::after" | "::before") => {
@@ -1632,11 +1648,24 @@ export const recordInBrowser = (
   };
 
   // What a style lists, one for each image: a comma in brackets or in an address divides nothing.
-  const listOf = (css: string) =>
-    css.match(
-      /(url\("([^"\\]|\\.)*"\)|[^(),]|\(([^()]|\(([^()]|\([^()]*\))*\))*\))+/g
-    ) ?? [];
-  const wordsIn = (css: string) => css.match(/([^\s()]|\([^()]*\))+/g) ?? [];
+  const listOf = (css: string) => {
+    const list = [""];
+    let depth = 0;
+    for (const [part] of css.matchAll(
+      /url\("[^"\\]*(?:\\.[^"\\]*)*"\)|[(),]|[^(),]/g
+    )) {
+      if (part === "," && depth === 0) {
+        list.push("");
+      } else {
+        list[list.length - 1] += part;
+        depth += Number(part === "(") - Number(part === ")");
+      }
+    }
+    return list;
+  };
+  // The parts of one of them, `calc(100% - max(10px, 4%))` being one.
+  const partsOf = (css: string) =>
+    css.match(/([^\s()]|\(([^()]|\([^()]*\))*\))+/g) ?? [];
   // A length styles come to, with a share of `whole` in it: `calc(100% - 10px)`.
   const lengthOf = (css: string, whole: number) => {
     if (/m(ax|in)\(|clamp/g.test(css)) {
@@ -1669,19 +1698,15 @@ export const recordInBrowser = (
     ).flatMap(([as, css]) =>
       css.includes("url(")
         ? listOf(css).flatMap((image, at) =>
-            [...image.matchAll(/url\("(([^"\\]|\\.)*)"\)/g)]
+            addressesIn(image)
               .slice(0, 1)
-              .map(([, address = ""]) => ({
-                address: address.replaceAll(/\\(.)/g, "$1"),
-                as,
-                at,
-              }))
+              .map((address) => ({ address, as, at }))
           )
         : []
     );
 
-  // How large styles draw an image in an `area`, which it may cover: not a number where that is as
-  // its file says, and the file was not read.
+  // How large styles draw an image in an `area`, which it may cover, as one that is all in it may
+  // where its file was not read: not a number where that is as such a file says.
   const drawnAs = (
     said: string,
     natural: Natural,
@@ -1692,14 +1717,17 @@ export const recordInBrowser = (
       ratio = Number.NaN,
       width = Number.NaN,
     } = natural;
-    const [across = "auto", down = "auto"] = wordsIn(said);
+    const [across = "auto", down = "auto"] = partsOf(said);
+    if (said === "cover") {
+      return "cover";
+    }
     const isOwn = across === "auto" && down === "auto";
-    if (said === "contain" || (isOwn && !natural.width && ratio)) {
+    if (isOwn && (natural.width || !ratio)) {
+      return { height, width };
+    }
+    if (isOwn || said === "contain") {
       const wide = Math.min(area.width, area.height * ratio);
       return ratio ? { height: wide / ratio, width: wide } : "cover";
-    }
-    if (said === "cover" || isOwn) {
-      return isOwn ? { height, width } : "cover";
     }
     const [wide, high] = [
       lengthOf(across, area.width),
@@ -1720,7 +1748,8 @@ export const recordInBrowser = (
   };
 
   // Where in an `area` styles draw an image once: `all` over it, in a `place` of its own there, or
-  // `part` of it, or many of it. Undefined where its size is its file's, which was not read.
+  // `part` of it, or many of it. Undefined where its size is its file's, which was not read; what is
+  // not a number in a place turns on that file.
   type Laid = "all" | "part" | RecordedPlace | undefined;
   const laidIn = (
     style: CSSStyleDeclaration,
@@ -1732,21 +1761,24 @@ export const recordInBrowser = (
       const list = listOf(style[`${kind}${of}`]);
       return (list[at % list.length] ?? "").trim();
     };
-    shapeAt(address);
-    const size = drawnAs(said("Size"), naturals.get(address) ?? {}, area);
+    const size = drawnAs(said("Size"), naturalAt(address), area);
     if (size === "cover") {
       return "all";
     }
     const { height, width } = size;
-    if (!Number.isFinite(width + height)) {
-      return;
-    }
-    const words = wordsIn(said("Position"));
+    const words = partsOf(said("Position"));
     const half = words.length / 2;
     const x = startOf(words.slice(0, half), area.width - width);
     const y = startOf(words.slice(half), area.height - height);
+    if (!Number.isFinite(width + height)) {
+      const isNarrow = width < area.width - 1 || height < area.height - 1;
+      return isNarrow && said("Repeat") === "no-repeat"
+        ? { height, width, x, y }
+        : undefined;
+    }
     const ends = [x, y, area.width - x - width, area.height - y - height];
-    const isInside = Math.min(...ends) > -0.5;
+    // A place that is not known is taken to be one in the area.
+    const isInside = !(Math.min(...ends) <= -0.5);
     if (Math.max(...ends) < 0.5) {
       return isInside ? "all" : "part";
     }
@@ -1795,23 +1827,77 @@ export const recordInBrowser = (
     return isBefore ? "top" : "bottom";
   };
 
-  // The side of what an element shows that a box before or after it stands on, where one box follows
-  // another: a grid's cells do not say.
-  const besideWhich = (
+  // Whether what an element holds follows one another in a row or in a column: a grid of several of
+  // both does not, nor one that says of what it holds which cells it is in.
+  const runOf = (
     style: CSSStyleDeclaration,
+    held: readonly CSSStyleDeclaration[]
+  ): Flow | undefined => {
+    const flow = flowOf(style);
+    if (flow !== "grid") {
+      return flow;
+    }
+    const [rows, columns] = [
+      style.gridTemplateRows,
+      style.gridTemplateColumns,
+    ].map((tracks) => partsOf(tracks.replaceAll(/\[[^\]]*\]/g, "")).length);
+    if (
+      held.some(
+        (one) => one.gridRowStart !== "auto" || one.gridColumnStart !== "auto"
+      )
+    ) {
+      return;
+    }
+    if (rows === 1) {
+      return "row";
+    }
+    return columns === 1 ? "column" : undefined;
+  };
+
+  // Whether a box before or after what an element holds comes first of it or last: neither where its
+  // `order` puts it between two things.
+  const endAmong = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    by: "after" | "before",
+    held: readonly CSSStyleDeclaration[]
+  ): "first" | "last" | undefined => {
+    const order = Number(own.order) || 0;
+    const orders = held.map((one) => Number(one.order) || 0);
+    if (held.length === 0 || ownText(el).trim() !== "") {
+      orders.push(0);
+    }
+    const [least, most] = [Math.min(...orders), Math.max(...orders)];
+    if (order < least || (by === "before" && order === least)) {
+      return "first";
+    }
+    return order > most || (by === "after" && order === most)
+      ? "last"
+      : undefined;
+  };
+
+  // The side of what an element shows that a box before or after it stands on, where how it is laid
+  // out says so.
+  const besideWhich = (
+    el: Element,
     own: CSSStyleDeclaration,
     by: "after" | "before"
   ): StyledPicture["side"] => {
-    const flow = flowOf(style);
-    if (flow === "grid") {
-      return;
-    }
+    const style = getComputedStyle(el);
+    const held = [...el.children]
+      .map((child) => getComputedStyle(child))
+      .filter((one) => one.display !== "none" && !isTakenOut(one));
+    const flow = runOf(style, [own, ...held]);
     if (flow === "block") {
       return besideInFlow(style, own, by === "before");
     }
-    const order = Number(own.order) || 0;
-    const isBefore = order === 0 ? by === "before" : order < 0;
-    const isReversed = style.flexDirection.endsWith("reverse");
+    const end = endAmong(el, own, by, held);
+    if (flow === undefined || end === undefined) {
+      return;
+    }
+    const isBefore = end === "first";
+    const isReversed =
+      style.display.endsWith("flex") && style.flexDirection.endsWith("reverse");
     if (flow === "row") {
       const isFromRight = isReversed !== isRightToLeft(style);
       return isBefore === isFromRight ? "right" : "left";
@@ -1819,8 +1905,16 @@ export const recordInBrowser = (
     return isBefore === isReversed ? "bottom" : "top";
   };
 
+  // What styles tell of a place: they may name a length that is not known here.
+  const toldOf = <Place extends Partial<RecordedPlace>>(place: Place) =>
+    Object.fromEntries(
+      Object.entries(place)
+        .filter(([, length]) => Number.isFinite(length))
+        .map(([of, length]) => [of, round(length)])
+    ) as { [Of in keyof Place]?: number };
+
   // The corner of a box that styles place by its offsets, from the root's.
-  const cornerOf = (el: Element, own: CSSStyleDeclaration) => {
+  const offsetsOf = (el: Element, own: CSSStyleDeclaration) => {
     const [left = 0, top = 0, marginLeft = 0, marginTop = 0] = [
       own.left,
       own.top,
@@ -1855,7 +1949,7 @@ export const recordInBrowser = (
     { height, width, x, y }: RecordedPlace
   ): RecordedPlace => {
     const [across = "", down = ""] =
-      own.translate === "none" ? [] : wordsIn(own.translate);
+      own.translate === "none" ? [] : partsOf(own.translate);
     const [midX = 0, midY = 0] = own.transformOrigin
       .split(" ")
       .map(Number.parseFloat);
@@ -1892,9 +1986,6 @@ export const recordInBrowser = (
   // The one image the styles of a box beside the words draw, where they write nothing there.
   const imageBeside = (el: Element, by: "after" | "before") => {
     const own = getComputedStyle(el, `::${by}`);
-    if (["none", "normal"].includes(own.content)) {
-      return;
-    }
     const [image] = imagesIn(own);
     const isWords =
       !own.content.startsWith("url(") &&
@@ -1910,14 +2001,20 @@ export const recordInBrowser = (
     if (image.as !== "content") {
       const area = areaOf(own, image.as, size);
       const laid = laidIn(own, image, area);
+      if (
+        typeof laid === "object" &&
+        !Number.isFinite(laid.width + laid.height)
+      ) {
+        return { laid: undefined, size };
+      }
       return typeof laid === "object"
         ? { laid: { ...laid, x: laid.x + area.x, y: laid.y + area.y }, size }
         : { laid, size };
     }
     // One that is the content is as large as its file says, and so is its box, unless told.
-    shapeAt(image.address);
-    const { height = Number.NaN, width = Number.NaN } =
-      naturals.get(image.address) ?? {};
+    const { height = Number.NaN, width = Number.NaN } = naturalAt(
+      image.address
+    );
     const laid: Laid = Number.isFinite(width + height)
       ? { height, width, x: spaceAt(own, "Left"), y: spaceAt(own, "Top") }
       : undefined;
@@ -1974,14 +2071,6 @@ export const recordInBrowser = (
     };
   };
 
-  // What the picture at an address is drawn from, as an element or a box beside its words turns it.
-  const glyphAt = (from: Glyph | undefined, turn: string | undefined) => {
-    if (!from) {
-      return {};
-    }
-    return { glyph: turn === undefined ? from : { ...from, turn } };
-  };
-
   // Where the `part` of a box beside the words that shows its picture is, or how large alone where
   // no style says where. Undefined for one whose size nothing tells.
   const placeBeside = (
@@ -1994,11 +2083,11 @@ export const recordInBrowser = (
       return;
     }
     const { height, width, x, y } = movedTo(own, size, part);
-    const corner = cornerOf(el, own);
+    const corner = offsetsOf(el, own);
     return {
       height: round(height),
       width: round(width),
-      ...(corner ? { x: round(corner.x + x), y: round(corner.y + y) } : {}),
+      ...(corner ? toldOf({ x: corner.x + x, y: corner.y + y }) : {}),
     };
   };
 
@@ -2014,8 +2103,9 @@ export const recordInBrowser = (
     const from = laid === "part" ? styledFrom(own) : pictureAt(address);
     const isUnsized =
       isReshaped(own) || laid === "part" || (isBoxed && laid !== "all");
+    const glyph = turnedAs(from, el, own);
     return {
-      ...glyphAt(from, from && turnOf(el, own)),
+      ...(glyph ? { glyph } : {}),
       ...(isUnsized ? { unsized: true as const } : {}),
     };
   };
@@ -2024,7 +2114,6 @@ export const recordInBrowser = (
   const pictureBeside = (
     el: Element,
     by: "after" | "before",
-    style: CSSStyleDeclaration,
     around: Around
   ): StyledPicture | undefined => {
     const found = imageBeside(el, by);
@@ -2052,7 +2141,7 @@ export const recordInBrowser = (
     if (!isSeen) {
       return;
     }
-    const side = isTakenOut(own) ? undefined : besideWhich(style, own, by);
+    const side = isTakenOut(own) ? undefined : besideWhich(el, own, by);
     return {
       ...looks,
       ...drawnFrom(el, own, image, laid, isBoxed),
@@ -2081,15 +2170,17 @@ export const recordInBrowser = (
       if (typeof laid !== "object") {
         return [];
       }
-      const from = pictureAt(image.address);
+      const glyph = turnedAs(pictureAt(image.address), el);
       return {
         by: "background" as const,
-        ...glyphAt(from, from && turnOf(el, undefined)),
-        height: round(laid.height),
+        ...(glyph ? { glyph } : {}),
         radius: 0,
-        width: round(laid.width),
-        x: round((left - origin.left) / scale + area.x + laid.x),
-        y: round((top - origin.top) / scale + area.y + laid.y),
+        ...toldOf({
+          height: laid.height,
+          width: laid.width,
+          x: (left - origin.left) / scale + area.x + laid.x,
+          y: (top - origin.top) / scale + area.y + laid.y,
+        }),
       };
     });
   };
@@ -2103,7 +2194,7 @@ export const recordInBrowser = (
   ): StyledPicture[] => {
     const pictures = [
       ...(["before", "after"] as const).flatMap(
-        (by) => pictureBeside(el, by, style, around) ?? []
+        (by) => pictureBeside(el, by, around) ?? []
       ),
       ...picturesBehind(el, style),
     ];
@@ -2257,13 +2348,10 @@ export const recordInBrowser = (
     around: Around
   ): Pick<RecordedElement, "edged" | "ring" | "styled" | "unread"> => {
     const styled = styledIn(el, style, around);
-    const beside = (["::before", "::after"] as const).map((side) => {
-      const { line, place } = besideOf(el, side, box);
-      const by = styled.find((picture) => `::${picture.by}` === side)?.by;
-      return {
-        line,
-        place: place && by && by !== "background" ? { ...place, by } : place,
-      };
+    const beside = (["before", "after"] as const).map((by) => {
+      const { line, place } = besideOf(el, `::${by}`, box);
+      const isRead = styled.some((picture) => picture.by === by);
+      return { line, place: place && isRead ? { ...place, by } : place };
     });
     const { isFilled, lines, rings } = shadowsOf(style, box);
     const ring = ringOf(el, style, rings, around);

@@ -20846,6 +20846,14 @@ describe.skipIf(CHROME === undefined)(
     const behind = (d?: string, at = "right 10px center/16px") =>
       `.sort{padding-right:32px;background:#fff ${fileOf(d)} ${at} no-repeat}`;
     const MISSING = "1. *Chevron* (icon) is missing";
+    const IN_WORD =
+      ".sort span:first-child{display:flex;align-items:center;gap:6px}";
+    const OTHER = drawing('data-ed-node="cross"').replace(CARET, CROSS);
+    const WITH_OTHER: DesignLayers = { cross: { name: "Cross", type: "icon" } };
+    const WIDE = drawn(undefined, "width:200px;justify-content:space-between");
+    /** A build's select, as wide as `WIDE`, with an image as its chevron. */
+    const select = (file: string) =>
+      `<style>select{appearance:none;${LOOK};width:200px;padding-right:32px;background:#fff ${file} right 10px center/16px no-repeat}</style><select><option>Sort</option></select>`;
 
     it.each([
       ["as a mask after it", `.sort::after{${BOX};${mask()}}`],
@@ -20874,43 +20882,254 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it(
-      "is found before its word, on each side of it, and on the word's own element",
+      "is found before its word",
       async () => {
         const before = `.sort::before{${BOX};${mask()}}`;
         assert.deepStrictEqual(
           await listed(built(before), drawn(DRAWING + NAMED)),
           []
         );
-        const cross = drawing('data-ed-node="cross"').replace(CARET, CROSS);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found on each side of its word",
+      async () => {
+        const both = `.sort::before{${BOX};${mask()}}.sort::after{${BOX};${image(CROSS)}}`;
         assert.deepStrictEqual(
-          await listed(
-            built(`${before}.sort::after{${BOX};${image(CROSS)}}`),
-            drawn(DRAWING + NAMED + cross),
-            { cross: { name: "Cross", type: "icon" } }
-          ),
+          await listed(built(both), drawn(DRAWING + NAMED + OTHER), WITH_OTHER),
           []
         );
-        const inWord = `.sort span{display:flex;align-items:center;gap:6px}.sort span::after{${BOX};${mask()}}`;
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found where the word's own element draws it",
+      async () => {
+        const inWord = `${IN_WORD}.sort span::after{${BOX};${mask()}}`;
         assert.deepStrictEqual(await listed(built(inWord, word())), []);
       },
       BROWSER_TIMEOUT
     );
 
     it(
-      "is found as the background of a select and of a field",
+      "is found where its word and its button draw one each on one side",
       async () => {
-        const select = (css: string) =>
-          `<style>select{appearance:none;${LOOK};${css}}</style><select><option>Sort</option></select>`;
-        const chevron = `padding-right:32px;background-image:${fileOf()};background-position:right 10px center;background-size:16px;background-repeat:no-repeat`;
-        const wide = "width:200px;justify-content:space-between";
+        const two = `${IN_WORD}.sort span::after{${BOX};${mask()}}.sort::after{${BOX};${image(CROSS)}}`;
         assert.deepStrictEqual(
           await listed(
-            select(`width:200px;${chevron}`),
-            drawn(undefined, wide),
-            { button: { ...LAYERS.button, width: 200 } as never }
+            built(two, word()),
+            drawn(NAMED + DRAWING + OTHER),
+            WITH_OTHER
           ),
           []
         );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found where the design has it in a frame of its own",
+      async () => {
+        const framed = `<div data-ed-node="frame" style="display:flex">${DRAWING}</div>`;
+        assert.deepStrictEqual(
+          await listed(
+            built(`.sort::after{${BOX};${mask()}}`),
+            drawn(NAMED + framed),
+            { frame: { name: "Frame", type: "row" } }
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["after", (words: string) => words + DRAWING],
+      ["before", (words: string) => DRAWING + words],
+    ])(
+      "is found %s a title with a line of words under it",
+      async (side, inside) => {
+        const small = "font-size:12px;line-height:16px";
+        const words = (title: string, line: string) =>
+          `<div style="width:220px;text-align:left"><div ${title}>Sort</div><div ${line} style="${small}">Newest at the top of the list</div></div>`;
+        const layers: DesignLayers = {
+          line: { name: "Line", type: "text" },
+          title: { name: "Title", type: "text" },
+        };
+        assert.deepStrictEqual(
+          await listed(
+            built(`.sort::${side}{${BOX};${mask()}}`, words("", "")),
+            drawn(inside(words('data-ed-node="title"', 'data-ed-node="line"'))),
+            layers
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found between a name and a shorter count",
+      async () => {
+        const count = word("4", 'data-ed-node="count"');
+        const name = "Sort by the date they were added";
+        const inside = `${word(name, 'data-ed-node="word"')}${DRAWING}${count}`;
+        const inWord = `${IN_WORD}.sort span:first-child::after{${BOX};${mask()}}`;
+        assert.deepStrictEqual(
+          await listed(
+            built(inWord, `${word(name)}<i style="font-style:normal">4</i>`),
+            drawn(inside),
+            { count: { name: "Count", type: "text" } }
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found as the background of a select",
+      async () => {
+        assert.deepStrictEqual(await listed(select(fileOf()), WIDE), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["after", (words: string) => words + DRAWING],
+      ["before", (words: string) => DRAWING + words],
+    ])(
+      "is found where the box around a field draws it %s it",
+      async (side, inside) => {
+        const box = `${ROW};width:200px`;
+        const design = `<div data-ed-node="button" style="${box}">${inside(word("Sort", 'data-ed-node="word" style="flex:1"'))}</div>`;
+        const field = (own: string) =>
+          `<style>.sort{${box}}input{all:unset;flex:1;min-width:0}.sort::${side}{${own}}</style><div class="sort"><input value="Sort"></div>`;
+        assert.deepStrictEqual(
+          await listed(field(`${BOX};${mask()}`), design),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found where the box right around a select draws it",
+      async () => {
+        const outside = `<style>.sort{position:relative;width:200px}select{appearance:none;${LOOK};width:100%}.sort::after{${BOX};position:absolute;right:11px;top:7px;pointer-events:none;${mask()}}</style><div class="sort"><select><option>Sort</option></select></div>`;
+        assert.deepStrictEqual(await listed(outside, WIDE), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a file that was read", fileOf()],
+      ["one that was not", 'url("data:image/png;base64,iVBORw0KGgo=")'],
+    ])(
+      "is found as the background of a link above words of their own element, from %s",
+      async (_, file) => {
+        const tab =
+          "box-sizing:border-box;width:80px;height:48px;border:1px solid #d4d4d8;font:14px/20px sans-serif;color:#18181b";
+        const design = `<div data-ed-node="button" style="${tab};display:flex;flex-direction:column;align-items:center;padding-top:4px;gap:2px">${DRAWING}${NAMED}</div>`;
+        const build = `<style>.tab{display:block;text-align:center;padding-top:22px;background:${file} center 4px/16px no-repeat;${tab}}</style><a class="tab">${word()}</a>`;
+        assert.deepStrictEqual(await listed(build, design), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "above its word",
+        ".sort{flex-direction:column}.sort::before",
+        `<div data-ed-node="button" style="${ROW};flex-direction:column">${DRAWING}${NAMED}</div>`,
+      ],
+      [
+        "below its word, in a column turned round",
+        ".sort{flex-direction:column-reverse}.sort::before",
+        `<div data-ed-node="button" style="${ROW};flex-direction:column">${NAMED}${DRAWING}</div>`,
+      ],
+      [
+        "above its word, in a grid of one column",
+        ".sort{display:grid;justify-items:center}.sort::before",
+        `<div data-ed-node="button" style="${ROW};flex-direction:column">${DRAWING}${NAMED}</div>`,
+      ],
+      [
+        "after its word, in a row turned round",
+        ".sort{flex-direction:row-reverse}.sort::before",
+        drawn(),
+      ],
+      [
+        "after its word, in a row read from the right",
+        ".sort{direction:rtl}.sort::before",
+        drawn(),
+      ],
+    ])(
+      "is found %s",
+      async (_, rule, design) => {
+        const row = `<div style="display:flex;width:200px">`;
+        assert.deepStrictEqual(
+          await listed(
+            `${row}${built(`${rule}{${BOX};${mask()}}`)}</div>`,
+            `${row}${design}</div>`
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found after a word and a count, where its order puts it",
+      async () => {
+        const last = `.sort::before{${BOX};order:1;${mask()}}`;
+        const design = drawn(
+          `${NAMED}${word("4", 'data-ed-node="count"')}${DRAWING}`
+        );
+        const layers: DesignLayers = { count: { name: "Count", type: "text" } };
+        assert.deepStrictEqual(
+          await listed(built(last, word() + word("4")), design, layers),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "the box after its word",
+        `.sort{${PLACED};translate:0 max(-50%,-8px);${BOX};${image()}}`,
+      ],
+      ["a background", behind(undefined, "right max(10px,4%) center/16px")],
+    ])(
+      "is recorded where a length puts %s that is known only as it is drawn",
+      async (_, rules) => {
+        const record = await recordedWith(built(rules));
+        const styled = record.flatMap((e) => e.styled ?? []);
+        assert.strictEqual(styled.length, 1);
+        const lengths = styled.flatMap((picture) =>
+          Object.values(picture).filter((v) => typeof v === "number")
+        );
+        assert.isTrue(lengths.every(Number.isFinite));
+        assert.deepStrictEqual(await listed(built(rules)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found from a file that was not read, with only its width told",
+      async () => {
+        const unread = 'url("data:image/png;base64,iVBORw0KGgo=")';
+        assert.deepStrictEqual(await listed(select(unread), WIDE), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found as the background of a field",
+      async () => {
         const magnifier = `padding-left:35px;background:${fileOf()} 11px center/16px no-repeat`;
         assert.deepStrictEqual(
           await against(
@@ -20929,14 +21148,13 @@ describe.skipIf(CHROME === undefined)(
     ])(
       "is told of as another of the design's where it shows that one, %s",
       async (_, rules) => {
-        const other = drawing('data-ed-node="cross"').replace(CARET, CROSS);
-        const both = `${drawn()}<div data-ed-node="close" style="${ROW}">${word("Close", 'data-ed-node="closing"')}${other}</div>`;
+        const both = `${drawn()}<div data-ed-node="close" style="${ROW}">${word("Close", 'data-ed-node="closing"')}${OTHER}</div>`;
         const pair = (first: string, second: string, css = "") =>
           `<style>.sort,.close{${ROW}}${css}</style><button class="sort">Sort${first}</button><button class="close">Close${second}</button>`;
         const more: DesignLayers = {
           close: { crossAlign: "center", name: "Close", type: "row" },
           closing: { name: "Closing", type: "text" },
-          cross: { name: "Cross", type: "icon" },
+          ...WITH_OTHER,
         };
         const styled = (first: string, second: string) =>
           pair("", "", `.sort${rules(first)}.close${rules(second)}`);
@@ -20993,33 +21211,50 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it(
-      "is told of once on the other side of the word",
-      async () => {
+    it.each([
+      ["before it", `.sort::before{${BOX};${mask()}}`],
+      ["after it, put first", `.sort::after{${BOX};order:-1;${image()}}`],
+      [
+        "after it, with the word put last",
+        `.sort span{order:1}.sort::after{${BOX};${mask()}}`,
+      ],
+      [
+        "in a grid of one row",
+        `.sort{display:inline-grid;grid-auto-flow:column}.sort::before{${BOX};${mask()}}`,
+      ],
+      ["as a background", behind(undefined, "10px center/16px")],
+    ])(
+      "is told of once on the other side of the word, %s",
+      async (_, rules) => {
         const own = await listed(built("", drawing("") + word()));
         assert.strictEqual(own.length, 1);
-        const others = await Promise.all(
-          [
-            `.sort::before{${BOX};${mask()}}`,
-            `.sort::after{${BOX};order:-1;${image()}}`,
-            behind(undefined, "10px center/16px").replace(
-              "right:32",
-              "left:32"
-            ),
-          ].map((rules) => listed(built(rules, word())))
+        assert.deepStrictEqual(
+          await listed(
+            built(
+              rules.replace("padding-right:32px", "padding-left:32px"),
+              word()
+            )
+          ),
+          own
         );
-        assert.deepStrictEqual(others, [own, own, own]);
       },
       BROWSER_TIMEOUT
     );
 
     it(
-      "is told of by its size and its colour, as one in its own element is",
+      "is told of by its size, as one in its own element is",
       async () => {
         const small = `.sort::after{${BOX.replaceAll("16px", "12px")};${mask()}}`;
         assert.deepStrictEqual(await listed(built(small)), [
           "1. *Chevron* (icon): size 16×16 → 12×12",
         ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of by its colour, as one in its own element is",
+      async () => {
         const red = `.sort::after{${BOX};${mask(CARET, "#dc2626")}}`;
         assert.deepStrictEqual(await listed(built(red)), [
           "1. *Chevron* (icon): colour #71717a → #dc2626",
@@ -21048,23 +21283,40 @@ describe.skipIf(CHROME === undefined)(
     it(
       "is not looked for in what the styles draw where the design has none",
       async () => {
-        const design = drawn(NAMED);
         const after = `.sort::after{${BOX};position:absolute;${mask()}}`;
-        assert.deepStrictEqual(await listed(built(after), design), []);
-        // A photo behind a card's words is the card's.
-        const behindIt = `background:${fileOf()} center/cover`.replaceAll(
-          '"',
-          "'"
+        assert.deepStrictEqual(await listed(built(after), drawn(NAMED)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found alone of two that the styles draw",
+      async () => {
+        const second = `.sort{position:relative}.sort::before{${BOX};position:absolute;left:100%;top:0;${mask(CROSS)}}`;
+        assert.deepStrictEqual(
+          await listed(built(`${second}.sort::after{${BOX};${mask()}}`)),
+          []
         );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(["cover", "contain", "100% 160px"])(
+      "is missing where what the styles draw is a photo behind the words, sized %s",
+      async (size) => {
+        const behindIt = `background:${fileOf(CROSS, { px: 400 })} center/${size} no-repeat`;
         const words = (id: string) =>
           `<p ${id} style="margin:0;font:14px/20px sans-serif">Harbour</p>`;
-        const withPhoto = (css: string) => card("", "#f4f4f5", words(""), css);
-        const cardDrawn = card(
+        const build = (css: string) => card("", "#f4f4f5", words(""), css);
+        const design = card(
           'data-ed-node="card"',
           "#f4f4f5",
           DRAWING + words('data-ed-node="word"')
         );
-        assert.include(await listed(withPhoto(behindIt), cardDrawn), MISSING);
+        assert.include(
+          await listed(build(behindIt.replaceAll('"', "'")), design),
+          MISSING
+        );
       },
       BROWSER_TIMEOUT
     );

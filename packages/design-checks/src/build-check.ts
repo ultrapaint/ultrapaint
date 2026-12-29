@@ -58,7 +58,13 @@ import {
   SIDES_AROUND,
 } from "./cells.ts";
 import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
-import { isOtherPicture, isSamePicture, isToldByName } from "./glyph.ts";
+import {
+  isOtherPicture,
+  isPicture,
+  isSamePicture,
+  isToldByName,
+  PICTURES,
+} from "./glyph.ts";
 import { pairImages } from "./image-pairs.ts";
 import { linesIn, numbersIn, onOneLine } from "./lines.ts";
 import type { RecordedElement } from "./record.ts";
@@ -419,22 +425,6 @@ const isOneLineField = (n: Node) => isField(n) && n.tag !== "textarea";
 /** Whether it draws a box: one with corners alone shows none. */
 const draws = (n: Pick<Node, "border" | "fill">) =>
   n.fill !== undefined || n.border !== undefined;
-
-/** Tags of elements that are a picture themselves, whatever box they draw. */
-const PICTURES = new Set([
-  "audio",
-  "canvas",
-  "embed",
-  "iframe",
-  "img",
-  "object",
-  "svg",
-  "video",
-]);
-
-/** Whether it is a picture: an icon, an image, a drawing or a control. */
-const isPicture = (n: Node) =>
-  n.cutOut === true || n.picture === true || PICTURES.has(n.tag);
 
 /** Whether something of it is seen besides words: its box, or the picture it is. */
 const isSeen = (n: Node) => draws(n) || isPicture(n);
@@ -10119,7 +10109,7 @@ interface Checked extends Pick<PairedCheck, "pair"> {
   readonly answer: BuildCheck;
 }
 
-/** The two sides checked as they are recorded, with their images read by the boxes they show. */
+/** The two sides checked, with their images read by the boxes they show. */
 const checkSeen = (
   inSight: ReturnType<typeof seenRecordsOf>,
   layers: DesignLayers
