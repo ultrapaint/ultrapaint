@@ -69,7 +69,7 @@ import { pairImages } from "./image-pairs.ts";
 import { linesIn, numbersIn, onOneLine } from "./lines.ts";
 import type { RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
-import { withStyledPictures } from "./styled-pictures.ts";
+import { type ReadElement, withStyledPictures } from "./styled-pictures.ts";
 
 /** What the check reads of a design's layer: its name, and how it sizes and lays out. */
 export interface DesignLayer {
@@ -177,7 +177,7 @@ const WHOLE_PAGE = 0.98;
 /** The text of a field that shows no words on either side, which tells its boxes as words do. */
 const BLANK = "\u0000";
 
-interface Node extends RecordedElement {
+interface Node extends ReadElement {
   /** Of the frame a photo draws itself, read as a box around it: the photo, where it is drawn. */
   readonly drawnAt?: number;
   /** How much of the ring around it its box counts, as a box does its border. */
@@ -248,7 +248,7 @@ const isSeenWhole = (e: RecordedElement) =>
 
 /** What the two sides show of a page. */
 interface Sides {
-  readonly build: readonly RecordedElement[];
+  readonly build: readonly ReadElement[];
   readonly design: readonly RecordedElement[];
 }
 
@@ -302,7 +302,7 @@ const besideFramed = (
  * The elements of a page, an image's as large and where it is `drawn`, not with the padding around
  * it. They are without `placed`: few say it, and those of one shape are read faster.
  */
-const nodesOf = (records: readonly RecordedElement[]): Node[] => {
+const nodesOf = (records: readonly ReadElement[]): Node[] => {
   const nodes = records.map(
     ({ drawn, placed: _, ...r }, i): Node => ({
       ...r,
@@ -428,6 +428,17 @@ const draws = (n: Pick<Node, "border" | "fill">) =>
 
 /** Whether something of it is seen besides words: its box, or the picture it is. */
 const isSeen = (n: Node) => draws(n) || isPicture(n);
+
+/**
+ * Whether it is a box or a picture seen whole, with no words: not a shape that styles draw beside what
+ * their element shows, which is a line or a fill over that where it is not the design's.
+ */
+const isWholeBox = (n: Node) =>
+  isSeen(n) &&
+  !(n.clipped || n.drawnBeside) &&
+  n.text === "" &&
+  Math.min(n.width, n.height) >= 1 &&
+  Math.max(n.width, n.height) > 1;
 
 /** What is seen besides words in an element of `nodes`: itself, and all it holds. */
 const seenIn = (nodes: readonly Node[]) => {
@@ -6757,13 +6768,7 @@ const checkSides = (
       if (isKept) {
         reportPhotoOf(b, holder);
       }
-      const isOne =
-        isSeen(b) &&
-        b.clipped !== true &&
-        b.text === "" &&
-        Math.min(b.width, b.height) >= 1 &&
-        Math.max(b.width, b.height) > 1 &&
-        !(isKept || isOffPage(b));
+      const isOne = isWholeBox(b) && !(isKept || isOffPage(b));
       if (!isOne || holder === undefined || isBesidePage(b, holder)) {
         continue;
       }

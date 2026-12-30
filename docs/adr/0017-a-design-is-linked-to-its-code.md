@@ -445,23 +445,26 @@ same way on both sides.
   itself, and not the picture. So may one draw a plain shape, a fill or a border alone, as a radio
   its dot, a switch its thumb and a bar how full it is: where that is the one thing its styles draw,
   leaves room in the element and is seen in it, it stands for the layer that is only a shape, alone
-  in the box the element stands for, and is compared by its looks, its size and its place there.
-  Nothing is said of one the design does not have, as a fill under the pointer or a ring around the
-  element. A background behind the words, as a photo is, stands for no icon, and an icon lost where
-  the styles draw no picture, but a fill, a line or a gradient, is missing. So is a shape lost
-  beside words or beside another thing in its box, or where the styles draw a gradient or a fill all
-  over the element. What styles draw in the row, or in the line of the
-  words, has no place that a page tells: the side it is on is compared, where the layout tells it,
-  and its distance from the words is not. Alone in its box, it is where the box's layout puts its
-  only child; where the layout does not tell that, as in a line of text, for one that floats or in a
-  grid of several cells, it is taken to be where the design has it, and in height alone where a
-  margin over it moves its box instead. One whose height its styles
-  leave to its file is as large as the icon's box that its drawing would fill, as an image drawn
-  whole in its box is; for one that is cut to its box, it is as large as it is drawn. A page with
-  none of its texts in the build is the build's outermost element, or the one inside it that alone
-  holds the rest, where that is about as wide and nearer the page's box; a box or a picture that
-  fills the page in the design too is not the page, and words the build adds beside a page that
-  shows none do not hold it.
+  in the box the element stands for, and is compared by its looks, its size and its place there. An
+  element that shows words, a photo or an icon may draw such a shape beside them, as a status dot
+  before its word or at the corner of an avatar. It stands for a layer that is only a shape and that
+  the build has nothing else for, in the box the element stands for or right beside the words or the
+  picture it stands for, and is compared as an element of its own is; one that covers all that the
+  element shows stands for none. Nothing is said of a shape the design does not have, as a fill under
+  the pointer or a ring around the element. A background behind the words, as a photo is, stands for
+  no icon, and an icon lost where the styles draw no picture, but a fill, a line or a gradient, is
+  missing. So is a shape lost where the styles draw a gradient or a fill all over the element. What
+  styles draw in the row, or in the line of the words, has no place that a page tells: the side it is
+  on is compared, where the layout tells it, and its distance from the words is not. Alone in its box,
+  it is where the box's layout puts its only child; where the layout does not tell that, as in a
+  line of text, for one that floats or in a grid of several cells, it is taken to be where the
+  design has it, and in height alone where a margin over it moves its box instead. One whose height
+  its styles leave to its file is as large as the icon's box that its drawing would fill, as an
+  image drawn whole in its box is; for one that is cut to its box, it is as large as it is drawn. A
+  page with none of its texts in the build is the build's outermost element, or the one inside it
+  that alone holds the rest, where that is about as wide and nearer the page's box; a box or a
+  picture that fills the page in the design too is not the page, and words the build adds beside a
+  page that shows none do not hold it.
 - **What is missing of a layer.** What a component draws that is no layer, an icon or a track, is
   a **part**. One the build lacks is listed on the nearest layer around it, most often its
   instance, as a picture or a box in it with its size and its place there: `*Picker* (picker): a
