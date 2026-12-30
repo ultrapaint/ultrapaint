@@ -6690,6 +6690,10 @@ describe.skipIf(CHROME === undefined)("the space at the end of a stack", () => {
       "that what its styles draw after it takes",
       `<style>.after::after{content:"";flex:1}</style>${stacked().replace("<div", '<div class="after"')}`,
     ],
+    [
+      "that pushes a box with nothing in it down, over what its styles draw with no height",
+      `<style>.clear::after{content:"";display:table}</style>${stacked(SPACE, `${TEXTS}<div style="margin-top:auto"></div>`).replace("<div", '<div class="clear"')}`,
+    ],
   ])(
     "is not told of on a card that a higher one beside it leaves room: %s",
     async (_, built) => {
@@ -6785,6 +6789,48 @@ describe.skipIf(CHROME === undefined)("the space at the end of a stack", () => {
       const lines = await listed(drawn, built);
       assert.lengthOf(lines, 1);
       assert.include(lines[0], line);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not told of again where a gap before it tells of it, beside another wrong one",
+    async () => {
+      const three = (css: string, body = "", day = "") =>
+        stacked(
+          `gap:8px;${css}`,
+          TITLE +
+            text("body", "Two boats are in", body) +
+            text("day", "Wednesday", day)
+        );
+      const built = three(
+        "padding:12px 12px 20px",
+        "margin-top:6px",
+        "margin-top:-8px"
+      );
+      assert.deepStrictEqual(await listed(three(SPACE), built), [
+        "1. *Card* (card): gap 8, 8 → 14, 0",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of under a row whose gap is less by as much, which is another way",
+    async () => {
+      const pair = (css: string) =>
+        tagged(`align-items:flex-start;${css}`, WIDE_BOX + MARK);
+      const layers: DesignLayers = {
+        ...LAYERS,
+        tag: { crossAlign: "start", name: "Tag", type: "row" },
+      };
+      const lines = await listed(
+        pair(`${SPACE};gap:24px`),
+        pair("padding:12px 12px 24px;gap:12px"),
+        { layers }
+      );
+      assert.include(lines.join("\n"), "*Tag* (tag): gap 24 → 12");
+      assert.include(lines.join("\n"), "*Tag* (tag): inset bottom 13 → 25");
     },
     BROWSER_TIMEOUT
   );

@@ -909,10 +909,10 @@ export const recordInBrowser = (
   // Whether what is last in the row or column `el` is only the room left at its end.
   const endsInRoom = (el: Element, style: CSSStyleDeclaration): boolean => {
     const after = afterIn(el);
-    if (after) {
-      const { height, width } = after;
-      const long = flowOf(style) === "row" ? width : height;
-      return Number(after.flexGrow) > 0 && Number.parseFloat(long) > 1;
+    const long = flowOf(style) === "row" ? after?.width : after?.height;
+    // One that takes no room, as one that clears floats, ends nothing.
+    if (after && Number.parseFloat(long ?? "") > 1) {
+      return Number(after.flexGrow) > 0;
     }
     const last = [...el.children].findLast((child) => {
       const own = getComputedStyle(child);
