@@ -350,17 +350,36 @@ same way on both sides.
   - the room around the inner is more than a line has, as around a dot, a thumb or a mark;
   - the inner is laid over something the outer holds, as words it would hide.
 
-  Cells may share their lines the same two ways: each with a border, drawn over that of the next or
-  on the sides where it has none beside it, or as filled cells over a filled box that shows between
-  them. A **lattice** is the filled box whose cells, of any size and in any wrappers, cover it but
-  for one even line, no wider than a ring is: between them, around them, or both, as in a calendar,
-  a row of figures or a list with a line between its rows. A ring on a cell, as on the day that is
+  Cells may share their lines the same two ways: as borders, or as filled cells over a filled box
+  that shows between them. A **lattice** is a grid of cells, of any size and in any wrappers, that
+  one even line parts, no wider than a ring is: between them, around them, or both, as in a calendar,
+  a row of figures or a list with a line between its rows. Its cells cover the filled box but for that
+  line, or have it where their borders, their rows' and those of the boxes around them lie. It is read
+  alike whichever of these have the borders: each cell, drawn over the next; the grid all around and a
+  cell where it has a neighbour; the grid on two sides and each cell on the other two; a row above
+  the next; or a box around the grid. A ring on a cell, as on the day that is
   chosen, is the cell's own, and what is laid over the cells, as an event across two days or a badge
   on a plan, is none of them. Where the other side draws the line by borders, on the cells, on their
   rows or on the box around them, the two are read as one: the line is the border of the box, so
   another colour or width is told once, on the box, and the fill of the box is what the other side's
   grid has. A build with no line at all is told of it once too, on whatever the design draws the line
   with. What has the colour of the line and is laid over a cell is no line: it is seen, and compared.
+
+  Where both sides draw the line by borders and other boxes have them, a line in another colour or
+  width is likewise told once, on the box around the cells, which may draw none of it, as one that
+  only clips them. What is around the cells is held apart from what is between them: a grid that has
+  no line around it in the build, or one that the design has not, is told of that alone. Where the
+  line around is another than the one between, or a box has its own further out than the cells, each
+  is told of by itself: the line between on the cells, and the one around on the box. Lines that
+  run one way only, as between the columns and not between the rows, are told on the cells that lack
+  the others. A line that something beside the grid has, as the header over a list, is none of the
+  grid's. A last row with fewer cells may have the line on two sides of the empty place or all around
+  the grid, and these are two looks.
+
+  Cells that are missing are told of themselves, and not by the line, whichever cells move up to
+  their places. A cell with a border of its own in another colour, as a chosen day has, is told of
+  on that cell, and the others are held to the line. Where the same boxes have the same sides lined
+  on both sides, or a cell ends sooner in one grid alone, each box is held to its own.
 
   Each cell is held to its own fill, and to the size and the place it has without the line it shares.
   A size may be off by that line, and so may that of a cell whose set height has its borders in it.
@@ -371,7 +390,8 @@ same way on both sides.
   cells beyond the line is told of as its `inset`. The line around the cells may be a border right
   around the filled box, on either side or on one only.
 
-  A box is no lattice, and is compared as a box with a fill, where:
+  Boxes that stand apart, each with its own border, are no lattice, nor is a table in the design, whose
+  rows are read by themselves. A filled box is none, and is compared as a box with a fill, where:
   - its cells leave more of it than a line, as a panel with cards on it, or the empty place at the
     end of a last row that the fill is seen in;
   - a cell of it is clear, and shows the fill;

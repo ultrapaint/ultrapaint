@@ -727,10 +727,11 @@ The file is longer than one read, so search it for a term's bold name or read it
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
   records it), read as its border where it looks like one (`readRings`). A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other
-  side has one there (`readRims`). A **lattice** is a filled box whose cells cover it but for one
-  even line, read as the border of a box where the other side draws that line, or the part of it
-  around the cells, by borders (`lattice.ts`, `readLattices`). A photo's **frame** is the line around it, whether the photo
-  draws it, the box that holds it alone or one laid over it (`readFrames`). The corners it is **seen with** are its own or those of a box around it that cuts
+  side has one there (`readRims`). A **lattice** is a grid of cells that one even line parts, drawn
+  by a filled box that shows between them or by borders, read alike whichever boxes have these: the
+  cells, their rows or what is around them (`lattice.ts`, `readLattices`). A photo's **frame** is the
+  line around it, whether the photo draws it, the box that holds it alone or one laid over it
+  (`readFrames`). The corners it is **seen with** are its own or those of a box around it that cuts
   it there, whichever is rounder (`seenCorners`).
   It **covers** the fills and inner shadows it is drawn over whole, which are then recorded apart from
   the looks (`covered`) where its file can hold nothing clear (`opaque.ts`), and marked as **behind**

@@ -67,8 +67,28 @@ describe("latticeOf", () => {
   it("is a line beside a place the other side has a cell for", () => {
     const [, , , last] = CELLS as [Bounds, Bounds, Bounds, Bounds];
     assert.strictEqual(
-      latticeOf(BOX, CELLS.slice(0, 3), WIDEST, [last])?.width,
+      latticeOf(BOX, CELLS.slice(0, 3), WIDEST, { lacking: [last] })?.width,
       1
+    );
+  });
+
+  it("is a line between cells that may end inside the box, with the sides they are open on", () => {
+    const three = CELLS.slice(0, 3);
+    assert.strictEqual(latticeOf(BOX, three, WIDEST), undefined);
+    assert.deepStrictEqual(
+      latticeOf(BOX, three, WIDEST, { mayEnd: true })?.open,
+      [
+        { at: 2, cell: 1 },
+        { at: 1, cell: 2 },
+      ]
+    );
+  });
+
+  it("is no line of cells that are not all beside one another", () => {
+    const apart = [...CELLS.slice(0, 2), bounds(1, 45, 49, 15)];
+    assert.strictEqual(
+      latticeOf(BOX, apart, WIDEST, { mayEnd: true }),
+      undefined
     );
   });
 });
