@@ -142,6 +142,13 @@ export interface RecordedElement {
   /** Its corners' radius, the largest; 999 when the corners are fully round. */
   readonly radius: number;
   /**
+   * The end sides that what it holds reaches, with nothing between but its padding, the last margin
+   * in it and what its styles draw after it, so the layout leaves no room there. A side is not
+   * where a box with nothing in it takes what is left, nor the right where its own words end there.
+   * Absent where neither is, and on what holds nothing, a field, a picture and a tree of its own.
+   */
+  readonly reached?: "both" | "bottom" | "right";
+  /**
    * The ring its shadows or its outline draw as a border would be: a line as wide all along its
    * edge, `1 #d4d4d8`, inside its box or outside it. Of several, the thinnest that no other covers.
    * Absent on one that has a border, where the ring is away from the edge or partly clipped off, and
@@ -722,9 +729,14 @@ export const recordInBrowser = (
   // What an element's styles say of `name`, where the browser tells it, not what that comes to.
   const says = (el: Element, name: string) =>
     String(el.computedStyleMap?.().get(name) ?? "auto");
-  // The margin under a block, or that of the last block in it, where nothing holds it inside.
-  const marginUnder = (el: Element, style: CSSStyleDeclaration): number => {
-    const own = Number.parseFloat(style.marginBottom) || 0;
+  // The margin under the last block in a block, where nothing holds it inside: 0 where it is held.
+  const marginsThrough = new WeakMap<Element, number>();
+  const marginThrough = (el: Element, style: CSSStyleDeclaration): number => {
+    const known = marginsThrough.get(el) ?? marginThroughOf(el, style);
+    marginsThrough.set(el, known);
+    return known;
+  };
+  const marginThroughOf = (el: Element, style: CSSStyleDeclaration): number => {
     const isThrough =
       ["block", "list-item"].includes(style.display) &&
       style.overflowY === "visible" &&
@@ -736,12 +748,47 @@ export const recordInBrowser = (
         (n instanceof Text && n.data.trim() !== "")
     );
     if (!(isThrough && last instanceof Element)) {
-      return own;
+      return 0;
     }
     const within = getComputedStyle(last);
     return within.display.startsWith("inline") || isTakenOut(within)
-      ? own
-      : Math.max(own, marginUnder(last, within));
+      ? 0
+      : marginUnder(last, within);
+  };
+  // The margin under a block and that of the last block in it, which are one: the larger of the two,
+  // less what either draws the next thing up.
+  const marginUnder = (el: Element, style: CSSStyleDeclaration): number => {
+    const own = Number.parseFloat(style.marginBottom) || 0;
+    const within = marginThrough(el, style);
+    return Math.max(own, within, 0) + Math.min(own, within, 0);
+  };
+  // Whether an element at the end of a row or column of `around` is only the room left there: it
+  // draws nothing, and grows into that room or is pushed on by it.
+  const isRoom = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    around: CSSStyleDeclaration
+  ) => {
+    const flow = flowOf(around);
+    if (flow !== "row" && flow !== "column") {
+      return false;
+    }
+    const isRow = flow === "row";
+    const { height, width } = el.getBoundingClientRect();
+    const pushed = isRow ? "margin-left" : "margin-top";
+    const isStretchy =
+      (Number(style.flexGrow) > 0 && (isRow ? width : height) > scale) ||
+      (Number.parseFloat(isRow ? style.marginLeft : style.marginTop) > 1 &&
+        says(el, pushed) === "auto");
+    return (
+      isStretchy &&
+      (style.visibility === "hidden" ||
+        (el.childElementCount === 0 &&
+          el.textContent?.trim() === "" &&
+          !CONTENT.includes(el.localName) &&
+          !isPainted(style) &&
+          borderOf(style) === undefined))
+    );
   };
   // Where an element of `around` ends, from the root's top, with the margin under it, but one that
   // takes what is left: nowhere for one its layout keeps no room for.
@@ -824,15 +871,22 @@ export const recordInBrowser = (
       ["normal", "stretch"].includes(acrossOf(style, around))
     );
   };
-  // How high what styles draw under all that `el` holds is.
-  const highAfter = (el: Element, style: CSSStyleDeclaration) => {
+  // The styles of what is drawn after all that `el` holds, where its layout keeps room for that.
+  const afterIn = (el: Element) => {
     const after = getComputedStyle(el, "::after");
-    const isUnder =
-      ["block", "column"].includes(flowOf(style)) &&
+    const isLaid =
       !["none", "normal"].includes(after.content) &&
       after.display !== "none" &&
-      !after.display.startsWith("inline") &&
       !isTakenOut(after);
+    return isLaid ? after : undefined;
+  };
+  // How high what styles draw under all that `el` holds is.
+  const highAfter = (el: Element, style: CSSStyleDeclaration) => {
+    const after = afterIn(el);
+    const isUnder =
+      after !== undefined &&
+      ["block", "column"].includes(flowOf(style)) &&
+      !after.display.startsWith("inline");
     return isUnder ? Number.parseFloat(after.height) || 0 : 0;
   };
   // Where the last line of `words` ends, whose glyphs sit centred in it.
@@ -844,33 +898,150 @@ export const recordInBrowser = (
     const above = line > 0 ? Math.round(height / line - 1) * line : 0;
     return y + height + Math.max(0, line - (height - Math.max(0, above))) / 2;
   };
-  // How much room the layout leaves under what an element holds, where it says how high it is.
-  const spareOf = (
+  // How wide what styles draw after all that the row `el` holds is, with the gap before it.
+  const wideAfter = (el: Element, style: CSSStyleDeclaration) => {
+    const after = flowOf(style) === "row" ? afterIn(el) : undefined;
+    return after
+      ? (Number.parseFloat(after.width) || 0) +
+          (Number.parseFloat(style.columnGap) || 0)
+      : 0;
+  };
+  // Whether what is last in the row or column `el` is only the room left at its end.
+  const endsInRoom = (el: Element, style: CSSStyleDeclaration): boolean => {
+    const after = afterIn(el);
+    if (after) {
+      const { height, width } = after;
+      const long = flowOf(style) === "row" ? width : height;
+      return Number(after.flexGrow) > 0 && Number.parseFloat(long) > 1;
+    }
+    const last = [...el.children].findLast((child) => {
+      const own = getComputedStyle(child);
+      return own.display !== "none" && !isTakenOut(own);
+    });
+    if (!last) {
+      return false;
+    }
+    const own = getComputedStyle(last);
+    return own.display === "contents"
+      ? endsInRoom(last, style)
+      : isRoom(last, own, style);
+  };
+  // Where the elements in `el` end at the right, as `bottomIn` says it down the page.
+  const rightIn = (el: Element, end: number): number => {
+    let last = Number.NEGATIVE_INFINITY;
+    for (let n = el.children.length - 1; n >= 0 && last < end; n -= 1) {
+      const child = el.children[n] as Element;
+      const style = getComputedStyle(child);
+      if (style.display === "contents") {
+        last = Math.max(last, rightIn(child, end));
+      } else if (style.display !== "none" && !isTakenOut(style)) {
+        const margin = Number.parseFloat(style.marginRight) || 0;
+        const isLeft = margin > 0 && says(child, "margin-right") === "auto";
+        last = Math.max(
+          last,
+          (child.getBoundingClientRect().right - origin.left) / scale +
+            (isLeft ? 0 : margin)
+        );
+      }
+    }
+    return last;
+  };
+  // Whether what an element holds reaches its right end, where its words do not: a face moves those.
+  const isReachedAtRight = (
     el: Element,
-    tag: string,
     style: CSSStyleDeclaration,
     rect: DOMRect,
     words: RecordedElement["words"]
-  ): Pick<RecordedElement, "spare"> => {
-    if (
-      el === root ||
-      tag === "svg" ||
-      !isGiven(el, style, rect.height / scale)
-    ) {
-      return {};
+  ) => {
+    const end = (rect.right - origin.left) / scale - spaceAt(style, "Right");
+    if (words && words.x + words.width >= end - 1) {
+      return false;
     }
-    // What a field or a picture would take by itself is not known.
-    if (isField(el) || CONTENT.includes(tag)) {
-      return { spare: 0 };
-    }
+    const after = wideAfter(el, style);
+    return (
+      Math.abs(end - after - rightIn(el, end - after - 1)) <= 1 &&
+      !(flowOf(style) === "row" && endsInRoom(el, style))
+    );
+  };
+  // The room between what an element holds and the padding under it, with what styles draw there.
+  const underOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    words: RecordedElement["words"]
+  ) => {
     const top = (rect.top - origin.top) / scale + spaceAt(style, "Top");
     const end = (rect.bottom - origin.top) / scale - spaceAt(style, "Bottom");
     const own = words ? wordsEnd(words) : top;
     const last =
       own < end - 1 ? Math.max(own, bottomIn(el, style, end - 1)) : own;
     const room = end - last;
-    const spare = room > 1 ? room - highAfter(el, style) : 0;
-    return { spare: spare > 1 ? round(spare) : 0 };
+    return {
+      after: room > 1 ? highAfter(el, style) : 0,
+      // Words the box cuts end where it does.
+      areCut: room < 0 && last === own && style.overflowY !== "visible",
+      room,
+    };
+  };
+  // Whether what an element holds reaches its bottom.
+  const isReachedAtBottom = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    { after, areCut, room }: ReturnType<typeof underOf>
+  ) => {
+    // A margin that goes through the box is under it, not in it, but the page still shows that of
+    // its body.
+    const through = room < -1 && !areCut ? marginThrough(el, style) : 0;
+    const isShown = isBuild && el === root && through > 1;
+    const isAtEnd = areCut || Math.abs(room - after + through) <= 1;
+    return (
+      isAtEnd &&
+      !isShown &&
+      !(flowOf(style) === "column" && endsInRoom(el, style))
+    );
+  };
+  // Which of its end sides what an element holds reaches.
+  const reachedOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    words: RecordedElement["words"],
+    under: ReturnType<typeof underOf>
+  ): Pick<RecordedElement, "reached"> => {
+    const isAtBottom = isReachedAtBottom(el, style, under);
+    if (isReachedAtRight(el, style, rect, words)) {
+      return { reached: isAtBottom ? "both" : "right" };
+    }
+    return isAtBottom ? { reached: "bottom" } : {};
+  };
+  // What a box's end sides are to what it holds: which of them that reaches, and how much room the
+  // layout leaves under it, where it says how high the box is.
+  const endsOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    words: RecordedElement["words"]
+  ): Pick<RecordedElement, "reached" | "spare"> => {
+    if (tag === "svg") {
+      return {};
+    }
+    const isSpared = el !== root && isGiven(el, style, rect.height / scale);
+    // What a field or a picture would take by itself is not known.
+    const isKnown = !(isField(el) || CONTENT.includes(tag));
+    const isHolder =
+      isKnown &&
+      !el.shadowRoot &&
+      (el.children.length > 0 || words !== undefined);
+    if (!(isHolder || (isSpared && isKnown))) {
+      return isSpared ? { spare: 0 } : {};
+    }
+    const under = underOf(el, style, rect, words);
+    const left = under.room - under.after;
+    return {
+      ...(isHolder && reachedOf(el, style, rect, words, under)),
+      ...(isSpared && { spare: left > 1 ? round(left) : 0 }),
+    };
   };
 
   // Shown: not hidden, and not clipped to a pixel or less, as words kept for screen readers are.
@@ -3751,7 +3922,7 @@ export const recordInBrowser = (
           isUnseen
         ),
         ...wording,
-        ...spareOf(el, tag, style, rect, wording.words),
+        ...endsOf(el, tag, style, rect, wording.words),
         ...seenIn(rect, around, opacity),
       });
       here = records.length - 1;

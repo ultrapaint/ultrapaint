@@ -393,7 +393,17 @@ same way on both sides.
   (insets) and the gaps along its direction, so margins standing for a gap match. The gap a row that
   wraps gives in its styles only says whether a line had room for one thing more. The side the
   layout leaves free, or the one after a text, is not compared, so a wider face is not a spacing
-  mistake. The space under a text on several lines is compared only where as many of them are seen
+  mistake. A row or a column that starts at one end leaves the other free only where it has room
+  there: one as large as what it holds on both sides (`reached`, read from the page) is compared at
+  its end as at its start, and so is a column that has outgrown, by the space at its end alone, a
+  height that the design gives it from what is beside it. At the right that holds for one that ends
+  in anything but its own words. A box with nothing in it that grows there, or that is pushed there,
+  is room too. The space at its end is not listed where another line tells the same: a gap before it
+  that differs by as much the other way, or the space at its start, wrong by as much: the other way
+  what it holds moved, the same way it is one padding on both sides. Around a field any wrong space
+  at the start tells of it. Where only the last text's lines are higher or lower than the design's,
+  and that is all the space differs by, it is not listed either. The space under a text on several
+  lines is compared only where as many of them are seen
   on both sides: a face that breaks it into more or fewer moves its end. Where the layout says how
   high a box is, as of the shorter card in a row of cards of one height, the box is **evened**: the
   room left under what it holds (`spare`, read from the page) is taken off on both sides, and only
