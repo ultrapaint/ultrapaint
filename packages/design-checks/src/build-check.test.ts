@@ -4863,6 +4863,20 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     BROWSER_TIMEOUT
   );
 
+  it.each([
+    ["is centred", "center/cover no-repeat"],
+    ["is laid at its end", "right bottom/cover no-repeat"],
+    ["is repeated", "20px 0/contain"],
+  ])(
+    "is no difference where a background's picture %s in a wider box",
+    async (_, laid) => {
+      const drawn = (css: string) =>
+        named("photo", `width:80px;${css} url(${OPAQUE}) ${laid}`);
+      assert.deepStrictEqual(await said(drawn(GREY), drawn(SAND)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
   it(
     "is not the fill around a smaller picture of a box's own background",
     async () => {
@@ -4979,6 +4993,11 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     BROWSER_TIMEOUT
   );
 
+  const inBackground = (css: string, laid: string) =>
+    holding(
+      `width:80px;${css}`,
+      `<div data-ed-node="photo" style="width:80px;height:40px;background:url(${OPAQUE}) ${laid} no-repeat"></div>`
+    );
   it.each([
     [
       "is held off its box by padding",
@@ -5018,6 +5037,22 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
         ),
     ],
     [
+      "is a background that keeps its ratio in a wider box",
+      (css: string) => inBackground(css, "center/contain"),
+    ],
+    [
+      "is a background moved out of a part of its box",
+      (css: string) => inBackground(css, "20px 0/cover"),
+    ],
+    [
+      "is a background moved a little off its middle",
+      (css: string) => inBackground(css, "calc(50% + 10px) 0/cover"),
+    ],
+    [
+      "is a background held off the end of its box",
+      (css: string) => inBackground(css, "right 10px top 0/cover"),
+    ],
+    [
       "has a border that is clear in parts",
       (css: string) =>
         holding(
@@ -5045,6 +5080,19 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
       assert.lengthOf(lines, 1);
       assert.include(lines[0], "fill #f4f4f5 → #fde68a");
       assert.include((await said(on(""), on(SAND))).join(), "#fde68a");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(["skewX(45deg)", "skewY(45deg)", "rotate(20deg)"])(
+    "is not the fill beside a photo that is slanted or turned by %s, but is its own",
+    async (transform) => {
+      const askew = (css = "") => shot(`transform:${transform};${css}`);
+      assert.deepStrictEqual(
+        await said(named("frame", GREY, askew()), holding(SAND, askew())),
+        fill("#f4f4f5", "#fde68a", "*Frame* (frame)")
+      );
+      assert.deepStrictEqual(await said(askew(GREY), askew(SAND)), []);
     },
     BROWSER_TIMEOUT
   );

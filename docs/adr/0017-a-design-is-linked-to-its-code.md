@@ -391,8 +391,9 @@ same way on both sides.
   the build hides the same fill behind that photo. A photo styles draw as a background covers its
   own fill, and that of the boxes around it, but not its own shadow. A fill or a ring counts as any
   other where some of it may be seen: the photo leaves part of the box empty, by its shape or where
-  it is placed, has padding, is rounder than it, is faded, blended, masked, clipped, turned or
-  moving, or the ring is on something laid over the photo.
+  it is placed (a background fitted inside its box, whose file's shape is not known, counts as
+  doing so), has padding, is rounder than it, is faded, blended, masked, clipped, turned, slanted
+  or moving, or the ring is on something laid over the photo.
 
   Only a file that can hold nothing clear is sure to cover: a JPEG, or a WebP that says it has no
   alpha channel, which a simple lossless one does not. It is told by how the file starts, never by
