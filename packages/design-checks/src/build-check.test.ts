@@ -22621,10 +22621,13 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it(
-      "is found on a photo that is the background of its box, and missing where none is drawn",
-      async () => {
-        const look = `${WRAPPER};border-radius:50%;background:${FACE.replaceAll('"', "'")} center/cover`;
+    it.each([
+      ["", FACE.replaceAll('"', "'")],
+      [", from an address that names no file", "url('/photos/8812')"],
+    ])(
+      "is found on a photo that is the background of its box%s, and missing where none is drawn",
+      async (_, image) => {
+        const look = `${WRAPPER};border-radius:50%;background:${image} center/cover`;
         assert.deepStrictEqual(
           await told(PHOTO_DESIGN, look, after(ONLINE), ""),
           []

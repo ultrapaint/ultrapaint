@@ -158,13 +158,17 @@ const drawnAlone = (e: RecordedElement, kind: LayerKind) =>
   kind === "shape" && e.styled?.length !== 1 ? [] : drawnAs(e, kind);
 
 /**
- * Whether a picture is what an element shows itself, as a photo that is its background is: not one
- * that its styles draw before or after that.
+ * Whether a picture is what an element shows itself, as a photo that is its background is, also one
+ * whose address names no file: not one that its styles draw before or after that.
  */
-const showsOwnPicture = (e: RecordedElement) =>
-  showsPicture(e) &&
-  e.glyph !== undefined &&
-  !drawnAs(e, "picture").some(({ by }) => by !== "background");
+const showsOwnPicture = (e: RecordedElement) => {
+  const drawn = drawnAs(e, "picture");
+  return (
+    showsPicture(e) &&
+    (e.glyph !== undefined || drawn.length > 0) &&
+    drawn.every(({ by }) => by === "background")
+  );
+};
 
 /**
  * Whether the element at `i` shows nothing itself, nor holds anything that has a size: what its styles
@@ -547,18 +551,20 @@ interface Read {
  * shows nothing else was recorded as a picture for them.
  */
 const bareOf = (
-  { styled: _, unread, ...e }: RecordedElement,
+  host: RecordedElement,
   read: readonly Read[]
 ): RecordedElement => {
+  const { styled: _, unread, ...e } = host;
   const isRead = (by: StyledPicture["by"] | undefined) =>
     read.some((one) => one.by === by);
   const left = unread?.filter(({ by }) => !isRead(by)) ?? [];
   const isItself =
     isRead("background") ||
-    read.some(
-      ({ element }) =>
-        element.glyph === e.glyph || isSamePicture(element.glyph, e.glyph)
-    );
+    (!showsOwnPicture(host) &&
+      read.some(
+        ({ element }) =>
+          element.glyph === e.glyph || isSamePicture(element.glyph, e.glyph)
+      ));
   const { glyph: __, picture: ___, ...plain } = e;
   return {
     ...(isItself ? plain : e),
