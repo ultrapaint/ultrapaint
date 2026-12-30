@@ -22622,7 +22622,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it(
-      "is found on a photo that is the background of its box",
+      "is found on a photo that is the background of its box, and missing where none is drawn",
       async () => {
         const look = `${WRAPPER};border-radius:50%;background:${FACE.replaceAll('"', "'")} center/cover`;
         assert.deepStrictEqual(
@@ -22669,7 +22669,7 @@ describe.skipIf(CHROME === undefined)(
       ["a ring around it", RING],
       ["a larger area to press", HIT_AREA],
     ])(
-      "is found on a button that draws %s too, which stands for no dot",
+      "is found on a button that draws %s too, and missing where that is all it draws",
       async (_, rules) => {
         assert.deepStrictEqual(
           await told(
@@ -22780,16 +22780,195 @@ describe.skipIf(CHROME === undefined)(
       ["another corner", "bottom:auto;top:0", "*Box* (box): inset top 30 → 0"],
     ])(
       "is told of once where it has %s, as an element of its own is",
-      async (_, css, told1) => {
+      async (_, css, difference) => {
         const wrong = `${ONLINE};${css}`;
         assert.deepStrictEqual(
           await told(PHOTO_DESIGN, WRAPPER, after(wrong), face()),
-          [`1. ${told1}`]
+          [`1. ${difference}`]
         );
         const own = `${face()}<i style="display:block;${wrong}"></i>`;
         assert.deepStrictEqual(await told(PHOTO_DESIGN, WRAPPER, "", own), [
-          `1. ${told1}`,
+          `1. ${difference}`,
         ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found on a button that draws its icon in its styles too",
+      async () => {
+        const sign = (id = "") =>
+          `<img ${id} src='${FACE.slice(5, -2)}' alt="" style="display:block;width:16px;height:16px">`;
+        const drawn = `.box::before{content:'';width:16px;height:16px;background:${FACE} center/contain no-repeat}`;
+        const design = row(BUTTON, sign('data-ed-node="icon"') + dot(UNSEEN));
+        assert.deepStrictEqual(
+          await told(design, BUTTON, drawn + after(UNSEEN), "", "button"),
+          []
+        );
+        assert.deepStrictEqual(
+          await told(design, BUTTON, drawn, "", "button"),
+          ["1. *Dot* (dot) is missing"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const SLOT = `${PLAIN};${MIDDLE};width:16px;height:16px`;
+    const AWAY = `${ROUND};width:8px;height:8px;background:#2563eb`;
+    /** A row with a dot alone in the box at its end, after what is `inside` it. */
+    const slotted = (inside: string) =>
+      line(
+        `${inside}<div data-ed-node="slot" style="${SLOT}">${dot(AWAY)}</div>`,
+        'data-ed-node="row"'
+      );
+    const SLOTTED: DesignLayers = {
+      ...LAYERS,
+      slot: { crossAlign: "center", name: "Slot", type: "row" },
+    };
+
+    it.each([
+      ["a fill over a photo", "inset:2px;background:#0003;border-radius:50%"],
+      [
+        "a line beside a photo",
+        "left:0;top:0;width:3px;height:40px;background:#111",
+      ],
+      ["a dot on a photo", ONLINE],
+    ])(
+      "is found alone in its box where the styles of another draw %s",
+      async (_, css) => {
+        const design = slotted(
+          `${face('data-ed-node="photo"')}<span data-ed-node="name">Ana Bell</span>`
+        );
+        const styles = `.face{${WRAPPER}}.face::after{content:'';position:absolute;${css}}.slot{${SLOT}}.slot::before{content:'';${AWAY}}`;
+        const build = `<style>${styles}</style>${line(`<div class="face">${face()}</div><span>Ana Bell</span><div class="slot"></div>`)}`;
+        const lines = await against(design, build, SLOTTED);
+        assert.deepStrictEqual(lines.slice(1), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found before a word where the styles of the next draw a line under that",
+      async () => {
+        const design = line(
+          `${dot(PAID)}${paid("Paid")}<span data-ed-node="name">Ana Bell</span>`,
+          'data-ed-node="row"'
+        );
+        const styles = `.box{display:flex;align-items:center;gap:8px}${before(PAID)}.link{position:relative}.link::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;background:#18181b}`;
+        const build = `<style>${styles}</style>${line('<span class="box">Paid</span><span class="link">Ana Bell</span>')}`;
+        const lines = await against(design, build, LAYERS);
+        assert.deepStrictEqual(lines.slice(1), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found before each of two words where the second draws a fill over it too",
+      async () => {
+        const layers: DesignLayers = {
+          ...LAYERS,
+          dot2: { name: "Dot 2", type: "box" },
+        };
+        const design = line(
+          `${dot(PAID)}${paid("Paid")}<div data-ed-node="dot2" style="${PAID}"></div><span data-ed-node="name">Ana Bell</span>`,
+          'data-ed-node="row"'
+        );
+        const styles = `.box{display:flex;align-items:center;gap:8px}${before(PAID)}.lit{position:relative}.lit::after{content:'';position:absolute;inset:2px;background:#0003}`;
+        const build = `<style>${styles}</style>${line('<span class="box">Paid</span><span class="box lit">Ana Bell</span>')}`;
+        const lines = await against(design, build, layers);
+        assert.deepStrictEqual(lines.slice(1), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found before its own word where the row wraps between the next dot and its word",
+      async () => {
+        const marks = [
+          ["Paid", "#16a34a"],
+          ["Due", "#f59e0b"],
+          ["Late", "#dc2626"],
+        ] as const;
+        const layers: DesignLayers = {
+          ...LAYERS,
+          ...Object.fromEntries(
+            marks.flatMap(([word], k) => [
+              [`dot${k}`, { name: `Dot ${k}`, type: "box" }],
+              [`word${k}`, { name: word, type: "text" }],
+            ])
+          ),
+        };
+        const key = (inside: string, id = "") =>
+          `<div ${id} style="${WORD_ROW};flex-wrap:wrap;width:132px">${inside}</div>`;
+        const design = key(
+          marks
+            .map(
+              ([word, fill], k) =>
+                `<div data-ed-node="dot${k}" style="${PAID};background:${fill}"></div><span data-ed-node="word${k}">${word}</span>`
+            )
+            .join(""),
+          'data-ed-node="row"'
+        );
+        const build = marks
+          .map(
+            ([word, fill], k) =>
+              `<style>.mark${k}{${WORD_ROW}}.mark${k}::before{content:'';${PAID};background:${fill}}</style><span class="mark${k}">${word}</span>`
+          )
+          .join("");
+        const lines = await against(design, key(build), layers);
+        // The last dot is at the end of the first line in the design, and before its word here.
+        const others = lines.filter((one) =>
+          ["dot0", "dot1", "fill"].some((of) => one.includes(of))
+        );
+        assert.deepStrictEqual(others, []);
+        assert.include(lines[0], "8 of 9 layers found");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of another fill beside initials, an icon and a word",
+      async () => {
+        const wrong = ";background:#7c3aed";
+        assert.deepStrictEqual(
+          await told(INITIALS_DESIGN, INITIALS, after(ONLINE + wrong), "AB"),
+          ["1. *Dot* (dot): fill #16a34a → #7c3aed"]
+        );
+        assert.deepStrictEqual(
+          await told(
+            BUTTON_DESIGN,
+            BUTTON,
+            after(UNSEEN + wrong),
+            bell(),
+            "button"
+          ),
+          ["1. *Dot* (dot): fill #dc2626 → #7c3aed"]
+        );
+        assert.deepStrictEqual(
+          await told(STATUS_DESIGN, WORD_ROW, before(PAID + wrong), "Paid"),
+          ["1. *Dot* (dot): fill #16a34a → #7c3aed"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a fill all over it", OVERLAY],
+      ["a ring around it", RING],
+      ["a larger area to press", HIT_AREA],
+    ])(
+      "is not asked of a photo or a word whose design has none and whose styles draw %s",
+      async (_, rules) => {
+        const avatarAlone = row(WRAPPER, face('data-ed-node="photo"'));
+        assert.deepStrictEqual(
+          await told(avatarAlone, WRAPPER, rules, face()),
+          []
+        );
+        const look = `${WORD_ROW};position:relative`;
+        assert.deepStrictEqual(
+          await told(row(look, paid("Paid")), look, rules, "Paid"),
+          []
+        );
       },
       BROWSER_TIMEOUT
     );

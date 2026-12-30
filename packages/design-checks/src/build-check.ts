@@ -433,9 +433,9 @@ const isSeen = (n: Node) => draws(n) || isPicture(n);
  * Whether it is a box or a picture seen whole, with no words: not a shape that styles draw beside what
  * their element shows, which is a line or a fill over that where it is not the design's.
  */
-const isWholeBox = (n: Node) =>
+const mayBeExtraBox = (n: Node) =>
   isSeen(n) &&
-  !(n.clipped || n.drawnBeside) &&
+  !(n.clipped || n.shapeBeside) &&
   n.text === "" &&
   Math.min(n.width, n.height) >= 1 &&
   Math.max(n.width, n.height) > 1;
@@ -3072,36 +3072,47 @@ const checkSides = (
   /** What the build has of the others of such a row, each with the design's one it surely is of. */
   const knownInRow = new Map<number, Node>();
   /**
+   * What stands for nothing yet where the build may draw what the box that is paired with `PB`
+   * holds, and whether each may be laid over that from anywhere.
+   */
+  const spareIn = (PB: Node) => {
+    const { near, over } = heldBy(PB);
+    return [...new Set([...over, ...near])].flatMap((k) => {
+      const b = B[k] as Node;
+      return isSpare(inBuild, b) ? [{ b, isOverIt: over.has(k) }] : [];
+    });
+  };
+  /**
    * The build's free textless boxes `d` may be, with a cost: at most `moved` px from its place
    * within the pair of its nearest holder, or over that place within the pair of the holder
-   * `further` out. One sought at its very place has its looks too.
+   * `further` out. One sought at its very place has its looks too. `spare` tells what is free in
+   * that pair.
    */
   const textlessOptionsOf = (
     d: Node,
     further: number,
-    moved: number
+    moved: number,
+    spare: typeof spareIn
   ): [number, number, number][] => {
     const above = holdersOf(d)[further] ?? -1;
     const [P, PB] = itemAround(d, above) ?? placedBy(above);
     if (!(P && PB)) {
       return [];
     }
-    const { near, over } = heldBy(PB);
     const cx = d.x + d.width / 2 - P.x;
     const cy = d.y + d.height / 2 - P.y;
     const options: [number, number, number][] = [];
-    for (const k of new Set([...over, ...near])) {
-      const b = B[k] as Node;
+    for (const { b, isOverIt } of spare(PB)) {
       const dx = Math.abs(b.x + b.width / 2 - PB.x - cx);
       const dy = Math.abs(b.y + b.height / 2 - PB.y - cy);
       const distance = dx + dy;
       const placed =
         further === 0 || moved === AT_PLACE
-          ? distance <= moved || (moved > AT_PLACE && over.has(k))
+          ? distance <= moved || (moved > AT_PLACE && isOverIt)
           : dx <= d.width / 2 && dy <= d.height / 2;
       // Most are elsewhere, and looks take the longest to compare: they come last.
       if (placed && isFree(b, d) && isSized(b, d)) {
-        options.push([distance + looksCost(b, d), d.i, k]);
+        options.push([distance + looksCost(b, d), d.i, b.i]);
       }
     }
     // At its place, one in another look waits for the search of what moved, after all that match.
@@ -3114,7 +3125,16 @@ const checkSides = (
     further: number,
     moved: number
   ) => {
-    const options = boxes.flatMap((d) => textlessOptionsOf(d, further, moved));
+    // Nothing is paired until all the options are known, so what is free in a box is listed once.
+    const spareBy = new Map<Node, ReturnType<typeof spareIn>>();
+    const spare = (PB: Node) => {
+      const known = spareBy.get(PB) ?? spareIn(PB);
+      spareBy.set(PB, known);
+      return known;
+    };
+    const options = boxes.flatMap((d) =>
+      textlessOptionsOf(d, further, moved, spare)
+    );
     options.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
     for (const [, d, b] of options) {
       if (!pair.has(d) && isFree(B[b] as Node, D[d] as Node)) {
@@ -6768,7 +6788,7 @@ const checkSides = (
       if (isKept) {
         reportPhotoOf(b, holder);
       }
-      const isOne = isWholeBox(b) && !(isKept || isOffPage(b));
+      const isOne = mayBeExtraBox(b) && !(isKept || isOffPage(b));
       if (!isOne || holder === undefined || isBesidePage(b, holder)) {
         continue;
       }
@@ -8221,7 +8241,7 @@ const checkSides = (
    * Whether the row `d` is as much wider than the design's as the gaps in it and the face of what it
    * holds: a box as wide as what it holds, with a wrong gap in it that moves what is after it.
    */
-  const isAsWideAsItsGaps = (d: Node) => {
+  const isWiderByGaps = (d: Node) => {
     const kids = pairedKids(d);
     const laid = laidAlong(d, kids, "x");
     if (!isUnbroken(laid)) {
@@ -8238,6 +8258,13 @@ const checkSides = (
       Math.abs(widerBy(d.i) - grown - change) <= NEAR &&
       kids.every((k) => Math.abs(widerBy(k)) <= NEAR + faceIn([k]))
     );
+  };
+  // Each pair in a row asks it of the row, once all that is in both is known.
+  const widerByGaps = new Map<number, boolean>();
+  const isAsWideAsItsGaps = (d: Node) => {
+    const is = widerByGaps.get(d.i) ?? isWiderByGaps(d);
+    widerByGaps.set(d.i, is);
+    return is;
   };
   /**
    * Whether the text `k` has its words in the middle of an element wider than them in both, so that

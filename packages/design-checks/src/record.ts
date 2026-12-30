@@ -2538,12 +2538,14 @@ export const recordInBrowser = (
   ): StyledPicture[] => {
     const isBox = isToggle(el) || !isField(el);
     const isAlone = isBox && showsNothingInside(el, isUnseen);
-    const isBare = isAlone && !showsImage(el, style);
+    const isShapeAlone = isAlone && !showsImage(el, style);
     return [
       ...(["before", "after"] as const).flatMap(
         (by) =>
           pictureBeside(el, by, clips) ??
-          (isBox ? shapeBeside(el, style, by, clips, isBare) : undefined) ??
+          (isBox
+            ? shapeBeside(el, style, by, clips, isShapeAlone)
+            : undefined) ??
           []
       ),
       ...picturesBehind(el, style, isAlone),
@@ -2832,7 +2834,7 @@ export const recordInBrowser = (
     };
   };
 
-  // Where in an element, or how large alone, a shape its styles draw is: undefined where that leaves
+  // Where in an element a shape its styles draw is, or only how large: undefined where that leaves
   // no room in the element, or is out of it. Of one that is alone, `isAlone`, what the element cuts is
   // no part, as of a bar's fill; any other is as large as it is laid out, as an element of its own is.
   const shapePlaceOf = (
@@ -2856,7 +2858,7 @@ export const recordInBrowser = (
       : place;
   };
 
-  // Whether something cuts a part of a `place` that is known.
+  // Whether something cuts a `place` that is known both across and down.
   const isCutAt = (
     { x, y, ...size }: Partial<RecordedPlace> & Size,
     around: Around
@@ -2892,7 +2894,8 @@ export const recordInBrowser = (
     const { height, width } = place;
     const { a, b } = turnIn(own);
     const isMoving = animatedBeside(by).has(el);
-    // Of one that stands askew, only the box around it is known.
+    // Of one that stands askew only the box around it is known, and one beside what its element shows
+    // is not told of at another size where it is cut at a corner.
     const isUnsized =
       isMoving ||
       (!isAlone && isCutAt(place, around)) ||
