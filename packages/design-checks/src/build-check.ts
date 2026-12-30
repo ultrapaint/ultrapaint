@@ -8876,18 +8876,46 @@ const checkSides = (
         (leftOut.has(above.i) && isMixedAround(above)))
     );
   };
+  /** How far what is in the box `d` at `kids` has moved from each of its sides. */
+  const insetsMoved = (d: number, kids: readonly number[]) => {
+    const [mine, theirs] = [designPlaceOf, placeOf].map((of) =>
+      insetsOf(of(d), span(kids.map(of)))
+    ) as [number[], number[]];
+    return theirs.map((inset, side) => inset - (mine[side] as number));
+  };
+  /** What the groups left out in the box `d` are compared with: all of it, in the box. */
+  const aroundIn = (d: Node) => {
+    const kids = pairedKids(d);
+    const [pos] = axisOf(d, kids);
+    const order = inOrder(kids, pos);
+    return {
+      ends: [order[0], order.at(-1)] as const,
+      free: freeIn(d.i),
+      moved: insetsMoved(d.i, kids),
+      pos,
+    };
+  };
+  type Around = ReturnType<typeof aroundIn>;
+  // Each group left out in a box asks it of the box, once all that is in both is known.
+  const arounds = new Map<number, Around>();
+  const aroundOf = (d: Node) => {
+    const around = arounds.get(d.i) ?? aroundIn(d);
+    arounds.set(d.i, around);
+    return around;
+  };
   /**
    * Whether the group `d`, which the build leaves out, itself holds what is in it to a side of the
-   * box around it, whose children are `kids`: it is larger than what it holds and hands out no
-   * space there. How the box places its children then says nothing of that side.
+   * box around it, `ends` being the first and last in that: it is larger than what it holds and
+   * hands out no space there. How the box places its children then says nothing of that side.
    */
-  const isHeldByGroup = (d: Node, side: number, kids: readonly number[]) => {
-    const above = D[holdersOf(d)[0] ?? -1] as Node;
-    const [pos] = axisOf(above, kids);
+  const isHeldByGroup = (
+    d: Node,
+    side: number,
+    { ends, pos }: Pick<Around, "ends" | "pos">
+  ) => {
     const [way, len] =
       side % 2 === 1 ? (["x", "width"] as const) : (["y", "height"] as const);
-    const isOutermost =
-      inOrder(kids, pos).at(side === 0 || side === 3 ? 0 : -1) === d.i;
+    const isOutermost = ends[side === 0 || side === 3 ? 0 : 1] === d.i;
     return (
       !(
         isHugging(d, len) ||
@@ -8908,8 +8936,8 @@ const checkSides = (
     if (!above || fieldBoxes.has(above.i)) {
       return;
     }
-    const kids = pairedKids(above);
-    const boxFree = freeIn(above.i);
+    const around = aroundOf(above);
+    const boxFree = around.free;
     // A box as large as what it holds still places by its alignment what is less wide than another.
     const loose = new Set([
       ...boxFree,
@@ -8918,10 +8946,8 @@ const checkSides = (
     ]);
     const [boxMine, boxTheirs] = [designPlaceOf(above.i), placeOf(above.i)];
     const own = insetsOf(d, span([designPlaceOf(d.i)]));
-    const movedBy = (side: number, of: readonly number[]) =>
-      (insetsOf(boxTheirs, span(of.map(placeOf)))[side] as number) -
-      (insetsOf(boxMine, span(of.map(designPlaceOf)))[side] as number);
-    const across = axisOf(above, kids)[0] === "x" ? "y" : "x";
+    const alone = insetsMoved(above.i, [d.i]);
+    const across = around.pos === "x" ? "y" : "x";
     for (const [start, end, pos, len] of [
       [3, 1, "x", "width"],
       [0, 2, "y", "height"],
@@ -8933,25 +8959,26 @@ const checkSides = (
           pos === across &&
           !loose.has(side) &&
           (side === start || loose.has(start));
-        const off = movedBy(side, [d.i]);
+        const off = alone[side] as number;
+        const together = around.moved[side] as number;
         return (
-          (isSetThere || (isAsLarge && isHeldByGroup(d, side, kids))) &&
+          (isSetThere || (isAsLarge && isHeldByGroup(d, side, around))) &&
           Math.abs(off) > NEAR &&
-          (boxFree.has(side) || Math.abs(off - movedBy(side, kids)) > NEAR)
+          (boxFree.has(side) || Math.abs(off - together) > NEAR)
         );
       };
-      const together = movedBy(start, kids);
+      const together = around.moved[start] as number;
       // What has moved with the rest at its start has moved at its end too, and is listed once.
       const isWithRest =
         !boxFree.has(start) &&
         Math.abs(together) > NEAR &&
-        Math.abs(movedBy(start, [d.i]) - together) <= NEAR;
+        Math.abs((alone[start] as number) - together) <= NEAR;
       const moved = isWithRest ? undefined : [start, end].find(isMoved);
       if (moved !== undefined) {
         const space = own[moved] as number;
         listInset(d.i, pair.get(d.i) as number, moved, [
           space,
-          space + movedBy(moved, [d.i]),
+          space + (alone[moved] as number),
         ]);
       }
     }
@@ -9763,12 +9790,10 @@ const checkSides = (
       const above = holdersOf(D[at] as Node)[0] ?? -1;
       const inset = found.find((g) => g.at === above && g.side === side);
       const kids = pairedKids(D[above] as Node);
-      const rest = kids.filter((k) => k !== at);
-      const [mine, theirs] = [designPlaceOf, placeOf].map(
-        (of) => insetsOf(of(above), span(rest.map(of)))[side] as number
-      ) as [number, number];
-      if (inset && Math.abs(mine - theirs) <= NEAR) {
-        inset.cause = f;
+      if (inset) {
+        const rest = kids.filter((k) => k !== at);
+        const moved = insetsMoved(above, rest)[side] as number;
+        inset.cause = Math.abs(moved) <= NEAR ? f : inset.cause;
       }
       const isAlong =
         (axisOf(D[above] as Node, kids)[0] === "x") === (side % 2 === 1);
