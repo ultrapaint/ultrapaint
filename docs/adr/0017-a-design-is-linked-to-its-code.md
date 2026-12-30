@@ -442,13 +442,20 @@ same way on both sides.
   One that shows no words, as a checkbox with its tick, a button named only to a reader or one whose
   words have no size, may draw that icon too, also as a background all over it: it is then the box
   right around the icon, also where it has no look of its own and draws the picture smaller than
-  itself, and not the picture. Nothing is said of one the design does not have. A background behind
-  the words, as a photo is, stands for no icon, and an icon lost where the styles draw no picture,
-  but a fill, a line or a gradient, is missing. What styles draw in the row, or in the line of the
+  itself, and not the picture. So may one draw a plain shape, a fill or a border alone, as a radio
+  its dot, a switch its thumb and a bar how full it is: where that is the one thing its styles draw,
+  leaves room in the element and is seen in it, it stands for the layer that is only a shape, alone
+  in the box the element stands for, and is compared by its looks, its size and its place there.
+  Nothing is said of one the design does not have, as a fill under the pointer or a ring around the
+  element. A background behind the words, as a photo is, stands for no icon, and an icon lost where
+  the styles draw no picture, but a fill, a line or a gradient, is missing. So is a shape lost
+  beside words or beside another thing in its box, or where the styles draw a gradient or a fill all
+  over the element. What styles draw in the row, or in the line of the
   words, has no place that a page tells: the side it is on is compared, where the layout tells it,
   and its distance from the words is not. Alone in its box, it is where the box's layout puts its
   only child; where the layout does not tell that, as in a line of text, for one that floats or in a
-  grid of several cells, it is taken to be where the design has it. One whose height its styles
+  grid of several cells, it is taken to be where the design has it, and in height alone where a
+  margin over it moves its box instead. One whose height its styles
   leave to its file is as large as the icon's box that its drawing would fill, as an image drawn
   whole in its box is; for one that is cut to its box, it is as large as it is drawn. A page with
   none of its texts in the build is the build's outermost element, or the one inside it that alone

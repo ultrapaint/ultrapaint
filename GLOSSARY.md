@@ -719,8 +719,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   drawn from, its shapes, its file or its sign, whatever its colour (`glyph.ts`); a
   layer that surely shows another's differs in its **picture** (`shownInsteadOf`). A **styled
   picture** is one the styles of an element draw beside what it shows or alone in it, an icon after
-  a button's word, a select's chevron or a checkbox's tick (`styled`), read as an icon of its own
-  where the build has no other for the design's (`withStyledPictures`). An image or an
+  a button's word, a select's chevron or a checkbox's tick (`styled`), or a plain **shape** alone in
+  it, a radio's dot or a switch's thumb, read as an element of its own where the build has no other
+  for the design's (`withStyledPictures`). An image or an
   inline drawing that draws nothing else is compared where it is **drawn**, inside its padding
   and its clear border (`drawn`). A **ring** is a
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
