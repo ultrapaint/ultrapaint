@@ -18,6 +18,7 @@ import type {
 } from "@ultrapaint/contracts/screenshots";
 import { themesOf } from "@ultrapaint/contracts/themes";
 import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
+import { opaqueInBrowser } from "@ultrapaint/design-checks/opaque";
 import { recordInBrowser } from "@ultrapaint/design-checks/record";
 import {
   breakpointAt,
@@ -215,7 +216,11 @@ const recorded = async (
     return undefined;
   }
   try {
-    return recordInBrowser(frame, { drawings: await drawingsInBrowser(frame) });
+    const [drawings, opaque] = await Promise.all([
+      drawingsInBrowser(frame),
+      opaqueInBrowser(frame),
+    ]);
+    return recordInBrowser(frame, { drawings, opaque });
   } catch {
     // Unread, the check says the editor gave no elements; the picture still stands.
     return undefined;

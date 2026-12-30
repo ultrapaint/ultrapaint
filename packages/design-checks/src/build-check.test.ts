@@ -20,6 +20,7 @@ import {
   type Difference,
 } from "./build-check.ts";
 import { drawingsInBrowser } from "./glyph.ts";
+import { opaqueInBrowser } from "./opaque.ts";
 import { type RecordedElement, recordInBrowser } from "./record.ts";
 
 /**
@@ -281,6 +282,32 @@ const serveIcons = (page: Page) =>
     });
   });
 
+/** The pictures `http://photos.test/` serves, by the first folder of the address. */
+const PHOTO_FILES = {
+  jpeg: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z",
+  png: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIBAMAAAA2IaO4AAAAD1BMVEUAAAB8Ou0AAAAAAAAAAABml76hAAAABHRSTlMA/wAADQtSdwAAABVJREFUeNpjYEAAQUEGJgYGBiQCAQAERwApVL884wAAAABJRU5ErkJggg==",
+  webp: "UklGRjYAAABXRUJQVlA4ICoAAABwAQCdASoIAAgAAsBMJaACdAFAAAD+6Di/+cS/+gX/gLvx3SfqfygAAAA=",
+  "webp-clear":
+    "UklGRloAAABXRUJQVlA4WAoAAAAQAAAABwAABwAAQUxQSAwAAAABDzD/ERFieCL6HzxWUDggKAAAAFABAJ0BKggACAACwEwlAF2AKAAA/ug4vA4/8wHz4S/4CZW2MksAAAA=",
+  "webp-extended":
+    "UklGRkgAAABXRUJQVlA4WAoAAAAAAAAABwAABwAAVlA4ICoAAABwAQCdASoIAAgAAsBMJaACdAFAAAD+6Di/+cS/+gX/gLvx3SfqfygAAAA=",
+  "webp-lossless": "UklGRiAAAABXRUJQVlA4TBQAAAAvB8ABEA8wOsM37fMf8BieiP4HDw==",
+};
+const servePhotos = (page: Page) =>
+  page.route("http://photos.test/**", (route) => {
+    const { pathname, search } = new URL(route.request().url());
+    // One that is kept from the page is still drawn.
+    if (search === "?kept" && route.request().resourceType() === "fetch") {
+      return route.abort();
+    }
+    const file =
+      PHOTO_FILES[pathname.split("/")[1] as keyof typeof PHOTO_FILES];
+    return route.fulfill({
+      body: Buffer.from(file, "base64"),
+      contentType: "application/octet-stream",
+    });
+  });
+
 /** The page drawn, with a mistake planted and built again when asked: its records. */
 const recorded = async (
   html: string,
@@ -296,6 +323,9 @@ const recorded = async (
     if (html.includes("http://icons.test/")) {
       await serveIcons(page);
     }
+    if (html.includes("http://photos.test/")) {
+      await servePhotos(page);
+    }
     await page.setContent(html);
     if (build?.mistake) {
       await inPage(page, plantInBrowser, build.mistake);
@@ -304,7 +334,7 @@ const recorded = async (
       await inPage(page, restructureInBrowser, undefined);
     }
     return (await page.evaluate(
-      `((root) => (${drawingsInBrowser.toString()})(root).then((drawings) => (${recordInBrowser.toString()})(root, { drawings })))((host => host.shadowRoot ?? host)(document.querySelector(".ed-host")))`
+      `((root) => Promise.all([(${drawingsInBrowser.toString()})(root), (${opaqueInBrowser.toString()})(root)]).then(([drawings, opaque]) => (${recordInBrowser.toString()})(root, { drawings, opaque })))((host => host.shadowRoot ?? host)(document.querySelector(".ed-host")))`
     )) as RecordedElement[];
   } finally {
     await page.close();
@@ -3731,12 +3761,15 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
   );
 
   it(
-    "leaves a fill the build's box adds to be told",
+    "leaves a fill the build's box adds to be told where it shows",
     async () => {
-      const filled = framed(`${borderCss()};background:#dc2626`, sail(CORNERS));
-      assert.deepStrictEqual(await said(ON_IMAGE, filled), [
-        `1. ${IMAGE}: fill none → #dc2626`,
-      ]);
+      const filled = (css: string) =>
+        framed(`${borderCss()};background:#dc2626`, sail(css));
+      assert.deepStrictEqual(await said(ON_IMAGE, filled(CORNERS)), []);
+      assert.include(
+        await said(ON_IMAGE, filled(`${SIZE};border-radius:50%`)),
+        `1. ${IMAGE}: fill none → #dc2626`
+      );
     },
     BROWSER_TIMEOUT
   );
@@ -4750,6 +4783,354 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
         DRAWING.replace('style="', `style="border-radius:${css};`);
       assert.include(shaped("8px"), "border-radius:8px");
       assert.deepStrictEqual(await said(shaped("50%"), shaped("0")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("what a photo covers", () => {
+  /** A file that holds no transparency, and one that is clear around what it draws. */
+  const OPAQUE = `data:image/jpeg;base64,${PHOTO_FILES.jpeg}`;
+  const CUT_OUT = `data:image/png;base64,${PHOTO_FILES.png}`;
+  const SIZE = "width:40px;height:40px";
+  const GREY = "background:#f4f4f5";
+  const SAND = "background:#fde68a";
+  const FADE = "background:linear-gradient(#dddddd,#bbbbbb)";
+  const RING = "0 0 0 2px #2563eb";
+  const INSET = `box-shadow:inset ${RING}`;
+  const ROUND = "border-radius:50%";
+  const OVER = "position:absolute;inset:0";
+  /** The photo of `file`, 40 px square but for what `css` says. */
+  const picture = (file: string, css = "") =>
+    `<img data-ed-node="photo" alt="" src="${file}" style="display:block;flex:none;box-sizing:border-box;${SIZE};object-fit:cover;${css}">`;
+  const shot = (css = "") => picture(OPAQUE, css);
+  const cutOut = (css = "") => picture(CUT_OUT, css);
+  const holding = (css: string, ...inside: string[]) =>
+    `<div style="flex:none;box-sizing:border-box;${SIZE};${css}">${inside.join("")}</div>`;
+  const named = (id: string, css: string, ...inside: string[]) =>
+    holding(css, ...inside).replace("<div", `<div data-ed-node="${id}"`);
+  /** A row of `inside` with a name beside it. */
+  const crew = (inside: string) =>
+    `<div data-ed-node="group" style="display:flex;align-items:center;gap:12px;padding:16px">${inside}<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">Mara Quay</p></div>`;
+  const LAYERS: DesignLayers = {
+    ...PARTS,
+    frame: { name: "Frame", type: "row" },
+    photo: { height: 40, name: "Photo", type: "image", width: 40 },
+  };
+  const said = async (drawn: string, built: string) =>
+    (await against(crew(drawn), unnamed(crew(built)), LAYERS)).slice(1);
+  const fill = (design: string, build: string, of = "*Photo* (photo)") => [
+    `1. ${of}: fill ${design} → ${build}`,
+  ];
+  const LOST_RING = "*Photo* (photo): border 2 #2563eb → none";
+
+  it.each([
+    ["it", shot(GREY)],
+    ["it, as a gradient", shot(FADE)],
+    ["the box it fills", holding(GREY, shot())],
+    ["the box it fills, as a gradient", holding(FADE, shot())],
+    ["both", holding(GREY, shot(SAND))],
+    [
+      "a box around the box it fills",
+      holding(GREY, `<a style="display:block">${shot()}</a>`),
+    ],
+    [
+      "a box it fills through a picture element",
+      holding(GREY, `<picture>${shot()}</picture>`),
+    ],
+    [
+      "a box it is placed over",
+      holding(`position:relative;${GREY}`, shot(OVER)),
+    ],
+  ])(
+    "is no difference where a build fills %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(shot(), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no difference where it is the picture of a box's own background",
+    async () => {
+      const drawn = (css: string) =>
+        named("photo", `${css} url(${OPAQUE}) center/cover`);
+      assert.deepStrictEqual(await said(drawn("background:"), drawn(GREY)), []);
+      assert.deepStrictEqual(await said(shot(), drawn(GREY)), []);
+      const small = (css: string) =>
+        named("photo", `${css} url(${OPAQUE}) center/20px 20px no-repeat`);
+      assert.deepStrictEqual(
+        await said(small(GREY), small(SAND)),
+        fill("#f4f4f5", "#fde68a")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "reaches out of it and is cut by it",
+      "overflow:hidden",
+      shot("width:60px;height:60px;margin:-10px"),
+    ],
+    [
+      "fills it inside its border",
+      "border:1px solid #18181b",
+      shot("width:38px;height:38px"),
+    ],
+    [
+      "lies behind what it holds",
+      "position:relative;isolation:isolate",
+      shot(`${OVER};z-index:-1`),
+    ],
+  ])(
+    "is no difference where the photo %s",
+    async (_, css, inside) => {
+      assert.deepStrictEqual(
+        await said(
+          named("frame", css, inside),
+          holding(`${css};${GREY}`, inside)
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["its corners", "border-radius:8px", "border-radius:8px"],
+    ["corners a little inside it", "border-radius:8px", "border-radius:9px"],
+    ["corners a little outside it", "border-radius:8px", "border-radius:7px"],
+    ["a round box's corners", ROUND, ROUND],
+  ])(
+    "is no difference where the box behind a rounded one has %s",
+    async (_, own, around) => {
+      assert.deepStrictEqual(
+        await said(shot(own), holding(`${GREY};${around}`, shot(own))),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["it", shot(GREY), shot()],
+    ["it, in another colour", shot(GREY), shot(SAND)],
+    ["the box it fills", named("frame", GREY, shot()), holding("", shot())],
+    [
+      "the box it fills, in another colour",
+      named("frame", GREY, shot()),
+      holding(SAND, shot()),
+    ],
+    [
+      "the box it fills inside its border",
+      named(
+        "frame",
+        `border:2px solid #18181b;${GREY}`,
+        shot("width:36px;height:36px")
+      ),
+      holding("border:2px solid #18181b", shot("width:36px;height:36px")),
+    ],
+  ])(
+    "is no difference where a design fills %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no difference where the design's box with a fill is not built",
+    async () => {
+      const own = "border-radius:8px";
+      assert.deepStrictEqual(
+        await said(
+          named("frame", `background:#ffffff;${own}`, shot(own)),
+          shot(own)
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "is held off its box by padding",
+      (css: string) => shot(`padding:6px;${css}`),
+    ],
+    [
+      "keeps its ratio in a wider box",
+      (css: string) => shot(`width:80px;object-fit:contain;${css}`),
+    ],
+    [
+      "is smaller than its box",
+      (css: string) => holding(css, shot("width:32px;height:32px;margin:4px")),
+    ],
+    ["is rounder than its box", (css: string) => holding(css, shot(ROUND))],
+    ["is seen through", (css: string) => holding(css, shot("opacity:0.5"))],
+    [
+      "is blended with it",
+      (css: string) => holding(css, shot("mix-blend-mode:multiply")),
+    ],
+    [
+      "is faded by a mask",
+      (css: string) =>
+        holding(css, shot("mask-image:linear-gradient(#000,transparent)")),
+    ],
+  ])(
+    "is not the fill that shows where the photo %s",
+    async (_, on) => {
+      const drawn = on(GREY).replace("<div", '<div data-ed-node="frame"');
+      const lines = await said(drawn, on(SAND));
+      assert.lengthOf(lines, 1);
+      assert.include(lines[0], "fill #f4f4f5 → #fde68a");
+      assert.include((await said(on(""), on(SAND))).join(), "#fde68a");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in another colour",
+      cutOut(GREY),
+      cutOut(SAND),
+      fill("#f4f4f5", "#fde68a"),
+    ],
+    ["left out", cutOut(GREY), cutOut(), fill("#f4f4f5", "none")],
+    [
+      "in another colour, on its box",
+      named("frame", GREY, cutOut()),
+      holding(SAND, cutOut()),
+      fill("#f4f4f5", "#fde68a", "*Frame* (frame)"),
+    ],
+    ["built", cutOut(GREY), cutOut(GREY), []],
+  ])(
+    "is still told of where the file can be clear and the design draws it on a fill, %s",
+    async (_, design, build, lines) => {
+      assert.deepStrictEqual(await said(design, build), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not told of where the file can be clear and only the build fills it",
+    async () => {
+      assert.deepStrictEqual(await said(cutOut(), cutOut(GREY)), []);
+      assert.deepStrictEqual(await said(cutOut(), holding(GREY, cutOut())), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe.each([
+    ["a photo", shot],
+    ["a picture that can be clear", cutOut],
+  ])("a ring drawn inside %s", (_, of) => {
+    it(
+      "is unseen where the design has none",
+      async () => {
+        assert.deepStrictEqual(await said(of(), of(INSET)), []);
+        assert.deepStrictEqual(await said(of(), holding(INSET, of())), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["ring", `box-shadow:${RING}`],
+      ["border", "border:2px solid #2563eb"],
+    ])(
+      "is not the %s the design draws, which is told of once",
+      async (_kind, drawn) => {
+        const lines = await said(of(drawn), of(INSET));
+        const told = lines.filter((line) => line.includes("#2563eb"));
+        assert.lengthOf(told, 1, lines.join("\n"));
+        assert.include(told[0], LOST_RING);
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it.each([
+    ["a JPEG", "jpeg/1.jpg", false],
+    ["a JPEG whose address names another kind", "jpeg/1.png?w=80", false],
+    ["a WebP", "webp/1", false],
+    ["a WebP whose header says it has no alpha", "webp-extended/1", false],
+    ["a WebP whose header says it has alpha", "webp-clear/1", true],
+    ["a lossless WebP", "webp-lossless/1", true],
+    ["a PNG whose address names another kind", "png/1.jpg", true],
+    ["a JPEG its server keeps from the page", "jpeg/1.jpg?kept", true],
+  ])(
+    "is held to what the file can hold: %s",
+    async (_, address, isTold) => {
+      const of = (css: string) => picture(`http://photos.test/${address}`, css);
+      assert.deepStrictEqual(
+        await said(of(GREY), of("")),
+        isTold ? fill("#f4f4f5", "none") : []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is still told of the ring a design draws inside a picture that can be clear",
+    async () => {
+      const lined = (css: string) =>
+        holding(
+          "border:1px solid #18181b",
+          cutOut(`width:38px;height:38px;${css}`)
+        );
+      const RED = "box-shadow:inset 0 0 0 1px #dc2626";
+      const other = ["1. *Photo* (photo): border 2 #2563eb → 1 #dc2626"];
+      assert.deepStrictEqual(await said(cutOut(INSET), cutOut(INSET)), []);
+      assert.deepStrictEqual(await said(cutOut(INSET), cutOut(RED)), other);
+      assert.deepStrictEqual(await said(lined(INSET), lined(INSET)), []);
+      assert.deepStrictEqual(await said(lined(INSET), lined(RED)), other);
+      assert.deepStrictEqual(await said(cutOut(INSET), cutOut()), [
+        `1. ${LOST_RING}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no ring laid over the photo",
+    async () => {
+      const over = holding(
+        "position:relative",
+        shot(),
+        `<span style="${OVER};${INSET}"></span>`
+      );
+      const drawn = shot("border:2px solid #2563eb");
+      assert.deepStrictEqual(await said(drawn, over), []);
+      assert.deepStrictEqual(await said(drawn, shot()), [`1. ${LOST_RING}`]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no difference in the instance the photo is a part of",
+    async () => {
+      const lined = (inside: string) =>
+        `<div data-ed-node="control" style="display:flex;align-items:center;gap:8px;width:200px;height:40px">${unnamed(inside)}<span style="font:14px/20px sans-serif">Pier 9</span></div>`;
+      const lines = "border:1px solid #18181b";
+      const own = "width:38px;height:38px";
+      assert.deepStrictEqual(
+        await said(
+          lined(holding(lines, shot(own))),
+          lined(holding(`${lines};${GREY}`, shot(own)))
+        ),
+        []
+      );
+      const lesser = "width:24px;height:24px";
+      assert.deepStrictEqual(
+        await said(
+          lined(holding(lines, shot(lesser))),
+          lined(holding(`${lines};${GREY}`, shot(lesser)))
+        ),
+        [
+          "1. *Control* (control): a box in it, 40×40 at 0, 0: fill none → #f4f4f5",
+        ]
+      );
     },
     BROWSER_TIMEOUT
   );

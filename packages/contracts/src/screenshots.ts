@@ -152,6 +152,7 @@ const UnreadPlace = Schema.Struct({
  */
 export const RecordedElement = Schema.Struct({
   alt: Schema.optional(Schema.String),
+  behind: Schema.optional(Schema.Array(Schema.Literals(["fill", "ring"]))),
   border: Schema.optional(Schema.String),
   clipped: Schema.optional(Schema.Literal(true)),
   color: Schema.String,
