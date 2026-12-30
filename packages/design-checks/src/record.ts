@@ -75,8 +75,7 @@ export interface RecordedElement {
   readonly alt?: string;
   /**
    * What of its looks lies behind a picture drawn over all of it, its own or one it holds, whose file
-   * may be clear in parts, so that it may be seen through them: its fill, or the ring inside it. What
-   * a picture surely hides is not recorded at all.
+   * may be clear in parts, so that it may be seen through them: its fill, or the ring inside it.
    */
   readonly behind?: readonly ("fill" | "ring")[];
   /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
@@ -91,6 +90,11 @@ export interface RecordedElement {
   readonly color: string;
   /** Its corners' radii from the top left one around, as `radius` has them; absent when alike. */
   readonly corners?: readonly number[];
+  /**
+   * The fill and the ring inside it that a picture surely hides, which are in none of its looks: the
+   * other side may draw the same behind a picture that is not sure to, or is not there.
+   */
+  readonly covered?: Pick<RecordedElement, "fill" | "ring">;
   /**
    * Whether its fill is seen only in the shape a mask's file cuts, as an icon's colour is, and is
    * no box's. A mask over what an element shows itself or holds, or one that only fades it, is
@@ -3940,27 +3944,62 @@ export const recordInBrowser = (
     hasRoom(tag, style, inside) ||
     isCut(inside ?? rect, around);
 
-  // Whether an image or a video reaches every edge of the room its box leaves it, `wide` × `high`.
-  const isFilling = (
+  // How large an image or a video is drawn in the room its box leaves it, `wide` × `high`.
+  const sizeIn = (
     el: Element,
     { objectFit }: CSSStyleDeclaration,
     wide: number,
     high: number
-  ) => {
-    if (["cover", "fill"].includes(objectFit)) {
-      return true;
+  ): readonly [number, number] => {
+    if (objectFit === "fill") {
+      return [wide, high];
     }
-    const [w, h] =
+    const [w = 0, h = 0] =
       el instanceof HTMLVideoElement
         ? [el.videoWidth, el.videoHeight]
         : [
             (el as HTMLImageElement).naturalWidth,
             (el as HTMLImageElement).naturalHeight,
           ];
-    const whole = Math.min(wide / (w ?? 0), high / (h ?? 0));
+    const [across, down] = [wide / w, high / h];
+    const whole = Math.min(across, down);
     const drawnBy =
-      { none: 1, "scale-down": Math.min(1, whole) }[objectFit] ?? whole;
-    return (w ?? 0) * drawnBy >= wide - 1 && (h ?? 0) * drawnBy >= high - 1;
+      {
+        cover: Math.max(across, down),
+        none: 1,
+        "scale-down": Math.min(1, whole),
+      }[objectFit] ?? whole;
+    return [w * drawnBy, h * drawnBy];
+  };
+  // Whether an image or a video reaches every edge of that room.
+  const isFilling = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    wide: number,
+    high: number
+  ) => {
+    if (style.objectFit === "cover") {
+      return true;
+    }
+    const [w, h] = sizeIn(el, style, wide, high);
+    return w >= wide - 1 && h >= high - 1;
+  };
+  // Whether it is also placed so that it leaves none of that room empty.
+  const isOverAll = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    wide: number,
+    high: number
+  ) => {
+    const [w, h] = sizeIn(el, style, wide, high);
+    const words = partsOf(style.objectPosition);
+    return [
+      [words.slice(0, 1), wide - w],
+      [words.slice(1), high - h],
+    ].every(([word, room]) => {
+      const start = startOf(word as string[], room as number);
+      return start <= 0.5 && start >= (room as number) - 0.5;
+    });
   };
 
   // How round the corner of a box is seen by a round corner of `radius` that cuts it, whose own
@@ -3982,6 +4021,27 @@ export const recordInBrowser = (
     };
   };
 
+  // Where an image or a video is drawn in the window, inside its border and its padding, how wide
+  // those are, and how large that room is.
+  const roomOf = (style: CSSStyleDeclaration, rect: DOMRect) => {
+    const lines = SIDES.map((side) => spaceAt(style, side)) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const [top, right, bottom, left] = lines;
+    const room = {
+      bottom: rect.bottom - bottom * scale,
+      left: rect.left + left * scale,
+      right: rect.right - right * scale,
+      top: rect.top + top * scale,
+    };
+    const wide = (room.right - room.left) / scale;
+    const high = (room.bottom - room.top) / scale;
+    return { high, lines, room, wide };
+  };
+
   // The corners an image or a video is seen with, by its own and those of the boxes around it that
   // cut it.
   const seenCornersOf = (
@@ -3994,31 +4054,17 @@ export const recordInBrowser = (
     if (!["img", "video"].includes(tag) || resized.has(el) || isShaped(style)) {
       return {};
     }
-    const lines = SIDES.map((side) => spaceAt(style, side)) as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    const [top, right, bottom, left] = lines.map((line) => line * scale) as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    const own = {
-      bottom: rect.bottom - bottom,
-      left: rect.left + left,
-      right: rect.right - right,
-      top: rect.top + top,
-    };
-    const [wide, high] = [own.right - own.left, own.bottom - own.top];
-    const seen = cutBy(own, around);
-    if (isNone(seen) || !isFilling(el, style, wide / scale, high / scale)) {
+    const { high, lines, room, wide } = roomOf(style, rect);
+    const seen = cutBy(room, around);
+    if (isNone(seen) || !isFilling(el, style, wide, high)) {
       return {};
     }
     const cuts = [
-      { ...own, isScrolled: undefined, radii: radiiOf(el, style, rect, lines) },
+      {
+        ...room,
+        isScrolled: undefined,
+        radii: radiiOf(el, style, rect, lines),
+      },
       ...(around.cutters ?? []),
     ].flatMap(({ isScrolled, radii, ...box }) => {
       const cut = cutBy(seen, box);
@@ -4177,124 +4223,126 @@ export const recordInBrowser = (
     /** Its place among the records. */
     readonly at: number;
     readonly el: Element;
-    /** Whether it has a fill, or a shadow inside its box, that a picture can cover. */
-    readonly hasBehind: boolean;
     hidden: Hidden;
+    /** Whether it has a fill, or a shadow inside its box, that a picture can cover. */
+    readonly isCoverable: boolean;
     /** Records it again, less what is hidden of it. */
     readonly read: (hidden: Hidden) => RecordedElement;
+    /** Its record with nothing hidden. */
+    readonly record: RecordedElement;
     readonly rect: DOMRect;
     readonly style: CSSStyleDeclaration;
   }
   const holders: Holder[] = [];
-  const isToCover = (
+  const isCoverable = (
     el: Element,
     { fill }: RecordedElement,
     { boxShadow }: CSSStyleDeclaration
   ) => !isPage(el) && (fill !== undefined || boxShadow.includes("inset"));
 
-  // A picture drawn over all of `area`, whose corners the boxes in `cutters` cut.
-  interface Cover {
+  // What is seen of a box, and the boxes that cut its corners.
+  interface Cut {
     readonly area: Shown;
     readonly cutters: readonly Omit<RoundBox, "isScrolled">[];
-    /** What its element's own background still shows, where the picture is a part of that. */
-    readonly images?: string;
-    readonly isOpaque: boolean;
   }
-  const opaque = new Set(options.opaque);
+  // A box as it is seen, the box of the holder inside its `lines`.
+  const cutIn = (
+    { around, el, rect, style }: Holder,
+    { bottom, left, right, top }: Shown,
+    lines: readonly [number, number, number, number] = [0, 0, 0, 0]
+  ): Cut => ({
+    area: cutBy({ bottom, left, right, top }, around),
+    cutters: [
+      { bottom, left, radii: radiiOf(el, style, rect, lines), right, top },
+      ...(around.cutters ?? []),
+    ],
+  });
 
-  // The photo an element draws over what is behind it, where it has something to hide.
-  const coverOf = ({ around, el, rect, style }: Holder): Cover | undefined => {
-    const coverIn = (
-      place: Shown,
-      lines: readonly [number, number, number, number],
-      file: string,
-      above?: string
-    ): Cover | undefined => {
-      const area = cutBy(place, around);
-      return isNone(area)
-        ? undefined
-        : {
-            area,
-            cutters: [
-              { ...place, radii: radiiOf(el, style, rect, lines) },
-              ...(around.cutters ?? []),
-            ],
-            isOpaque: opaque.has(file),
-            ...(above === undefined ? {} : { images: above }),
-          };
-    };
-    if (el instanceof HTMLImageElement) {
-      const lines = SIDES.map((side) => spaceAt(style, side)) as [
-        number,
-        number,
-        number,
-        number,
-      ];
-      const [top, right, bottom, left] = lines;
-      const own = {
-        bottom: rect.bottom - bottom * scale,
-        left: rect.left + left * scale,
-        right: rect.right - right * scale,
-        top: rect.top + top * scale,
-      };
-      const [wide, high] = [own.right - own.left, own.bottom - own.top];
-      return el.naturalWidth > 0 &&
-        isFilling(el, style, wide / scale, high / scale)
-        ? coverIn(own, lines, el.currentSrc || el.src)
-        : undefined;
-    }
-    if (
-      !style.backgroundImage.includes("url(") ||
-      style.backgroundClip.includes("text") ||
-      style.backgroundBlendMode.replaceAll(/normal|[, ]/g, "") !== ""
-    ) {
-      return;
-    }
-    const box = { height: rect.height / scale, width: rect.width / scale };
-    const area = areaOf(style, "background", box);
-    const inside = insideBorder(style, rect);
-    const images = listOf(style.backgroundImage);
-    const at = images.findIndex((image, k) => {
-      const [address] = addressesIn(image);
-      return (
-        address !== undefined &&
-        !style.backgroundOrigin.includes("content") &&
-        laidIn(style, { address, as: "background", at: k }, area) === "all"
-      );
-    });
-    const [address] = addressesIn(images[at] ?? "");
-    return address === undefined
-      ? undefined
-      : coverIn(
-          inside,
-          bordersOn(style),
-          address,
-          images.slice(0, at).join(", ")
-        );
-  };
-
-  // Where what is behind a picture in `holder` would be seen but for it: its box, less a border that
-  // hides it already.
-  const backOf = ({ around, el, rect, style }: Holder) => {
-    const isLined = SIDES.every(
+  // Whether its border hides all it is drawn over, on each side it has one.
+  const isFramed = ({ style }: Holder) =>
+    style.borderImageSource === "none" &&
+    SIDES.every(
       (side) =>
         !(Number.parseFloat(style[`border${side}Width`]) > 0) ||
         (style[`border${side}Style`] === "solid" &&
           colourOf(style[`border${side}Color`])?.length === 7)
     );
-    const lines = isLined ? bordersOn(style) : ([0, 0, 0, 0] as const);
-    const box = isLined ? insideBorder(style, rect) : rect;
-    return {
-      area: cutBy(box, around),
-      cutters: [
-        { ...box, radii: radiiOf(el, style, rect, lines) },
-        ...(around.cutters ?? []),
-      ],
-    };
+  const isPadded = (style: CSSStyleDeclaration) =>
+    SIDES.some((side) => Number.parseFloat(style[`padding${side}`]) > 0);
+
+  // A picture that leaves none of its place empty.
+  interface Cover extends Cut {
+    /** The images its element's background draws over it; undefined where it is no part of that. */
+    readonly above?: string;
+    readonly file: string;
+  }
+
+  const opaque = new Set(options.opaque);
+
+  // The photo an image element draws over what is behind it.
+  const coverOfImage = (
+    holder: Holder,
+    el: HTMLImageElement
+  ): Cover | undefined => {
+    const { rect, style } = holder;
+    const { high, lines, room, wide } = roomOf(style, rect);
+    const isToEdge = isFramed(holder) && !isPadded(style);
+    return el.complete &&
+      el.naturalWidth > 0 &&
+      isOverAll(el, style, wide, high)
+      ? {
+          ...(isToEdge ? cutIn(holder, rect) : cutIn(holder, room, lines)),
+          file: el.currentSrc || el.src,
+        }
+      : undefined;
   };
 
+  // The photo an element's background draws over its own fill and what is behind it.
+  const coverOfBackground = (holder: Holder): Cover | undefined => {
+    const { rect, style } = holder;
+    if (
+      !style.backgroundImage.includes("url(") ||
+      ["content", "text"].some((box) => style.backgroundClip.includes(box)) ||
+      style.backgroundOrigin.includes("content") ||
+      style.backgroundBlendMode.replaceAll(/normal|[, ]/g, "") !== ""
+    ) {
+      return;
+    }
+    const area = areaOf(style, "background", {
+      height: rect.height / scale,
+      width: rect.width / scale,
+    });
+    const images = listOf(style.backgroundImage);
+    for (const [at, image] of images.entries()) {
+      const [file] = addressesIn(image);
+      if (
+        file !== undefined &&
+        laidIn(style, { address: file, as: "background", at }, area) === "all"
+      ) {
+        return {
+          ...(isFramed(holder)
+            ? cutIn(holder, rect)
+            : cutIn(holder, insideBorder(style, rect), bordersOn(style))),
+          above: images.slice(0, at).join(", "),
+          file,
+        };
+      }
+    }
+  };
+
+  // Where what is behind a picture in `holder` would be seen but for it: its box, less a border that
+  // hides it already.
+  const backOf = (holder: Holder) =>
+    isFramed(holder)
+      ? cutIn(
+          holder,
+          insideBorder(holder.style, holder.rect),
+          bordersOn(holder.style)
+        )
+      : cutIn(holder, holder.rect);
+
   // How round the corners of `area` are cut by `cutters`, in the window's pixels.
-  const roundsOf = (area: Shown, cutters: Cover["cutters"]) =>
+  const roundsOf = (area: Shown, cutters: Cut["cutters"]) =>
     [0, 1, 2, 3].map((at) =>
       Math.max(
         0,
@@ -4337,18 +4385,20 @@ export const recordInBrowser = (
       style.mixBlendMode !== "normal" ||
       ["blur", "opacity", "url"].some((name) => style.filter.includes(name)) ||
       style.clipPath !== "none" ||
+      style.clip !== "auto" ||
       style.maskImage !== "none" ||
       isAskew(style) ||
       animated.has(el)
     );
   };
 
-  // Says what of the looks of `holder` lies `behind` a picture that may be clear in parts.
-  const layBehind = ({ at }: Holder, images: string | undefined) => {
+  // Says what of the looks of `holder` lies `behind` a picture that may be clear in parts, one in its
+  // own background under the images `above`.
+  const markBehind = ({ at }: Holder, above: string | undefined) => {
     const record = records[at] as RecordedElement;
-    const isOwn = images !== undefined;
+    const isOwn = above !== undefined;
     const behind = [
-      ...(record.fill === undefined || images ? [] : (["fill"] as const)),
+      ...(record.fill === undefined || above ? [] : (["fill"] as const)),
       ...(isOwn || record.ring?.side !== "inside" ? [] : (["ring"] as const)),
     ];
     if (behind.length > 0) {
@@ -4356,33 +4406,61 @@ export const recordInBrowser = (
     }
   };
 
-  // Records `holder` again without what an opaque picture hides of it. One that is in its own
-  // background, under `images`, is under its shadows too.
-  const hide = (holder: Holder, images: string | undefined) => {
+  // What is `left` of an element's record, with what a picture hides of the `whole`.
+  const withCovered = (left: RecordedElement, whole: RecordedElement) => {
+    const { fill, ring } = whole;
+    const covered = {
+      ...(fill === undefined || left.fill === fill ? {} : { fill }),
+      ...(ring?.side !== "inside" || left.ring ? {} : { ring }),
+    };
+    return Object.keys(covered).length > 0 ? { ...left, covered } : left;
+  };
+
+  // Records `holder` again without what an opaque picture hides of it. One in its own background,
+  // under the images `above`, is under its shadows too.
+  const hide = (holder: Holder, above: string | undefined) => {
     const { at, hidden, style } = holder;
-    const isOwn = images !== undefined;
+    const isOwn = above !== undefined;
     const isFilled = hidden.images === undefined && isPainted(style);
     const isLined =
       !(isOwn || hidden.lines) && style.boxShadow.includes("inset");
     if (isFilled || isLined) {
       holder.hidden = {
-        images: images ?? "",
+        images: above ?? "",
         ...(isLined || hidden.lines ? { lines: true } : {}),
       };
-      records[at] = holder.read(holder.hidden);
+      records[at] = withCovered(holder.read(holder.hidden), holder.record);
     }
   };
 
-  // Hides what the picture the last of `holders` draws covers, of it and of what holds it.
-  const hideBehind = () => {
-    const cover = holders.some(({ hasBehind }) => hasBehind)
-      ? coverOf(holders.at(-1) as Holder)
-      : undefined;
+  // A picture with the border of the `holder` it fills, which covers what is behind that box too.
+  const withBorderOf = (holder: Holder, cover: Cover): Cover =>
+    isFramed(holder) && bordersOn(holder.style).some(Boolean)
+      ? { ...cover, ...cutIn(holder, holder.rect) }
+      : cover;
+
+  // The picture the last of `holders` draws, where it is seen and one of them has what it can cover.
+  const lastCover = () => {
+    const last = holders.at(-1);
+    if (!(last && holders.some((holder) => holder.isCoverable))) {
+      return;
+    }
+    const cover =
+      last.el instanceof HTMLImageElement
+        ? coverOfImage(last, last.el)
+        : coverOfBackground(last);
+    return cover && !isNone(cover.area) ? cover : undefined;
+  };
+
+  // Leaves out or marks what the picture the last of `holders` draws covers, of it and of what holds
+  // it.
+  const readCovered = () => {
+    let cover = lastCover();
     if (!cover) {
       return;
     }
-    let { images } = cover;
-    const cut = cover.isOpaque ? hide : layBehind;
+    let { above } = cover;
+    const leaveOutOrMark = opaque.has(cover.file) ? hide : markBehind;
     // Whether it is drawn behind all that holds it, up to the one that keeps it in itself.
     let isUnder = false;
     for (const holder of [...holders].reverse()) {
@@ -4392,12 +4470,13 @@ export const recordInBrowser = (
         return;
       }
       if (!isUnder) {
-        cut(holder, images);
+        leaveOutOrMark(holder, above);
       }
-      images = undefined;
+      above = undefined;
       if (isSeenThrough(el, style)) {
         return;
       }
+      cover = isUnder ? cover : withBorderOf(holder, cover);
       isUnder ||= Number(style.zIndex) < 0;
     }
   };
@@ -4446,13 +4525,14 @@ export const recordInBrowser = (
         around,
         at: here,
         el,
-        hasBehind: isToCover(el, record, style),
         hidden: {},
+        isCoverable: isCoverable(el, record, style),
         read,
+        record,
         rect,
         style,
       });
-      hideBehind();
+      readCovered();
     }
     const inner = here === parent ? depth : depth + 1;
     for (const child of tag === "svg" ? [] : el.children) {

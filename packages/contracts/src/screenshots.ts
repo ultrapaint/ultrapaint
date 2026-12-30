@@ -157,6 +157,12 @@ export const RecordedElement = Schema.Struct({
   clipped: Schema.optional(Schema.Literal(true)),
   color: Schema.String,
   corners: Schema.optional(Schema.Array(Schema.Number)),
+  covered: Schema.optional(
+    Schema.Struct({
+      fill: Schema.optional(Schema.String),
+      ring: Schema.optional(Ring),
+    })
+  ),
   cutOut: Schema.optional(Schema.Literal(true)),
   depth: Schema.Number,
   drawn: Schema.optional(

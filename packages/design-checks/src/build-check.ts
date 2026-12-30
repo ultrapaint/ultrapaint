@@ -200,25 +200,11 @@ const ringedAs = (n: RecordedElement): Pick<Node, "border" | "edged"> => {
   };
 };
 
-/** Whether the ring of `n` lies behind its picture, which may be clear in parts. */
+/** Whether the ring or the fill of `n` lies behind its picture, which may be clear in parts. */
 const isRingBehind = (n: RecordedElement) =>
   n.behind?.includes("ring") === true;
-
-/**
- * The build's elements without the rings behind their pictures, where the design draws none there:
- * what a picture is drawn over is not taken to show.
- */
-const withoutHiddenRings = (
-  build: readonly ReadElement[],
-  design: readonly ReadElement[]
-): readonly ReadElement[] =>
-  design.some(isRingBehind)
-    ? build
-    : build.map((n) =>
-        isRingBehind(n)
-          ? { ...n, edged: ringedAs(n).edged, ring: undefined }
-          : n
-      );
+const isFilledBehind = (n: RecordedElement) =>
+  n.behind?.includes("fill") === true;
 
 /** Takes a ring for no border after all: `n` then has a line at its edge, as any other is. */
 const unring = (n: Node) =>
@@ -1533,7 +1519,7 @@ const checkSides = (
   layers: DesignLayers
 ): PairedCheck => {
   const D = nodesOf(compared.design);
-  const B = nodesOf(withoutHiddenRings(compared.build, compared.design));
+  const B = nodesOf(compared.build);
   const dTexts = textsOf(D);
   const bTexts = textsOf(B);
   /** Design element → build element. */
@@ -5208,14 +5194,67 @@ const checkSides = (
     }
     const stack = drawnFor(d, b);
     const built = builtAt(b, stack);
-    return [...stack, ...built].some((n) => n.ring)
-      ? [
-          {
-            build: { side: inBuild, stack: built },
-            design: { side: inDesign, stack },
-          },
-        ]
-      : [];
+    return [
+      {
+        build: { side: inBuild, stack: built },
+        design: { side: inDesign, stack },
+      },
+    ];
+  };
+  /**
+   * Holds what lies behind the pictures of one place to what the other side draws there. A fill or
+   * a ring one side's picture hides is there where the other side has the same, which its picture
+   * may not hide. One of the build's behind a picture that may be clear in parts is not taken to
+   * show, unless the design has one there to hold it to.
+   */
+  const settleBehind = () => {
+    const isSettled = (n: Node) => !(n.covered || n.behind);
+    if (D.every(isSettled) && B.every(isSettled)) {
+      return;
+    }
+    const places = D.flatMap(drawnAt)
+      .map(({ build, design }) => ({ built: build.stack, drawn: design.stack }))
+      .filter(({ built, drawn }) =>
+        [...drawn, ...built].some((n) => !isSettled(n))
+      );
+    const isFilled = (n: Node) => n.fill !== undefined;
+    const kept = (isKept: (place: (typeof places)[number]) => boolean) =>
+      new Set(
+        places.flatMap((place) => (isKept(place) ? [...place.built] : []))
+      );
+    const rings = kept(({ drawn }) => drawn.some(isRingBehind));
+    const fills = kept(
+      ({ built, drawn }) =>
+        drawn.some(isFilledBehind) ||
+        (drawn.some(isFilled) && built.filter(isFilled).every(isFilledBehind))
+    );
+    for (const n of B) {
+      if (isRingBehind(n) && !rings.has(n)) {
+        Object.assign(n, { border: undefined, ring: undefined });
+      }
+      if (isFilledBehind(n) && !fills.has(n)) {
+        Object.assign(n, { fill: undefined });
+      }
+    }
+    const showAsIn = (mine: readonly Node[], theirs: readonly Node[]) => {
+      for (const n of mine) {
+        const { fill, ring } = n.covered ?? {};
+        // One as large but for a line around it: the card around both is drawn elsewhere.
+        const others = theirs.filter((o) => isOfSize(n, o, LINE));
+        if (fill && others.some((o) => sameColour(o.fill, fill))) {
+          Object.assign(n, { fill });
+        }
+        const isLinedAs = (o: Node) =>
+          o.ring?.side === ring?.side && o.ring?.line === ring?.line;
+        if (ring && others.some(isLinedAs)) {
+          Object.assign(n, { ring }, ringedAs({ ...n, ring }));
+        }
+      }
+    };
+    for (const { built, drawn } of places) {
+      showAsIn(drawn, built);
+      showAsIn(built, drawn);
+    }
   };
   /**
    * Reads as a border each ring the other side has the box of, where it is one: at a place both
@@ -5229,7 +5268,11 @@ const checkSides = (
     }
     const isLined = ({ stack }: Drawn) =>
       stack.some((n) => n.border !== undefined);
-    const places = D.flatMap(drawnAt).reverse();
+    const places = D.flatMap(drawnAt)
+      .filter(({ build, design }) =>
+        [...design.stack, ...build.stack].some((n) => n.ring)
+      )
+      .reverse();
     const isFaced = ({ build, design }: (typeof places)[number]) =>
       isLined(design) && isLined(build);
     const held = new Set<Node>();
@@ -5261,6 +5304,7 @@ const checkSides = (
       }
     }
   };
+  settleBehind();
   readRings();
 
   /**
@@ -5642,12 +5686,6 @@ const checkSides = (
   /** What of `nodes` draws the fill seen, the innermost. */
   const filledIn = (nodes: readonly Node[]) =>
     nodes.findLast((n) => n.fill !== undefined);
-  /**
-   * Whether the build's `nodes` are filled only behind a picture where the design has no fill: one
-   * that holds a place for the picture while it loads.
-   */
-  const isAddedBehind = (design: string | undefined, nodes: readonly Node[]) =>
-    design === undefined && filledIn(nodes)?.behind?.includes("fill") === true;
   /** What of `nodes` draws the roundest corners, the outermost. */
   const roundedIn = (nodes: readonly Node[]) =>
     nodes
@@ -5726,10 +5764,7 @@ const checkSides = (
     built: readonly Node[],
     { mine, theirs }: Looks
   ) => {
-    const isAlike =
-      sameFill(at, built[0] as Node, mine.fill, theirs.fill) ||
-      isAddedBehind(mine.fill, built);
-    if (!isAlike) {
+    if (!sameFill(at, built[0] as Node, mine.fill, theirs.fill)) {
       differs("fill", mine.fill, theirs.fill, [stack, built].map(filledIn));
     }
   };
@@ -6254,9 +6289,7 @@ const checkSides = (
     if (
       isRead &&
       !(
-        sameColour(mine.fill, theirs.fill) ||
-        sameColour(mine.seen, theirs.seen) ||
-        isAddedBehind(mine.fill, built)
+        sameColour(mine.fill, theirs.fill) || sameColour(mine.seen, theirs.seen)
       )
     ) {
       differs("fill", mine.fill, theirs.fill, otherWordsBy(d));
