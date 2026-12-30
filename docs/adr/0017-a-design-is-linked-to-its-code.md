@@ -263,7 +263,7 @@ same way on both sides.
   from a layer's name or type. The element is the other layer's, whose looks and size are compared
   with it once, and the group is where what it holds is, on both sides. So its padding counts as
   the box's, whichever of the two has it, and contents that start elsewhere are an inset of the box.
-  The space between what the group holds, and their order, stay the group's, unless the build draws
+  The space between what the group stacks, and their order, stay the group's, unless the build draws
   something else of the box's between them: the order is then the box's, told once. What has moved
   in the box by itself, across the way the box lays it out, is an inset of the group, and so is what
   has left a side the group itself holds it to, as the end of a row that the group fills. A group
@@ -369,7 +369,8 @@ same way on both sides.
   corners. A filled square behind the icon is a difference of its own. A picture whose colour is not
   read (a drawing in more than one colour or of shapes from elsewhere, an image, what styles draw)
   has none compared, and an opacity is read only for the looks of a component's part, not a layer's.
-  Sizes are compared where the design fixes them, and order among paired siblings.
+  Sizes are compared where the design fixes them, and order among paired siblings, but for those a
+  group places, which are in no order.
 - **A row that breaks is read line by line.** Its order is that of its lines from the top, each from
   its left; where the design writes a row that breaks from its right, a build is in order read from
   either side line by line. With each thing on a line of its own, the row's styles say which side
@@ -436,6 +437,31 @@ same way on both sides.
   that moved where none does, but only the last where that has left its end. Nothing is held along
   the way beside a layer the build lacks, nor along or across it where the build breaks the lines of
   a row elsewhere, nor is a part a component draws, which has no place of its own among the layers.
+- **A layer a group places is held to its own place in it.** A group lays nothing out: each child
+  with an `x` and a `y` stands where they say (ADR 0009), so nothing beside it says where it is,
+  and one that reaches all four sides, as an avatar's photo does, leaves the group's insets right
+  whatever else has moved. Such a layer is compared by its distance from the group's sides, down
+  and across, however the build puts it there: the start, the middle and the end are each tried,
+  and it has moved only where none of them is where the design has it. It is listed as an inset of
+  the layer, from the side it is nearest to in the design, once for each way it has moved, and no
+  gap or order is told between such layers. What a group stacks is compared as in any box, and so
+  is all that a group holds that is drawn as a field, or that is found in an element of another
+  size around only some of it, which says nothing of where the group is. A group the build has
+  wider or higher is so one line, its size, while what it holds keeps to either side. How large a
+  group that draws nothing is shows nowhere: where nothing tells of its size, what it holds is
+  held to its start, or to its place in the boxes around it.
+- **What moves with something else in the group is not listed.** Where nothing in the group is at its
+  place, and more than one layer moved by as much or one that covers half of the group did, the group
+  itself moved: that is listed on the group, and only what stands elsewhere still is listed by
+  itself. Of a group the build has no element for, that holds also where some of it is at its place,
+  but not where a layer that covers half of the group is.
+  Where the layer at the group's start moved by itself, the space there is no place of the others,
+  and each is listed. Words are held where they are seen, so an element wider than they are says
+  nothing, nor does another face or line height by itself. What still keeps its place beside a layer
+  of another size, and moved by no more than the sizes changed, follows from that, as does what moved
+  into the room of a layer the build lacks, or out of that of one it adds. Outside the group nothing
+  follows from a layer that moved in it, except where the build has no element for the group, or
+  where a space is measured to what the group holds.
 - **What is missing.** `No differences` is said only when every layer that is seen is found. A layer
   with no text that the build lacks is listed when it draws something itself. One that draws nothing
   is listed when it holds something drawn and none of that is found: an icon button not built is one

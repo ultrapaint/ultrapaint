@@ -1304,6 +1304,28 @@ interface Moved {
   readonly off: number;
 }
 
+/** What a child of a group is held by along a way: its boxes, and how far each point has gone. */
+interface Shift {
+  readonly boxes: readonly Places[];
+  /** How far its start has gone from that of the group, and its end from the group's. */
+  readonly ends: readonly [number, number];
+  /** Whether it is at its place in a box around a group whose own box is seen nowhere. */
+  readonly isAtOuter: boolean;
+  /** Whether only the start of the group says where it is, as the build has it of another size. */
+  readonly isFromStart: boolean;
+  readonly k: number;
+  /** How far the build has it from its place in the group, by each of its points. */
+  readonly offs: readonly number[];
+}
+
+/** The children of a group along a way: how far all of them moved, and which moved by themselves. */
+interface Placing {
+  readonly by: number;
+  /** Whether each is at its place and as large as in the design, in a group that is so too. */
+  readonly isAsDrawn: boolean;
+  readonly moved: ReadonlySet<number>;
+}
+
 /** What a move or another size changes. */
 const geometric = new Set<DifferenceKind>(["size", "inset", "gap"]);
 
@@ -1380,6 +1402,8 @@ interface Found {
   readonly moves?: readonly { readonly more: number; readonly side: End }[];
   /** Of the space beside one thing in the box, that has moved by itself: its design element. */
   readonly of?: number;
+  /** Of the place of a layer in the group that places it: the group's design element. */
+  readonly ofGroup?: number;
   /** Of the looks or the size of a part of a component: the part, as a line names it. */
   readonly part?: string;
   /** Of an inset, its side: 0 the top, then clockwise. */
@@ -9023,11 +9047,12 @@ const checkSides = (
   /**
    * The children of `d`, where the build draws one of them between the children of a group it
    * leaves out: that group's children stand in its place, so that one order tells of them all.
-   * Undefined where no such group is mixed with the rest.
+   * Undefined where no such group is mixed with the rest, or where `d` places what it holds, which
+   * is in no order then.
    */
   const mixedKids = (d: Node): number[] | undefined => {
     const kids = spacedKids(d);
-    if (kids.length < 2) {
+    if (kids.length < 2 || placedInGroup(d).size > 0) {
       return;
     }
     const [pos, len] = axisOf(d, kids);
@@ -9739,31 +9764,437 @@ const checkSides = (
         sameBox(designPlaceOf(only), d))
     );
   };
+  const placedKnown = new Map<number, ReadonlySet<number>>();
+  /**
+   * Whether the group `d` is found in an element of another size that does not hold all of `kids`:
+   * one around some of them, which says nothing of where the group is.
+   */
+  const isAroundSome = (d: Node, kids: readonly number[]) => {
+    const { mine, theirs } = placesOf(d.i);
+    if (
+      leftOut.has(d.i) ||
+      ![VERTICAL, HORIZONTAL].some(
+        ({ len }) => Math.abs(growthOf(mine, theirs, len)) > NEAR
+      )
+    ) {
+      return false;
+    }
+    const held = within(pair.get(d.i) as number);
+    return !kids.every((k) => held.has(pair.get(k) as number));
+  };
+  /** The children of `d` that it places by their own `x` and `y`, as a group does. */
+  const placedInGroup = (d: Node): ReadonlySet<number> => {
+    const kids = placedKnown.get(d.i) ?? readPlacedInGroup(d);
+    placedKnown.set(d.i, kids);
+    return kids;
+  };
+  const readPlacedInGroup = (d: Node): ReadonlySet<number> => {
+    if (
+      layers[d.id ?? ""]?.type !== "group" ||
+      (isOfField(d.i) && !leftOut.has(d.i))
+    ) {
+      return new Set();
+    }
+    const isPlacedIn = (k: number) =>
+      upTo(
+        [k, ...ancestors(D, D[k] as Node)].map((n) => D[n] as Node),
+        (n) => n === d
+      ).some((n) => inSight.design[drawnFrom(n)]?.placed === true);
+    const kids = pairedKids(d);
+    return new Set(isAroundSome(d, kids) ? [] : kids.filter(isPlacedIn));
+  };
+  /** The line that says that the build has the layer `d` of another size along `way`, if any. */
+  const sizeToldOf = (d: Node, { len }: Way) =>
+    Math.abs(growthOf(designPlaceOf(d.i), sizedAs(d.i), len)) > NEAR
+      ? found.find((f) => f.at === d.i && f.kind === "size")
+      : undefined;
+  /** Where the build has the children of the group `d` along `way`, from their place in it. */
+  const shiftsIn = (
+    d: Node,
+    kids: readonly number[],
+    way: Way
+  ): readonly Shift[] => {
+    const { len, pos } = way;
+    const box = placesOf(leftOut.has(d.i) ? (holdersOf(d)[0] ?? d.i) : d.i);
+    const isAlike = Math.abs(growthOf(box.mine, box.theirs, len)) <= NEAR;
+    // How large a group that draws nothing is shows nowhere: with no line of its size, what it holds
+    // is held to its start, or to its place in the boxes around it.
+    const isHeldAtStart = isBare(d) && !isAlike && !sizeToldOf(d, way);
+    const outer = isHeldAtStart
+      ? seenAroundOf(d)
+          .filter((k) => k !== d.i)
+          .map(placesOf)
+      : [];
+    const goneFrom = (thing: Places, point: number, from: number) =>
+      thing.theirs[pos] +
+      point * thing.theirs[len] -
+      (box.theirs[pos] + from * box.theirs[len]) -
+      (thing.mine[pos] +
+        point * thing.mine[len] -
+        (box.mine[pos] + from * box.mine[len]));
+    const boxesOf = (k: number): readonly Places[] => {
+      const n = D[k] as Node;
+      const seen = seenPlacesOf(k);
+      if (isWordsOnly(n) && !(worded.has(k) || joined.has(k))) {
+        const b = B[pair.get(k) as number] as Node;
+        // Words of another size are held by the top of their lines too, or by the foot.
+        return [seen, { mine: wordsOf(n), theirs: wordsOf(b) }];
+      }
+      return leftOut.has(k) ? [seen] : [placesOf(k), seen];
+    };
+    /** How far the build has a group it leaves out, which is as far as most of what it holds is. */
+    const goneOfLost = (k: number) => {
+      const n = D[k] as Node;
+      const inner =
+        leftOut.has(k) && placedInGroup(n).size > 0
+          ? shiftsIn(n, pairedKids(n), way)
+          : [];
+      const by = inner.length > 0 ? movedAsOne(n, inner) : 0;
+      return inner.some((s) => standsAt(s, by)) ? by : undefined;
+    };
+    return kids.map((k) => {
+      const boxes = boxesOf(k);
+      const from = isHeldAtStart || isAlike ? [START] : ANYWHERE;
+      const lost = goneOfLost(k);
+      const isAcross = len === "width";
+      // Words are where they are across, however wide the box of their text is.
+      const own = boxes.at(
+        isAcross && isWordsOnly(D[k] as Node) ? -1 : 0
+      ) as Places;
+      return {
+        boxes,
+        // What it holds may have moved between two that have not, so its sides do not say it.
+        ends:
+          lost === undefined
+            ? [goneFrom(own, START, START), goneFrom(own, END, END)]
+            : [lost, lost],
+        isAtOuter: outer.some((around) =>
+          boxes.some(
+            (thing) => Math.abs(movedIn(around, thing, way, ANYWHERE)) <= NEAR
+          )
+        ),
+        isFromStart: isHeldAtStart,
+        k,
+        offs:
+          lost === undefined
+            ? boxes.flatMap((thing) =>
+                ANYWHERE.flatMap((point) =>
+                  from.map((at) => goneFrom(thing, point, at))
+                )
+              )
+            : [lost],
+      };
+    });
+  };
+  /** Whether what is held as `of` says stands `by` from its place. */
+  const standsAt = ({ isAtOuter, offs }: Shift, by: number) =>
+    (by === 0 && isAtOuter) || offs.some((off) => Math.abs(off - by) <= NEAR);
+  /**
+   * How far the build has all of what a group holds from its place in it: not at all where one of
+   * them is at its place, else as far as the most of them, or as the one that is most of the group.
+   * A group the build leaves out has no place there, so the most of them say where it is, or the one
+   * at its place that is most of the group.
+   */
+  const movedAsOne = (d: Node, shifts: readonly Shift[]) => {
+    const still = shifts.filter((s) => standsAt(s, 0));
+    if (still.length > 0 && !leftOut.has(d.i)) {
+      return 0;
+    }
+    const areaOf = (k: number) => {
+      const { height, width } = designPlaceOf(k);
+      return height * width;
+    };
+    const [most] = [...new Set(shifts.map(({ offs }) => offs[0] as number))]
+      .map((by) => {
+        const at = shifts.filter((s) => standsAt(s, by)).map(({ k }) => k);
+        return { area: Math.max(...at.map(areaOf)), by, count: at.length };
+      })
+      .sort((a, b) => b.count - a.count || b.area - a.area);
+    const { bottom, left, right, top } = span(
+      shifts.map(({ k }) => designPlaceOf(k))
+    );
+    const isMostOf = (area: number) =>
+      area * 2 >= (bottom - top) * (right - left);
+    const isStill =
+      !most ||
+      still.length >= most.count ||
+      still.some(({ k }) => isMostOf(areaOf(k)));
+    return isStill || !(most.count > 1 || isMostOf(most.area)) ? 0 : most.by;
+  };
+  /** Whether `a` is along `way` as far from `b` as in the design, by an end or the middle of each. */
+  const keepsBeside = (a: Shift, b: Shift, { len, pos }: Way) =>
+    a.boxes.some((one) =>
+      b.boxes.some((other) =>
+        [
+          [START, START],
+          [START, END],
+          [MIDDLE, MIDDLE],
+          [END, START],
+          [END, END],
+        ].some(([p, q]) => {
+          const [mine, theirs] = (["mine", "theirs"] as const).map(
+            (of) =>
+              one[of][pos] +
+              (p as number) * one[of][len] -
+              other[of][pos] -
+              (q as number) * other[of][len]
+          ) as [number, number];
+          return Math.abs(theirs - mine) <= NEAR;
+        })
+      )
+    );
+  /**
+   * What the build lacks in the group `d`: where it is along `way`, and the room it takes with the
+   * space to what is next to it, on the side that things go to by `sign`.
+   */
+  const roomsOfLost = (d: Node, sign: number, { len, pos }: Way) => {
+    const lost = layerKids(d).filter((k) => !pair.has(k));
+    const kids = lost.length > 0 ? pairedKids(d).map(designPlaceOf) : [];
+    return lost.map((k) => {
+      const m = D[k] as Node;
+      const spaces = kids
+        .map((o) =>
+          sign < 0 ? o[pos] - m[pos] - m[len] : m[pos] - o[pos] - o[len]
+        )
+        .filter((space) => space >= 0);
+      const beside = spaces.reduce(
+        (a, b) => Math.min(a, b),
+        Number.POSITIVE_INFINITY
+      );
+      return { at: m[pos], room: m[len] + (spaces.length > 0 ? beside : 0) };
+    });
+  };
+  const leastOf = ({ offs }: Shift, by: number) =>
+    offs
+      .map((off) => off - by)
+      .reduce((least, off) => (Math.abs(off) < Math.abs(least) ? off : least));
+  /**
+   * How much larger or smaller the build has what is held as `of` says along `way`. Words push what
+   * is beside them by how wide their one line is, whatever the box of their text is, and what is
+   * under them by their lines, whose height alone counts where a line tells of another look.
+   */
+  const grownBy = ({ boxes, k }: Shift, { len }: Way) => {
+    const isWords = isWordsOnly(D[k] as Node);
+    if (isWords && len === "width") {
+      const { mine, theirs } = boxes.at(-1) as Places;
+      return isOnOneLine(k) ? Math.abs(growthOf(mine, theirs, len)) : 0;
+    }
+    const isQuiet = isWords && !found.some((f) => f.at === k);
+    return Math.max(
+      ...(isQuiet ? boxes.slice(0, 1) : boxes).map(({ mine, theirs }) =>
+        Math.abs(growthOf(mine, theirs, len))
+      )
+    );
+  };
+  /**
+   * Those of `off` that have moved with another of `shifts`, which has another size or moved so, by
+   * no more than all of those sizes make, or that went to the place of what the build lacks in `d`,
+   * or from that of what it adds there.
+   */
+  const movedWith = (
+    d: Node,
+    shifts: readonly Shift[],
+    off: readonly Shift[],
+    by: number,
+    way: Way
+  ) => {
+    const { pos } = way;
+    const rooms = new Map(
+      [-1, 1].map((sign) => [sign, roomsOfLost(d, sign, way)])
+    );
+    const added = found.flatMap((f) => {
+      const b = B[f.buildAt ?? -1];
+      return f.kind === "extra" && b && under(f.at, d.i) ? [b] : [];
+    });
+    const isIntoLost = ({ k }: Shift, gone: number) => {
+      const sign = Math.sign(gone);
+      const from = designPlaceOf(k)[pos];
+      const room = (rooms.get(sign) ?? [])
+        .filter((lost) => (lost.at - from) * sign > 0)
+        .reduce((sum, lost) => sum + lost.room, 0);
+      return Math.abs(gone) <= room + NEAR;
+    };
+    const isOffAdded = ({ k }: Shift, gone: number) => {
+      const at = placeOf(k);
+      const own = { ...boxOf(at), [pos]: at[pos] - gone };
+      return added.some((b) => meets(own, b));
+    };
+    const isByCount = (s: Shift) =>
+      isIntoLost(s, leastOf(s, by)) || isOffAdded(s, leastOf(s, by));
+    const grown = shifts.map((s) => grownBy(s, way));
+    const push = grown.reduce((sum, more) => sum + more, 0);
+    const byCount = new Set(off.filter(isByCount));
+    const movers = new Set([
+      ...shifts.filter((_, i) => (grown[i] as number) > 0),
+      ...byCount,
+    ]);
+    return new Set(
+      off.filter(
+        (s) =>
+          byCount.has(s) ||
+          (Math.abs(leastOf(s, by)) <= push + NEAR &&
+            [...movers].some((m) => m !== s && keepsBeside(s, m, way)))
+      )
+    );
+  };
+  /** The places of layers that have moved by themselves in a group, which wait for all other spaces. */
+  const ownPlaces: Found[] = [];
+  /**
+   * Lists where `s`, which the group `d` places, is along `way`, by the side it is nearest to: in a
+   * group the build leaves out, from where that is, `by` from its place.
+   */
+  const listOwnPlace = (d: Node, s: Shift, by: number, way: Way) => {
+    const { boxes, k } = s;
+    const isWords = isWordsOnly(D[k] as Node);
+    const spaces = insetsOf(
+      d,
+      span([isWords ? (boxes[0] as Places).mine : designPlaceOf(k)])
+    );
+    const end = (way.start + 2) % 4;
+    const [spaceAtStart, spaceAtEnd] = [way.start, end].map((of) =>
+      Math.abs(spaces[of] as number)
+    ) as [number, number];
+    const isAtEnd = spaceAtEnd < spaceAtStart - NEAR && !s.isFromStart;
+    const side = isAtEnd ? end : way.start;
+    const space = spaces[side] as number;
+    const off = s.ends[isAtEnd ? 1 : 0] - by;
+    if (Math.abs(off) <= NEAR) {
+      return;
+    }
+    // Another size of the group moves what it holds from its start by no more than the group grew.
+    const size = sizeToldOf(d, way);
+    const grown = growthOf(designPlaceOf(d.i), sizedAs(d.i), way.len);
+    const [gone] = s.ends;
+    const isBySize =
+      gone * grown > 0 && Math.abs(gone) <= Math.abs(grown) + NEAR;
+    ownPlaces.push({
+      at: k,
+      build: round(space + (isAtEnd ? -off : off)),
+      buildAt: pair.get(k) as number,
+      ...(size && isBySize && { cause: size }),
+      design: round(space),
+      kind: "inset",
+      ofGroup: d.i,
+      side,
+      what: `inset ${SIDES[side]}`,
+    });
+  };
+  /**
+   * Compares where the group `d` has what it places, `those`, along `way`: each by its own distance
+   * from the group's sides, but for what all of them moved by, which is the group's, and for what
+   * moved with another of another size, or with what the build lacks or adds.
+   */
+  const comparePlaced = (
+    d: Node,
+    those: ReadonlySet<number>,
+    way: Way
+  ): Placing => {
+    const shifts = shiftsIn(d, pairedKids(d), way);
+    /** What has moved by itself, but for the `whole` that all of them have moved. */
+    const movedBut = (whole: number) => {
+      const off = shifts.filter((s) => !standsAt(s, whole));
+      const led =
+        off.length > 0
+          ? movedWith(d, shifts, off, whole, way)
+          : new Set<Shift>();
+      return {
+        by: whole,
+        isStill: off.length === 0 && whole === 0,
+        moved: off.filter((s) => those.has(s.k) && !led.has(s)),
+      };
+    };
+    const all = movedBut(movedAsOne(d, shifts));
+    const isOwn = new Set(all.moved);
+    const startOf = (of: readonly Shift[]) =>
+      Math.min(...of.map(({ k }) => designPlaceOf(k)[way.pos]));
+    // The group's line is of the space at its start. Where what is there moved by itself, that is no
+    // place of the others, and each is told of on its own.
+    const isOfAll =
+      all.by === 0 ||
+      leftOut.has(d.i) ||
+      startOf(shifts.filter((s) => !isOwn.has(s))) - startOf(shifts) <= NEAR;
+    const { by, isStill, moved } = isOfAll ? all : movedBut(0);
+    for (const s of moved) {
+      listOwnPlace(d, s, leftOut.has(d.i) ? by : 0, way);
+    }
+    const { mine, theirs } = placesOf(d.i);
+    return {
+      by,
+      isAsDrawn:
+        isStill &&
+        Math.abs(growthOf(mine, theirs, way.len)) <= NEAR &&
+        // The box of a text may be wider than its words, which says nothing of where they are.
+        shifts.every(
+          (s) => isWordsOnly(D[s.k] as Node) || grownBy(s, way) <= NEAR
+        ),
+      moved: new Set(moved.map(({ k }) => k)),
+    };
+  };
+  /**
+   * The space in the group `d`, which places `those` of what it holds: where each of them is, then
+   * what is between the group's sides and those that did not move by themselves.
+   */
+  const compareGroup = (d: Node, b: Node, those: ReadonlySet<number>) => {
+    const kids = pairedKids(d);
+    const laid = laidAlong(d, kids, axisOf(d, kids)[0]);
+    const above = D[holdersOf(d)[0] ?? -1];
+    const isItselfPlaced = above !== undefined && placedInGroup(above).has(d.i);
+    const ways = [VERTICAL, HORIZONTAL].map((way) =>
+      comparePlaced(d, those, way)
+    );
+    if (leftOut.has(d.i)) {
+      if (!isItselfPlaced && ways.every(({ moved }) => moved.size === 0)) {
+        compareOffset(d);
+      }
+      return;
+    }
+    const all = insetsOf(d, span(kids.map(designPlaceOf)));
+    const compareSide = (side: number, isFreeToo: boolean) => {
+      const { by, isAsDrawn, moved } = ways[side % 2] as Placing;
+      const rest = kids.filter((k) => !moved.has(k));
+      // Beside what is at its place, what moved is all there is to tell of.
+      if (isAsDrawn || rest.length === 0 || (moved.size > 0 && by === 0)) {
+        return;
+      }
+      const du = span(rest.map(designPlaceOf));
+      const dIn = insetsOf(d, du);
+      // Nor is the space at a side that of the rest, where what moved is what is there.
+      if (Math.abs((dIn[side] as number) - (all[side] as number)) > NEAR) {
+        return;
+      }
+      const bIn = insetsOf(b, span(rest.map(placeOf)));
+      if (isFreeToo || !freeOf(d, rest, du, dIn).has(side)) {
+        const at = [dIn[side] as number, bIn[side] as number] as const;
+        compareInset(d, b, rest, side, spacesOf(d, b, side, at), laid);
+      }
+    };
+    for (const side of [0, 1, 2, 3]) {
+      compareSide(side, false);
+    }
+    // Where all of it moved, the place of its words is known too, which are else free to start.
+    const isTold = ({ start }: Way) =>
+      found.some((f) => f.at === d.i && (f.side ?? -1) % 2 === start % 2) ||
+      stackEnds.some((of) => of.at === d && of.side % 2 === start % 2);
+    for (const way of [VERTICAL, HORIZONTAL]) {
+      if ((ways[way.start % 2] as Placing).by !== 0 && !isTold(way)) {
+        compareSide(way.start, true);
+      }
+    }
+  };
   /** The rows the build breaks elsewhere than the design does, with its things in their order. */
   const brokenElsewhere = new Map<number, Laid>();
-  /** Space around and between a box's children, and their order. */
-  const compareSpacing = (d: Node, b: Node) => {
-    const mixed = mixedKids(d);
-    const kids = mixed ?? spacedKids(d);
-    const filling = textFilling(d, kids);
-    if (filling !== undefined) {
-      compareFilled(d, b, filling);
-      return;
-    }
-    if (
-      kids.length === 0 ||
-      passesOn(d, kids) ||
-      (kids.length === 1 && spacedAround(d))
-    ) {
-      return;
-    }
+  /** The space around and between `kids`, children of `d`, and their order. */
+  const compareLaid = (d: Node, b: Node, kids: number[]) => {
     const axis = axisOf(d, kids);
     const lost = layerKids(d).filter((k) => !pair.has(k));
     const laid = laidAlong(d, kids, axis[0], lost);
-    if (leftOut.has(d.i)) {
-      compareOffset(d);
-    } else {
-      compareInsets(d, b, kids, laid);
+    // Where the group `d` has what it places is compared by then.
+    if (placedInGroup(d).size === 0) {
+      if (leftOut.has(d.i)) {
+        compareOffset(d);
+      } else {
+        compareInsets(d, b, kids, laid);
+      }
     }
     // A photo is where its frame holds it: how it is set there says nothing more.
     if (
@@ -9782,6 +10213,34 @@ const checkSides = (
       compareAlong(d, b, laid, main);
     }
   };
+  /** Space around and between a box's children, and their order. */
+  const compareSpacing = (d: Node, b: Node) => {
+    const mixed = mixedKids(d);
+    const kids = mixed ?? spacedKids(d);
+    const filling = textFilling(d, kids);
+    if (filling !== undefined) {
+      compareFilled(d, b, filling);
+      return;
+    }
+    if (
+      kids.length === 0 ||
+      passesOn(d, kids) ||
+      (kids.length === 1 && spacedAround(d))
+    ) {
+      return;
+    }
+    const inGroup = placedInGroup(d);
+    if (inGroup.size === 0) {
+      compareLaid(d, b, kids);
+      return;
+    }
+    compareGroup(d, b, inGroup);
+    // What a group places has no other thing beside it that says where it is.
+    const stacked = kids.filter((k) => !inGroup.has(k));
+    if (stacked.length > 0) {
+      compareLaid(d, b, stacked);
+    }
+  };
   const compareAllSpacing = () => {
     for (const di of pair.keys()) {
       const d = D[di] as Node;
@@ -9794,6 +10253,7 @@ const checkSides = (
       }
     }
     listStackEnds();
+    found.push(...ownPlaces);
   };
   compareAllSpacing();
   /** What of the build holds all of the row `d`, which has no pair, and nothing of another layer. */
@@ -10159,12 +10619,59 @@ const checkSides = (
         : isTakenByAdded(g, b))
     );
   };
+  /**
+   * What the space `g` follows from where it is measured to what a group that draws nothing holds:
+   * the layer that moved in that, by as much, while the group is where it was. A group the build
+   * leaves out is no larger for it, where what moved is all that is seen at that side.
+   */
+  const movedOutOf = (g: Found) => {
+    if (ownPlaces.length === 0 || g.kind === "size") {
+      return;
+    }
+    const mores = g.moves?.map(({ more }) => more) ?? [
+      Number(g.build) - Number(g.design),
+    ];
+    const kids = pairedKids(D[g.at] as Node).filter((k) =>
+      isBare(D[k] as Node)
+    );
+    return ownPlaces.find((f) => {
+      const k = kids.find((kid) => under(f.ofGroup as number, kid));
+      const isAcross = (f.side as number) % 2 === 1;
+      if (
+        k === undefined ||
+        (g.side !== undefined && (g.side % 2 === 1) !== isAcross)
+      ) {
+        return false;
+      }
+      if (leftOut.has(k)) {
+        const gone = Math.abs(Number(f.build) - Number(f.design));
+        return mores.every((more) => Math.abs(Math.abs(more) - gone) <= NEAR);
+      }
+      const { len, pos } = isAcross ? HORIZONTAL : VERTICAL;
+      const [seen, box] = [seenPlacesOf(k), placesOf(k)];
+      const [mine, theirs] = (["mine", "theirs"] as const).map((of) => {
+        const start = seen[of][pos] - box[of][pos];
+        return [start, box[of][len] - start - seen[of][len]];
+      }) as [number[], number[]];
+      const changes = theirs.map((room, i) => room - (mine[i] as number));
+      return mores.every((more) =>
+        changes.some(
+          (change) => Math.abs(change) > NEAR && Math.abs(more - change) <= NEAR
+        )
+      );
+    });
+  };
   const linkKnockOns = () => {
+    // The place of a layer in its group moves nothing outside that, but where the build leaves the
+    // group out, which is then as large as what it holds.
     const movers = found.filter(
-      (f) => !(f.kind === "extra" && overPage.has(f.buildAt ?? -1))
+      (f) =>
+        !(f.kind === "extra" && overPage.has(f.buildAt ?? -1)) &&
+        (f.ofGroup === undefined || leftOut.has(f.ofGroup))
     );
     for (const g of byDepth) {
-      if (!geometric.has(g.kind) || g.at < 0) {
+      // Where a layer is in the group that places it is its own, whatever changed in it.
+      if (!geometric.has(g.kind) || g.at < 0 || g.ofGroup !== undefined) {
         continue;
       }
       const at = D[g.at] as Node;
@@ -10186,6 +10693,7 @@ const checkSides = (
       const nearest =
         inside.find((f) => isOfAdded(f, g)) ??
         inside.sort((a, b) => depthOf(b) - depthOf(a))[0] ??
+        movedOutOf(g) ??
         sameLayerSize;
       if (nearest && rootOf(nearest) !== g) {
         g.cause = nearest;
