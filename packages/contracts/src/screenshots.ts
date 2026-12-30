@@ -111,8 +111,8 @@ const Ring = Schema.Struct({
 });
 
 /**
- * A picture an element's own styles draw, as a tick in a checkbox, or a `shape` alone in it, as a
- * radio's dot (`RecordedElement.styled`).
+ * A picture an element's own styles draw, as a tick in a checkbox, or a `shape`, as a radio's dot or
+ * a status dot beside a word (`RecordedElement.styled`).
  */
 export const StyledPicture = Schema.Struct({
   border: Schema.optional(Schema.String),

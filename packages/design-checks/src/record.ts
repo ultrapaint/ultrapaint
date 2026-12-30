@@ -32,10 +32,10 @@ export interface UnreadPlace extends RecordedPlace {
 
 /**
  * A picture the styles of an element draw in it, beside what it shows or alone: a chevron after its
- * word, a magnifier behind a field's, the tick in a checkbox. Or a plain `shape` alone in it: a
- * radio's dot, a switch's thumb. It is what an element of its own drawing the same would be recorded
- * as, but for what no page tells of a box that is no element: its place, where it stands beside
- * others in a row or in a line, and the size of a file that was not read.
+ * word, a magnifier behind a field's, the tick in a checkbox. Or a plain `shape`: a radio's dot, a
+ * switch's thumb, a status dot beside a word. It is what an element of its own drawing the same would
+ * be recorded as, but for what no page tells of a box that is no element: its place, where it stands
+ * beside others in a row or in a line, and the size of a file that was not read.
  */
 export interface StyledPicture extends Partial<RecordedPlace> {
   readonly border?: string;
@@ -57,7 +57,7 @@ export interface StyledPicture extends Partial<RecordedPlace> {
   readonly radius: number;
   /** As an element's: the ring a shape's shadows or outline draw as a border would be. */
   readonly ring?: RecordedElement["ring"];
-  /** Whether it is no picture but a fill or a border alone, which leaves room in the box it is in. */
+  /** Whether it is no picture but a fill or a border alone. */
   readonly shape?: true;
   /** The side of what the element shows it is on, where styles do not place it by its offsets. */
   readonly side?: "bottom" | "left" | "right" | "top";
@@ -2528,21 +2528,22 @@ export const recordInBrowser = (
     });
   };
 
-  // The pictures the styles of an element draw: beside what it shows, or alone in its box, where a
-  // shape is read too. A photo all over what it shows is what that is on.
+  // The pictures and the shapes the styles of an element draw: beside what it shows, or alone in its
+  // box. A photo all over what it shows is what that is on.
   const styledIn = (
     el: Element,
     style: CSSStyleDeclaration,
     clips: Clips,
     isUnseen: boolean
   ): StyledPicture[] => {
-    const isAlone =
-      (isToggle(el) || !isField(el)) && showsNothingInside(el, isUnseen);
+    const isBox = isToggle(el) || !isField(el);
+    const isAlone = isBox && showsNothingInside(el, isUnseen);
+    const isBare = isAlone && !showsImage(el, style);
     return [
       ...(["before", "after"] as const).flatMap(
         (by) =>
           pictureBeside(el, by, clips) ??
-          (isAlone ? shapeBeside(el, style, by, clips) : undefined) ??
+          (isBox ? shapeBeside(el, style, by, clips, isBare) : undefined) ??
           []
       ),
       ...picturesBehind(el, style, isAlone),
@@ -2748,13 +2749,12 @@ export const recordInBrowser = (
       return;
     }
     const own = getComputedStyle(el, `::${by}`);
-    const { lines } = bordersOf(own);
     return isShownBeside(own) &&
       own.content.replace(/["\s\u200B]/g, "") === "" &&
       [own.backgroundImage, own.clipPath, own.maskImage].every(
         (value) => value === "none"
       ) &&
-      lines.every((line) => line === lines[0]) &&
+      new Set(bordersOf(own).lines).size === 1 &&
       (Number(own.zIndex) >= 0 || own.zIndex === "auto" || isolates(el))
       ? own
       : undefined;
@@ -2832,27 +2832,56 @@ export const recordInBrowser = (
     };
   };
 
-  // The shape styles draw in an element that shows nothing else: a fill or a border alone, which
-  // leaves room in the box it is in.
+  // Where in an element, or how large alone, a shape its styles draw is: undefined where that leaves
+  // no room in the element, or is out of it. Of one that is alone, `isAlone`, what the element cuts is
+  // no part, as of a bar's fill; any other is as large as it is laid out, as an element of its own is.
+  const shapePlaceOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration,
+    by: "after" | "before",
+    size: Size,
+    around: Around,
+    isAlone: boolean
+  ): (Partial<RecordedPlace> & Size) | undefined => {
+    const laid = placeBeside(el, own, by, size, filledIn(own, size));
+    const shown = laid && shownIn(el, style, own, laid);
+    const place = shown && (isAlone ? shown : laid);
+    // Where in the element it is laid may not be known: one moved by as much as that is large is out
+    // of it wherever it was, and one moved by less may be a thumb at the other end.
+    const isKnown = place?.x !== undefined && place.y !== undefined;
+    const isOut = !isKnown && isSlidOut(el, own, size, outerOf(style));
+    return !place || isOut || isPlacedOutside(place, around)
+      ? undefined
+      : place;
+  };
+
+  // Whether something cuts a part of a `place` that is known.
+  const isCutAt = (
+    { x, y, ...size }: Partial<RecordedPlace> & Size,
+    around: Around
+  ) =>
+    x !== undefined &&
+    y !== undefined &&
+    isCut(rectOf({ ...size, x, y }), around);
+
+  // The shape styles draw before or after what an element shows, or alone in it: a fill or a border
+  // alone, which leaves room in the box it is in.
   const shapeBeside = (
     el: Element,
     style: CSSStyleDeclaration,
     by: "after" | "before",
-    clips: Clips
+    clips: Clips,
+    isAlone: boolean
   ): StyledPicture | undefined => {
     const own = shapeStyleOf(el, by);
     if (!own) {
       return;
     }
     const size = outerOf(own);
-    const laid = placeBeside(el, own, by, size, filledIn(own, size));
-    const place = laid && shownIn(el, style, own, laid);
     const around = clipOf(own, clips);
-    // Where in the element it is laid may not be known: one moved by as much as that is large is out
-    // of it wherever it was, and one moved by less may be a thumb at the other end.
-    const isKnown = place?.x !== undefined && place.y !== undefined;
-    const isOut = !isKnown && isSlidOut(el, own, size, outerOf(style));
-    if (!place || isOut || isPlacedOutside(place, around)) {
+    const place = shapePlaceOf(el, style, own, by, size, around, isAlone);
+    if (!place) {
       return;
     }
     const fill = colourBeside(own, size);
@@ -2864,13 +2893,18 @@ export const recordInBrowser = (
     const { a, b } = turnIn(own);
     const isMoving = animatedBeside(by).has(el);
     // Of one that stands askew, only the box around it is known.
-    const isUnsized = isMoving || Math.min(Math.abs(a), Math.abs(b)) > 0.01;
+    const isUnsized =
+      isMoving ||
+      (!isAlone && isCutAt(place, around)) ||
+      Math.min(Math.abs(a), Math.abs(b)) > 0.01;
+    const side = isTakenOut(own) ? undefined : besideWhich(el, own, by);
     return {
       ...lines,
       ...(isMoving ? { height, width } : place),
       by,
       ...(fill === undefined ? {} : { fill }),
       shape: true,
+      ...(side ? { side } : {}),
       ...(isUnsized ? { unsized: true as const } : {}),
     };
   };
