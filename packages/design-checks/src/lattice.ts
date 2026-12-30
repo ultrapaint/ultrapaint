@@ -97,6 +97,13 @@ const facingOf = (cells: readonly Bounds[], most: number) => {
   return facing;
 };
 
+/** How wide the line between cells is: a whole px where cells at fractions leave about that. */
+const widthOf = (facing: readonly Facing[]) => {
+  const most = Math.max(0, ...facing.map(({ apart }) => apart));
+  const whole = Math.round(most);
+  return Math.abs(most - whole) <= 0.2 ? whole : most;
+};
+
 /** Whether `beside` run along all of the side `at` of `cell`, but for lines `width` px wide. */
 const isMet = (
   cell: Bounds,
@@ -128,7 +135,7 @@ export const latticeOf = (
   lacking: readonly Bounds[] = []
 ): Lattice | undefined => {
   const facing = facingOf(cells, most + 0.5);
-  const width = Math.max(0, ...facing.map(({ apart }) => apart));
+  const width = widthOf(facing);
   const off = Math.min(0.5, width / 2);
   const isLine = (px: number) => Math.abs(px - width) <= off;
   if (
@@ -185,3 +192,7 @@ export const latticeOf = (
       }
     : undefined;
 };
+
+/** The place of the cell at the corner of the box between its side `at` and the one before it. */
+export const cornerCell = ({ atSide }: Lattice, at: SideAround) =>
+  atSide[at]?.find((i) => atSide[(at + 3) % 4]?.includes(i));
