@@ -1376,6 +1376,8 @@ interface Found {
   readonly kind: DifferenceKind;
   /** Of an inset, the room under it in the build that the layout leaves, which it does not count. */
   readonly left?: number;
+  /** Of a gap, how much more each space is in the build, and the end side it is towards. */
+  readonly moves?: readonly { readonly more: number; readonly side: End }[];
   /** Of the space beside one thing in the box, that has moved by itself: its design element. */
   readonly of?: number;
   /** Of the looks or the size of a part of a component: the part, as a line names it. */
@@ -7956,7 +7958,7 @@ const checkSides = (
     [];
   /**
    * Lists the space at the end of each stack, but where a line tells already of what moved there:
-   * the space on that side, a gap before it that differs by as much the other way, or the space at
+   * the space on that side, a gap towards it that differs by as much the other way, or the space at
    * its start that differs by as much: the other way what it holds moved, the same way one padding is
    * on both. In the box of a field any space at its start tells of it: the padding of the field is on
    * both.
@@ -7973,10 +7975,12 @@ const checkSides = (
     }
     for (const { at, list, more, side } of stackEnds) {
       const isTold = moves.get(at.i)?.some((f) => {
-        const moved = Number(f.build) - Number(f.design);
         if (f.kind === "gap") {
-          return Math.abs(moved + more) <= NEAR;
+          return f.moves?.some(
+            (m) => m.side === side && Math.abs(m.more + more) <= NEAR
+          );
         }
+        const moved = Number(f.build) - Number(f.design);
         const isAsMuch =
           pairedKids(at).some((k) => isField(D[k] as Node)) ||
           Math.abs(Math.abs(moved) - Math.abs(more)) <= NEAR;
@@ -8846,10 +8850,11 @@ const checkSides = (
         !g.isDrawnAlike()
     );
     // Lines as far apart as the things on them, for one gap, are told of with those.
-    const offLines = spaceOfLines(d, laid, lost).filter(
+    const movedLines = spaceOfLines(d, laid, lost).filter(
+      (g) => g.design >= 0 && Math.abs(g.design - g.build) > NEAR
+    );
+    const offLines = movedLines.filter(
       (g) =>
-        g.design >= 0 &&
-        Math.abs(g.design - g.build) > NEAR &&
         !offGaps.some((o) =>
           [o.design - g.design, o.build - g.build].every(
             (change) => Math.abs(change) <= NEAR
@@ -8857,6 +8862,10 @@ const checkSides = (
         )
     );
     const off = [...offGaps, ...offLines];
+    const moveOf = (g: { build: number; design: number }, side: End) => ({
+      more: g.build - g.design,
+      side,
+    });
     if (off.length > 0) {
       found.push({
         at: d.i,
@@ -8864,6 +8873,10 @@ const checkSides = (
         buildAt: b.i,
         design: off.map((g) => round(g.design)).join(", "),
         kind: "gap",
+        moves: [
+          ...offGaps.map((g) => moveOf(g, pos === "x" ? 1 : 2)),
+          ...movedLines.map((g) => moveOf(g, 2)),
+        ],
         spaces: off.map((g) => g.space),
         what: "gap",
       });
