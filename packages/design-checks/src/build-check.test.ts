@@ -21564,6 +21564,29 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
 
+      it(
+        "is where a box puts it that sets what it holds at its end",
+        async () => {
+          const atEnd = `${BORDERED};width:64px;padding:0 7px`;
+          const design = row(atEnd, iconOf(CROSS, ID)).replace(
+            "justify-content:center",
+            "justify-content:flex-end"
+          );
+          const from = (justify: string) =>
+            told(
+              design,
+              `.box{${atEnd};display:flex;align-items:center;justify-content:${justify}}.box::before{${CLOSED}}`,
+              '<button class="box" aria-label="Close"></button>'
+            );
+          assert.deepStrictEqual(await from("flex-end"), []);
+          assert.deepStrictEqual(await from("end"), []);
+          assert.deepStrictEqual(await from("flex-start"), [
+            "1. *Box* (box): inset left 40 → 8",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
       it.each([
         ["on its side", "rotate(90deg)", "inset top 4 → 12"],
         ["upside down", "rotate(180deg)", "inset left 28 → 20"],

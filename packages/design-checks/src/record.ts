@@ -1962,7 +1962,9 @@ export const recordInBrowser = (
     }
     // What runs the other way starts at the end, but where styles name a side of the box itself.
     const isTurned = isReversed && !isSaid("end", "left", "right", "start");
-    return isSaid("end", "flex-end", "right", "self-end") === isTurned ? 0 : 1;
+    // A `flex-end` is computed as `flow-end` by newer browsers.
+    const isAtEnd = isSaid("end", "flex-end", "flow-end", "right", "self-end");
+    return isAtEnd === isTurned ? 0 : 1;
   };
 
   // Where the only thing in an element is laid: its share of the room left along each side, that of
