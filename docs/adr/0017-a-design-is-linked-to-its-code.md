@@ -384,20 +384,22 @@ same way on both sides.
   with it. What it covers is not seen, so it is no difference on either side: a grey placeholder
   under a photo is right with it or without it, and a ring written as a shadow inside an image is no
   ring, so one the design shows is told of as missing, once. It is recorded apart from the looks
-  (`covered`), and is there only where the other side draws the same: two sides alike are alike
-  whatever the kinds of their files, or while one's photo is not there. A photo styles draw as a
-  background covers its own fill, and that of the boxes around it, but not its own shadow. A fill or
-  a ring counts as any other where some of it may be seen: the photo leaves part of the box empty,
-  by its shape or where it is placed, has padding, is rounder than it, is faded, blended, masked,
-  clipped, turned or moving, or the ring is on something laid over the photo.
+  (`covered`), and is there only where the other side draws the same behind a photo that may not
+  hide it, or without that photo: two sides alike are alike whatever the kinds of their files, or
+  while one's photo is not there. Where the other side's is seen with the photo there, as over it,
+  it is told of. A photo styles draw as a background covers its own fill, and that of the boxes
+  around it, but not its own shadow. A fill or a ring counts as any other where some of it may be
+  seen: the photo leaves part of the box empty, by its shape or where it is placed, has padding, is
+  rounder than it, is faded, blended, masked, clipped, turned or moving, or the ring is on something
+  laid over the photo.
 
   Only a file that can hold nothing clear is sure to cover: a JPEG, or a WebP that says it has no
   alpha channel, which a simple lossless one does not. It is told by how the file starts, never by
   its address (`opaqueInBrowser`), and asked only of photos with a fill or a shadow behind them. Any
-  other, and one the page may not read, may be a logo with clear parts, and what is behind it is
-  recorded with that said (`behind`): a fill or a ring the design draws there is compared as any
-  other, so a logo on another colour, or on none, is told of, and one only the build has is not
-  (`settleBehind`).
+  other, one the page may not read or one not loaded yet, may be a logo with clear parts, and what
+  is behind it is recorded with that said (`behind`): a fill or a ring the design draws there is
+  compared as any other, so a logo on another colour, or on none, is told of, and one only the build
+  has is not (`settleBehind`).
 
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their

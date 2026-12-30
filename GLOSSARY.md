@@ -733,7 +733,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   it there, whichever is rounder (`seenCorners`).
   It **covers** the fills and inner shadows it is drawn over whole, which are then recorded apart from
   the looks (`covered`) where its file can hold nothing clear (`opaque.ts`), and marked as **behind**
-  it where that is not known (`behind`).
+  it where that is not known (`behind`), as of one not loaded yet.
   What the build **lays over** the page, out of its layout (`placed`), is a text it
   adds and nothing more, unless the page makes room for it, as for an application's own bar
   (`makesRoom`). An **application's frame** is what it draws around the page without words, a bar, a
