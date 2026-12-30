@@ -4159,6 +4159,140 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
     BROWSER_TIMEOUT
   );
 
+  it.each([
+    ["none", 40],
+    ["scale-down", 40],
+    ["scale-down", 24],
+    ["none", 24],
+  ])(
+    "are known with the fit %s where the picture of 40 px fills %i px",
+    async (fit, size) => {
+      const fitted = (css: string) =>
+        sail(`width:${size}px;height:${size}px;object-fit:${fit};${css}`);
+      assert.deepStrictEqual(
+        await said(fitted("border-radius:50%"), fitted(""), {
+          ...LAYERS,
+          photo: { height: size, name: "Photo", type: "image", width: size },
+        }),
+        told(999, 0)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each(["none", "scale-down"])(
+    "are not known with the fit %s where the picture is smaller than its box",
+    async (fit) => {
+      const fitted = (css: string) =>
+        sail(`width:64px;height:64px;object-fit:${fit};${css}`);
+      assert.deepStrictEqual(
+        await said(fitted("border-radius:50%"), fitted(""), {
+          ...LAYERS,
+          photo: { height: 64, name: "Photo", type: "image", width: 64 },
+        }),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe("turned or mirrored", () => {
+    const TAB = "border-radius:12px 4px 0 0";
+    const wide = "width:60px;height:40px";
+    const layers: DesignLayers = {
+      ...LAYERS,
+      photo: { height: 40, name: "Photo", type: "image", width: 60 },
+    };
+    const drawn = sail(`${wide};${TAB}`);
+
+    it.each([
+      [
+        "mirrored",
+        sail(`${wide};border-radius:4px 12px 0 0;transform:scaleX(-1)`),
+      ],
+      [
+        "mirrored by its scale",
+        sail(`${wide};border-radius:4px 12px 0 0;scale:-1 1`),
+      ],
+      ["upside down", sail(`${wide};border-radius:0 0 12px 4px;rotate:180deg`)],
+      [
+        "on its side",
+        sail(
+          "width:40px;height:60px;margin:-10px 10px;border-radius:0 12px 4px 0;rotate:-90deg"
+        ),
+      ],
+      [
+        "in a mirrored box",
+        holding(
+          "transform:scaleX(-1)",
+          sail(`${wide};border-radius:4px 12px 0 0`)
+        ),
+      ],
+      [
+        "in a mirrored box that cuts it",
+        holding(
+          `transform:scaleX(-1);border-radius:4px 12px 0 0;${CLIPS}`,
+          sail(wide)
+        ),
+      ],
+      [
+        "mirrored twice",
+        holding(
+          "transform:scaleX(-1)",
+          sail(`${wide};${TAB};transform:scaleX(-1)`)
+        ),
+      ],
+    ])(
+      "are right where they are seen as the design's: %s",
+      async (_, built) => {
+        assert.deepStrictEqual(await said(drawn, built, layers), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are its fill's too, where they are seen as the design's",
+      async () => {
+        const FILL = "background:#e2e8f0";
+        const mirrored = `${wide};${FILL};border-radius:4px 12px 0 0;transform:scaleX(-1)`;
+        assert.deepStrictEqual(
+          await said(sail(`${wide};${FILL};${TAB}`), sail(mirrored), layers),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are its own where it is turned askew",
+      async () => {
+        const askew = (css: string) =>
+          sail(`${wide};${css};background:#e2e8f0;rotate:45deg`);
+        assert.deepStrictEqual(await said(askew(TAB), askew(TAB), layers), []);
+        assert.include(
+          (await said(askew(TAB), askew(""), layers)).join(),
+          "radius 12 → 0"
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are told of where they are seen at other corners",
+      async () => {
+        assert.deepStrictEqual(
+          await said(
+            drawn,
+            sail(`${wide};${TAB};transform:scaleX(-1)`),
+            layers
+          ),
+          told(12, 4)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
   describe("with a fill", () => {
     const FILL = "background:#e2e8f0";
     const filled = sail(`border-radius:50%;${FILL}`);
@@ -4381,6 +4515,53 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
         },
         BROWSER_TIMEOUT
       );
+
+      describe("on a page without words", () => {
+        const photos = (first: string) =>
+          `${first}<div style="height:12px"></div>${sail(WIDE, "photo1")}`;
+        const piers = (first: string) =>
+          `<div data-ed-node="root" style="width:200px;height:212px;background:#fafafa">${photos(first)}</div>`;
+        const drawn = piers(sail(WIDE));
+
+        it.each([
+          ["around it", inShell(CLIPS, drawn)],
+          [
+            "that is the page",
+            drawn.replace(
+              "width:200px",
+              `border-radius:12px;${CLIPS};width:200px`
+            ),
+          ],
+          ["around its photos alone", inShell(CLIPS, photos(sail(WIDE)))],
+        ])(
+          "are not those of one %s",
+          async (_, built) => {
+            assert.deepStrictEqual(
+              (await onPage(built, drawn)).filter(
+                (l) => !l.includes("*Berths*")
+              ),
+              []
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+
+        it(
+          "are told of in a box of its own",
+          async () => {
+            const own = piers(
+              holding(`border-radius:12px;${CLIPS}`, sail(WIDE))
+            );
+            assert.deepStrictEqual(
+              (await onPage(inShell("", own), drawn)).filter((l) =>
+                l.includes("*Photo*")
+              ),
+              ["2. *Photo* (photo): radius 0 → 12"]
+            );
+          },
+          BROWSER_TIMEOUT
+        );
+      });
 
       it(
         "are told of by another corner than the one it scrolls",

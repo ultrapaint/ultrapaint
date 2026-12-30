@@ -366,7 +366,8 @@ same way on both sides.
   its padding, or those of a box around it that cuts what it holds, where that box's corner lies on
   the photo's. So a photo rounded by its own radius and one rounded by a box, or by two, are the
   same, a radius of half its side or more is fully round in any unit, and a square photo in a round
-  box that does not cut it is square. One seen with other corners than the design's is one `radius`
+  box that does not cut it is square. A photo that is turned or mirrored, or in a box that is, has
+  each corner where it is seen. One seen with other corners than the design's is one `radius`
   line on the photo with both values, those of the corner that is furthest off, and it is one line
   for all that rounds it: what is told of its frame, of a box at its place or of the box that cuts
   it is not told again of the photo. Its fill is cut with it, so what they say holds for both. A

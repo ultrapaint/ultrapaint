@@ -6579,6 +6579,25 @@ const checkSides = (
     return b && others.length === 0 && isPhoto(b) ? b : undefined;
   };
   /**
+   * The closest element of the build that holds every text it shares with the design or, on a page
+   * without words, every layer it does. Found once, when first asked for.
+   */
+  let holdingPage: { readonly n: Node | undefined } | undefined;
+  const pageInBuild = () => {
+    if (!holdingPage) {
+      const shared = [...taken].flatMap(([b, d]) => (isPage(d) ? [] : [b]));
+      const first = B[shared[0] ?? -1];
+      const holdingLayers = () =>
+        first &&
+        [first.i, ...ancestors(B, first)].find((k) => {
+          const held = within(k);
+          return shared.every((b) => held.has(b));
+        });
+      holdingPage = { n: holdingShared() ?? B[holdingLayers() ?? -1] };
+    }
+    return holdingPage.n;
+  };
+  /**
    * Whether `n` is a box around the whole page: the page's own, or one an application shows the page
    * in, whose corners are no layer's.
    */
@@ -6587,7 +6606,7 @@ const checkSides = (
       return isPage(n.i);
     }
     const layer = taken.get(n.i);
-    const inside = holdingShared();
+    const inside = pageInBuild();
     return (
       (layer === undefined || isPage(layer)) &&
       inside !== undefined &&
