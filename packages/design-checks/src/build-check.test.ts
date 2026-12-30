@@ -7244,6 +7244,72 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it.each<[string, string, string, readonly string[]]>([
+      ["round in the build", "0", "12px", ["1. *C0* (c0): radius 0 → 12"]],
+      ["square in the build", "12px", "0", ["1. *C0* (c0): radius 12 → 0"]],
+      [
+        "less round in the build",
+        "16px",
+        "4px",
+        ["1. *C0* (c0): radius 16 → 4"],
+      ],
+      ["alike", "12px", "12px", []],
+    ])(
+      "has a cell at its corner told of by how round that is: %s",
+      async (_, design, build, lines) => {
+        const round = (css: string): Grid => ({
+          cell: (i) => (i ? "" : `border-top-left-radius:${css}`),
+        });
+        const [drawn, built] = [round(design), round(build)];
+        assert.deepStrictEqual(await said(filled(drawn), sided(built)), lines);
+        assert.deepStrictEqual(await said(sided(drawn), filled(built)), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has room that its box leaves under its cells told of",
+      async () => {
+        const high = (px: number, rows: string): Grid => ({
+          css: `align-content:start;grid-template-rows:${rows};height:${px}px`,
+        });
+        const design = filled(high(83, "40px 40px"));
+        const build = (px: number) => sided(high(px, "41px 40px"));
+        assert.deepStrictEqual(await said(design, build(83)), []);
+        assert.deepStrictEqual(await said(design, build(87)), [
+          "1. *Grid* (grid): inset bottom 1 → 5",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a box in the line's own colour told of where it is laid over a cell, not where one is laid over it",
+      async () => {
+        const on = {
+          cell: () => "position:relative",
+          css: "position:relative",
+        };
+        const bar = (css: string) =>
+          `<div style="position:absolute;background:#d4d4d8;${css}"></div>`;
+        const over40 = bar("left:30px;top:10px;width:40px;height:24px");
+        const [bordered, box] = [sided(on), filled(on)];
+        assert.deepStrictEqual(await said(bordered, withMore(box, over40)), [
+          "1. *Grid* (grid): a box in it, 40×24 at 30, 10, fill #d4d4d8, is not in the design",
+        ]);
+        assert.deepStrictEqual(
+          await bothWays(withMore(bordered, over40), withMore(box, over40)),
+          []
+        );
+        const behind = filled(on).replace(
+          '<div data-ed-node="c0"',
+          `${bar("inset:0")}$&`
+        );
+        assert.deepStrictEqual(await bothWays(bordered, behind), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "has the one cell that is missing told of",
       async () => {
