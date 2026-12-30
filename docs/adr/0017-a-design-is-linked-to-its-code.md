@@ -384,14 +384,15 @@ same way on both sides.
   with it. What it covers is not seen, so it is no difference on either side: a grey placeholder
   under a photo is right with it or without it, and a ring written as a shadow inside an image is no
   ring, so one the design shows is told of as missing, once. It is recorded apart from the looks
-  (`covered`), and is there only where the other side draws the same behind a photo that may not
-  hide it, or without that photo: two sides alike are alike whatever the kinds of their files, or
-  while one's photo is not there. Where the other side's is seen with the photo there, as over it,
-  it is told of. A photo styles draw as a background covers its own fill, and that of the boxes
-  around it, but not its own shadow. A fill or a ring counts as any other where some of it may be
-  seen: the photo leaves part of the box empty, by its shape or where it is placed, has padding, is
-  rounder than it, is faded, blended, masked, clipped, turned or moving, or the ring is on something
-  laid over the photo.
+  (`covered`), and is there only where the other side draws the same, behind a photo that may not
+  hide it or without one: two sides alike are alike whatever the kinds of their files, or while
+  one's photo is faded, moving or not there, what differs being the photo. Where the other side lays
+  its own over the photo, it is told of. A design's layer under a photo that hides it is there where
+  the build hides the same fill behind that photo. A photo styles draw as a background covers its
+  own fill, and that of the boxes around it, but not its own shadow. A fill or a ring counts as any
+  other where some of it may be seen: the photo leaves part of the box empty, by its shape or where
+  it is placed, has padding, is rounder than it, is faded, blended, masked, clipped, turned or
+  moving, or the ring is on something laid over the photo.
 
   Only a file that can hold nothing clear is sure to cover: a JPEG, or a WebP that says it has no
   alpha channel, which a simple lossless one does not. It is told by how the file starts, never by

@@ -5219,9 +5219,9 @@ const checkSides = (
   };
   /**
    * Holds what lies behind the pictures of one place to what the other side draws there. A fill or
-   * a ring one side's picture hides is there where the other side has the same behind a picture that
-   * may not hide it, or without that picture, which is then what differs. It is not where the other
-   * side's is seen with the picture there. One of the build's behind a picture that may be clear in
+   * a ring one side's picture hides is there where the other side has the same, behind a picture
+   * that may not hide it or without one: what differs is then the picture. It is not where the other
+   * side lays its own over the picture. One of the build's behind a picture that may be clear in
    * parts is not taken to show, unless the design has one there to hold it to.
    */
   const settleBehind = () => {
@@ -5256,49 +5256,43 @@ const checkSides = (
     const photos = new Map(
       [D, B].map((side) => [side, side.filter(showsPhoto)])
     );
-    const photoAt = (side: Node[], { height, width, x, y }: Node) =>
-      photos
+    // Whether `o`, one of `side`, is drawn over a photo at its place, as what comes after it is.
+    const isLaidOverPhoto = (o: Node, side: Node[]) =>
+      !!photos
         .get(side)
-        ?.find(
+        ?.some(
           (p) =>
-            Math.abs(p.x - x) <= LINE &&
-            Math.abs(p.y - y) <= LINE &&
-            isOfSize(p, { height, width }, LINE)
+            p.i < o.i &&
+            Math.abs(p.x - o.x) <= LINE &&
+            Math.abs(p.y - o.y) <= LINE &&
+            isOfSize(p, o, LINE)
         );
     const showAsIn = (
-      [mine, own]: readonly [readonly Node[], Node[]],
-      [theirs, others]: readonly [readonly Node[], Node[]]
+      mine: readonly Node[],
+      theirs: readonly Node[],
+      others: Node[]
     ) => {
       for (const n of mine) {
         const { fill, ring } = n.covered ?? {};
-        // The picture of `o` is there as this side's is, and leaves what `o` draws in sight.
-        const isLeftSeen = (o: Node) => {
-          const [photo, other] = [photoAt(own, n), photoAt(others, o)];
-          return (
-            photo !== undefined &&
-            other !== undefined &&
-            Math.abs(photo.radius - other.radius) <= NEAR
-          );
-        };
         // One as large but for a line around it: the card around both is drawn elsewhere.
         const near = theirs.filter((o) => isOfSize(n, o, LINE));
         const isAlikeIn = (o: Node) =>
-          sameColour(o.fill, fill) && (isFilledBehind(o) || !isLeftSeen(o));
+          sameColour(o.fill, fill) && !isLaidOverPhoto(o, others);
         if (fill && near.some(isAlikeIn)) {
           Object.assign(n, { fill });
         }
         const isRingedAs = (o: Node) =>
           o.ring?.side === ring?.side &&
           o.ring?.line === ring?.line &&
-          (isRingBehind(o) || !isLeftSeen(o));
+          !isLaidOverPhoto(o, others);
         if (ring && near.some(isRingedAs)) {
           Object.assign(n, { ring }, ringedAs({ ...n, ring }));
         }
       }
     };
     for (const { built, drawn } of places) {
-      showAsIn([drawn, D], [built, B]);
-      showAsIn([built, B], [drawn, D]);
+      showAsIn(drawn, built, B);
+      showAsIn(built, drawn, D);
     }
   };
   /**
@@ -5516,10 +5510,31 @@ const checkSides = (
       const { place, what } = describedIn(d, layer);
       return report(d, what, place);
     };
+    /** Whether `d` is a fill that a photo laid on it hides, and the build hides behind that photo. */
+    const isBuiltBehindPhoto = (d: Node) => {
+      const isHidden = (n: Node | undefined) =>
+        sameColour(n?.covered?.fill, d.fill);
+      return (
+        d.fill !== undefined &&
+        d.border === undefined &&
+        D.some((p) => {
+          const photo = B[pair.get(p.i) ?? -1];
+          return (
+            photo !== undefined &&
+            p.i > d.i &&
+            showsPhoto(p) &&
+            isCovering(p, d) &&
+            [photo.i, ...ancestors(B, photo)].some(
+              (i) => isHidden(B[i]) && isOfSize(photo, B[i] as Node, LINE)
+            )
+          );
+        })
+      );
+    };
     const reportLayer = (d: Node) => {
       const seen = seenOf(d);
       const whole = seen.every((n) => !pair.has(n.i));
-      if (seen.length === 0) {
+      if (seen.length === 0 || (whole && isBuiltBehindPhoto(d))) {
         return;
       }
       if (whole) {
