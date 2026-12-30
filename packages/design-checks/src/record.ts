@@ -1135,7 +1135,7 @@ export const recordInBrowser = (
         ? "gradient"
         : background;
     const { border, lines } = bordersOf(style);
-    const corners = cornersOf(style, width, height);
+    const corners = asSeen(el, cornersOf(style, width, height));
     const radius = Math.max(...corners);
     return {
       ...(fill === undefined ? {} : { fill }),
@@ -3469,10 +3469,35 @@ export const recordInBrowser = (
     };
   };
 
-  // The radii of a box as large as `rect`, from its top left corner around, in the window's pixels:
-  // no more than its sides leave room for, as a browser draws them, and less what is `inside` its
-  // edge at that corner, the mean of the two sides there.
+  // What each corner of an element has, from its top left one around, by the corner it is seen at:
+  // another one where the element, or a box around it, is turned or mirrored. As they are where it
+  // is turned so far askew that they are seen at none.
+  const asSeen = (el: Element, corners: readonly number[]) => {
+    if (corners.every((corner) => corner === corners[0])) {
+      return corners;
+    }
+    const { a, b, c, d } = turnedBy(el);
+    const places = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const;
+    const from = places.map(([x, y]) =>
+      places.findIndex(
+        ([across, down]) =>
+          (a * across + c * down) * x > 0.01 &&
+          (b * across + d * down) * y > 0.01
+      )
+    );
+    return from.includes(-1) ? corners : from.map((at) => corners[at] ?? 0);
+  };
+
+  // The radii of a box seen as large as `rect`, from the corner seen at its top left around, in the
+  // window's pixels: no more than its sides leave room for, as a browser draws them, and less what
+  // is `inside` its edge at that corner, the mean of the two sides there.
   const radiiOf = (
+    el: Element,
     style: CSSStyleDeclaration,
     { height, width }: Pick<DOMRect, "height" | "width">,
     inside: readonly [number, number, number, number]
@@ -3489,10 +3514,11 @@ export const recordInBrowser = (
         ? (n / 100) * smaller
         : n * scale;
     }) as [number, number, number, number];
-    const most = Math.max((a + b) / width, (c + d) / width);
-    const fitting = Math.max(1, most, (b + c) / height, (a + d) / height);
+    const [e, f, g, h] = asSeen(el, [a, b, c, d]) as typeof inside;
+    const most = Math.max((e + f) / width, (g + h) / width);
+    const fitting = Math.max(1, most, (f + g) / height, (e + h) / height);
     const [top, right, bottom, left] = inside;
-    return (
+    const radii = (
       [
         [a, top + left],
         [b, top + right],
@@ -3502,6 +3528,7 @@ export const recordInBrowser = (
     ).map(([radius, both]) =>
       Math.max(0, radius / fitting - (both * scale) / 2)
     );
+    return asSeen(el, radii);
   };
 
   // Whether an element holds more than it shows, which a person scrolls to.
@@ -3516,7 +3543,7 @@ export const recordInBrowser = (
     rect: DOMRect,
     around: Around
   ): Pick<Around, "cutters"> => {
-    const radii = radiiOf(style, rect, bordersOn(style));
+    const radii = radiiOf(el, style, rect, bordersOn(style));
     const own = radii.some((radius) => radius > 0)
       ? [{ ...insideBorder(style, rect), radii }]
       : [];
@@ -3888,8 +3915,8 @@ export const recordInBrowser = (
     wide: number,
     high: number
   ) => {
-    if (objectFit !== "contain") {
-      return ["cover", "fill"].includes(objectFit);
+    if (["cover", "fill"].includes(objectFit)) {
+      return true;
     }
     const [w, h] =
       el instanceof HTMLVideoElement
@@ -3898,11 +3925,10 @@ export const recordInBrowser = (
             (el as HTMLImageElement).naturalWidth,
             (el as HTMLImageElement).naturalHeight,
           ];
-    const fit = Math.min(wide / (w ?? 0), high / (h ?? 0));
-    return (
-      Math.abs((w ?? 0) * fit - wide) <= 1 &&
-      Math.abs((h ?? 0) * fit - high) <= 1
-    );
+    const whole = Math.min(wide / (w ?? 0), high / (h ?? 0));
+    const drawnBy =
+      { none: 1, "scale-down": Math.min(1, whole) }[objectFit] ?? whole;
+    return (w ?? 0) * drawnBy >= wide - 1 && (h ?? 0) * drawnBy >= high - 1;
   };
 
   // How round the corner of a box is seen by a round corner of `radius` that cuts it, whose own
@@ -3960,7 +3986,7 @@ export const recordInBrowser = (
       return {};
     }
     const cuts = [
-      { ...own, isScrolled: undefined, radii: radiiOf(style, rect, lines) },
+      { ...own, isScrolled: undefined, radii: radiiOf(el, style, rect, lines) },
       ...(around.cutters ?? []),
     ].flatMap(({ isScrolled, radii, ...box }) => {
       const cut = cutBy(seen, box);
