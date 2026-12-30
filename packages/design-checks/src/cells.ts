@@ -12,7 +12,7 @@ interface Cell extends RecordedElement {
   readonly kids: readonly number[];
 }
 
-interface Bounds {
+export interface Bounds {
   readonly bottom: number;
   readonly left: number;
   readonly right: number;
@@ -58,7 +58,9 @@ export const insideOf = (n: RecordedElement): Bounds => {
   };
 };
 
-const boundsOf = (n: RecordedElement): Bounds => ({
+export const boundsOf = (
+  n: Pick<RecordedElement, "height" | "width" | "x" | "y">
+): Bounds => ({
   bottom: n.y + n.height,
   left: n.x,
   right: n.x + n.width,

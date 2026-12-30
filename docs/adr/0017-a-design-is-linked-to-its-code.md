@@ -350,6 +350,24 @@ same way on both sides.
   - the room around the inner is more than a line has, as around a dot, a thumb or a mark;
   - the inner is laid over something the outer holds, as words it would hide.
 
+  Cells may share their lines the same two ways: each with a border, drawn over that of the next or
+  on the sides where it has none beside it, or as filled cells over a filled box that shows between
+  them. A **lattice** is the filled box whose cells, of any size and in any wrappers, cover it but
+  for one even line, no wider than a ring is: between them, around them, or both, as in a calendar,
+  a row of figures or a list with a line between its rows. Where the other side draws the line by
+  borders, on the cells, on their rows or on the box around them, the two are read as one: the
+  line is the border of the box, so another colour or width, or one that is lost, is told once, on
+  the box, and the fill of the box is what the other side's grid has. Each cell is held to its own
+  fill, and to the size and the place it has without the line it shares, which it may be off by; a
+  gap is measured the same way. A cell with no fill, seen in the same colour, is alike. How round
+  the grid is belongs to its box, whether that cuts its cells or they are round at its corners. The
+  line around the cells may be a border right around the filled box, on either side or on one only.
+  A box is no lattice, and is compared as a box with a fill, where:
+  - its cells leave more of it than a line, as a panel with cards on it, or the empty place at the
+    end of a last row that the fill is seen in;
+  - both sides draw it so: each is held to its own;
+  - the other side draws a line in one place and none, or another, in the next.
+
   A photo's **frame** is a line around it: a border or a ring of its own, of the box that holds it
   alone and leaves exactly the photo inside, or of an empty box laid over the photo's edge. Whichever
   draws it, it is one frame around one photo, where both sides have the line on the same sides of the
