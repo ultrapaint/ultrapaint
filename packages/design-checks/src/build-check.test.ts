@@ -22689,15 +22689,25 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it(
-      "is found at the corner of a button that the design has in a box with it",
-      async () => {
-        const look = `${WRAPPER};width:36px;height:36px`;
-        const pressed = `<div data-ed-node="button" style="${BUTTON}">${bell('data-ed-node="icon"')}</div>`;
-        const design = row(look, pressed + dot(UNSEEN));
+    const PRESSED = `<div data-ed-node="button" style="${BUTTON}">${bell('data-ed-node="icon"')}</div>`;
+
+    it.each([
+      ["in a box with it", PRESSED],
+      [
+        "in a box of its own, in one with it",
+        `<div data-ed-node="holder" style="${WRAPPER};width:36px;height:36px">${PRESSED}</div>`,
+      ],
+    ])(
+      "is found at the corner of a button that the design has %s",
+      async (_, held) => {
+        const design = row(
+          `${WRAPPER};width:36px;height:36px`,
+          held + dot(UNSEEN)
+        );
         const layers: DesignLayers = {
           ...LAYERS,
           button: { crossAlign: "center", name: "Button", type: "row" },
+          holder: { name: "Holder", type: "row" },
         };
         const of = async (rules: string) => {
           const build = `<style>.box{${BUTTON}}${rules}</style>${line(`<button class="box">${bell()}</button><span>Ana Bell</span>`)}`;
@@ -22705,6 +22715,10 @@ describe.skipIf(CHROME === undefined)(
           return lines.slice(1);
         };
         assert.deepStrictEqual(await of(after(UNSEEN)), []);
+        assert.deepStrictEqual(
+          await of(after(UNSEEN.replace("#dc2626", "#16a34a"))),
+          ["1. *Dot* (dot): fill #dc2626 → #16a34a"]
+        );
         assert.deepStrictEqual(await of(""), ["1. *Dot* (dot) is missing"]);
       },
       BROWSER_TIMEOUT

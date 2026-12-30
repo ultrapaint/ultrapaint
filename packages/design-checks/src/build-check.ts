@@ -8896,7 +8896,7 @@ const checkSides = (
     };
   };
   type Around = ReturnType<typeof aroundIn>;
-  // Each group left out in a box asks it of the box, once all that is in both is known.
+  // Each group left out in a box asks it of the box, once no pair and no group left out changes.
   const arounds = new Map<number, Around>();
   const aroundOf = (d: Node) => {
     const around = arounds.get(d.i) ?? aroundIn(d);
@@ -9793,7 +9793,9 @@ const checkSides = (
       if (inset) {
         const rest = kids.filter((k) => k !== at);
         const moved = insetsMoved(above, rest)[side] as number;
-        inset.cause = Math.abs(moved) <= NEAR ? f : inset.cause;
+        if (Math.abs(moved) <= NEAR) {
+          inset.cause = f;
+        }
       }
       const isAlong =
         (axisOf(D[above] as Node, kids)[0] === "x") === (side % 2 === 1);
