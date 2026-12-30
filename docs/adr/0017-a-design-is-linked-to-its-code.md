@@ -450,14 +450,15 @@ same way on both sides.
   them, as a status dot before its word or at the corner of an avatar. It stands for a layer that is
   only a shape and that the build has nothing else for, in the box the element stands for or right
   beside the words or the picture it stands for, or beside the box it stands for where that fills the
-  one around both, as a button does a box that holds it and its dot. It is the likest one by size and
-  fill where several are drawn there, and is compared as an element of its own is; one that covers
-  all that the element shows stands for none. Nothing is said of a shape the design does not have, as
-  a fill under the pointer or a ring around the element. A background behind the words, as a photo
-  is, stands for no icon, and an icon lost where the styles draw no picture, but a fill, a line or a
-  gradient, is missing. So is a shape lost where the styles draw a gradient or a fill all over the element. What
-  styles draw in the row, or in the line of the words, has no place that a page tells: the side it
-  is on is compared, where the layout tells it, and its distance from the words is not. Alone in its
+  one around both, as a button does a box that holds it and its dot, through as many boxes as it
+  fills. It is the likest one by size and fill where several are drawn there, and is compared as an
+  element of its own is; one that covers all that the element shows stands for none. Nothing is said
+  of a shape the design does not have, as a fill under the pointer or a ring around the element. A
+  background behind the words, as a photo is, stands for no icon, and an icon lost where the styles
+  draw no picture, but a fill, a line or a gradient, is missing. So is a shape lost where the styles
+  draw a gradient or a fill all over the element. What styles draw in the row, or in the line of the
+  words, has no place that a page tells: the side it is on is compared, where the layout tells it,
+  and its distance from the words is not. Alone in its
   box, it is where the box's layout puts its only child; where the layout does not tell that, as in
   a line of text, for one that floats or in a grid of several cells, it is taken to be where the
   design has it, and in height alone where a margin over it moves its box instead. One whose height

@@ -569,8 +569,9 @@ const bareOf = (
 /**
  * What the build's styles draw that stands for one of the design's that is `lost`, by the element
  * that draws it: the one that stands for the box around the layer or for the words beside it, for a
- * shape also for the picture beside it, one in that which stands for nothing, or one with nothing but
- * that in it, as the box around a select that draws its chevron.
+ * shape also for the picture beside it or for a box that fills the one around both, one in that which
+ * stands for nothing, or one with nothing but that in it, as the box around a select that draws its
+ * chevron.
  */
 const readIn = (
   design: readonly RecordedElement[],
@@ -609,16 +610,23 @@ const readIn = (
     return showsPicture(e) && !isOn ? [e] : [];
   };
 
-  // Whether one of the design's boxes fills the box right around it, as a button does one that holds
-  // it and its dot: a build has both in one element, which stands for the inner one.
-  const fillsItsBox = (e: RecordedElement) => {
-    const box = design[e.parent];
-    return box !== undefined && isInside(box, e);
+  // The design's boxes that one of its elements fills, from the inside out, as a button does one that
+  // holds it and its dot: a build has them all in one element, which stands for the innermost.
+  const filledBy = (e: RecordedElement) => {
+    const filled: number[] = [];
+    let inner = e;
+    let box = design[inner.parent];
+    while (box && isInside(box, inner)) {
+      filled.push(inner.parent);
+      inner = box;
+      box = design[inner.parent];
+    }
+    return filled;
   };
 
   // Which of the lost of a kind an element that stands for one of `of` may draw. A shape is right in
   // the design's box that the element stands for, or right beside the words or the picture it does, or
-  // beside the box it does where that fills the one around both.
+  // beside a box it does, or one around that, which fills the one around both.
   const mineOf = (of: readonly number[], kind: LayerKind) => {
     const isShape = kind === "shape";
     const mine = of.flatMap((d) => {
@@ -628,14 +636,17 @@ const readIn = (
       const inIt = [...(lostAt.get(d) ?? [])].filter(
         ({ holder }) => holder === d
       );
-      const isBeside =
-        showsWords(e) || (isShape && (showsPicture(e) || fillsItsBox(e)));
+      const isBeside = showsWords(e) || (isShape && showsPicture(e));
+      const beside = new Set([
+        ...(isBeside ? [e.parent] : []),
+        ...(isShape ? filledBy(e) : []),
+      ]);
       return [
         // What the page draws in its own styles is what the icons are on.
         ...(e.parent === -1 ? [] : inIt.filter(isIn(d))),
-        ...(isBeside
-          ? [...(lostAt.get(e.parent) ?? [])].filter(isIn(e.parent))
-          : []),
+        ...[...beside].flatMap((box) =>
+          [...(lostAt.get(box) ?? [])].filter(isIn(box))
+        ),
       ];
     });
     return new Set(mine.filter((one) => one.kind === kind && !taken.has(one)));
