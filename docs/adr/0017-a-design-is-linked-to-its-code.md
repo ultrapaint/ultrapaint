@@ -354,19 +354,28 @@ same way on both sides.
   on the sides where it has none beside it, or as filled cells over a filled box that shows between
   them. A **lattice** is the filled box whose cells, of any size and in any wrappers, cover it but
   for one even line, no wider than a ring is: between them, around them, or both, as in a calendar,
-  a row of figures or a list with a line between its rows. Where the other side draws the line by
-  borders, on the cells, on their rows or on the box around them, the two are read as one: the
-  line is the border of the box, so another colour or width, or one that is lost, is told once, on
-  the box, and the fill of the box is what the other side's grid has. Each cell is held to its own
-  fill, and to the size and the place it has without the line it shares, which it may be off by, as
-  may one whose set height has its borders in it; a gap is measured the same way. A cell with no fill, seen in the same colour, is alike. How round
-  the grid is belongs to its box, whether that cuts its cells or they are round at its corners. The
-  line around the cells may be a border right around the filled box, on either side or on one only.
+  a row of figures or a list with a line between its rows. A ring on a cell, as on the day that is
+  chosen, is the cell's own, and what is laid over the cells, as an event across two days or a badge
+  on a plan, is none of them. Where the other side draws the line by borders, on the cells, on their
+  rows or on the box around them, the two are read as one: the line is the border of the box, so
+  another colour or width is told once, on the box, and the fill of the box is what the other side's
+  grid has. A build with no line at all is told of it once too, on whatever the design draws the line
+  with.
+
+  Each cell is held to its own fill, and to the size and the place it has without the line it shares.
+  A size may be off by that line, and so may that of a cell whose set height has its borders in it.
+  Of the spaces in a cell, only the widest on each axis may be, which the line is taken out of. A
+  cell with no fill, seen in the same colour, is alike. How round the grid is belongs to its box,
+  whether that cuts its cells or they are round at its corners. The line around the cells may be a
+  border right around the filled box, on either side or on one only.
+
   A box is no lattice, and is compared as a box with a fill, where:
   - its cells leave more of it than a line, as a panel with cards on it, or the empty place at the
     end of a last row that the fill is seen in;
-  - both sides draw it so: each is held to its own;
-  - the other side draws a line in one place and none, or another, in the next.
+  - a cell of it is clear, and shows the fill;
+  - both sides draw it so, each with the line around as its padding or each as its border: each is
+    held to its own. With a padding on one side and a border on the other, the two are read as one;
+  - the other side draws no line, or one in one place and none, or another, in the next.
 
   A photo's **frame** is a line around it: a border or a ring of its own, of the box that holds it
   alone and leaves exactly the photo inside, or of an empty box laid over the photo's edge. Whichever

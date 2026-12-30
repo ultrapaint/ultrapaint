@@ -6835,7 +6835,7 @@ describe.skipIf(CHROME === undefined)(
 );
 
 describe.skipIf(CHROME === undefined)(
-  "a grid of cells over a filled box",
+  "a lattice, the grid of cells over a filled box,",
   () => {
     interface Grid {
       /** What each cell has of its own. */
@@ -6914,6 +6914,13 @@ describe.skipIf(CHROME === undefined)(
     };
     const said = async (drawn: string, built: string) =>
       (await against(drawn, unnamed(built), LAYERS)).slice(1);
+    /** A ring on the second cell, as the day that is chosen has. */
+    const ringed = (shadow: string) => (i: number) =>
+      i === 1 ? `position:relative;box-shadow:${shadow}` : "";
+    const DIV_END = "</div>";
+    /** A grid with `more` on it, after its cells. */
+    const withMore = (grid: string, more: string) =>
+      `${grid.slice(0, -DIV_END.length)}${more}${DIV_END}`;
     /** What the check says of each as a build of the other. */
     const bothWays = async (one: string, two: string) => [
       ...(await said(one, two)),
@@ -6946,6 +6953,8 @@ describe.skipIf(CHROME === undefined)(
         "a cell of another fill",
         { cell: (i) => (i === 1 ? "background:#eff6ff" : "") },
       ],
+      ["a cell with a ring in it", { cell: ringed("inset 0 0 0 2px #2563eb") }],
+      ["a cell with a ring around it", { cell: ringed("0 0 0 2px #2563eb") }],
     ])(
       "is those cells with borders that share their lines: %s",
       async (_, grid) => {
@@ -7036,6 +7045,92 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it(
+      "is those cells under what is laid over some of them",
+      async () => {
+        const bar = (grid: string) =>
+          withMore(
+            grid,
+            '<div style="position:absolute;left:150px;top:6px;width:120px;height:8px;background:#2563eb"></div>'
+          );
+        const on = { css: "position:relative" };
+        assert.deepStrictEqual(
+          await bothWays(bar(over(on)), bar(filled(on))),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the room in its cells held to the design's without the line",
+      async () => {
+        const ends = (html: string) =>
+          html.replaceAll(
+            /<p style="margin:0">(\w+)<\/p>/gu,
+            '$&<p style="margin:0">$1 log</p>'
+          );
+        const high = (css: string): Grid => ({
+          cell: () =>
+            `height:80px;display:flex;flex-direction:column;justify-content:space-between;${css}`,
+        });
+        const [bordered, box] = [ends(over(high(""))), ends(filled(high("")))];
+        assert.deepStrictEqual(await bothWays(bordered, box), []);
+        assert.deepStrictEqual(
+          await said(bordered, ends(filled(high("padding-top:15px")))),
+          [0, 1, 2, 3].map(
+            (i) => `${i + 1}. *C${i}* (c${i}): inset top 13 → 16`
+          )
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has words that moved in a cell told of where neither it nor its grid is a layer",
+      async () => {
+        const slotted = (grid: string) =>
+          `<div data-ed-node="page" style="padding:14px;width:440px">${unnamed(
+            grid
+          ).replaceAll(
+            /<p style="margin:0">(\w)/gu,
+            '<p data-ed-node="$1" style="margin:0">$1'
+          )}</div>`;
+        const layers: DesignLayers = {
+          ...Object.fromEntries(
+            NAMES.map(([at = ""]) => [at, { name: at, type: "text" }])
+          ),
+          page: { name: "Page", type: "column" },
+        };
+        const toldOf = async (drawn: string, built: string) =>
+          (
+            await against(slotted(drawn), unnamed(slotted(built)), layers)
+          ).slice(1);
+        const moved: Grid = {
+          cell: (i) => (i === 1 ? "padding-left:24px" : ""),
+        };
+        const line = ["1. *Page* (page): inset left 227 → 239"];
+        assert.deepStrictEqual(await toldOf(over(), filled()), []);
+        assert.deepStrictEqual(await toldOf(over(), filled(moved)), line);
+        assert.deepStrictEqual(await toldOf(filled(), over(moved)), line);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a ring told of that a cell on its box has and the other side's has not",
+      async () => {
+        const chosen = filled({ cell: ringed("inset 0 0 0 2px #2563eb") });
+        assert.deepStrictEqual(await said(chosen, over()), [
+          "1. *C1* (c1): border 2 #2563eb → none",
+        ]);
+        assert.deepStrictEqual(await said(over(), chosen), [
+          "1. *C1* (c1): border none → 2 #2563eb",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
       "is the same grid where the line around is its padding on one side and a border on the other",
       async () => {
         const lined = (line: string) =>
@@ -7060,6 +7155,11 @@ describe.skipIf(CHROME === undefined)(
         assert.deepStrictEqual(await said(over(), filled(red)), IS_RED);
         assert.deepStrictEqual(await said(filled(), over(red)), IS_RED);
         assert.deepStrictEqual(await said(filled(), sided(red)), IS_RED);
+        const thirds = { columns: "repeat(3, 1fr)", count: 6, wide: 401 };
+        assert.deepStrictEqual(
+          await said(over(thirds), filled({ ...thirds, ...red })),
+          IS_RED
+        );
       },
       BROWSER_TIMEOUT
     );
@@ -7081,7 +7181,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it(
-      "is told of once where the build has no lines, or none around the cells",
+      "has its line told of once where the build has none",
       async () => {
         const none = gridOf({}, "", cellsOf({}));
         assert.deepStrictEqual(await said(over(), none), [
@@ -7090,6 +7190,13 @@ describe.skipIf(CHROME === undefined)(
         assert.deepStrictEqual(await said(filled(), none), [
           "1. *Grid* (grid): fill #d4d4d8 → none",
         ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its line told of once where the build has it between the cells only",
+      async () => {
         assert.deepStrictEqual(
           await said(over(), gridOf({}, BETWEEN, cellsOf({}))),
           ["1. *Grid* (grid): border 1 #d4d4d8 → none"]
@@ -7125,7 +7232,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it(
-      "has the one cell of another fill told of, and the one that is missing",
+      "has the one cell of another fill told of",
       async () => {
         const amber: Grid = {
           cell: (i) => (i === 2 ? "background:#fef3c7" : ""),
@@ -7133,6 +7240,13 @@ describe.skipIf(CHROME === undefined)(
         const IS_AMBER = ["1. *C2* (c2): fill #ffffff → #fef3c7"];
         assert.deepStrictEqual(await said(over(), filled(amber)), IS_AMBER);
         assert.deepStrictEqual(await said(filled(), over(amber)), IS_AMBER);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the one cell that is missing told of",
+      async () => {
         const LACKS_ONE = ['1. Text "Tides" is missing (*C3* (c3))'];
         const three = { count: 3 };
         assert.deepStrictEqual(await said(over(), filled(three)), LACKS_ONE);
@@ -7169,6 +7283,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     const HAS_FILL = "*Grid* (grid): fill none → #d4d4d8";
+    const HAS_NONE = "*Grid* (grid): fill #d4d4d8 → none";
     it.each<[string, string, string, readonly string[]]>([
       [
         "a wider gap",
@@ -7188,6 +7303,37 @@ describe.skipIf(CHROME === undefined)(
         [
           "1. *C0* (c0) and 4 more like it (c1, c2, c3, c4): border 1 #d4d4d8 → none",
           `2. ${HAS_FILL}`,
+        ],
+      ],
+      [
+        "a clear cell",
+        over(),
+        filled({ cell: (i) => (i === 3 ? "background:none" : "") }),
+        [
+          "1. *C0* (c0) and 3 more like it (c1, c2, c3): border 1 #d4d4d8 → none",
+          "2. *Grid* (grid): fill #ffffff → #d4d4d8",
+        ],
+      ],
+      [
+        "a line that is not the same between all its cells",
+        filled(),
+        over({ cell: (i) => (i === 0 ? "border-color:#ef4444" : "") }),
+        [
+          "1. *C0* (c0): border none → 1 #ef4444",
+          "   - follows from it: *Grid* (grid): gap 1 → -1",
+          "2. *C1* (c1) and 2 more like it (c2, c3): border none → 1 #d4d4d8",
+          `3. ${HAS_NONE}`,
+        ],
+      ],
+      [
+        "a line that some of its cells have not",
+        filled(),
+        over({ cell: (i) => (i === 0 ? "border-color:transparent" : "") }),
+        [
+          "1. *C1* (c1): border none → 1 #d4d4d8",
+          "   - follows from it: *Grid* (grid): gap 1 → -1",
+          "2. *C2* (c2) and 1 more like it (c3): border none → 1 #d4d4d8",
+          `3. ${HAS_NONE}`,
         ],
       ],
       [
