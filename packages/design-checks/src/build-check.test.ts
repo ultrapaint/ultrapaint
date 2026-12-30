@@ -300,12 +300,14 @@ const servePhotos = (page: Page) =>
     if (search === "?kept" && route.request().resourceType() === "fetch") {
       return route.abort();
     }
-    const file =
-      PHOTO_FILES[pathname.split("/")[1] as keyof typeof PHOTO_FILES];
-    return route.fulfill({
-      body: Buffer.from(file, "base64"),
-      contentType: "application/octet-stream",
-    });
+    const files: Readonly<Record<string, string>> = PHOTO_FILES;
+    const file = files[pathname.split("/")[1] ?? ""];
+    return file === undefined
+      ? route.abort()
+      : route.fulfill({
+          body: Buffer.from(file, "base64"),
+          contentType: "application/octet-stream",
+        });
   });
 
 /** The page drawn, with a mistake planted and built again when asked: its records. */
@@ -3766,9 +3768,9 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
       const filled = (css: string) =>
         framed(`${borderCss()};background:#dc2626`, sail(css));
       assert.deepStrictEqual(await said(ON_IMAGE, filled(CORNERS)), []);
-      assert.include(
+      assert.deepStrictEqual(
         await said(ON_IMAGE, filled(`${SIZE};border-radius:50%`)),
-        `1. ${IMAGE}: fill none → #dc2626`
+        [`1. ${IMAGE}: fill none → #dc2626`, `2. ${IMAGE}: radius 8 → 999`]
       );
     },
     BROWSER_TIMEOUT
@@ -4857,6 +4859,13 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
         named("photo", `${css} url(${OPAQUE}) center/cover`);
       assert.deepStrictEqual(await said(drawn("background:"), drawn(GREY)), []);
       assert.deepStrictEqual(await said(shot(), drawn(GREY)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not the fill around a smaller picture of a box's own background",
+    async () => {
       const small = (css: string) =>
         named("photo", `${css} url(${OPAQUE}) center/20px 20px no-repeat`);
       assert.deepStrictEqual(
@@ -4955,6 +4964,22 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
   );
 
   it.each([
+    ["the fill", "background:#ffffff"],
+    ["the ring", INSET],
+  ])(
+    "is no difference where the card around the box not built has %s of it",
+    async (_, css) => {
+      const inCard = (inside: string) =>
+        `<div data-ed-node="group" style="display:flex;flex-direction:column;gap:12px;width:200px;padding:16px;box-sizing:border-box;${css}">${inside}<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">Mara Quay</p></div>`;
+      const drawn = inCard(named("frame", css, shot()));
+      const built = unnamed(inCard(shot()));
+      const told = await against(drawn, built, LAYERS);
+      assert.deepStrictEqual(told.slice(1), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
     [
       "is held off its box by padding",
       (css: string) => shot(`padding:6px;${css}`),
@@ -4968,6 +4993,40 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
       (css: string) => holding(css, shot("width:32px;height:32px;margin:4px")),
     ],
     ["is rounder than its box", (css: string) => holding(css, shot(ROUND))],
+    [
+      "is moved out of a part of its box",
+      (css: string) => holding(css, shot("object-position:20px 0")),
+    ],
+    [
+      "is moved up in its box",
+      (css: string) => holding(css, shot("object-position:0 -10px")),
+    ],
+    [
+      "is cut to a part of its box",
+      (css: string) =>
+        holding(
+          `position:relative;${css}`,
+          shot(`${OVER};clip:rect(0,20px,40px,0)`)
+        ),
+    ],
+    [
+      "is a background held off its box by padding",
+      (css: string) =>
+        holding(
+          css,
+          `<div data-ed-node="photo" style="box-sizing:border-box;${SIZE};padding:6px;background:url(${OPAQUE}) center/cover padding-box content-box"></div>`
+        ),
+    ],
+    [
+      "has a border that is clear in parts",
+      (css: string) =>
+        holding(
+          css,
+          shot(
+            "border:6px solid #18181b;border-image:linear-gradient(#18181b,transparent) 6"
+          )
+        ),
+    ],
     ["is seen through", (css: string) => holding(css, shot("opacity:0.5"))],
     [
       "is blended with it",
@@ -5041,10 +5100,9 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     ])(
       "is not the %s the design draws, which is told of once",
       async (_kind, drawn) => {
-        const lines = await said(of(drawn), of(INSET));
-        const told = lines.filter((line) => line.includes("#2563eb"));
-        assert.lengthOf(told, 1, lines.join("\n"));
-        assert.include(told[0], LOST_RING);
+        assert.deepStrictEqual(await said(of(drawn), of(INSET)), [
+          `1. ${LOST_RING}`,
+        ]);
       },
       BROWSER_TIMEOUT
     );
@@ -5093,7 +5151,115 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
   );
 
   it(
-    "is no ring laid over the photo",
+    "is held to the ring of its own picture, not another's",
+    async () => {
+      const two = (css: string) =>
+        cutOut(css).replace("photo", "logo").replace(CUT_OUT, `${CUT_OUT}#2`);
+      const drawn = cutOut(INSET) + two("");
+      assert.deepStrictEqual(await said(drawn, cutOut(INSET) + two(INSET)), []);
+      assert.deepStrictEqual(await said(drawn, cutOut() + two(INSET)), [
+        `1. ${LOST_RING}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["square", "border:1px solid #e4e4e7"],
+    ["round", `border:1px solid #e4e4e7;${ROUND}`],
+  ])(
+    "is no difference in a box that a %s photo with a border fills",
+    async (_, own) => {
+      const box = `${GREY};${own.split(";")[1] ?? ""}`;
+      const alone = shot(own);
+      assert.deepStrictEqual(await said(alone, holding(box, alone)), []);
+      assert.deepStrictEqual(await said(named("frame", box, alone), alone), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no difference in a box around the box with a border it fills",
+    async () => {
+      const lined = named(
+        "frame",
+        "border:1px solid #18181b",
+        shot("width:38px;height:38px")
+      );
+      assert.deepStrictEqual(await said(lined, holding(GREY, lined)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const LATE = "http://photos.test/none/1";
+  it.each([
+    ["the fill of a picture", cutOut(GREY), shot(GREY)],
+    ["the fill of a photo", shot(GREY), cutOut(GREY)],
+    [
+      "the fill of a picture's box",
+      named("frame", GREY, cutOut()),
+      holding(GREY, shot()),
+    ],
+    ["the ring of a picture", cutOut(INSET), shot(INSET)],
+    ["the ring of a photo", shot(INSET), cutOut(INSET)],
+    ["the fill of a photo not loaded yet", shot(GREY), picture(LATE, GREY)],
+    [
+      "the fill of a photo's box, the photo not loaded yet",
+      named("frame", GREY, shot()),
+      holding(GREY, picture(LATE)),
+    ],
+  ])(
+    "is no difference where both sides draw %s and their files differ in kind",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "is not built",
+      named("frame", SAND, shot()),
+      holding(SAND),
+      ["1. *Photo* (photo): its picture, 40×40, is missing"],
+    ],
+    [
+      "is built smaller",
+      named("frame", SAND, shot()),
+      holding(SAND, shot("width:20px;height:20px")),
+      ["1. *Photo* (photo): size 40×40 → 20×20"],
+    ],
+  ])(
+    "is no second difference where the photo %s in a box with the design's fill",
+    async (_, drawn, built, lines) => {
+      assert.deepStrictEqual(await said(drawn, built), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not the fill beside a round picture, whatever fill the picture has",
+    async () => {
+      assert.deepStrictEqual(
+        await said(cutOut(ROUND), holding(SAND, cutOut(`${ROUND};${GREY}`))),
+        fill("none", "#fde68a")
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told by the file of a photo the page made",
+    async () => {
+      const made = (css: string) =>
+        `${shot(css).replace(OPAQUE, "")}<script>document.querySelector("img").src=URL.createObjectURL(new Blob([Uint8Array.from(atob("${PHOTO_FILES.jpeg}"),(c)=>c.charCodeAt(0))]))</script>`;
+      assert.deepStrictEqual(await said(made(GREY), made("")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not a ring laid over the photo, which is the border the design draws",
     async () => {
       const over = holding(
         "position:relative",
@@ -5102,31 +5268,62 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
       );
       const drawn = shot("border:2px solid #2563eb");
       assert.deepStrictEqual(await said(drawn, over), []);
-      assert.deepStrictEqual(await said(drawn, shot()), [`1. ${LOST_RING}`]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** An instance that draws `inside` in a box with a border and `css`. */
+  const lined = (css: string, inside: string) =>
+    `<div data-ed-node="control" style="display:flex;align-items:center;gap:8px;width:200px;height:40px">${unnamed(holding(`border:1px solid #18181b;${css}`, inside))}<span style="font:14px/20px sans-serif">Pier 9</span></div>`;
+
+  it(
+    "is no difference in the instance the photo is a part of",
+    async () => {
+      const own = "width:38px;height:38px";
+      assert.deepStrictEqual(
+        await said(lined("", shot(own)), lined(GREY, shot(own))),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["on both sides", cutOut, cutOut],
+    ["in the design", cutOut, shot],
+    ["in the build", shot, cutOut],
+  ])(
+    "is no difference in an instance that has it on both sides, behind a picture that can be clear %s",
+    async (_, drawn, built) => {
+      const own = "width:38px;height:38px";
+      assert.deepStrictEqual(
+        await said(lined(GREY, drawn(own)), lined(GREY, built(own))),
+        []
+      );
     },
     BROWSER_TIMEOUT
   );
 
   it(
-    "is no difference in the instance the photo is a part of",
+    "is still told of in an instance whose picture can be clear, in another colour",
     async () => {
-      const lined = (inside: string) =>
-        `<div data-ed-node="control" style="display:flex;align-items:center;gap:8px;width:200px;height:40px">${unnamed(inside)}<span style="font:14px/20px sans-serif">Pier 9</span></div>`;
-      const lines = "border:1px solid #18181b";
       const own = "width:38px;height:38px";
       assert.deepStrictEqual(
-        await said(
-          lined(holding(lines, shot(own))),
-          lined(holding(`${lines};${GREY}`, shot(own)))
-        ),
-        []
+        await said(lined(GREY, cutOut(own)), lined(SAND, cutOut(own))),
+        [
+          "1. *Control* (control): a box in it, 40×40 at 0, 0: fill #f4f4f5 → #fde68a",
+        ]
       );
-      const lesser = "width:24px;height:24px";
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not the fill around a smaller photo in an instance",
+    async () => {
+      const own = "width:24px;height:24px";
       assert.deepStrictEqual(
-        await said(
-          lined(holding(lines, shot(lesser))),
-          lined(holding(`${lines};${GREY}`, shot(lesser)))
-        ),
+        await said(lined("", shot(own)), lined(GREY, shot(own))),
         [
           "1. *Control* (control): a box in it, 40×40 at 0, 0: fill none → #f4f4f5",
         ]

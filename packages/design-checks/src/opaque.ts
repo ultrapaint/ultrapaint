@@ -1,10 +1,10 @@
 /**
  * The addresses of the photos under `root` whose files can hold nothing clear, for
- * `recordInBrowser` to tell what is hidden behind them (ADR 0017): a JPEG, or a WebP without an
- * alpha channel. It is told by how the file starts: an address may name no kind of file, or
- * another's. Only those are asked for that have a fill or a shadow behind them, and the browser
- * has them already. A file the page may not read, or not in time, is left out. It runs in the page,
- * as `recordInBrowser` does.
+ * `recordInBrowser` to tell what is hidden behind them (ADR 0017): a JPEG, or a WebP that says it
+ * has no alpha channel, which a simple lossless one does not. It is told by how the file starts: an
+ * address may name no kind of file, or another's. Only those are asked for that have a fill or a
+ * shadow behind them, and the browser has them already. A file the page may not read, or not in
+ * time, is left out. It runs in the page, as `recordInBrowser` does.
  */
 export const opaqueInBrowser = async (
   root: Element | ShadowRoot
