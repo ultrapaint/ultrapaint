@@ -4908,14 +4908,21 @@ const checkSides = (
       });
     }
   };
-  /** Where the other side has cells beside those of `cells` that this side has none for. */
+  /**
+   * Where the other side has cells beside those of `cells` that this side has none for. A cell in
+   * boxes of one colour in one another is on each of them: what stands for it is kept in `standing`.
+   */
   const lackingBeside = (
     cells: readonly Node[],
-    side: Side
+    side: Side,
+    standing: Map<Node, Node | undefined>
   ): readonly Bounds[] => {
     const other = side === inDesign ? inBuild : inDesign;
     const known = cells.flatMap((cell) => {
-      const n = cellFor(cell, side, LINE);
+      if (!standing.has(cell)) {
+        standing.set(cell, cellFor(cell, side, LINE));
+      }
+      const n = standing.get(cell);
       return n ? [[cell, n] as const] : [];
     });
     const [first] = known;
@@ -4957,6 +4964,11 @@ const checkSides = (
    * may have moved a cell in it.
    */
   const shiftedIn = new Map<number, number>();
+  /**
+   * How much wider and higher the line alone makes the build's cells of a lattice, and what holds
+   * them, where its cells are as large as the design's: a height that is set has a border in it.
+   */
+  const takenByLine = new Map<number, readonly [number, number]>();
   /** Has the build's cells of a lattice, and what holds them, end where the design's do. */
   const fitLattice = (
     filled: Filled,
@@ -4992,16 +5004,29 @@ const checkSides = (
         shiftedIn.set(n.i, most);
       }
     }
+    const pairs = filled.cells.flatMap((cell, i) => {
+      const other = cells[i];
+      const [d, b] = side === inDesign ? [cell, other] : [other, cell];
+      return d && b ? [{ b, d, height: b.height, width: b.width }] : [];
+    });
+    const holders = [...drawn.keys()].filter((n) => !isCell.has(n));
     fitTo(drawn, built, [
-      ...filled.cells.map((cell, i) =>
-        side === inDesign
-          ? ([cell, cells[i]] as const)
-          : ([cells[i], cell] as const)
-      ),
-      ...[...drawn.keys()]
-        .filter((n) => !isCell.has(n))
-        .map((n) => [n, B[pair.get(n.i) ?? -1]] as const),
+      ...pairs.map(({ b, d }) => [d, b] as const),
+      ...holders.map((n) => [n, B[pair.get(n.i) ?? -1]] as const),
     ]);
+    const shorter = pairs.map(({ b, d, ...was }) => {
+      const by = (axis: "height" | "width") =>
+        Math.abs(was[axis] - d[axis]) <= NEAR ? Math.abs(b[axis] - d[axis]) : 0;
+      takenByLine.set(d.i, [by("width"), by("height")]);
+      return { d, height: by("height"), width: by("width") };
+    });
+    for (const n of holders) {
+      const all = (axis: "height" | "width") =>
+        Math.max(
+          ...shorter.map((o) => o[axis] * Math.round(n[axis] / o.d[axis]))
+        );
+      takenByLine.set(n.i, [all("width"), all("height")]);
+    }
   };
   /**
    * Gives the cells of the other side, where they have no fill, that of the lattice's where it is
@@ -5254,15 +5279,22 @@ const checkSides = (
     }
   };
   /** The lattices of a side: each box that is one, with its cells. */
-  const latticesOf = (side: Side) =>
-    side.nodes.flatMap((box) => {
+  const latticesOf = (side: Side) => {
+    const standing = new Map<Node, Node | undefined>();
+    return side.nodes.flatMap((box) => {
       const on = mayBeLattice(box) ? cellsOn(side.nodes, box) : undefined;
       return on && on.cells.length > 1
         ? (latticeOn(side.nodes, box, on) ??
-            latticeOn(side.nodes, box, on, lackingBeside(on.cells, side)) ??
+            latticeOn(
+              side.nodes,
+              box,
+              on,
+              lackingBeside(on.cells, side, standing)
+            ) ??
             [])
         : [];
     });
+  };
   /**
    * Reads the lattices of either side, a filled box that shows as the line between the cells on it,
    * where the other side draws that line by borders, or that around them. Else each filled box is
@@ -11963,6 +11995,29 @@ const checkSides = (
       ? line
       : undefined;
   };
+  /** Whether the size or the space `f` is off by no more than the line takes of cells of one size. */
+  const isTakenByLine = ({ at, build, design, kind, side = 0 }: Found) => {
+    const most = takenByLine.get(at);
+    if (!most) {
+      return false;
+    }
+    if (kind === "size") {
+      const [d, b] = [D[at] as Node, sizedAs(at)];
+      return (
+        Math.abs(b.width - d.width) <= most[0] + NEAR &&
+        Math.abs(b.height - d.height) <= most[1] + NEAR
+      );
+    }
+    const px = most[side % 2 === 0 ? 1 : 0];
+    return (
+      kind === "inset" &&
+      px > 0 &&
+      Math.abs(Number(build) - Number(design)) <= px + NEAR
+    );
+  };
+  for (const f of found.filter(isTakenByLine)) {
+    found.splice(found.indexOf(f), 1);
+  }
   const linkKnockOns = () => {
     // The place of a layer in its group moves nothing outside that, but where the build leaves the
     // group out, which is then as large as what it holds.
