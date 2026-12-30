@@ -299,41 +299,20 @@ const besideFramed = (
   );
 
 /**
- * The corners of a photo's fill where a box around the photo cuts the two rounder than its own are,
- * with no line and no padding between them.
- */
-const cornersOfFill = (
-  e: ReadElement
-): Pick<RecordedElement, "corners" | "radius"> | undefined => {
-  const { border, corners, drawn = e, fill, ring, seenCorners = [] } = e;
-  const cut = seenCorners.map((seen, at) =>
-    Math.max(seen, corners?.[at] ?? e.radius)
-  );
-  const isCut = cut.some((c, at) => c - (corners?.[at] ?? e.radius) > 0.5);
-  if (!(fill && isCut) || border || ring || !isOfSize(e, drawn, 0.5)) {
-    return;
-  }
-  const radius = Math.max(...cut);
-  return { corners: cut.every((c) => c === radius) ? undefined : cut, radius };
-};
-
-/**
  * The elements of a page, an image's as large and where it is `drawn`, not with the padding around
  * it. They are without `placed` and `seenCorners`: few say them, and those of one shape are read
  * faster.
  */
 const nodesOf = (records: readonly ReadElement[]): Node[] => {
-  const nodes = records.map((record, i): Node => {
-    const { drawn, placed: _, seenCorners, ...r } = record;
-    return {
+  const nodes = records.map(
+    ({ drawn, placed: _, seenCorners: __, ...r }, i): Node => ({
       ...r,
-      ...(seenCorners && cornersOfFill(record)),
       ...drawn,
       ...(r.ring && ringedAs(r)),
       i,
       kids: [],
-    };
-  });
+    })
+  );
   for (const n of nodes) {
     if (n.parent >= 0 && n.parent < nodes.length) {
       nodes[n.parent]?.kids.push(n.i);
@@ -860,6 +839,40 @@ const frameOf = (
 /** How far `inner` is from the box around it, `outer`, on each side from the top around. */
 const roomIn = (outer: CheckBox, inner: CheckBox) =>
   insetsOf(outer, span([inner]));
+
+/** The corners of `n` no further than `far` px from those of `around`, either way. */
+const cornersMeeting = (around: CheckBox, n: CheckBox, far: number) => {
+  const [top = 0, right = 0, bottom = 0, left = 0] = roomIn(around, n).map(
+    Math.abs
+  );
+  return [
+    Math.max(top, left),
+    Math.max(top, right),
+    Math.max(bottom, right),
+    Math.max(bottom, left),
+  ].map((space) => space <= far);
+};
+
+/** The radius `radius` of a corner of `n`, 999 being as round as its shorter side lets it be. */
+const pxOf = (radius: number, n: CheckBox) =>
+  radius === 999 ? Math.min(n.width, n.height) / 2 : radius;
+
+/** How round the corner `at` of `n` is, from the top left one around. */
+const radiusAt = (n: Node, at: number) => pxOf(n.corners?.[at] ?? n.radius, n);
+
+/** Whether a radius is one from the least to the most of a range. */
+const isWithin = (radius: number, [least, most]: readonly [number, number]) =>
+  radius >= least - 0.5 && radius <= most + 0.5;
+
+/** A corner of the photo `n` of `side`, `seen` as its record has it, null for unknown, and as `px`. */
+interface CornerSeen {
+  readonly n: Node;
+  readonly px: number;
+  /** The photo's own radius there, outside its line. */
+  readonly radius: number;
+  readonly seen: number | null;
+  readonly side: Side;
+}
 
 /** Whether the corners of `inner` follow those of `outer`, which it is `width` px inside of. */
 const isConcentric = (outer: Node, inner: Node, width: number) =>
@@ -6137,12 +6150,7 @@ const checkSides = (
       }
       return (
         isRimOf(o, n) ||
-        (isOver(n, o) &&
-          insetsOf(o, span([n])).some(
-            (space, at, spaces) =>
-              Math.abs(space) <= NEAR &&
-              Math.abs(spaces[(at + 1) % 4] as number) <= NEAR
-          ))
+        (isOver(n, o) && cornersMeeting(o, n, NEAR).includes(true))
       );
     });
   /** Whether `a` and `b` are as large as each other and side by side, or one over the other. */
@@ -6564,48 +6572,77 @@ const checkSides = (
     comparePart(part);
   }
 
-  /** Whether some corner of `n` is no further than `far` px from that of `around`, either way. */
-  const isAtCorner = (around: Node, n: Node, far: number) => {
-    const spaces = roomIn(around, n);
-    return spaces.some(
-      (space, at) => Math.max(space, spaces[(at + 1) % 4] as number) <= far
-    );
-  };
-  /**
-   * How much rounder than the photo `n` is seen what is around it at a corner may be, with both
-   * right: by a line there, its own or that of a box, or by the room its own box leaves around it.
-   */
-  const rimAtCorners = (
-    { nodes }: Side,
-    records: readonly ReadElement[],
-    n: Node
-  ) => {
-    const lines = ancestors(nodes, n).map((k) => {
-      const around = nodes[k] as Node;
-      const width = lineInside(around);
-      return isAtCorner(around, n, width + NEAR) ? width : 0;
-    });
-    const { corners, radius = 0, seenCorners = [] } = records[n.i] ?? {};
-    const rooms = seenCorners.map((seen, at) => {
-      const own = corners?.[at] ?? radius;
-      return own === 999 ? 0 : own - seen;
-    });
-    return Math.max(lineInside(n), ...lines, ...rooms);
-  };
   /** The one photo the build shows for the photo `d`, whose corners are known. */
   const photoFor = (d: Node) => {
     const own = B[pair.get(d.i) ?? -1];
     const [b, ...others] = own ? picturesIn(own, inBuild) : [];
     return b && others.length === 0 && isPhoto(b) ? b : undefined;
   };
-  /** Whether `around` cuts `n` at a corner of its own, as round as `radius`. */
-  const isCutBy = (around: Node, n: Node, radius: number) =>
-    around.rounds === true &&
-    isAtCorner(
-      around,
-      n,
-      Math.min(radius, around.width / 2, around.height / 2) + lineInside(around)
+  /**
+   * Whether `n` is a box around the whole page: the page's own, or one an application shows the page
+   * in, whose corners are no layer's.
+   */
+  const isAroundPage = ({ nodes }: Side, n: Node) => {
+    if (nodes === D) {
+      return isPage(n.i);
+    }
+    const layer = taken.get(n.i);
+    const inside = holdingShared();
+    return (
+      (layer === undefined || isPage(layer)) &&
+      inside !== undefined &&
+      (n === inside || ancestors(B, inside).includes(n.i))
     );
+  };
+  /**
+   * The radii a corner of the photo `n` may be read with, from the least to the most, as one of
+   * `radius` that is seen with `seen`. A line there is as round outside as it is inside but for its
+   * width, and so is the padding of the photo's own box; a photo a little sharper than the line is
+   * inside is over it.
+   */
+  const rangesOf = (
+    { nodes }: Side,
+    n: Node,
+    at: number,
+    { radius, seen }: { readonly radius: number; readonly seen: number }
+  ) => {
+    const OVER_LINE = 2;
+    const lined = [n, ...ancestors(nodes, n).map((k) => nodes[k] as Node)];
+    const ranges = lined.flatMap((around) => {
+      const width = lineInside(around);
+      const isThere =
+        width > 0 &&
+        (around === n || cornersMeeting(around, n, width + NEAR)[at]);
+      if (!isThere) {
+        return [];
+      }
+      const outside = radiusAt(around, at);
+      const least = outside - width - Math.min(width, OVER_LINE);
+      return [[Math.max(0, least), outside] as const];
+    });
+    return [
+      [seen, Math.max(seen, radius)] as const,
+      ...ranges.filter(([least, most]) => isWithin(seen, [least, most])),
+    ];
+  };
+  /** Whether a corner of the photo `n` that `radius` px are cut from is under what is drawn over it. */
+  const isCornerHidden = (
+    { nodes }: Side,
+    n: Node,
+    at: number,
+    radius: number
+  ) => {
+    const cut = radius * (1 - Math.SQRT1_2);
+    const tip = {
+      ...n,
+      height: cut,
+      radius: Number.POSITIVE_INFINITY,
+      width: cut,
+      x: at === 0 || at === 3 ? n.x : n.x + n.width - cut,
+      y: at < 2 ? n.y : n.y + n.height - cut,
+    };
+    return isHidden(nodes, tip, []);
+  };
   /**
    * Whether one of the lines `told` of corners is of those the photo `d` is seen with, `b` in the
    * build: its own, its frame's, or those of a box at its place or one that cuts it.
@@ -6613,82 +6650,135 @@ const checkSides = (
   const isCornerTold = (told: readonly Found[], d: Node, b: Node) => {
     const mine = new Set([d.i, ...ancestors(D, d)]);
     const theirs = new Set([b.i, ...ancestors(B, b)]);
+    const cuts = (around: Node, n: Node, radius: number) =>
+      around.rounds === true &&
+      cornersMeeting(
+        around,
+        n,
+        Math.min(radius, around.width / 2, around.height / 2) +
+          lineInside(around)
+      ).includes(true);
     return told.some(({ at, build, buildAt = -1, design }) => {
       const [drawn, built] = [D[at], B[buildAt]];
       return (
         (drawn !== undefined &&
           (drawn === frameAround.get(d.i) ||
             (mine.has(at) &&
-              (sameBox(drawn, d) || isCutBy(drawn, d, Number(design)))))) ||
+              (sameBox(drawn, d) || cuts(drawn, d, Number(design)))))) ||
         (built !== undefined &&
           theirs.has(buildAt) &&
-          isCutBy(built, b, Number(build)))
+          cuts(built, b, Number(build)))
       );
     });
   };
   /**
-   * How far apart two radii of a corner are, of a photo whose shorter side is `side` px in the design
-   * and `builtSide` in the build. One of 999 is as round as its photo can be, which the same radius
-   * is not on a larger one.
+   * How much further off than right a corner of the photo `d` is seen in the build, as `b`: 0 where
+   * it is as round, or as round as a line there is on either of its edges. A photo of another size
+   * is as round as it can be with the radius that makes the other so.
    */
-  const radiiApart = (
-    [mine, side]: readonly [number, number],
-    [theirs, builtSide]: readonly [number, number]
-  ) => {
-    const design = mine === 999 ? side / 2 : mine;
-    const build = theirs === 999 ? builtSide / 2 : theirs;
-    const isSame =
-      mine === theirs ||
-      (Math.abs(side - builtSide) > NEAR &&
-        ((mine === 999 && build >= design) ||
-          (theirs === 999 && design >= build)));
-    return isSame ? 0 : Math.abs(design - build);
+  const cornerApart = (d: Node, b: Node, at: number) => {
+    const [mine, theirs] = (
+      [
+        [inDesign, d, inSight.design[d.i]],
+        [inBuild, b, inSight.build[b.i]],
+      ] as const
+    ).map(([side, n, record]) => {
+      const seen = record?.seenCorners?.[at] ?? null;
+      const px = pxOf(seen ?? 0, n);
+      const radius = pxOf(record?.corners?.[at] ?? record?.radius ?? 0, n);
+      return { n, px, radius, seen, side };
+    }) as [CornerSeen, CornerSeen];
+    const isAnotherSize = !isOfSize(d, b, NEAR);
+    const isRoundAs = (one: CornerSeen, other: CornerSeen) =>
+      one.seen === 999 && (other.seen === 999 || other.px >= one.px);
+    if (
+      mine.seen === null ||
+      theirs.seen === null ||
+      Math.abs(mine.px - theirs.px) <= 0.5 ||
+      (mine.seen === 999 && theirs.seen === 999) ||
+      (isAnotherSize && (isRoundAs(mine, theirs) || isRoundAs(theirs, mine)))
+    ) {
+      return 0;
+    }
+    const isRight = (one: CornerSeen, other: CornerSeen) =>
+      rangesOf(one.side, one.n, at, { radius: one.radius, seen: one.px }).some(
+        (range) => isWithin(other.px, range)
+      );
+    // The corners of the application's box around the page are not the photo's.
+    const isOfPage = ({ n, px, radius, side }: CornerSeen) =>
+      px - radius > 0.5 &&
+      ancestors(side.nodes, n).some((k) => {
+        const around = side.nodes[k] as Node;
+        return (
+          around.rounds === true &&
+          cornersMeeting(around, n, lineInside(around) + NEAR)[at] === true &&
+          isAroundPage(side, around)
+        );
+      });
+    const isLeft =
+      isRight(mine, theirs) ||
+      isRight(theirs, mine) ||
+      [mine, theirs].some(isOfPage);
+    return isLeft ? 0 : Math.abs(mine.px - theirs.px);
+  };
+  /** Whether `n` of `side` has a line or a padding, which have corners of their own. */
+  const isEdged = (side: Side, n: Node) => {
+    const records = side === inDesign ? inSight.design : inSight.build;
+    const record = records[n.i] as ReadElement;
+    const { border, drawn = record, ring } = record;
+    return Boolean(border ?? ring) || !isOfSize(record, drawn, 0.5);
   };
   /**
    * Lists each photo seen with other corners than the design's, whichever element rounds them, once:
-   * by the corner that is furthest off.
+   * by the corner that is furthest off. What is told of its fill's own corners is taken out, as the
+   * fill is cut with it; those of a filled box behind it are not its own.
    */
   const comparePhotoCorners = () => {
-    const told = found.filter((f) => f.what === "radius");
-    for (const d of D.filter(isPhoto)) {
+    const photos = D.filter(isPhoto).flatMap((d) => {
       const mine = inSight.design[d.i]?.seenCorners;
       const b = mine && photoFor(d);
       const theirs = b && inSight.build[b.i]?.seenCorners;
-      if (!(mine && theirs) || isCutAway(d, b)) {
+      return mine && theirs && !isCutAway(d, b) ? [{ b, d, mine, theirs }] : [];
+    });
+    const filled = new Map(
+      photos
+        .filter(({ b, d }) => !(isEdged(inDesign, d) || isEdged(inBuild, b)))
+        .map(({ b, d }) => [d.i, b])
+    );
+    const told: Found[] = [];
+    for (const f of found.filter(({ what }) => what === "radius")) {
+      const b = filled.get(f.at);
+      if (b && f.buildAt === b.i && f.build === round(b.radius)) {
+        found.splice(found.indexOf(f), 1);
+      } else {
+        told.push(f);
+      }
+    }
+    for (const { b, d, mine, theirs } of photos) {
+      const isSeenAt = (corner: number) => {
+        const cut = Math.max(
+          pxOf(mine[corner] as number, d),
+          pxOf(theirs[corner] as number, b)
+        );
+        return !(
+          isCornerHidden(inDesign, d, corner, cut) ||
+          isCornerHidden(inBuild, b, corner, cut)
+        );
+      };
+      const furthest = [0, 1, 2, 3]
+        .map((at) => ({ at, off: cornerApart(d, b, at) }))
+        .filter(({ off }) => off > 0)
+        .sort((x, y) => y.off - x.off)
+        .find((corner) => isSeenAt(corner.at));
+      if (!furthest || isCornerTold(told, d, b)) {
         continue;
       }
-      const [side, builtSide] = [d, b].map((n) =>
-        Math.min(n.width, n.height)
-      ) as [number, number];
-      const [furthest] = mine
-        .map((radius, corner) => {
-          const built = theirs[corner] ?? 0;
-          const off = radiiApart([radius, side], [built, builtSide]);
-          return { build: round(built), design: round(radius), off };
-        })
-        .sort((x, y) => y.off - x.off);
-      const { build = "", design = "", off = 0 } = furthest ?? {};
-      const isRight = () =>
-        off <=
-        0.5 +
-          Math.max(
-            rimAtCorners(inDesign, inSight.design, d),
-            rimAtCorners(inBuild, inSight.build, b)
-          );
-      const isUnseen = () => isHidden(D, d, [d]) || isHidden(B, b, [b]);
-      if (
-        off <= 0.5 ||
-        design === build ||
-        isRight() ||
-        isUnseen() ||
-        isCornerTold(told, d, b)
-      ) {
-        continue;
-      }
-      const at = layerOf(d);
-      const on = sameBox(d, D[at] as Node)
-        ? { at, buildAt: b.i }
+      const layer = layerOf(d);
+      const on = sameBox(d, D[layer] as Node)
+        ? { at: layer, buildAt: b.i }
         : partOf(d, b);
+      const design = round(mine[furthest.at] as number);
+      const build = round(theirs[furthest.at] as number);
       found.push({ ...on, build, design, kind: "look", what: "radius" });
     }
   };
@@ -10813,6 +10903,10 @@ const checkSides = (
       );
     });
   };
+  /** The deepest first, and of one layer's the radius last: it moves nothing. */
+  const closestFirst = (a: Found, b: Found) =>
+    depthOf(b) - depthOf(a) ||
+    Number(a.what === "radius") - Number(b.what === "radius");
   const linkKnockOns = () => {
     // The place of a layer in its group moves nothing outside that, but where the build leaves the
     // group out, which is then as large as what it holds.
@@ -10844,7 +10938,7 @@ const checkSides = (
       );
       const nearest =
         inside.find((f) => isOfAdded(f, g)) ??
-        inside.sort((a, b) => depthOf(b) - depthOf(a))[0] ??
+        inside.sort(closestFirst)[0] ??
         movedOutOf(g) ??
         sameLayerSize;
       if (nearest && rootOf(nearest) !== g) {

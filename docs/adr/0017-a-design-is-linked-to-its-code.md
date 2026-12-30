@@ -369,12 +369,14 @@ same way on both sides.
   box that does not cut it is square. One seen with other corners than the design's is one `radius`
   line on the photo with both values, those of the corner that is furthest off, and it is one line
   for all that rounds it: what is told of its frame, of a box at its place or of the box that cuts
-  it is not told again of the photo. A photo's fill is cut with it, so it has the corners the photo
-  is seen with. A line around the photo is as round outside as the photo is inside but for its
-  width, and so is the padding of its own box, so a photo as round as either is right. Nothing is
-  said where a side's box does not tell the corners seen: a photo cut to a shape, drawn larger or
-  smaller than it is, or that leaves part of its box empty, nor of an icon or a drawing, which its
-  corners rarely reach.
+  it is not told again of the photo. Its fill is cut with it, so what they say holds for both. A
+  line around the photo at its corner is as round outside as it is inside but for its width, and so
+  is the photo's own padding, so a photo as round as either is right. Nothing is said of what the
+  corners do not show: a photo cut to a shape, drawn larger or smaller than it is, or that leaves
+  part of its box empty; a corner that a box around it only reaches into, or that is under something
+  drawn over it; the edge of a panel the photo scrolls in, or of what an application shows the page
+  in. An icon, a drawing and a photo that styles draw as a background have no corners of this kind:
+  the box they are drawn in is compared by its own.
 
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
