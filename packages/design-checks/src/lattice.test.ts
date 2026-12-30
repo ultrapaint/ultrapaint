@@ -58,6 +58,7 @@ describe("latticeOf", () => {
     ["it is wider than a line", [bounds(0, 0, 45, 61), bounds(56, 0, 45, 61)]],
     ["a cell is missing", CELLS.slice(0, 3)],
     ["cells are over one another", [...CELLS, bounds(20, 10, 60, 40)]],
+    ["one cell touches the side", [bounds(1, 0, 49, 30), ...CELLS.slice(1)]],
     ["there is only one cell", [bounds(1, 1, 99, 59)]],
   ] as [string, readonly Bounds[]][])("is no line where %s", (_, cells) => {
     assert.strictEqual(latticeOf(BOX, cells, WIDEST), undefined);

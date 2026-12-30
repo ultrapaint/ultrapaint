@@ -1078,6 +1078,16 @@ interface OnBox {
   readonly wrappers: readonly Node[];
 }
 
+/** How round one side is at a corner of a lattice: its box, and the cell that is there. */
+interface Corner {
+  readonly box: number;
+  readonly cell: Node | undefined;
+  /** Whether neither the cell itself nor what cuts it is round. */
+  readonly isSquare: boolean;
+  readonly round: number;
+  readonly seen: number;
+}
+
 /** What the other side draws in the place of a lattice, with borders. */
 interface Bordered {
   /** The nearest that holds all its cells. */
@@ -1103,9 +1113,24 @@ const lineAs = (width: number, colour: string | undefined) =>
 const widthOfLine = (line: string | undefined) =>
   lineWidthOf(line || undefined);
 
+/** How wide the widest line is that either side has in a lattice or around it. */
+const widestOf = (
+  { lattice }: Filled,
+  { around, line }: Pick<Bordered, "around" | "line">
+) => Math.max(lattice.width, ...[line, ...around.flat()].map(widthOfLine));
+
 /** Whether two lines as they are written are one, or neither is there. */
 const isSameLine = (a: string, b: string) =>
   sameBorder(a || undefined, b || undefined);
+
+/** How far `a` and `b` lie over each other, the way they do so least. */
+const sharedBy = (a: CheckBox, b: CheckBox) =>
+  Math.min(
+    a.x + a.width - b.x,
+    b.x + b.width - a.x,
+    a.y + a.height - b.y,
+    b.y + b.height - a.y
+  );
 
 /** What `n` is to the filled `box` it is on: a cell, more of its line, what wraps some, or neither. */
 const kindOn = (box: Node, n: Node) => {
@@ -1127,6 +1152,8 @@ const cellsOn = (nodes: readonly Node[], box: Node): OnBox => {
   const cells: Node[] = [];
   const clear: Node[] = [];
   const wrappers: Node[] = [];
+  /** What is in the colour of the line and holds no cell. */
+  const fillers: Node[] = [];
   const walk = (n: Node) => {
     for (const kid of n.kids) {
       const k = nodes[kid] as Node;
@@ -1135,10 +1162,10 @@ const cellsOn = (nodes: readonly Node[], box: Node): OnBox => {
       if (kind === "cell") {
         cells.push(k);
       } else if (kind !== "clear") {
-        if (kind === "line") {
-          wrappers.push(k);
-        }
         walk(k);
+        if (kind === "line") {
+          (cells.length > before ? wrappers : fillers).push(k);
+        }
       }
       if (cells.length === before) {
         clear.push(k);
@@ -1146,6 +1173,12 @@ const cellsOn = (nodes: readonly Node[], box: Node): OnBox => {
     }
   };
   walk(box);
+  // One that is laid over a cell is seen there, and is no more of the line.
+  const isOverCell = (n: Node) =>
+    cells.some(
+      (cell) => drawnFrom(cell) < drawnFrom(n) && sharedBy(cell, n) > ROUNDED
+    );
+  wrappers.push(...fillers.filter((n) => !isOverCell(n)));
   return { cells, clear, wrappers };
 };
 
@@ -4953,12 +4986,14 @@ const checkSides = (
   };
   /**
    * Has the build's cells, and what holds them, end where the design's do in the line between them:
-   * at its middle, inside it or beyond it.
+   * at its middle, inside it or beyond it. One that ends further from it than the line is `wide` has
+   * room of its own there, and keeps it.
    */
   const fitTo = (
     drawn: ReadonlyMap<Node, readonly number[]>,
     built: ReadonlyMap<Node, readonly number[]>,
-    pairs: Iterable<readonly [Node | undefined, Node | undefined]>
+    pairs: Iterable<readonly [Node | undefined, Node | undefined]>,
+    wide: number
   ) => {
     for (const [d, b] of pairs) {
       const [mine, theirs] = [drawn.get(d as Node), built.get(b as Node)];
@@ -4969,7 +5004,7 @@ const checkSides = (
         const own = sideOf(boundsOf(b), at);
         const off = sideOf(boundsOf(d), at) - (mine[at] as number);
         const isNear = [off, own - (theirs[at] as number)].every(
-          (by) => Math.abs(by) <= LINE + NEAR
+          (by) => Math.abs(by) <= wide + ROUNDED
         );
         return isNear ? (theirs[at] as number) + off : own;
       }) as [number, number, number, number];
@@ -5118,10 +5153,15 @@ const checkSides = (
       return d && b ? [{ b, d, height: b.height, width: b.width }] : [];
     });
     const holders = [...drawn.keys()].filter((n) => !isCell.has(n));
-    fitTo(drawn, built, [
-      ...pairs.map(({ b, d }) => [d, b] as const),
-      ...holders.map((n) => [n, B[pair.get(n.i) ?? -1]] as const),
-    ]);
+    fitTo(
+      drawn,
+      built,
+      [
+        ...pairs.map(({ b, d }) => [d, b] as const),
+        ...holders.map((n) => [n, B[pair.get(n.i) ?? -1]] as const),
+      ],
+      widestOf(filled, { around, line })
+    );
     noteTaken(pairs, holders);
   };
   /**
@@ -5143,28 +5183,48 @@ const checkSides = (
     }
   };
   /**
-   * Has the corners of the cells at those of the box be the design's, where either side has them cut
-   * round, by themselves or by the box: how round they are is told of the box.
+   * Has the corners of the cells at those of the box be the design's, where they are as round on both
+   * sides, by themselves or by the box, or where how round the boxes are is told of them. `corners`
+   * are those that the box around the cells of the other side has by them.
    */
   const roundCells = (
     filled: Filled,
     side: Side,
-    { cells, grid }: Bordered
+    { around, cells, grid, holder, line }: Bordered,
+    corners: Partial<Pick<Node, "corners" | "radius">>
   ) => {
-    const [, holder] = designFirst(side, [filled.box, grid]);
+    const own = [filled.box, holder];
+    const theirs = grid ? [{ ...grid, ...corners }] : [];
+    const isTold = grid !== undefined && side.matched.has(filled.box.i);
+    const wide = widestOf(filled, { around, line });
     for (const at of SIDES_AROUND) {
       const i = cornerCell(filled.lattice, at) ?? -1;
-      const [d, b] = designFirst(side, [filled.cells[i], cells[i]]);
-      if (
-        !(d && b) ||
-        (radiusAt(b, at) <= 0.5 &&
-          holder?.rounds !== true &&
-          radiusAt(d, at) > 0.5)
-      ) {
-        continue;
+      const [d, b] = designFirst(side, [
+        { boxes: own, cell: filled.cells[i] },
+        { boxes: theirs, cell: cells[i] },
+      ]).map(({ boxes, cell }) => {
+        const box = Math.max(0, ...boxes.map((n) => radiusAt(n, at)));
+        const ofCell = cell ? radiusAt(cell, at) : 0;
+        return {
+          box,
+          cell,
+          isSquare: ofCell <= 0.5 && !boxes.some((n) => n.rounds),
+          round: ofCell,
+          seen: Math.max(box, ofCell),
+        };
+      }) as [Corner, Corner];
+      const isOfBox = isTold && Math.abs(d.box - b.box) > 0.5;
+      const isAlike =
+        Math.abs(d.seen - b.seen) <= wide + 0.5 &&
+        !(d.isSquare && b.round > 0.5) &&
+        !(b.isSquare && d.round > 0.5);
+      if (d.cell && b.cell && (isOfBox || isAlike)) {
+        const { cell } = b;
+        const all = SIDES_AROUND.map((k) =>
+          k === at ? d.round : radiusAt(cell, k)
+        );
+        Object.assign(cell, { corners: all, radius: Math.max(...all) });
       }
-      const corners = SIDES_AROUND.map((k) => radiusAt(k === at ? d : b, k));
-      Object.assign(b, { corners, radius: Math.max(...corners) });
     }
   };
   /**
@@ -5320,9 +5380,9 @@ const checkSides = (
     }
     const ringed = takeRings(filled, bordered);
     fitLattice(filled, side, bordered);
-    roundCells(filled, side, bordered);
     const corners =
       grid && !draws(grid) ? cornersOfCells(lattice, bordered.cells, grid) : {};
+    roundCells(filled, side, bordered, corners);
     for (const n of [box, holder, ...drawers]) {
       Object.assign(n, NO_LINE);
     }

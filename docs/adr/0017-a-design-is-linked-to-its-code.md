@@ -360,14 +360,16 @@ same way on both sides.
   rows or on the box around them, the two are read as one: the line is the border of the box, so
   another colour or width is told once, on the box, and the fill of the box is what the other side's
   grid has. A build with no line at all is told of it once too, on whatever the design draws the line
-  with.
+  with. What has the colour of the line and is laid over a cell is no line: it is seen, and compared.
 
   Each cell is held to its own fill, and to the size and the place it has without the line it shares.
   A size may be off by that line, and so may that of a cell whose set height has its borders in it.
   Of the spaces in a cell, only the widest on each axis may be, which the line is taken out of. A
   cell with no fill, seen in the same colour, is alike. How round the grid is belongs to its box,
-  whether that cuts its cells or they are round at its corners. The line around the cells may be a
-  border right around the filled box, on either side or on one only.
+  whether that cuts its cells or they are round at its corners; a cell there that is seen rounder or
+  squarer than the design's is told of itself, where its box is not. Room that a box leaves at its
+  cells beyond the line is told of as its `inset`. The line around the cells may be a border right
+  around the filled box, on either side or on one only.
 
   A box is no lattice, and is compared as a box with a fill, where:
   - its cells leave more of it than a line, as a panel with cards on it, or the empty place at the

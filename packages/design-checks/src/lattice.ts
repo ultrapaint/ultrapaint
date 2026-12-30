@@ -176,8 +176,9 @@ export const latticeOf = (
       ? undefined
       : at.reduce((sum, px) => sum + px, 0) / at.length
   );
-  const isEven = rooms.every((at, side) =>
-    at.every((px) => Math.abs(px - (around[side] as number)) <= off)
+  // All the cells at a side touch it, or all leave the line there.
+  const isEven = rooms.every(
+    (at) => at.length === 0 || Math.max(...at) - Math.min(...at) <= off
   );
   const isReached = lacking.length > 0 || !around.includes(undefined);
   return isEven && isReached
