@@ -163,6 +163,13 @@ export interface RecordedElement {
   /** Whether it cuts what it holds at its round corners. */
   readonly rounds?: true;
   /**
+   * Of a photo, the radii of the corners it is seen with from the top left one around, whatever
+   * rounds them: itself, inside its border and its padding, or a box around it that cuts it there.
+   * 999 where they are fully round, as `radius` has it. Absent where its box does not say them:
+   * cut to a shape, drawn larger or smaller than it is, or with room around it in its box.
+   */
+  readonly seenCorners?: readonly number[];
+  /**
    * Of one that what is around it says the height of, how much room that leaves under what it
    * holds, over its padding: none where it is no higher than that. It is as high as its line in a
    * row, a grid or a table, takes what is left where it grows in a column, is a share of what is
@@ -3285,6 +3292,12 @@ export const recordInBrowser = (
    */
   interface Around extends Shown {
     readonly page?: Shown;
+    /** The boxes around it that cut it at their round corners. */
+    readonly rounded?: readonly RoundBox[];
+  }
+  /** A box with round corners, by its edges and the radii from the top left one around. */
+  interface RoundBox extends Shown {
+    readonly radii: readonly number[];
   }
   // What is around an element hides it as it is placed: in the flow, by what it is positioned in,
   // or on the window. `isLineSeen` is whether some of the line it stands in is, and `isCutShort`
@@ -3444,11 +3457,61 @@ export const recordInBrowser = (
     };
   };
 
+  // The radii of a box as large as `rect`, from its top left corner around, in the window's pixels:
+  // no more than its sides leave room for, as a browser draws them, and less what is `inside` its
+  // edge on each side from the top around.
+  const radiiOf = (
+    style: CSSStyleDeclaration,
+    { height, width }: Pick<DOMRect, "height" | "width">,
+    inside: readonly number[]
+  ) => {
+    const smaller = Math.min(width, height);
+    const [a, b, c, d] = [
+      style.borderTopLeftRadius,
+      style.borderTopRightRadius,
+      style.borderBottomRightRadius,
+      style.borderBottomLeftRadius,
+    ].map((corner) => {
+      const n = Number.parseFloat(corner) || 0;
+      return corner.split(" ")[0]?.endsWith("%")
+        ? (n / 100) * smaller
+        : n * scale;
+    }) as [number, number, number, number];
+    const most = Math.max((a + b) / width, (c + d) / width);
+    const fitting = Math.max(1, most, (b + c) / height, (a + d) / height);
+    const [top = 0, right = 0, bottom = 0, left = 0] = inside;
+    const cut = [top + left, top + right, bottom + right, bottom + left];
+    return [a, b, c, d].map((radius, at) =>
+      Math.max(0, radius / fitting - ((cut[at] ?? 0) * scale) / 2)
+    );
+  };
+
+  const bordersAround = (style: CSSStyleDeclaration) =>
+    SIDES.map((side) => Number.parseFloat(style[`border${side}Width`]) || 0);
+
+  // The boxes that cut what an element holds at round corners: those around it, and its own.
+  const roundedIn = (
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    around: Around,
+    { bottom, left, right, top }: Shown
+  ): Pick<Around, "rounded"> => {
+    const radii = radiiOf(style, rect, bordersAround(style));
+    const isRound =
+      radii.some((radius) => radius > 0) &&
+      [bottom, left, right, top].every(Number.isFinite);
+    const rounded = isRound
+      ? [...(around.rounded ?? []), { bottom, left, radii, right, top }]
+      : around.rounded;
+    return rounded ? { rounded } : {};
+  };
+
   // What an element leaves of what it holds. All that one scrolls to can be seen, where it is
   // itself seen.
   const flowIn = (
     el: Element,
     style: CSSStyleDeclaration,
+    rect: DOMRect,
     around: Around,
     holder: Shown | undefined
   ): Around => {
@@ -3462,6 +3525,7 @@ export const recordInBrowser = (
     }
     const reached = {
       ...rest,
+      ...roundedIn(style, rect, around, holder),
       ...(scrollsIn(overflowX) && { left: ALL.left, right: ALL.right }),
       ...(scrollsIn(overflowY) && { bottom: ALL.bottom, top: ALL.top }),
     };
@@ -3490,6 +3554,7 @@ export const recordInBrowser = (
     const flow = flowIn(
       el,
       style,
+      rect,
       aroundAt(rect, around),
       holderOf(el, style, rect)
     );
@@ -3779,6 +3844,116 @@ export const recordInBrowser = (
     hasRoom(tag, style, inside) ||
     isCut(inside ?? rect, around);
 
+  // Whether an image or a video reaches every edge of the room its box leaves it, `wide` × `high`.
+  const isFilling = (
+    el: Element,
+    { objectFit }: CSSStyleDeclaration,
+    wide: number,
+    high: number
+  ) => {
+    if (objectFit !== "contain") {
+      return ["cover", "fill"].includes(objectFit);
+    }
+    const [w, h] =
+      el instanceof HTMLVideoElement
+        ? [el.videoWidth, el.videoHeight]
+        : [
+            (el as HTMLImageElement).naturalWidth,
+            (el as HTMLImageElement).naturalHeight,
+          ];
+    const fit = Math.min(wide / (w ?? 0), high / (h ?? 0));
+    return (
+      Math.abs((w ?? 0) * fit - wide) <= 1 &&
+      Math.abs((h ?? 0) * fit - high) <= 1
+    );
+  };
+
+  // How round the corner of a box is seen by a round corner of `radius` that cuts it, whose own
+  // point is `across` and `down` outside it: as round as one there that starts as far in.
+  const roundedBy = (radius: number, across: number, down: number) => {
+    const isAt = across <= 0.5 * scale && down <= 0.5 * scale;
+    if (isAt) {
+      return radius;
+    }
+    const [x, y] = [radius - across, radius - down];
+    if (x <= 0 || y <= 0 || Math.hypot(x, y) <= radius) {
+      return 0;
+    }
+    // Where the line at 45° from that corner meets the arc.
+    const start = (x + y - Math.sqrt(2 * radius ** 2 - (x - y) ** 2)) / 2;
+    return start / (1 - Math.SQRT1_2);
+  };
+
+  // The corners a photo is seen with, by its own and those of the boxes around it that cut it: an
+  // image, a video, or an element whose background is one.
+  const seenCornersOf = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    around: Around
+  ): Pick<RecordedElement, "seenCorners"> => {
+    const isReplaced = ["img", "video"].includes(tag);
+    if (!(isReplaced || style.backgroundImage.includes("url(")) || isPage(el)) {
+      return {};
+    }
+    // An image is cut inside its padding, a background at the inside of its border.
+    const lines = isReplaced
+      ? SIDES.map((side) => spaceAt(style, side))
+      : bordersAround(style);
+    const [top, right, bottom, left] = lines.map((line) => line * scale) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const own = {
+      bottom: rect.bottom - bottom,
+      left: rect.left + left,
+      right: rect.right - right,
+      top: rect.top + top,
+    };
+    const [wide, high] = [own.right - own.left, own.bottom - own.top];
+    const isFull = isReplaced
+      ? isFilling(el, style, wide / scale, high / scale)
+      : !hasRoom(tag, style, undefined);
+    const seen = cutBy(own, around);
+    if (resized.has(el) || isShaped(style) || !isFull || isNone(seen)) {
+      return {};
+    }
+    const boxes = [
+      { ...own, radii: radiiOf(style, rect, lines) },
+      ...(around.rounded ?? []),
+    ].map((box) => ({
+      from: [
+        [seen.left - box.left, seen.top - box.top],
+        [box.right - seen.right, seen.top - box.top],
+        [box.right - seen.right, box.bottom - seen.bottom],
+        [seen.left - box.left, box.bottom - seen.bottom],
+      ] as const,
+      radii: box.radii,
+    }));
+    // What scrolls in a round box is cut elsewhere once it is scrolled.
+    if (boxes.some(({ from }) => from.flat().some((far) => far < -scale))) {
+      return {};
+    }
+    const corners = [0, 1, 2, 3].map((at) =>
+      Math.max(
+        ...boxes.map(({ from, radii }) =>
+          roundedBy(radii[at] ?? 0, ...(from[at] ?? ([0, 0] as const)))
+        )
+      )
+    );
+    const smaller = Math.min(seen.right - seen.left, seen.bottom - seen.top);
+    return {
+      seenCorners: corners.map((radius) =>
+        radius > 0 && radius >= smaller / 2 - 0.5 * scale
+          ? 999
+          : round(radius / scale)
+      ),
+    };
+  };
+
   const wrapsOf = (
     style: CSSStyleDeclaration
   ): Pick<RecordedElement, "wraps"> => {
@@ -3863,6 +4038,7 @@ export const recordInBrowser = (
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
+      ...(!cutOut && seenCornersOf(el, tag, style, rect, around)),
       ...unreadOf(el, tag, style, box, around, inside, isUnseen),
       ...meaningOf(el, tag),
     };
