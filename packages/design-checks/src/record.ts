@@ -74,8 +74,9 @@ export interface StyledPicture extends Partial<RecordedPlace> {
 export interface RecordedElement {
   readonly alt?: string;
   /**
-   * What of its looks lies behind a picture drawn over all of it, its own or one it holds, whose file
-   * may be clear in parts, so that it may be seen through them: its fill, or the ring inside it.
+   * What of its looks lies behind a picture drawn over all of it, its own or one it holds, that may
+   * leave it seen, as its file may be clear in parts or is not loaded: its fill, or the ring inside
+   * it.
    */
   readonly behind?: readonly ("fill" | "ring")[];
   /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
@@ -4274,6 +4275,7 @@ export const recordInBrowser = (
   interface Cover extends Cut {
     /** The images its element's background draws over it; undefined where it is no part of that. */
     readonly above?: string;
+    /** Its file's address; empty while it is not there to be seen. */
     readonly file: string;
   }
 
@@ -4287,12 +4289,14 @@ export const recordInBrowser = (
     const { rect, style } = holder;
     const { high, lines, room, wide } = roomOf(style, rect);
     const isToEdge = isFramed(holder) && !isPadded(style);
-    return el.complete &&
-      el.naturalWidth > 0 &&
-      isOverAll(el, style, wide, high)
+    const isLoaded = el.complete && el.naturalWidth > 0;
+    const isFull = isLoaded
+      ? isOverAll(el, style, wide, high)
+      : ["cover", "fill"].includes(style.objectFit);
+    return isFull
       ? {
           ...(isToEdge ? cutIn(holder, rect) : cutIn(holder, room, lines)),
-          file: el.currentSrc || el.src,
+          file: isLoaded ? el.currentSrc || el.src : "",
         }
       : undefined;
   };
@@ -4385,7 +4389,8 @@ export const recordInBrowser = (
       style.mixBlendMode !== "normal" ||
       ["blur", "opacity", "url"].some((name) => style.filter.includes(name)) ||
       style.clipPath !== "none" ||
-      style.clip !== "auto" ||
+      (style.clip !== "auto" &&
+        ["absolute", "fixed"].includes(style.position)) ||
       style.maskImage !== "none" ||
       isAskew(style) ||
       animated.has(el)
@@ -4452,6 +4457,10 @@ export const recordInBrowser = (
     return cover && !isNone(cover.area) ? cover : undefined;
   };
 
+  // Whether what it holds is drawn behind all that holds it: it is lowered as one layer.
+  const isLowered = ({ el, style }: Holder) =>
+    Number(style.zIndex) < 0 && isolates(el);
+
   // Leaves out or marks what the picture the last of `holders` draws covers, of it and of what holds
   // it.
   const readCovered = () => {
@@ -4477,7 +4486,7 @@ export const recordInBrowser = (
         return;
       }
       cover = isUnder ? cover : withBorderOf(holder, cover);
-      isUnder ||= Number(style.zIndex) < 0;
+      isUnder ||= isLowered(holder);
     }
   };
   const visit = (

@@ -5100,9 +5100,12 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     ])(
       "is not the %s the design draws, which is told of once",
       async (_kind, drawn) => {
-        assert.deepStrictEqual(await said(of(drawn), of(INSET)), [
-          `1. ${LOST_RING}`,
-        ]);
+        const lost = [`1. ${LOST_RING}`];
+        assert.deepStrictEqual(await said(of(drawn), of(INSET)), lost);
+        assert.deepStrictEqual(
+          await said(of(drawn), holding(INSET, of())),
+          lost
+        );
       },
       BROWSER_TIMEOUT
     );
@@ -5229,10 +5232,110 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
       holding(SAND, shot("width:20px;height:20px")),
       ["1. *Photo* (photo): size 40×40 → 20×20"],
     ],
+    [
+      "is built round",
+      named("frame", SAND, shot()),
+      holding(SAND, shot(ROUND)),
+      ["1. *Photo* (photo): radius 0 → 999"],
+    ],
   ])(
     "is no second difference where the photo %s in a box with the design's fill",
     async (_, drawn, built, lines) => {
       assert.deepStrictEqual(await said(drawn, built), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["is seen through", "opacity:0.5"],
+    ["is blended with it", "mix-blend-mode:multiply"],
+    ["is faded by a mask", "mask-image:linear-gradient(#000,transparent)"],
+    ["is cut to a circle", "clip-path:circle(10px)"],
+    ["is moved out of a part of its box", "object-position:20px 0"],
+  ])(
+    "is not the same fill, seen where the other side's photo %s",
+    async (_, css) => {
+      const drawn = named("frame", SAND, shot());
+      const faded = named("frame", SAND, shot(css));
+      const box = "*Frame* (frame)";
+      assert.deepStrictEqual(
+        await said(drawn, holding(SAND, shot(css))),
+        fill("none", "#fde68a", box)
+      );
+      assert.deepStrictEqual(
+        await said(faded, holding(SAND, shot())),
+        fill("#fde68a", "none", box)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["ring", INSET, "border 2 #2563eb"],
+    ["fill", "background:#00000066", "fill #00000066"],
+  ])(
+    "is not the same %s laid over the design's photo, which is told of as missing",
+    async (_, css, lost) => {
+      const over = (own: string) => `<span style="${OVER};${own}"></span>`;
+      const drawn = named(
+        "frame",
+        "position:relative",
+        shot(),
+        over(css).replace("<span", '<span data-ed-node="veil"')
+      );
+      const built = holding(`position:relative;${css}`, shot(), over(""));
+      const lines = await said(drawn, built);
+      assert.lengthOf(lines, 1);
+      assert.include(lines[0], `${lost} → none`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["border", "border:2px solid #2563eb;box-sizing:border-box"],
+    ["ring", INSET],
+  ])(
+    "is not the %s laid over a design's picture where the build draws its ring behind it",
+    async (_, css) => {
+      const drawn = named(
+        "frame",
+        "position:relative",
+        cutOut(),
+        `<span data-ed-node="veil" style="${OVER};${css}"></span>`
+      );
+      const missing = ["1. *veil* (veil) is missing"];
+      assert.deepStrictEqual(await said(drawn, cutOut(INSET)), missing);
+      assert.deepStrictEqual(
+        await said(drawn, holding("", cutOut(INSET))),
+        missing
+      );
+      assert.deepStrictEqual(await said(drawn, holding(INSET, cutOut())), [
+        "1. *veil* (veil): border 2 #2563eb → none",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no frame of a picture that has the design's around it",
+    async () => {
+      const line = "border:2px solid #2563eb";
+      const inside = `width:36px;height:36px;${INSET.replace("#2563eb", "#dc2626")}`;
+      assert.deepStrictEqual(
+        await said(cutOut(line), holding(line, cutOut(inside))),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["cut", "clip:rect(0,20px,40px,0)"],
+    ["lowered", "z-index:-1"],
+  ])(
+    "is no difference behind a photo in its place that styles only seem to have %s",
+    async (_, css) => {
+      assert.deepStrictEqual(await said(shot(), holding(GREY, shot(css))), []);
     },
     BROWSER_TIMEOUT
   );

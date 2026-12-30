@@ -4457,6 +4457,7 @@ const checkSides = (
     const { border, corners, edged, lines, radius, ring } = frame;
     const inside = isEdgeToEdge(frame, b) ? frame : placeInside(frame);
     Object.assign(b, {
+      behind: [...(b.behind ?? []), ...(frame.behind ?? [])],
       border,
       corners,
       edged: edged ?? b.edged,
@@ -4473,6 +4474,19 @@ const checkSides = (
       ...NO_LINE,
       fill: isFilled ? undefined : frame.fill,
     });
+  };
+  /**
+   * Takes the ring of the build's photo `b` for no frame where it lies behind its picture, which may
+   * be clear in parts, and none of the design's `drawn` there has one behind its own.
+   */
+  const unframeBehind = (b: Node, ...drawn: readonly Node[]) => {
+    if (isRingBehind(b) && !drawn.some(isRingBehind)) {
+      Object.assign(b, {
+        behind: b.behind?.filter((what) => what !== "ring"),
+        border: undefined,
+        ring: undefined,
+      });
+    }
   };
   /** Holds the box `d`, which frames `n` in the design, to the build's `frame` of the photo `b`. */
   const takeFrame = (d: Node, n: Node, b: Node, frame: Node) => {
@@ -4493,6 +4507,7 @@ const checkSides = (
     if (!(b && isFramable(b))) {
       return true;
     }
+    unframeBehind(b, d, n);
     if (b.border === undefined) {
       const frame = frameOf(B, b);
       const isAlike = !frame || isLinedAlike(d, frame);
@@ -4519,6 +4534,7 @@ const checkSides = (
     if (!(b && isFramable(b))) {
       return true;
     }
+    unframeBehind(b, d);
     if (b.border === undefined) {
       const frame = frameOf(B, b, d);
       const of = D[taken.get(frame?.i ?? -1) ?? -1];
@@ -5203,12 +5219,13 @@ const checkSides = (
   };
   /**
    * Holds what lies behind the pictures of one place to what the other side draws there. A fill or
-   * a ring one side's picture hides is there where the other side has the same, which its picture
-   * may not hide. One of the build's behind a picture that may be clear in parts is not taken to
-   * show, unless the design has one there to hold it to.
+   * a ring one side's picture hides is there where the other side has the same behind a picture that
+   * may not hide it, or without that picture, which is then what differs. It is not where the other
+   * side's is seen with the picture there. One of the build's behind a picture that may be clear in
+   * parts is not taken to show, unless the design has one there to hold it to.
    */
   const settleBehind = () => {
-    const isSettled = (n: Node) => !(n.covered || n.behind);
+    const isSettled = (n: Node) => !(n.covered || n.behind?.length);
     if (D.every(isSettled) && B.every(isSettled)) {
       return;
     }
@@ -5236,24 +5253,52 @@ const checkSides = (
         Object.assign(n, { fill: undefined });
       }
     }
-    const showAsIn = (mine: readonly Node[], theirs: readonly Node[]) => {
+    const photos = new Map(
+      [D, B].map((side) => [side, side.filter(showsPhoto)])
+    );
+    const photoAt = (side: Node[], { height, width, x, y }: Node) =>
+      photos
+        .get(side)
+        ?.find(
+          (p) =>
+            Math.abs(p.x - x) <= LINE &&
+            Math.abs(p.y - y) <= LINE &&
+            isOfSize(p, { height, width }, LINE)
+        );
+    const showAsIn = (
+      [mine, own]: readonly [readonly Node[], Node[]],
+      [theirs, others]: readonly [readonly Node[], Node[]]
+    ) => {
       for (const n of mine) {
         const { fill, ring } = n.covered ?? {};
+        // The picture of `o` is there as this side's is, and leaves what `o` draws in sight.
+        const isLeftSeen = (o: Node) => {
+          const [photo, other] = [photoAt(own, n), photoAt(others, o)];
+          return (
+            photo !== undefined &&
+            other !== undefined &&
+            Math.abs(photo.radius - other.radius) <= NEAR
+          );
+        };
         // One as large but for a line around it: the card around both is drawn elsewhere.
-        const others = theirs.filter((o) => isOfSize(n, o, LINE));
-        if (fill && others.some((o) => sameColour(o.fill, fill))) {
+        const near = theirs.filter((o) => isOfSize(n, o, LINE));
+        const isAlikeIn = (o: Node) =>
+          sameColour(o.fill, fill) && (isFilledBehind(o) || !isLeftSeen(o));
+        if (fill && near.some(isAlikeIn)) {
           Object.assign(n, { fill });
         }
-        const isLinedAs = (o: Node) =>
-          o.ring?.side === ring?.side && o.ring?.line === ring?.line;
-        if (ring && others.some(isLinedAs)) {
+        const isRingedAs = (o: Node) =>
+          o.ring?.side === ring?.side &&
+          o.ring?.line === ring?.line &&
+          (isRingBehind(o) || !isLeftSeen(o));
+        if (ring && near.some(isRingedAs)) {
           Object.assign(n, { ring }, ringedAs({ ...n, ring }));
         }
       }
     };
     for (const { built, drawn } of places) {
-      showAsIn(drawn, built);
-      showAsIn(built, drawn);
+      showAsIn([drawn, D], [built, B]);
+      showAsIn([built, B], [drawn, D]);
     }
   };
   /**
