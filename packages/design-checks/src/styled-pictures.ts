@@ -609,8 +609,16 @@ const readIn = (
     return showsPicture(e) && !isOn ? [e] : [];
   };
 
+  // Whether one of the design's boxes fills the box right around it, as a button does one that holds
+  // it and its dot: a build has both in one element, which stands for the inner one.
+  const fillsItsBox = (e: RecordedElement) => {
+    const box = design[e.parent];
+    return box !== undefined && isInside(box, e);
+  };
+
   // Which of the lost of a kind an element that stands for one of `of` may draw. A shape is right in
-  // the design's box that the element stands for, or right beside the words or the picture it does.
+  // the design's box that the element stands for, or right beside the words or the picture it does, or
+  // beside the box it does where that fills the one around both.
   const mineOf = (of: readonly number[], kind: LayerKind) => {
     const isShape = kind === "shape";
     const mine = of.flatMap((d) => {
@@ -620,7 +628,8 @@ const readIn = (
       const inIt = [...(lostAt.get(d) ?? [])].filter(
         ({ holder }) => holder === d
       );
-      const isBeside = showsWords(e) || (isShape && showsPicture(e));
+      const isBeside =
+        showsWords(e) || (isShape && (showsPicture(e) || fillsItsBox(e)));
       return [
         // What the page draws in its own styles is what the icons are on.
         ...(e.parent === -1 ? [] : inIt.filter(isIn(d))),
