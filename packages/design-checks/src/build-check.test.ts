@@ -4075,6 +4075,41 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
     BROWSER_TIMEOUT
   );
 
+  describe("with a padding of its own", () => {
+    const UNSIZED = { ...LAYERS, photo: { name: "Photo", type: "image" } };
+    const padding = (radius: number) =>
+      `box-sizing:border-box;width:48px;height:48px;padding:4px;border-radius:${radius}px`;
+
+    it.each([
+      ["as round as its picture is", 24, 20, []],
+      ["that is square", 24, 0, told(999, 0)],
+      ["that is square where its picture hardly is round", 6, 0, []],
+    ] as const)(
+      "are its picture's in a box around a photo %s",
+      async (_, around, own, lines) => {
+        const built = holding(padding(around), sail(`border-radius:${own}px`));
+        assert.deepStrictEqual(
+          await said(sail(padding(around)), built, UNSIZED),
+          lines
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are its fill's where it has one",
+      async () => {
+        const filled = (radius: number) =>
+          sail(`${padding(radius)};background:#e2e8f0`);
+        assert.deepStrictEqual(
+          await said(filled(6), filled(0), UNSIZED),
+          told(6, 0)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
   it(
     "are told of over the letters of a name, where it is square",
     async () => {

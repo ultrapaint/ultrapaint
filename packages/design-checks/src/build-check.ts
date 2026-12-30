@@ -6597,7 +6597,7 @@ const checkSides = (
   /**
    * The radii a corner of the photo `n` may be read with, from the least to the most, as one of
    * `radius` that is seen with `seen`. A line there is as round outside as it is inside but for its
-   * width, and so is the padding of the photo's own box; a photo a little sharper than the line is
+   * width, and so is the padding of the photo's own box; a photo a little sharper than either is
    * inside is over it.
    */
   const rangesOf = (
@@ -6606,7 +6606,8 @@ const checkSides = (
     at: number,
     { radius, seen }: { readonly radius: number; readonly seen: number }
   ) => {
-    const OVER_LINE = 2;
+    const OVER_EDGE = 2;
+    const over = (width: number) => Math.min(width, OVER_EDGE);
     const lined = [n, ...ancestors(nodes, n).map((k) => nodes[k] as Node)];
     const ranges = lined.flatMap((around) => {
       const width = lineInside(around);
@@ -6617,11 +6618,14 @@ const checkSides = (
         return [];
       }
       const outside = radiusAt(around, at);
-      const least = outside - width - Math.min(width, OVER_LINE);
+      const least = outside - width - over(width);
       return [[Math.max(0, least), outside] as const];
     });
     return [
-      [seen, Math.max(seen, radius)] as const,
+      [
+        seen - over(Math.max(0, radius - seen)),
+        Math.max(seen, radius),
+      ] as const,
       ...ranges.filter(([least, most]) => isWithin(seen, [least, most])),
     ];
   };
@@ -6725,8 +6729,16 @@ const checkSides = (
   const isEdged = (side: Side, n: Node) => {
     const records = side === inDesign ? inSight.design : inSight.build;
     const record = records[n.i] as ReadElement;
-    const { border, drawn = record, ring } = record;
-    return Boolean(border ?? ring) || !isOfSize(record, drawn, 0.5);
+    const { border, corners, drawn = record, radius, ring } = record;
+    const isCutInside = record.seenCorners?.some(
+      (seen, at) =>
+        seen !== null && pxOf(corners?.[at] ?? radius, n) - pxOf(seen, n) > 0.5
+    );
+    return (
+      Boolean(border ?? ring) ||
+      isCutInside === true ||
+      !isOfSize(record, drawn, 0.5)
+    );
   };
   /**
    * Lists each photo seen with other corners than the design's, whichever element rounds them, once:
