@@ -14,6 +14,7 @@ import {
   StyledPicture,
 } from "@ultrapaint/contracts/screenshots";
 import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
+import { opaqueInBrowser } from "@ultrapaint/design-checks/opaque";
 import {
   type RecordedElement as Recorded,
   recordInBrowser,
@@ -487,7 +488,7 @@ export class BuildBrowser extends Context.Service<
           }
           yield* evaluate(SETTLE);
           const elements = yield* evaluate(
-            `${inPageSource(drawingsInBrowser)}(document.body).then((drawings) => ${inPageSource(recordInBrowser)}(document.body, { drawings }))`
+            `Promise.all([${inPageSource(drawingsInBrowser)}(document.body), ${inPageSource(opaqueInBrowser)}(document.body)]).then(([drawings, opaque]) => ${inPageSource(recordInBrowser)}(document.body, { drawings, opaque }))`
           ).pipe(
             Effect.flatMap((value) =>
               decodeElements(value).pipe(
