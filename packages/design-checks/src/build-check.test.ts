@@ -23685,3 +23685,1166 @@ describe.skipIf(CHROME === undefined)(
     );
   }
 );
+
+describe.skipIf(CHROME === undefined)("a layer's place in its group", () => {
+  const TEXT = "margin:0;font:14px/20px Arial,sans-serif;color:#18181b";
+  const at = (x: number, y: number) =>
+    `position:absolute;left:${x}px;top:${y}px`;
+  const named = (id: string) => (id === "" ? "" : `data-ed-node="${id}"`);
+  const box = (css: string, inside = "", id = "") =>
+    `<div ${named(id)} style="box-sizing:border-box;flex:none;${css}">${inside}</div>`;
+  const text = (words: string, css: string, id = "") =>
+    `<p ${named(id)} style="${TEXT};${css}">${words}</p>`;
+  const LAYERS: DesignLayers = {
+    avatar: { height: 40, name: "Avatar", type: "group", width: 40 },
+    badge: { height: 20, name: "Badge", type: "box", width: 60 },
+    card: { height: 80, name: "Card", type: "group", width: 300 },
+    dot: { height: 12, name: "Dot", type: "box", width: 12 },
+    icon: { height: 40, name: "Icon", type: "box", width: 40 },
+    initials: { height: 40, name: "Initials", type: "box", width: 40 },
+    letters: { name: "Letters", type: "text" },
+    name: { name: "Name", type: "text" },
+    note: { name: "Note", type: "text" },
+    photo: { height: 40, name: "Photo", type: "image", width: 40 },
+    row: { crossAlign: "center", name: "Row", type: "row" },
+    title: { name: "Title", type: "text" },
+  };
+  /** The differences that the check lists of `build` against `design`. */
+  const told = async (design: string, build: string, layers = LAYERS) => {
+    const lines = await against(design, build, layers);
+    return lines.slice(1);
+  };
+  /** A row of `inside` and a name, as the design has it with `isDesign`. */
+  const beside = (inside: string, isDesign = false) =>
+    box(
+      "display:flex;align-items:center;gap:8px",
+      inside + text("Ana Bell", "", isDesign ? "name" : ""),
+      isDesign ? "row" : ""
+    );
+
+  const PICTURE = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><path d="M0 0h40v40H0z" fill="#f59e0b"/></svg>'
+  )}`;
+  const face = (css = "", id = "") =>
+    `<img ${named(id)} src="${PICTURE}" alt="" style="display:block;width:40px;height:40px;border-radius:50%;${css}">`;
+  const FILLED =
+    "display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#dbeafe";
+  const initials = (css = "") => box(`${FILLED};${css}`, text("AB", ""));
+  const DOT = "width:12px;height:12px;border-radius:50%;background:#16a34a";
+  const dot = (css: string, id = "") => box(`${DOT};${css}`, "", id);
+  const AVATAR = "position:relative;width:40px;height:40px";
+  const held = (inside: string, css = "") => box(`${AVATAR};${css}`, inside);
+  /** The design's avatar, a group: what shows a person, and a dot at `x`, `y` in it. */
+  const drawn = (shown: string, x = 28, y = 28) =>
+    beside(box(AVATAR, shown + dot(at(x, y), "dot"), "avatar"), true);
+  const WITH_PHOTO = drawn(face(at(0, 0), "photo"));
+  const WITH_INITIALS = drawn(
+    box(`${FILLED};${at(0, 0)}`, text("AB", "", "letters"), "initials")
+  );
+
+  it.each([
+    ["top right", at(28, 0), ["1. *Dot* (dot): inset bottom 0 → 28"]],
+    ["bottom left", at(0, 28), ["1. *Dot* (dot): inset right 0 → 28"]],
+    [
+      "top left",
+      at(0, 0),
+      [
+        "1. *Dot* (dot): inset bottom 0 → 28",
+        "2. *Dot* (dot): inset right 0 → 28",
+      ],
+    ],
+  ])(
+    "is told of once, on the layer, where a dot is at the %s of a photo or of initials",
+    async (_, place, lines) => {
+      assert.deepStrictEqual(
+        await told(WITH_PHOTO, beside(held(face() + dot(place)))),
+        lines
+      );
+      assert.deepStrictEqual(
+        await told(WITH_INITIALS, beside(held(initials() + dot(place)))),
+        lines
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["by its right and bottom", "position:absolute;right:0;bottom:0"],
+    ["by its insets", "position:absolute;inset:auto 0 0 auto"],
+    ["by margins", "margin:-12px 0 0 28px"],
+    [
+      "by a transform",
+      "position:absolute;left:0;top:0;transform:translate(28px,28px)",
+    ],
+    [
+      "by a transform of its own size",
+      "position:absolute;left:100%;top:100%;transform:translate(-100%,-100%)",
+    ],
+  ])(
+    "is the design's where the build places it %s",
+    async (_, css) => {
+      assert.deepStrictEqual(
+        await told(WITH_PHOTO, beside(held(face() + dot(css)))),
+        []
+      );
+      assert.deepStrictEqual(
+        await told(WITH_INITIALS, beside(held(initials() + dot(css)))),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in one cell of a grid",
+      box(
+        "display:grid",
+        face("grid-area:1/1") +
+          dot("grid-area:1/1;align-self:end;justify-self:end")
+      ),
+    ],
+    [
+      "in a box of its own at the corner",
+      held(
+        face() + box("position:absolute;right:0;bottom:0;display:flex", dot(""))
+      ),
+    ],
+    [
+      "in a box of its own all over the photo",
+      held(
+        face() +
+          box(
+            "position:absolute;inset:0;display:flex;align-items:end;justify-content:end",
+            dot("")
+          )
+      ),
+    ],
+    [
+      "in the box's styles",
+      `<style>.of::after{content:'';position:absolute;right:0;bottom:0;${DOT}}</style><div class="of" style="flex:none;${AVATAR}">${face()}</div>`,
+    ],
+  ])(
+    "is the design's where the build has a dot %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await told(WITH_PHOTO, beside(built)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared too where a dot is in the box's styles",
+    async () => {
+      const build = beside(
+        `<style>.of::after{content:'';position:absolute;right:0;top:0;${DOT}}</style><div class="of" style="flex:none;${AVATAR}">${face()}</div>`
+      );
+      assert.deepStrictEqual(await told(WITH_PHOTO, build), [
+        "1. *Dot* (dot): inset bottom 0 → 28",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared too where the layer hangs out of its group",
+    async () => {
+      const design = drawn(face(at(0, 0), "photo"), 32, 32);
+      const built = (css: string) =>
+        told(design, beside(held(face() + dot(`position:absolute;${css}`))));
+      assert.deepStrictEqual(await built("right:-4px;bottom:-4px"), []);
+      assert.deepStrictEqual(await built("right:-4px;top:-4px"), [
+        "1. *Dot* (dot): inset bottom -4 → 32",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared too in a group the build has no box for",
+    async () => {
+      const built = (x: number, y: number) =>
+        told(
+          WITH_PHOTO,
+          beside(
+            face("flex:none") +
+              dot(`margin:${2 * y - 28}px ${28 - x}px 0 ${x - 48}px`)
+          )
+        );
+      assert.deepStrictEqual(await built(28, 28), []);
+      assert.deepStrictEqual(await built(28, 0), [
+        "1. *Dot* (dot): inset bottom 0 → 28",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on the one avatar of a list that has it wrong",
+    async () => {
+      const ids = ["a", "b", "c", "d"];
+      const layers = Object.fromEntries(
+        ids.flatMap((id) =>
+          (["avatar", "photo", "dot"] as const).map((of) => [
+            `${of}-${id}`,
+            { ...LAYERS[of], name: `${LAYERS[of]?.name} ${id}` },
+          ])
+        )
+      ) as DesignLayers;
+      const list = (of: (id: string) => string) =>
+        box("display:flex;gap:8px", ids.map(of).join(""));
+      const design = list((id) =>
+        box(
+          AVATAR,
+          face(at(0, 0), `photo-${id}`) + dot(at(28, 28), `dot-${id}`),
+          `avatar-${id}`
+        )
+      );
+      const build = list((id) =>
+        held(face() + dot(at(28, id === "c" ? 0 : 28)))
+      );
+      assert.deepStrictEqual(await told(design, build, layers), [
+        "1. *Dot c* (dot-c): inset bottom 0 → 28",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  interface Card {
+    readonly badgeAt?: readonly [number, number];
+    /** Where its icon is, or that it is left out. */
+    readonly iconAt?: readonly [number, number] | undefined;
+    /** The css of its note, and of its title. */
+    readonly note?: string;
+    readonly noteAt?: readonly [number, number];
+    readonly title?: string;
+    readonly titleAt?: readonly [number, number];
+    readonly width?: number;
+  }
+  /** A card with an icon, a title over a note, and a badge at its right. */
+  const cardOf = (of: Card = {}, isDesign = false) => {
+    const id = (name: string) => (isDesign ? name : "");
+    const {
+      badgeAt = [220, 30],
+      iconAt = [10, 20],
+      noteAt = [60, 40],
+      titleAt = [60, 20],
+      width = 300,
+    } = of;
+    const square = box(
+      `${at(...iconAt)};width:40px;height:40px;background:#dbeafe`,
+      "",
+      id("icon")
+    );
+    return box(
+      `position:relative;width:${width}px;height:80px;background:#f4f4f5`,
+      ("iconAt" in of && of.iconAt === undefined ? "" : square) +
+        text(
+          "Harbour desk",
+          `${at(...titleAt)};${of.title ?? ""}`,
+          id("title")
+        ) +
+        text(
+          "Open until six",
+          `${at(...noteAt)};${of.note ?? ""}`,
+          id("note")
+        ) +
+        box(
+          `${at(...badgeAt)};width:60px;height:20px;background:#fecaca`,
+          "",
+          id("badge")
+        ),
+      id("card")
+    );
+  };
+  const CARD = cardOf({}, true);
+
+  it.each([
+    [
+      "a badge left of its place",
+      { badgeAt: [210, 30] },
+      ["1. *Badge* (badge): inset right 20 → 30"],
+    ],
+    [
+      "a badge off on both axes",
+      { badgeAt: [210, 20] },
+      [
+        "1. *Badge* (badge): inset top 30 → 20",
+        "2. *Badge* (badge): inset right 20 → 30",
+      ],
+    ],
+    [
+      "a title right of its place",
+      { titleAt: [66, 20] },
+      ["1. *Title* (title): inset left 60 → 66"],
+    ],
+    [
+      "a title and its note in each other's place",
+      { noteAt: [60, 20], titleAt: [60, 40] },
+      [
+        "1. *Title* (title): inset top 20 → 40",
+        "2. *Note* (note): inset bottom 20 → 40",
+      ],
+    ],
+    [
+      "a note further down than its larger title pushes it",
+      { noteAt: [60, 60], title: "font-size:18px;line-height:26px" },
+      [
+        '1. Text "Harbour desk" (title): size 14 → 18',
+        "2. *Note* (note): inset bottom 20 → 0",
+      ],
+    ],
+    [
+      "each thing elsewhere, two of them by as much",
+      {
+        badgeAt: [180, 30],
+        iconAt: [250, 20],
+        noteAt: [10, 40],
+        titleAt: [10, 20],
+      },
+      [
+        "1. *Icon* (icon): inset left 10 → 250",
+        "2. *Title* (title): inset left 60 → 10",
+        "3. *Note* (note): inset left 60 → 10",
+        "4. *Badge* (badge): inset right 20 → 60",
+      ],
+    ],
+    [
+      "a badge that went elsewhere than the rest",
+      {
+        badgeAt: [200, 30],
+        iconAt: [18, 20],
+        noteAt: [68, 40],
+        titleAt: [68, 20],
+      },
+      [
+        "1. *Card* (card): inset left 10 → 18",
+        "2. *Badge* (badge): inset right 20 → 40",
+      ],
+    ],
+  ] as const)(
+    "is told of along each axis it is off on: %s",
+    async (_, of, lines) => {
+      assert.deepStrictEqual(await told(CARD, cardOf(of)), [...lines]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["within the tolerance", { badgeAt: [221, 31] }],
+    ["whose text has a wider box than its words", { title: "width:220px" }],
+    [
+      "whose text is centred in its box",
+      {
+        note: "left:20px;width:178px;text-align:center",
+        noteAt: [0, 40],
+      },
+    ],
+  ] as const)(
+    "says nothing of a card %s",
+    async (_, of) => {
+      const design = cardOf(
+        "noteAt" in of ? { note: "width:98px;text-align:center" } : {},
+        true
+      );
+      assert.deepStrictEqual(await told(design, cardOf(of)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the design's where each thing is in a box of its own all over the card",
+    async () => {
+      const over = (x: number, y: number, inside: string) =>
+        box(
+          `position:absolute;inset:0;display:flex;align-items:start;padding:${y}px 0 0 ${x}px`,
+          inside
+        );
+      const build = box(
+        "position:relative;width:300px;height:80px;background:#f4f4f5",
+        over(10, 20, box("width:40px;height:40px;background:#dbeafe")) +
+          over(60, 20, text("Harbour desk", "")) +
+          over(60, 40, text("Open until six", "")) +
+          over(220, 30, box("width:60px;height:20px;background:#fecaca"))
+      );
+      assert.deepStrictEqual(await told(CARD, build), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["with a box of its own", true],
+    ["with no box of its own", false],
+  ])(
+    "is held to the inner of two groups, which the build has %s",
+    async (_, hasBox) => {
+      const board = (x: number, y: number, isDesign: boolean) => {
+        const id = (name: string) => (isDesign ? name : "");
+        const isHeld = isDesign || hasBox;
+        const [left, top] = isHeld ? [0, 0] : [20, 30];
+        const inside =
+          face(at(left, top), id("photo")) +
+          dot(at(left + x, top + y), id("dot"));
+        return box(
+          "position:relative;width:200px;height:100px",
+          (isHeld
+            ? box(`${at(20, 30)};width:40px;height:40px`, inside, id("avatar"))
+            : inside) +
+            text("Pilot", at(100, 60), id("note")) +
+            box(
+              `${at(140, 10)};width:60px;height:20px;background:#fecaca`,
+              "",
+              id("badge")
+            ),
+          id("board")
+        );
+      };
+      const layers: DesignLayers = {
+        ...LAYERS,
+        board: { height: 100, name: "Board", type: "group", width: 200 },
+      };
+      const design = board(28, 28, true);
+      assert.deepStrictEqual(
+        await told(design, board(28, 28, false), layers),
+        []
+      );
+      assert.deepStrictEqual(await told(design, board(28, 0, false), layers), [
+        "1. *Dot* (dot): inset bottom 0 → 28",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  type Point = readonly [number, number];
+  /** A high group with a caption, and a group of three things in it, which the build has no box for. */
+  const board = (places?: readonly [Point, Point, Point]) => {
+    const isDesign = places === undefined;
+    const [photoAt, dotAt, badgeAt] = isDesign
+      ? ([
+          [0, 0],
+          [48, 28],
+          [90, 10],
+        ] as const)
+      : places;
+    const id = (name: string) => (isDesign ? name : "");
+    const inside =
+      face(at(...photoAt), id("photo")) +
+      dot(at(...dotAt), id("dot")) +
+      box(
+        `${at(...badgeAt)};width:30px;height:20px;background:#fecaca`,
+        "",
+        id("badge")
+      );
+    return box(
+      "position:relative;width:200px;height:200px",
+      (isDesign
+        ? box(`${at(0, 20)};width:120px;height:40px`, inside, "avatar")
+        : inside) + text("Pilot", at(150, 140), id("note")),
+      id("board")
+    );
+  };
+  it.each([
+    [
+      "all of it moved on both axes",
+      [
+        [16, 30],
+        [64, 58],
+        [106, 40],
+      ],
+      [
+        "1. *Avatar* (avatar): inset top 20 → 30",
+        "2. *Avatar* (avatar): inset left 0 → 16",
+      ],
+    ],
+    [
+      "all of it moved and its dot elsewhere still",
+      [
+        [16, 20],
+        [80, 48],
+        [106, 30],
+      ],
+      [
+        "1. *Avatar* (avatar): inset left 0 → 16",
+        "2. *Dot* (dot): inset left 48 → 64",
+      ],
+    ],
+    [
+      "the two at its ends moved apart",
+      [
+        [-20, 20],
+        [48, 48],
+        [130, 30],
+      ],
+      [
+        "1. *Photo* (photo): inset left 0 → -20",
+        "   - follows from it: *Board* (board): inset left 0 → -20",
+        "2. *Badge* (badge): inset right 0 → -40",
+      ],
+    ],
+  ] as const)(
+    "is told of in a group within a group that the build has no box for: %s",
+    async (_, places, lines) => {
+      const layers: DesignLayers = {
+        ...LAYERS,
+        avatar: { height: 40, name: "Avatar", type: "group", width: 120 },
+        badge: { height: 20, name: "Badge", type: "box", width: 30 },
+        board: { height: 200, name: "Board", type: "group", width: 200 },
+      };
+      assert.deepStrictEqual(await told(board(), board(places), layers), [
+        ...lines,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the photo's own where that moved in a group the build has no box for",
+    async () => {
+      const build = beside(
+        face("flex:none;margin-left:10px") + dot("margin:28px 0 0 -30px")
+      );
+      assert.deepStrictEqual(await told(WITH_PHOTO, build), [
+        "1. *Photo* (photo): inset left 0 → 10",
+        "   - follows from it: *Row* (row): inset left 0 → 10",
+        "   - follows from it: *Row* (row): gap 8 → -2",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of as in any box where a field is drawn as a group",
+    async () => {
+      const FRAMED =
+        "box-sizing:border-box;width:240px;height:40px;border:1px solid #71717a;border-radius:8px";
+      const lens = (css: string, id = "") =>
+        box(`${css};width:16px;height:16px;background:#71717a`, "", id);
+      const design = box(
+        `position:relative;${FRAMED}`,
+        text("Search berths", `${at(35, 9)};color:#757575`, "title") +
+          lens(at(11, 11), "icon"),
+        "card"
+      );
+      const built = (left: number) =>
+        told(
+          design,
+          box(
+            "position:relative;width:240px;height:40px",
+            `<input placeholder="Search berths" style="${TEXT};${FRAMED};padding:0 12px 0 35px">` +
+              lens(at(left, 12))
+          ),
+          {
+            ...LAYERS,
+            card: { height: 40, name: "Field", type: "group", width: 240 },
+            icon: { height: 16, name: "Icon", type: "box", width: 16 },
+          }
+        );
+      assert.deepStrictEqual(await built(12), []);
+      assert.deepStrictEqual(await built(17), ["1. *Field* (card): gap 8 → 3"]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "has the space beside the group told of under it where the layer reaches into that",
+    async () => {
+      const build = beside(held(face() + dot(at(34, 28))));
+      assert.deepStrictEqual(await told(WITH_PHOTO, build), [
+        "1. *Dot* (dot): inset right 0 → -6",
+        "   - follows from it: *Row* (row): gap 8 → 2",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the group's own where all of what it holds has moved",
+    async () => {
+      const build = cardOf({
+        badgeAt: [228, 30],
+        iconAt: [18, 20],
+        noteAt: [68, 40],
+        titleAt: [68, 20],
+      });
+      assert.deepStrictEqual(await told(CARD, build), [
+        "1. *Card* (card): inset right 20 → 12",
+        "2. *Card* (card): inset left 10 → 18",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the right", { badgeAt: [260, 30], width: 340 }, []],
+    [
+      "the left",
+      { width: 340 },
+      ["   - follows from it: *Card* (card): inset right 20 → 60"],
+    ],
+    [
+      "neither, by less than the group grew",
+      { badgeAt: [230, 30], width: 340 },
+      ["   - follows from it: *Badge* (badge): inset right 20 → 50"],
+    ],
+  ] as const)(
+    "is right in a wider group where a layer keeps its distance from %s",
+    async (_, of, follows) => {
+      assert.deepStrictEqual(await told(CARD, cardOf(of)), [
+        "1. *Card* (card): size 300×80 → 340×80",
+        ...follows,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in another face",
+      { title: "font-family:Courier New,monospace" },
+      ['1. Text "Harbour desk" (title): face arial → courier new'],
+    ],
+    [
+      "in a larger size that pushes the note",
+      { noteAt: [60, 46], title: "font-size:18px;line-height:26px" },
+      [
+        '1. Text "Harbour desk" (title): size 14 → 18',
+        "   - follows from it: *Card* (card): inset bottom 20 → 14",
+      ],
+    ],
+    [
+      "on two lines that push the note",
+      { noteAt: [60, 60], title: "width:70px" },
+      ["1. *Card* (card): inset bottom 20 → 0"],
+    ],
+  ] as const)(
+    "is the design's where a text %s is all that moves it",
+    async (_, of, lines) => {
+      assert.deepStrictEqual(await told(CARD, cardOf(of)), [...lines]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the rest at its place", { iconAt: undefined }],
+    [
+      "the rest in its room",
+      { iconAt: undefined, noteAt: [10, 40], titleAt: [10, 20] },
+    ],
+  ] as const)(
+    "says nothing of the others where a layer is left out, with %s",
+    async (_, of) => {
+      assert.deepStrictEqual(await told(CARD, cardOf(of)), [
+        "1. *Icon* (icon) is missing",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["the dot left out", "", 40, ["1. *Dot* (dot) is missing"]],
+    [
+      "a smaller photo and the dot at its corner",
+      dot(at(20, 20)),
+      32,
+      [
+        "1. *Photo* (photo): size 40×40 → 32×32",
+        "   - follows from it: *Avatar* (avatar): size 40×40 → 32×32",
+      ],
+    ],
+    [
+      "a larger photo and the dot at another corner of it",
+      dot(at(36, 0)),
+      48,
+      [
+        "1. *Photo* (photo): size 40×40 → 48×48",
+        "   - follows from it: *Avatar* (avatar): size 40×40 → 48×48",
+        "2. *Dot* (dot): inset bottom 0 → 36",
+      ],
+    ],
+  ])(
+    "is held to the sides of an avatar with %s",
+    async (_, shape, size, lines) => {
+      const css = `width:${size}px;height:${size}px`;
+      const build = held(face(css) + shape, css);
+      assert.deepStrictEqual(await told(WITH_PHOTO, beside(build)), lines);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const PANEL = "position:relative;background:#f4f4f5";
+  const tag = (css: string, id = "") =>
+    box(`width:60px;height:20px;background:#fecaca;${css}`, "", id);
+  const block = (css: string, id = "") =>
+    box(`width:40px;height:40px;background:#dbeafe;${css}`, "", id);
+  const pill = (css: string, words: string, ids = ["", ""]) =>
+    box(
+      `display:flex;padding:2px 8px;background:#fecaca;${css}`,
+      text("New", words, ids[0]),
+      ids[1]
+    );
+  /** Two texts that a group stacks `gap` apart, and a badge that it places at `y`. */
+  const stack = (gap: number, y: number, ids = ["", "", "", ""]) =>
+    box(
+      `${PANEL};width:300px;height:80px`,
+      text("Harbour desk", "", ids[0]) +
+        text("Open until six", `margin-top:${gap}px`, ids[1]) +
+        tag(at(240, y), ids[2]),
+      ids[3]
+    );
+  /** A group around an icon and a badge that nothing says the size of, `width` wide. */
+  const open = (width: number, x: number, ids = ["", "", ""]) =>
+    box(
+      `position:relative;width:${width}px;height:40px`,
+      block(at(0, 0), ids[0]) + tag(at(x, 10), ids[1]),
+      ids[2]
+    );
+  const OPEN = { ...LAYERS, card: { name: "Card", type: "group" } } as const;
+  const inCard = (inside: string, id = "") =>
+    box(`${PANEL};width:300px;height:80px`, inside, id);
+  /** A photo and a dot beside it, in a group the build may have no box for. */
+  const APART = beside(
+    box(
+      "position:relative;width:60px;height:40px",
+      face(at(0, 0), "photo") + dot(at(48, 28), "dot"),
+      "avatar"
+    ),
+    true
+  );
+  /** A form of a group: a title, a note over some lines, and a button under them. */
+  const form = (x: number, isDesign = false) => {
+    const id = (name: string) => (isDesign ? name : "");
+    return box(
+      `${PANEL};width:240px;height:200px`,
+      text("Harbour desk", at(x, 16), id("title")) +
+        text(
+          "Open until six tonight and until the last boat is in",
+          `${at(x, 48)};width:192px`,
+          id("note")
+        ) +
+        tag(at(x, 152), id("badge")),
+      id("card")
+    );
+  };
+  const titled = (x: number, ids = ["", ""]) =>
+    text("Harbour desk", at(x, 20), ids[0]) +
+    text("Open until six", at(x, 40), ids[1]);
+
+  it.each([
+    [
+      "under what an added box pushes",
+      inCard(block(at(10, 20), "icon") + titled(60, ["title", "note"]), "card"),
+      inCard(
+        block(at(10, 20)) +
+          box(`${at(60, 20)};width:16px;height:16px;background:#18181b`) +
+          text("Harbour desk", at(80, 20)) +
+          text("Open until six", at(60, 40))
+      ),
+      [
+        "1. *Card* (card): a box in it, 16×16 at 60, 20, fill #18181b, is not in the design",
+      ],
+      LAYERS,
+    ],
+    [
+      "by its own line where what it holds is larger too",
+      inCard(
+        block(at(0, 0), "icon") + pill(at(200, 30), "", ["letters", "badge"]),
+        "card"
+      ),
+      inCard(
+        block(at(0, 0)) + pill(at(160, 30), "font-size:20px;line-height:20px")
+      ),
+      [
+        '1. Text "New" (letters): size 14 → 20',
+        "2. *Badge* (badge): inset right 56 → 84",
+      ],
+      { ...LAYERS, badge: { name: "Badge", type: "row" } },
+    ],
+    [
+      "as the group's where all it holds is texts",
+      inCard(titled(16, ["title", "note"]), "card"),
+      inCard(titled(24)),
+      ["1. *Card* (card): inset left 16 → 24"],
+      LAYERS,
+    ],
+    [
+      "as the group's by the thing that is most of it",
+      box(AVATAR, dot(at(28, 28), "dot") + face(at(0, 0), "photo"), "avatar"),
+      held(dot(at(8, 28)) + face(at(-10, 0))),
+      [
+        "1. *Avatar* (avatar): inset right 0 → 10",
+        "2. *Avatar* (avatar): inset left 0 → -10",
+        "3. *Dot* (dot): inset right 0 → 20",
+      ],
+      LAYERS,
+    ],
+    [
+      "beside texts that the group stacks, whose gap is a gap",
+      stack(8, 50, ["title", "note", "badge", "card"]),
+      stack(20, 0),
+      [
+        "1. *Card* (card): gap 8 → 20",
+        "2. *Badge* (badge): inset bottom 10 → 60",
+      ],
+      LAYERS,
+    ],
+    [
+      "beside a photo that is smaller in the middle of its group",
+      WITH_PHOTO,
+      beside(held(face(`width:32px;height:32px;${at(4, 4)}`) + dot(at(28, 0)))),
+      [
+        "1. *Photo* (photo): size 40×40 → 32×32",
+        "   - follows from it: *Avatar* (avatar): inset left 0 → 4",
+        "2. *Dot* (dot): inset bottom 0 → 28",
+      ],
+      LAYERS,
+    ],
+    [
+      "beside a text on other lines",
+      cardOf({ note: "width:70px" }, true),
+      cardOf({ badgeAt: [210, 30], note: "width:58px" }),
+      ["1. *Badge* (badge): inset right 20 → 30"],
+      LAYERS,
+    ],
+    [
+      "in a group that its row stretches and the build does not",
+      box(
+        "display:flex;gap:8px",
+        box(
+          "position:relative;width:40px;height:40px",
+          face(at(0, 0), "photo") + dot(at(28, 28), "dot"),
+          "avatar"
+        ) + box("width:60px;height:60px;background:#fecaca", "", "badge"),
+        "row"
+      ),
+      box(
+        "display:flex;gap:8px",
+        box(
+          "position:relative;width:40px",
+          face() + dot("position:absolute;right:0;bottom:0")
+        ) + box("width:60px;height:60px;background:#fecaca")
+      ),
+      [
+        "1. *Dot* (dot): inset bottom 0 → -20",
+        "   - follows from it: *Row* (row): inset bottom 20 → 0",
+      ],
+      {
+        ...LAYERS,
+        avatar: { name: "Avatar", type: "group" },
+        badge: { height: 60, name: "Badge", type: "box", width: 60 },
+      },
+    ],
+    [
+      "with the space beside a group that the build has no box for",
+      APART,
+      beside(face("flex:none") + dot("margin:28px -6px 0 14px")),
+      [
+        "1. *Dot* (dot): inset left 48 → 62",
+        "   - follows from it: *Row* (row): gap 8 → 2",
+      ],
+      LAYERS,
+    ],
+    [
+      "as the photo's where that moved to the dot in such a group",
+      APART,
+      beside(face("flex:none;margin-left:10px") + dot("margin:28px 0 0 -2px")),
+      [
+        "1. *Photo* (photo): inset left 0 → 10",
+        "   - follows from it: *Row* (row): inset left 0 → 10",
+      ],
+      LAYERS,
+    ],
+    [
+      "on both where an icon and a title have changed places",
+      box(
+        "position:relative;width:160px;height:40px",
+        block(at(0, 0), "icon") + text("Ana Bell", at(52, 10), "title"),
+        "card"
+      ),
+      box(
+        "display:flex;align-items:center;gap:12px;width:160px;height:40px",
+        text("Ana Bell", "") + block("")
+      ),
+      [
+        "1. *Icon* (icon): inset left 0 → 64",
+        "2. *Title* (title): inset left 52 → 0",
+      ],
+      LAYERS,
+    ],
+    [
+      "alone in a group that is as wide as the page",
+      box(AVATAR, face(at(0, 0), "photo") + dot(at(28, 28), "dot"), "avatar"),
+      box(
+        "position:relative;height:40px;align-self:stretch",
+        face() + dot("position:absolute;right:0;bottom:0")
+      ),
+      ["1. *Dot* (dot): inset right 0 → -1352"],
+      LAYERS,
+    ],
+    [
+      "as the group's where all it holds is at another padding",
+      form(16, true),
+      form(32),
+      ["1. *Card* (card): inset left 16 → 32"],
+      {
+        ...LAYERS,
+        card: { height: 200, name: "Card", type: "group", width: 240 },
+      },
+    ],
+    [
+      "where the badge under two texts is built over them",
+      box(
+        `${PANEL};width:240px;height:140px`,
+        text("Harbour desk", at(16, 16), "title") +
+          text("Open until six", at(16, 40), "note") +
+          tag(at(16, 104), "badge"),
+        "card"
+      ),
+      box(
+        `${PANEL};width:240px;height:140px;padding:16px`,
+        tag("margin-bottom:16px") +
+          text("Harbour desk", "margin-bottom:4px") +
+          text("Open until six", "")
+      ),
+      [
+        "1. *Card* (card): inset top 16 → 52",
+        "2. *Badge* (badge): inset bottom 16 → 104",
+      ],
+      {
+        ...LAYERS,
+        card: { height: 140, name: "Card", type: "group", width: 240 },
+      },
+    ],
+    [
+      "under a text whose lines are only higher",
+      box(
+        "position:relative;width:200px;height:100px",
+        block(`${at(0, 0)};width:200px;height:100px`, "icon") +
+          text("Harbour desk", at(12, 10), "title") +
+          text("Open until six", at(12, 40), "note") +
+          tag(`${at(12, 70)};background:#16a34a`, "badge"),
+        "card"
+      ),
+      box(
+        "position:relative;width:200px;height:100px",
+        block(`${at(0, 0)};width:200px;height:100px`) +
+          text("Harbour desk", at(12, 10)) +
+          text("Open until six", `${at(12, 40)};line-height:28px`) +
+          tag(`${at(12, 78)};background:#16a34a`)
+      ),
+      ["1. *Badge* (badge): inset bottom 10 → 2"],
+      {
+        ...LAYERS,
+        card: { height: 100, name: "Card", type: "group", width: 200 },
+        icon: { height: 100, name: "Icon", type: "box", width: 200 },
+      },
+    ],
+    [
+      "further than the words of another text push it",
+      inCard(block(at(0, 20), "icon") + titled(52, ["title", "note"]), "card"),
+      inCard(
+        block(at(0, 20)) +
+          text("Harbour master", at(80, 20)) +
+          text("Open until six", at(80, 40))
+      ),
+      [
+        '1. Text "Harbour desk" → "Harbour master" (title)',
+        "2. *Title* (title): inset left 52 → 80",
+        "3. *Note* (note): inset left 52 → 80",
+      ],
+      LAYERS,
+    ],
+    [
+      "once for all of a group the build has no box for, both ways",
+      box(
+        "position:relative;width:60px;height:200px",
+        box(
+          `${AVATAR};${at(0, 20)}`,
+          face(at(0, 0), "photo") + dot(at(28, 28), "dot"),
+          "avatar"
+        ) + text("Pilot", at(0, 100), "note"),
+        "card"
+      ),
+      box(
+        "position:relative;width:60px;height:200px",
+        face(at(16, 30)) + dot(at(44, 58)) + text("Pilot", at(0, 100))
+      ),
+      [
+        "1. *Avatar* (avatar): inset top 20 → 30",
+        "2. *Avatar* (avatar): inset left 0 → 16",
+      ],
+      {
+        ...LAYERS,
+        card: { height: 200, name: "Card", type: "group", width: 60 },
+      },
+    ],
+    [
+      "with what follows from the space beside its group under that",
+      box(
+        "display:flex;flex-direction:column;align-items:flex-start;width:150px",
+        WITH_PHOTO,
+        "card"
+      ),
+      box(
+        "display:flex;flex-direction:column;align-items:flex-start;width:150px",
+        beside(held(face() + dot(at(28, 0)), "margin-right:10px"))
+      ),
+      [
+        "1. *Row* (row): gap 8 → 18",
+        "   - follows from it: *Card* (card): inset right 50 → 40",
+        "2. *Dot* (dot): inset bottom 0 → 28",
+      ],
+      { ...LAYERS, card: { name: "Card", type: "column", width: 150 } },
+    ],
+    [
+      "from the start of a group whose size no line tells of",
+      open(300, 240, ["icon", "badge", "card"]),
+      open(340, 280),
+      ["1. *Badge* (badge): inset left 240 → 280"],
+      OPEN,
+    ],
+  ] as const)(
+    "is told of %s",
+    async (_, design, build, lines, layers) => {
+      assert.deepStrictEqual(await told(design, build, layers), [...lines]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not held to an element around only some of its group",
+    async () => {
+      const disc = `${FILLED};${at(0, 0)}`;
+      const design = drawn(
+        box(disc, "", "initials") + text("AB", at(8, 10), "letters")
+      );
+      const flowing = (css: string, inside: string) =>
+        box(`display:flow-root;${css}`, inside);
+      const build = beside(
+        flowing(
+          "width:80px;height:80px",
+          flowing("height:40px", box(FILLED)) +
+            flowing("height:20px;margin:-30px 0 0 8px", text("AB", "")) +
+            flowing("height:12px;margin:38px 0 0 68px", dot(""))
+        )
+      );
+      const lines = await told(design, build);
+      assert.deepStrictEqual(lines, [
+        "1. *Avatar* (avatar): size 40×40 → 72×20",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is held to its nearest side with the tolerance of an inset",
+    async () => {
+      const built = (x: number) =>
+        told(WITH_PHOTO, beside(held(face() + dot(at(x, 28)), "width:41px")));
+      assert.deepStrictEqual(await built(29.8), []);
+      assert.deepStrictEqual(await built(25), [
+        "1. *Dot* (dot): inset right 0 → 4",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  interface Lost {
+    /** How far from its place each of its two ends is, and each of its pins. */
+    readonly ends?: number;
+    readonly pins?: number;
+    /** How large each end is, across. */
+    readonly wide: number;
+  }
+  /** A group of two ends with two or three pins between them, in another that has a wall. */
+  const inAnother = (isDesign: boolean, { ends = 0, pins = 0, wide }: Lost) => {
+    const id = (of: string) => (isDesign ? of : "");
+    const from = isDesign ? 0 : 60;
+    const part = (of: string, x: number, y: number, css: string) =>
+      box(`${at(from + x, from + y)};${css}`, "", id(of));
+    const parts =
+      part("end-a", ends, 0, `width:${wide}px;height:100px;background:#eee`) +
+      (wide < 50
+        ? part("end-b", 96 + ends, 0, "width:4px;height:100px;background:#ddd")
+        : "") +
+      ["#fa0", "#0af", "#a0f"]
+        .slice(0, wide < 50 ? 3 : 2)
+        .map((color, i) =>
+          part(
+            `pin-${i}`,
+            10 + i * 30 + pins,
+            10 + i * 30,
+            `width:20px;height:20px;background:${color}`
+          )
+        )
+        .join("");
+    return beside(
+      box(
+        "position:relative;width:300px;height:200px",
+        box(
+          `${at(0, 0)};width:30px;height:200px;background:#dbeafe`,
+          "",
+          id("wall")
+        ) +
+          (isDesign
+            ? box(`${at(60, 60)};width:100px;height:100px`, parts, "inner")
+            : parts),
+        id("outer")
+      ),
+      isDesign
+    );
+  };
+  const IN_ANOTHER: DesignLayers = {
+    ...LAYERS,
+    "end-a": { name: "End a", type: "box" },
+    "end-b": { name: "End b", type: "box" },
+    inner: { height: 100, name: "Inner", type: "group", width: 100 },
+    outer: { height: 200, name: "Outer", type: "group", width: 300 },
+    "pin-0": { name: "Pin 0", type: "box" },
+    "pin-1": { name: "Pin 1", type: "box" },
+    "pin-2": { name: "Pin 2", type: "box" },
+    wall: { name: "Wall", type: "box" },
+  };
+
+  it.each([
+    [
+      "each of its pins where what is most of it is at its place",
+      { pins: 5, wide: 100 },
+      [
+        "1. *Pin 0* (pin-0): inset left 10 → 15",
+        "2. *Pin 1* (pin-1): inset left 40 → 45",
+      ],
+    ],
+    [
+      "the group and its ends where the most of it has moved",
+      { pins: 5, wide: 4 },
+      [
+        "1. *Inner* (inner): inset left 60 → 65",
+        "2. *End a* (end-a): inset left 0 → -5",
+        "3. *End b* (end-b): inset right 0 → 5",
+      ],
+    ],
+    [
+      "its ends alone where the most of it is at its place",
+      { ends: 5, wide: 4 },
+      [
+        "1. *End a* (end-a): inset left 0 → 5",
+        "2. *End b* (end-b): inset right 0 → -5",
+      ],
+    ],
+    [
+      "the group alone where all of it has moved",
+      { ends: 5, pins: 5, wide: 100 },
+      ["1. *Inner* (inner): inset left 60 → 65"],
+    ],
+    ["nothing where all of it is at its place", { wide: 100 }, []],
+  ])(
+    "tells, of a group in another that the build has no box for, of %s",
+    async (_, moved, lines) => {
+      const design = inAnother(true, { wide: moved.wide });
+      assert.deepStrictEqual(
+        await told(design, inAnother(false, moved), IN_ANOTHER),
+        lines
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
