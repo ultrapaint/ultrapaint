@@ -358,8 +358,8 @@ same way on both sides.
   borders, on the cells, on their rows or on the box around them, the two are read as one: the
   line is the border of the box, so another colour or width, or one that is lost, is told once, on
   the box, and the fill of the box is what the other side's grid has. Each cell is held to its own
-  fill, and to the size and the place it has without the line it shares, which it may be off by; a
-  gap is measured the same way. A cell with no fill, seen in the same colour, is alike. How round
+  fill, and to the size and the place it has without the line it shares, which it may be off by, as
+  may one whose set height has its borders in it; a gap is measured the same way. A cell with no fill, seen in the same colour, is alike. How round
   the grid is belongs to its box, whether that cuts its cells or they are round at its corners. The
   line around the cells may be a border right around the filled box, on either side or on one only.
   A box is no lattice, and is compared as a box with a fill, where:

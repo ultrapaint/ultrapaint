@@ -6869,7 +6869,7 @@ describe.skipIf(CHROME === undefined)(
     ) =>
       NAMES.slice(0, count).map(
         (name, i) =>
-          `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}">${name}</div>`
+          `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}"><p style="margin:0">${name}</p></div>`
       );
     const gridOf = (
       { columns = SQUARE.columns, css = "", wide = SQUARE.wide }: Grid,
@@ -6932,6 +6932,15 @@ describe.skipIf(CHROME === undefined)(
         { cell: (i) => (i ? "" : "grid-column:span 2"), count: 5 },
       ],
       ["cells that fall on fractions", { columns: "repeat(3, 1fr)", count: 6 }],
+      ["cells of a set height", { cell: () => "height:80px" }],
+      [
+        "square cells of a set size",
+        {
+          cell: () => "height:80px;width:80px",
+          columns: "repeat(2, max-content)",
+          css: "width:max-content",
+        },
+      ],
       ["dark cells", { cell: () => "background:#18181b", line: "#3f3f46" }],
       [
         "a cell of another fill",
@@ -7084,6 +7093,32 @@ describe.skipIf(CHROME === undefined)(
         assert.deepStrictEqual(
           await said(over(), gridOf({}, BETWEEN, cellsOf({}))),
           ["1. *Grid* (grid): border 1 #d4d4d8 → none"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a filled box", over, filled, "201×80 → 201×98"],
+      ["cells with borders", filled, over, "199×80 → 199×94"],
+    ] as const)(
+      "has its cells told of where they are higher than the line makes them, built as %s",
+      async (_, design, build, size) => {
+        const high = (px: number): Grid => ({ cell: () => `height:${px}px` });
+        const sized: DesignLayers = Object.fromEntries(
+          Object.entries(LAYERS).map(([id, layer]) => [
+            id,
+            id === "grid" ? layer : { ...layer, height: 80 },
+          ])
+        );
+        const saidOf = async (px: number) =>
+          (
+            await against(design(high(80)), unnamed(build(high(px))), sized)
+          ).slice(1);
+        assert.deepStrictEqual(await saidOf(80), []);
+        assert.deepStrictEqual(
+          await saidOf(96),
+          [0, 1, 2, 3].map((i) => `${i + 1}. *C${i}* (c${i}): size ${size}`)
         );
       },
       BROWSER_TIMEOUT
