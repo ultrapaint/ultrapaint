@@ -5246,25 +5246,86 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     BROWSER_TIMEOUT
   );
 
-  it.each([
+  const DRIFT = "<style>@keyframes drift{to{scale:1.02}}</style>";
+  describe.each([
     ["is seen through", "opacity:0.5"],
     ["is blended with it", "mix-blend-mode:multiply"],
     ["is faded by a mask", "mask-image:linear-gradient(#000,transparent)"],
     ["is cut to a circle", "clip-path:circle(10px)"],
     ["is moved out of a part of its box", "object-position:20px 0"],
-  ])(
-    "is not the same fill, seen where the other side's photo %s",
-    async (_, css) => {
-      const drawn = named("frame", SAND, shot());
-      const faded = named("frame", SAND, shot(css));
-      const box = "*Frame* (frame)";
+    ["has a filter that changes nothing", "filter:blur(0)"],
+    [
+      "is moved without end",
+      "will-change:transform;animation:drift 20s infinite alternate",
+    ],
+  ])("where one side's photo %s", (_, css) => {
+    it.each([
+      ["fill", SAND],
+      ["ring", INSET],
+    ])(
+      "is no difference where both sides draw the same %s",
+      async (__, own) => {
+        const still = named("frame", own, shot());
+        const other = named("frame", own, shot(css)) + DRIFT;
+        assert.deepStrictEqual(await said(still, unnamed(other)), []);
+        assert.deepStrictEqual(await said(other, unnamed(still)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it(
+    "is no difference where both sides draw the same and the build shows a video's poster",
+    async () => {
+      const video = `<video poster="${OPAQUE}" style="display:block;${SIZE};object-fit:cover"></video>`;
       assert.deepStrictEqual(
-        await said(drawn, holding(SAND, shot(css))),
-        fill("none", "#fde68a", box)
+        await said(named("frame", SAND, shot()), holding(SAND, video)),
+        []
       );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no second difference where only the borders around the same fill differ",
+    async () => {
+      const box = `box-sizing:content-box;${SAND};border:1px solid`;
       assert.deepStrictEqual(
-        await said(faded, holding(SAND, shot())),
-        fill("#fde68a", "none", box)
+        await said(
+          named("frame", `${box} #d4d4d8`, shot()),
+          holding(`${box} #0000001a`, shot())
+        ),
+        ["1. *Frame* (frame): border 1 #d4d4d8 → 1 #0000001a"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const placeholder = (css = "") =>
+    named(
+      "frame",
+      "position:relative",
+      `<span data-ed-node="veil" style="${OVER};${GREY};${css}"></span>`,
+      shot("position:relative")
+    );
+
+  it.each([
+    ["the box it fills", holding(GREY, shot())],
+    ["it", shot(GREY)],
+  ])(
+    "is no layer missing where the design has it under the photo and the build on %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(placeholder(), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is a layer missing where the design's is seen around the photo",
+    async () => {
+      assert.deepStrictEqual(
+        await said(placeholder("inset:-6px"), holding(GREY, shot())),
+        ["1. *veil* (veil) is missing"]
       );
     },
     BROWSER_TIMEOUT
