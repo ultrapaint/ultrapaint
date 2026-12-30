@@ -1,8 +1,9 @@
 /**
  * The pictures a build's elements draw in their own styles (ADR 0017): an icon after a button's
- * word, a chevron that is a select's background, the tick in a checkbox. Each is recorded on the
- * element that draws it (`styled`). Here, one that may be an icon the build seems to lack is read as
- * an element of its own, so that it is paired and compared as any other icon is. Pure.
+ * word, a chevron that is a select's background, the tick in a checkbox; and the shape alone in a
+ * box, a radio's dot or a switch's thumb. Each is recorded on the element that draws it (`styled`).
+ * Here, one that may be an icon or a shape the build seems to lack is read as an element of its own,
+ * so that it is paired and compared as any other is. Pure.
  */
 
 import { isPicture, isSamePicture } from "./glyph.ts";
@@ -99,25 +100,72 @@ const pairedAround = (
   return at;
 };
 
-/** An icon of the design that the build seems to lack. */
+/** What styles may draw of a design: its icons, and the shapes that are each alone in a box. */
+type LayerKind = "picture" | "shape";
+
+/** Which elements of a design styles may draw, by their places in its record. */
+const kindsOf = (
+  design: readonly RecordedElement[]
+): ReadonlyMap<number, LayerKind> => {
+  const held = new Map<number, number>();
+  for (const { parent } of design) {
+    held.set(parent, (held.get(parent) ?? 0) + 1);
+  }
+  const isShape = (e: RecordedElement, at: number) =>
+    !(held.has(at) || showsWords(e)) &&
+    [e.border, e.fill, e.ring].some((look) => look !== undefined) &&
+    e.fill !== "gradient" &&
+    held.get(e.parent) === 1 &&
+    design[e.parent]?.text === "";
+  const kinds = new Map<number, LayerKind>();
+  for (const [at, e] of design.entries()) {
+    if (showsPicture(e)) {
+      kinds.set(at, "picture");
+    } else if (isShape(e, at)) {
+      kinds.set(at, "shape");
+    }
+  }
+  return kinds;
+};
+
+/** What of a kind an element's styles draw: a shape only where they draw nothing else. */
+const drawnAs = ({ styled = [] }: RecordedElement, kind: LayerKind) => {
+  const pictures = styled.filter(({ shape }) => !shape);
+  if (kind === "picture") {
+    return pictures;
+  }
+  return pictures.length === 0 && styled.length === 1 ? styled : [];
+};
+
+/** An icon of the design, or a shape alone in its box, that the build seems to lack. */
 interface Lost {
   readonly at: number;
-  /** The nearest box of the design around it that something in the build stands for. */
+  /**
+   * The nearest box of the design around it that something in the build stands for: around a shape,
+   * the box right around it.
+   */
   readonly holder: number;
+  readonly kind: LayerKind;
 }
 
-const lostIn = (design: readonly RecordedElement[], pairs: Pairs): Lost[] =>
-  [...design.entries()].flatMap(([at, e]) => {
-    if (pairs.has(at) || !showsPicture(e)) {
+const lostIn = (
+  design: readonly RecordedElement[],
+  kinds: ReadonlyMap<number, LayerKind>,
+  pairs: Pairs
+): Lost[] =>
+  [...kinds].flatMap(([at, kind]) => {
+    if (pairs.has(at)) {
       return [];
     }
     const holder = pairedAround(design, at, (box) => pairs.has(box));
-    return holder < 0 ? [] : [{ at, holder }];
+    const isHeld = kind === "picture" || holder === design[at]?.parent;
+    return holder >= 0 && isHeld ? [{ at, holder, kind }] : [];
   });
 
-/** How much room the only picture an element's styles draw leaves in it: undefined where not told. */
-const roomIn = ({ height, styled = [], width }: RecordedElement) => {
-  const [picture, ...others] = styled;
+/** How much room the only thing of a kind an element's styles draw leaves in it: undefined where not told. */
+const roomIn = (e: RecordedElement, kind: LayerKind) => {
+  const { height, width } = e;
+  const [picture, ...others] = drawnAs(e, kind);
   return picture?.height === undefined ||
     picture.width === undefined ||
     others.length > 0
@@ -125,8 +173,9 @@ const roomIn = ({ height, styled = [], width }: RecordedElement) => {
     : [height - picture.height, width - picture.width];
 };
 
-/** Whether the only picture an element's styles draw leaves room beside it in the element. */
-const isInItsBox = (e: RecordedElement) => Math.max(...(roomIn(e) ?? [0])) >= 1;
+/** Whether the only thing of a kind an element's styles draw leaves room beside it in the element. */
+const isInItsBox = (e: RecordedElement, kind: LayerKind) =>
+  Math.max(...(roomIn(e, kind) ?? [0])) >= 1;
 
 const isAsLarge = (a: Box, b: Box) =>
   Math.abs(a.width - b.width) < 1 && Math.abs(a.height - b.height) < 1;
@@ -136,30 +185,39 @@ const isAsLarge = (a: Box, b: Box) =>
  * an element as wide for its height as the design's `icon` is: made for the icon, it is no box.
  */
 const isFilledAs = (e: RecordedElement, icon: Box) =>
-  !!e.styled?.[0]?.fitted &&
-  Math.min(...(roomIn(e) ?? [1])) < 1 &&
+  !!drawnAs(e, "picture")[0]?.fitted &&
+  Math.min(...(roomIn(e, "picture") ?? [1])) < 1 &&
   Math.abs(e.width - (icon.width * e.height) / icon.height) < 1;
+
+/** What is in a box of the design that nothing in the build stands for. */
+interface Free {
+  readonly kind: LayerKind;
+  /** The icon or the shape in it. */
+  readonly layer: RecordedElement;
+}
 
 /**
  * What of the build that stands for nothing may stand for each of the boxes in `free`: one in what
  * stands for the same box around them, first of all one that draws the same icon.
  */
 const foundFor = (
-  free: ReadonlyMap<number, Map<number, RecordedElement>>,
+  free: ReadonlyMap<number, Map<number, Free>>,
   build: readonly RecordedElement[],
   built: ReadonlySet<number>
 ) => {
   const found = new Map<number, number>();
   for (const [b, e] of build.entries()) {
-    if (built.has(b) || e.text !== "" || !isInItsBox(e)) {
+    if (built.has(b) || e.text !== "" || !e.styled) {
       continue;
     }
     const holder = pairedAround(build, b, (at) => built.has(at));
     const boxes = free.get(holder);
-    const inIt = [...(boxes ?? [])].filter(([, icon]) => !isFilledAs(e, icon));
+    const inIt = [...(boxes ?? [])].filter(
+      ([, { kind, layer }]) => isInItsBox(e, kind) && !isFilledAs(e, layer)
+    );
     const [box] =
-      inIt.find(([, icon]) =>
-        isSamePicture(e.styled?.[0]?.glyph, icon.glyph)
+      inIt.find(([, { layer }]) =>
+        isSamePicture(drawnAs(e, "picture")[0]?.glyph, layer.glyph)
       ) ??
       inIt[0] ??
       [];
@@ -172,13 +230,15 @@ const foundFor = (
 };
 
 /**
- * What stands for what, but that an element of the build which draws a picture smaller than itself in
- * its own styles, and shows no words, stands for a box right around an icon where nothing else does:
- * a button of no look of its own is read as the icon in it, or as nothing. One as large as the icon
- * it is read as, or that the picture fills as the icon's drawing fills it, is that icon.
+ * What stands for what, but that an element of the build which draws a picture or a shape smaller
+ * than itself in its own styles, and shows no words, stands for a box right around an icon or a shape
+ * where nothing else does: a button of no look of its own is read as the icon in it, or as nothing.
+ * One as large as the layer it is read as, or that the picture fills as the icon's drawing fills it,
+ * is that layer.
  */
 const asBoxes = (
   design: readonly RecordedElement[],
+  kinds: ReadonlyMap<number, LayerKind>,
   build: readonly RecordedElement[],
   pairs: Pairs
 ): Pairs => {
@@ -194,25 +254,30 @@ const asBoxes = (
     );
   };
   for (const [d, b] of pairs) {
-    const icon = design[d] as RecordedElement;
+    const layer = design[d] as RecordedElement;
     const e = build[b] as RecordedElement;
+    const kind = kinds.get(d);
     if (
-      showsPicture(icon) &&
-      isFree(icon.parent) &&
-      isInItsBox(e) &&
-      !(isAsLarge(icon, e) || isFilledAs(e, icon))
+      kind &&
+      isFree(layer.parent) &&
+      isInItsBox(e, kind) &&
+      !(isAsLarge(layer, e) || isFilledAs(e, layer))
     ) {
       boxes.delete(d);
-      boxes.set(icon.parent, b);
+      boxes.set(layer.parent, b);
     }
   }
   // The boxes that nothing stands for, by what stands for the nearest around each.
-  const free = new Map<number, Map<number, RecordedElement>>();
-  for (const [d, icon] of design.entries()) {
-    if (!pairs.has(d) && showsPicture(icon) && isFree(icon.parent)) {
-      const holder = pairedAround(design, icon.parent, (at) => pairs.has(at));
+  const free = new Map<number, Map<number, Free>>();
+  for (const [d, kind] of kinds) {
+    const layer = design[d] as RecordedElement;
+    if (!pairs.has(d) && isFree(layer.parent)) {
+      const holder = pairedAround(design, layer.parent, (at) => pairs.has(at));
       const by = pairs.get(holder) ?? -1;
-      free.set(by, (free.get(by) ?? new Map()).set(icon.parent, icon));
+      free.set(
+        by,
+        (free.get(by) ?? new Map()).set(layer.parent, { kind, layer })
+      );
     }
   }
   return free.size === 0
@@ -371,16 +436,17 @@ const elementOf = (
   host: RecordedElement,
   box: Box
 ): Omit<RecordedElement, "parent"> => {
-  const { border, corners, cutOut, fill, glyph, opacity, radius } = picture;
-  const { height, unsized, width } = picture;
+  const { border, corners, cutOut, edged, fill, glyph, opacity } = picture;
+  const { height, radius, ring, shape, unsized, width } = picture;
   const isSized = height !== undefined && width !== undefined && !unsized;
   const faded = (host.opacity ?? 1) * (opacity ?? 1);
   return {
     ...(border === undefined ? {} : { border }),
     ...(corners ? { corners } : {}),
     color: host.color,
-    ...(cutOut ? { cutOut } : { picture: true as const }),
+    ...(cutOut ? { cutOut } : {}),
     depth: host.depth + 1,
+    ...(edged ? { edged } : {}),
     ...(fill === undefined ? {} : { fill }),
     flow: "block",
     fontFamily: host.fontFamily,
@@ -388,7 +454,9 @@ const elementOf = (
     fontWeight: host.fontWeight,
     ...(glyph ? { glyph } : {}),
     ...(faded < 1 ? { opacity: faded } : {}),
+    ...(cutOut || shape ? {} : { picture: true as const }),
     radius,
+    ...(ring ? { ring } : {}),
     tag: "i",
     text: "",
     ...(isSized ? {} : { unsized: true as const }),
@@ -396,18 +464,19 @@ const elementOf = (
   };
 };
 
-/** A picture that styles draw and the lost icon it may be, and how much is for that. */
+/** What styles draw and the lost layer it may be, and how much is for that. */
 interface Match {
   readonly like: number;
   readonly one: Lost;
   readonly picture: StyledPicture;
 }
 
-/** A picture that styles draw, read as an element, what draws it, and the icon it stands for. */
+/** What styles draw, read as an element, which box draws it, and the layer it stands for. */
 interface Read {
   readonly by: StyledPicture["by"];
   readonly element: Omit<RecordedElement, "parent">;
-  readonly icon: RecordedElement;
+  /** The design's icon or shape. */
+  readonly layer: RecordedElement;
 }
 
 /**
@@ -435,10 +504,10 @@ const bareOf = (
 };
 
 /**
- * The pictures of the build's styles that each stand for one of the design's that is `lost`, by the
- * element that draws them: the one that stands for the box around the icon or for the words beside
- * it, one in that which stands for nothing, or one with nothing but that in it, as the box around a
- * select that draws its chevron.
+ * What the build's styles draw that stands for one of the design's that is `lost`, by the element
+ * that draws it: the one that stands for the box around the layer or, for an icon, for the words
+ * beside it, one in that which stands for nothing, or one with nothing but that in it, as the box
+ * around a select that draws its chevron.
  */
 const readIn = (
   design: readonly RecordedElement[],
@@ -469,8 +538,9 @@ const readIn = (
     return showsPicture(e) && !isOn ? [e] : [];
   };
 
-  // Which of the lost an element that stands for one of `of` may draw.
-  const mineOf = (of: readonly number[]) => {
+  // Which of the lost of a kind an element that stands for one of `of` may draw. A shape is alone in
+  // its box (`kindsOf`), so none is beside words.
+  const mineOf = (of: readonly number[], kind: LayerKind) => {
     const mine = of.flatMap((d) => {
       const e = design[d] as RecordedElement;
       const inIt = [...(lostAt.get(d) ?? [])].filter(
@@ -482,7 +552,7 @@ const readIn = (
         ...(showsWords(e) ? (lostAt.get(e.parent) ?? []) : []),
       ];
     });
-    return new Set(mine.filter((one) => !taken.has(one)));
+    return new Set(mine.filter((one) => one.kind === kind && !taken.has(one)));
   };
 
   // What the design shows, but the lost, in the elements that one stands for.
@@ -503,7 +573,7 @@ const readIn = (
       of: standsFor.get(i + k) ?? [],
     }));
     const paired = shown.flatMap(({ boxes, found, of: standing }) => [
-      ...found.map(({ icon }) => icon),
+      ...found.map(({ layer }) => layer),
       ...(boxes.length > 0 ? standing : []).flatMap((d) =>
         shownBy(design[d] as RecordedElement)
       ),
@@ -559,9 +629,14 @@ const readIn = (
   };
 
   // The pictures of the element at `i` that are each one of `mine`.
-  const foundIn = (i: number, mine: Set<Lost>, beside: Beside): Read[] => {
+  const foundIn = (
+    i: number,
+    kind: LayerKind,
+    mine: Set<Lost>,
+    beside: Beside
+  ): Read[] => {
     const host = build[i] as RecordedElement;
-    const pictures = new Set(host.styled);
+    const pictures = new Set(drawnAs(host, kind));
     const found: Read[] = [];
     let match = likeliest(pictures, mine, beside);
     while (match) {
@@ -582,7 +657,7 @@ const readIn = (
         found.push({
           by: picture.by,
           element: elementOf(picture, host, box),
-          icon,
+          layer: icon,
         });
         mine.delete(one);
         taken.add(one);
@@ -619,18 +694,22 @@ const readIn = (
     !of.some((d) => showsPicture(design[d] as RecordedElement)) &&
     [...mine].some(({ at, holder }) => design[at]?.parent === holder);
 
+  // What styles draw in or beside the element at `i`, `host`, that is lost.
+  const readOf = (i: number, host: RecordedElement): Read[] => {
+    const kind = drawnAs(host, "shape").length > 0 ? "shape" : "picture";
+    const of = standsFor.get(hostOf(i)) ?? [];
+    const mine = mineOf(of, kind);
+    const beside = mine.size > 0 ? besideIn(i, of) : undefined;
+    const isTheirs = beside?.isAlone
+      ? isBoxAround(of, mine)
+      : kind === "picture";
+    return beside && isTheirs ? foundIn(i, kind, mine, beside) : [];
+  };
+
   // What is in an element is read before it: its own pictures stand beside those too.
   for (let i = build.length - 1; i >= 0; i -= 1) {
-    if (!build[i]?.styled) {
-      continue;
-    }
-    const of = standsFor.get(hostOf(i)) ?? [];
-    const mine = mineOf(of);
-    const beside = mine.size > 0 ? besideIn(i, of) : undefined;
-    const found =
-      beside && (!beside.isAlone || isBoxAround(of, mine))
-        ? foundIn(i, mine, beside)
-        : [];
+    const host = build[i];
+    const found = host?.styled ? readOf(i, host) : [];
     if (found.length > 0) {
       read.set(i, found);
     }
@@ -639,8 +718,8 @@ const readIn = (
 };
 
 /**
- * The build with the pictures its styles draw read as elements, where each may be a picture of the
- * design's that nothing else in the build stands for. Undefined where there is none.
+ * The build with the pictures and the shapes its styles draw read as elements, where each may be one
+ * of the design's that nothing else in the build stands for. Undefined where there is none.
  */
 export const withStyledPictures = (
   design: readonly RecordedElement[],
@@ -650,8 +729,9 @@ export const withStyledPictures = (
   if (!build.some((e) => e.styled)) {
     return;
   }
-  const pairs = asBoxes(design, build, found);
-  const lost = lostIn(design, pairs);
+  const kinds = kindsOf(design);
+  const pairs = asBoxes(design, kinds, build, found);
+  const lost = lostIn(design, kinds, pairs);
   const pictures =
     lost.length > 0
       ? readIn(design, build, pairs, lost)

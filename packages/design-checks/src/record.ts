@@ -24,7 +24,7 @@ export interface RecordedPlace {
  * large as its element, over it or seen behind it, has that `fill` and its corners.
  */
 export interface UnreadPlace extends RecordedPlace {
-  /** The box beside the words that draws it, where `styled` says what picture that is. */
+  /** The box before or after what the element shows that draws it, where `styled` says what that is. */
   readonly by?: "after" | "before";
   readonly corners?: readonly number[];
   readonly fill?: string;
@@ -32,10 +32,10 @@ export interface UnreadPlace extends RecordedPlace {
 
 /**
  * A picture the styles of an element draw in it, beside what it shows or alone: a chevron after its
- * word, a magnifier behind a field's, the tick in a checkbox. It is what an element of its own
- * drawing the same would be recorded as, but for what no page tells of a box that is no element: its
- * place, where it stands beside others in a row or in a line, and the size of a file that was not
- * read.
+ * word, a magnifier behind a field's, the tick in a checkbox. Or a plain `shape` alone in it: a
+ * radio's dot, a switch's thumb. It is what an element of its own drawing the same would be recorded
+ * as, but for what no page tells of a box that is no element: its place, where it stands beside
+ * others in a row or in a line, and the size of a file that was not read.
  */
 export interface StyledPicture extends Partial<RecordedPlace> {
   readonly border?: string;
@@ -44,6 +44,8 @@ export interface StyledPicture extends Partial<RecordedPlace> {
   readonly corners?: readonly number[];
   /** As an element's: whether its fill is seen only in the shape a mask cuts. */
   readonly cutOut?: true;
+  /** As an element's: the colours of the lines a shape's shadows and outline draw at its edge. */
+  readonly edged?: readonly string[];
   readonly fill?: string;
   /**
    * Whether it is as large as its file's shape allows in the room it has, which it may leave part
@@ -53,6 +55,10 @@ export interface StyledPicture extends Partial<RecordedPlace> {
   readonly glyph?: Glyph;
   readonly opacity?: number;
   readonly radius: number;
+  /** As an element's: the ring a shape's shadows or outline draw as a border would be. */
+  readonly ring?: RecordedElement["ring"];
+  /** Whether it is no picture but a fill or a border alone, which leaves room in the box it is in. */
+  readonly shape?: true;
   /** The side of what the element shows it is on, where styles do not place it by its offsets. */
   readonly side?: "bottom" | "left" | "right" | "top";
   /** Whether its box does not say how large the picture in it is. */
@@ -162,7 +168,10 @@ export interface RecordedElement {
    * address.
    */
   readonly src?: string;
-  /** The pictures its styles draw in it: beside what it shows, each in a place of its own, or alone. */
+  /**
+   * What its styles draw in it: the pictures beside what it shows, each in a place of its own, or a
+   * picture or a shape alone.
+   */
   readonly styled?: readonly StyledPicture[];
   readonly tag: string;
   /**
@@ -1324,14 +1333,16 @@ export const recordInBrowser = (
     return turnedAs(from, el, beside);
   };
 
+  // Whether styles make a box before or after what an element shows that can be seen.
+  const isShownBeside = (style: CSSStyleDeclaration) =>
+    !["none", "normal"].includes(style.content) &&
+    style.display !== "none" &&
+    style.visibility === "visible" &&
+    Number(style.opacity) !== 0;
+
   const drawnBeside = (el: Element, side: "::after" | "::before") => {
     const style = getComputedStyle(el, side);
-    if (
-      ["none", "normal"].includes(style.content) ||
-      style.display === "none" ||
-      style.visibility !== "visible" ||
-      Number(style.opacity) === 0
-    ) {
+    if (!isShownBeside(style)) {
       return false;
     }
     return (
@@ -1968,11 +1979,12 @@ export const recordInBrowser = (
   };
 
   // Where the only thing in an element is laid: its share of the room left along each side, that of
-  // its cell first in a grid. Undefined where more than that says so.
+  // its cell first in a grid. Undefined where more than that says so, and for `y` where only how high
+  // it is laid is not known.
   interface Shares {
     readonly cell?: Size;
     readonly x: readonly number[];
-    readonly y: readonly number[];
+    readonly y: readonly number[] | undefined;
   }
   const sharesInFlex = (
     style: CSSStyleDeclaration,
@@ -2024,15 +2036,15 @@ export const recordInBrowser = (
       !(isButton || isAligned) &&
       spaceAt(style, "Top") === 0 &&
       Number.parseFloat(own.marginTop) !== 0;
-    return isLoose ||
+    if (
       !["block", "flow-root", "inline-block"].includes(style.display) ||
       own.display.startsWith("inline") ||
       own.float !== "none"
-      ? undefined
-      : {
-          x: [0],
-          y: [isButton && !isAligned ? 0.5 : shareOf(style.alignContent)],
-        };
+    ) {
+      return;
+    }
+    const share = isButton && !isAligned ? 0.5 : shareOf(style.alignContent);
+    return { x: [0], y: isLoose ? undefined : [share] };
   };
   const sharesIn = (
     el: Element,
@@ -2050,7 +2062,8 @@ export const recordInBrowser = (
       : sharesInFlow(el, style, own);
   };
 
-  // Where from an element's corner a box before or after it is, where that is the only thing in it.
+  // Where from an element's corner a box before or after it is, where that is the only thing in it: a
+  // side that is not known is no number.
   const laidAlone = (
     el: Element,
     own: CSSStyleDeclaration,
@@ -2096,7 +2109,7 @@ export const recordInBrowser = (
     const isMoved = own.position === "relative";
     const outer = outerOf(style);
     const along = (
-      [first = 0, second]: readonly number[],
+      [first = Number.NaN, second]: readonly number[],
       room: number,
       cell: number,
       long: number
@@ -2120,7 +2133,7 @@ export const recordInBrowser = (
         marginTop +
         (isMoved ? Number.parseFloat(own.top) || 0 : 0) +
         along(
-          shares.y,
+          shares.y ?? [],
           outer.height - top - bottom,
           shares.cell?.height ?? 0,
           size.height + marginTop + marginBottom
@@ -2273,6 +2286,15 @@ export const recordInBrowser = (
     };
   };
 
+  // The box in the window of a place in CSS pixels from the root's corner.
+  const rectOf = ({ height, width, x, y }: RecordedPlace) =>
+    new DOMRect(
+      x * scale + origin.left,
+      y * scale + origin.top,
+      width * scale,
+      height * scale
+    );
+
   // Whether a box in a place that styles say is where what is around it cuts it all off.
   const isPlacedOutside = (
     { height, width, x, y }: Partial<RecordedPlace> & Size,
@@ -2280,20 +2302,17 @@ export const recordInBrowser = (
   ) =>
     x !== undefined &&
     y !== undefined &&
-    isClipped(
-      new DOMRect(
-        x * scale + origin.left,
-        y * scale + origin.top,
-        width * scale,
-        height * scale
-      ),
-      around
-    );
+    isClipped(rectOf({ height, width, x, y }), around);
 
-  // Whether the styles of a box in the row of the words move it by its own size or more, in an
-  // element that hides what stands out of it: as an icon that slides in under the pointer. Nothing
-  // tells where in the row it would be.
-  const isSlidOut = (el: Element, own: CSSStyleDeclaration, size: Size) => {
+  // Whether the styles of a box in the row of the words move it by its own size or more, or by as
+  // much as `far`, in an element that hides what stands out of it: as an icon that slides in under
+  // the pointer. Nothing tells where in the row it would be.
+  const isSlidOut = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    size: Size,
+    far = size
+  ) => {
     if (isTakenOut(own)) {
       return false;
     }
@@ -2305,10 +2324,32 @@ export const recordInBrowser = (
     const across = left + x + (width - size.width) / 2;
     const down = top + y + (height - size.height) / 2;
     return (
-      (Math.abs(across) >= size.width || Math.abs(down) >= size.height) &&
+      (Math.abs(across) >= far.width || Math.abs(down) >= far.height) &&
       holderOf(el, getComputedStyle(el), el.getBoundingClientRect()) !==
         undefined
     );
+  };
+
+  // The `border`, the corners and the opacity of a box beside the words, drawn `growth` as large as
+  // it is laid out, and seen only as far as `inset` from its edge.
+  const edgesBeside = (
+    own: CSSStyleDeclaration,
+    border: string | undefined,
+    size: Size,
+    growth = 1,
+    inset = 0
+  ) => {
+    const corners = cornersOf(own, size.width, size.height).map((corner) =>
+      corner === 999 ? corner : round(Math.max(0, corner - inset) * growth)
+    );
+    const radius = Math.max(0, ...corners);
+    const opacity = Number(own.opacity);
+    return {
+      ...(border === undefined ? {} : { border }),
+      ...(corners.some((c) => c !== radius) ? { corners } : {}),
+      ...(opacity < 1 ? { opacity } : {}),
+      radius,
+    };
   };
 
   // What a box beside the words shows but the picture in it: undefined where that is cut out of
@@ -2322,21 +2363,13 @@ export const recordInBrowser = (
       ? "gradient"
       : colourOf(own.backgroundColor);
     const isCutOut = as === "mask" && !own.backgroundImage.includes("url(");
-    if (isCutOut && fill === undefined) {
-      return;
-    }
-    const border = borderOf(own);
-    const corners = cornersOf(own, size.width, size.height);
-    const radius = Math.max(0, ...corners);
-    const opacity = Number(own.opacity);
-    return {
-      ...(border === undefined ? {} : { border }),
-      ...(corners.some((c) => c !== radius) ? { corners } : {}),
-      ...(isCutOut ? { cutOut: true as const } : {}),
-      ...(fill === undefined ? {} : { fill }),
-      ...(opacity < 1 ? { opacity } : {}),
-      radius,
-    };
+    return isCutOut && fill === undefined
+      ? undefined
+      : {
+          ...edgesBeside(own, borderOf(own), size),
+          ...(isCutOut ? { cutOut: true as const } : {}),
+          ...(fill === undefined ? {} : { fill }),
+        };
   };
 
   // Where the `part` of a box beside the words that shows its picture is, or how large alone where
@@ -2495,23 +2528,26 @@ export const recordInBrowser = (
     });
   };
 
-  // The pictures the styles of an element draw: beside what it shows, or alone in its box. A photo
-  // all over what it shows is what that is on.
+  // The pictures the styles of an element draw: beside what it shows, or alone in its box, where a
+  // shape is read too. A photo all over what it shows is what that is on.
   const styledIn = (
     el: Element,
     style: CSSStyleDeclaration,
     clips: Clips,
     isUnseen: boolean
-  ): StyledPicture[] => [
-    ...(["before", "after"] as const).flatMap(
-      (by) => pictureBeside(el, by, clips) ?? []
-    ),
-    ...picturesBehind(
-      el,
-      style,
-      (isToggle(el) || !isField(el)) && showsNothingInside(el, isUnseen)
-    ),
-  ];
+  ): StyledPicture[] => {
+    const isAlone =
+      (isToggle(el) || !isField(el)) && showsNothingInside(el, isUnseen);
+    return [
+      ...(["before", "after"] as const).flatMap(
+        (by) =>
+          pictureBeside(el, by, clips) ??
+          (isAlone ? shapeBeside(el, style, by, clips) : undefined) ??
+          []
+      ),
+      ...picturesBehind(el, style, isAlone),
+    ];
+  };
 
   // A line as wide all along the edge of an element, on one side of it, that is not its border.
   interface EdgeRing {
@@ -2602,6 +2638,7 @@ export const recordInBrowser = (
     el: Element,
     style: CSSStyleDeclaration,
     rings: readonly EdgeRing[],
+    rect: DOMRect,
     around: Around
   ): RecordedElement["ring"] => {
     const [ring] = rings
@@ -2613,7 +2650,7 @@ export const recordInBrowser = (
     if (!ring || borderOf(style) !== undefined || isFocused(el)) {
       return;
     }
-    const { bottom, left, right, top } = el.getBoundingClientRect();
+    const { bottom, left, right, top } = rect;
     const out = ring.side === "outside" ? ring.width * scale : 0;
     const isCutOff = [around, ...(around.page ? [around.page] : [])].some(
       (shown) =>
@@ -2649,6 +2686,195 @@ export const recordInBrowser = (
     });
   };
 
+  // What draws something of its own under a mask, which then cuts more than a fill.
+  const CONTENT = [
+    "audio",
+    "canvas",
+    "embed",
+    "iframe",
+    "img",
+    "object",
+    "video",
+  ];
+
+  // What draws nothing before or after what it shows, whatever its styles say.
+  const DRAWS_NONE = [...CONTENT, "meter", "progress", "svg"];
+
+  // The width of its border on each side, from the top one around.
+  const borderWidthsOf = (style: CSSStyleDeclaration) =>
+    SIDES.map(
+      (side) => Number.parseFloat(style[`border${side}Width`]) || 0
+    ) as [number, number, number, number];
+
+  // The part of a box beside the words that its fill is seen in: all of it, or that inside its
+  // border, or inside its padding too, where the fill stops short of a clear border.
+  const filledIn = (own: CSSStyleDeclaration, size: Size): RecordedPlace => {
+    if (!isFilledShort(own)) {
+      return { ...size, x: 0, y: 0 };
+    }
+    const [top, right, bottom, left] =
+      own.backgroundClip === "content-box"
+        ? (SIDES.map((side) => spaceAt(own, side)) as [
+            number,
+            number,
+            number,
+            number,
+          ])
+        : borderWidthsOf(own);
+    return {
+      height: size.height - top - bottom,
+      width: size.width - left - right,
+      x: left,
+      y: top,
+    };
+  };
+
+  // The colour of a box beside the words: its fill, or an inset shadow's that is all over that.
+  const colourBeside = (own: CSSStyleDeclaration, { height, width }: Size) =>
+    shadowsIn(own).find(
+      ({ blur, isInset, spread, x, y }) =>
+        isInset &&
+        blur === 0 &&
+        (Math.abs(x) + spread >= width ||
+          Math.abs(y) + spread >= height ||
+          2 * spread >= Math.min(width, height))
+    )?.colour ?? colourOf(own.backgroundColor);
+
+  // The styles of the box before or after what an element shows where that is a shape: empty, with a
+  // border alike on each side or none, neither an image, a gradient nor cut to another shape, and not
+  // behind the element. An element that draws no such box, or whose shadow tree does, has none.
+  const shapeStyleOf = (el: Element, by: "after" | "before") => {
+    if (DRAWS_NONE.includes(el.tagName.toLowerCase()) || el.shadowRoot) {
+      return;
+    }
+    const own = getComputedStyle(el, `::${by}`);
+    const { lines } = bordersOf(own);
+    return isShownBeside(own) &&
+      own.content.replace(/["\s\u200B]/g, "") === "" &&
+      [own.backgroundImage, own.clipPath, own.maskImage].every(
+        (value) => value === "none"
+      ) &&
+      lines.every((line) => line === lines[0]) &&
+      (Number(own.zIndex) >= 0 || own.zIndex === "auto" || isolates(el))
+      ? own
+      : undefined;
+  };
+
+  // The part of a `place` in an element that the element shows: undefined for one that is of no size,
+  // or is all over the element inside its border.
+  const shownIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    own: CSSStyleDeclaration,
+    place: Partial<RecordedPlace> & Size
+  ): (Partial<RecordedPlace> & Size) | undefined => {
+    const { x, y } = place;
+    const rect = el.getBoundingClientRect();
+    const isCut = !isTakenOut(own) || placedIn(el) === el;
+    const holder = isCut ? holderOf(el, style, rect) : undefined;
+    let shown = place;
+    if (holder && x !== undefined && y !== undefined) {
+      const { bottom, left, right, top } = cutBy(
+        rectOf({ ...place, x, y }),
+        holder
+      );
+      shown = placeOf(new DOMRect(left, top, right - left, bottom - top));
+    }
+    const [top, right, bottom, left] = borderWidthsOf(style);
+    const isAllOver =
+      shown.width > rect.width / scale - left - right - 1 &&
+      shown.height > rect.height / scale - top - bottom - 1;
+    return isAllOver || Math.min(shown.width, shown.height) < 0.5
+      ? undefined
+      : shown;
+  };
+
+  // The edges of a shape beside the words that has a `fill`: its corners, its border, as thick as it
+  // is seen, what shadows and an outline draw around it, and its opacity.
+  const linesBeside = (
+    el: Element,
+    own: CSSStyleDeclaration,
+    size: Size,
+    place: Partial<RecordedPlace> & Size,
+    around: Around,
+    fill: string | undefined
+  ): Pick<
+    StyledPicture,
+    "border" | "corners" | "edged" | "opacity" | "radius" | "ring"
+  > => {
+    const { a, b, c, d } = turnIn(own);
+    const growth = Math.max(Math.hypot(a, b), Math.hypot(c, d));
+    const [line = "", colour] = borderOf(own)?.split(" ") ?? [];
+    const border =
+      colour && `${round(Number.parseFloat(line) * growth)} ${colour}`;
+    const { lines, rings } = shadowsOf(own, { ...size, x: 0, y: 0 });
+    // A shadow that fills it draws no line.
+    const edged = lines.flatMap((of) => (of === fill ? [] : (of ?? [])));
+    const { height, width, x, y } = place;
+    const rect =
+      x === undefined || y === undefined
+        ? el.getBoundingClientRect()
+        : rectOf({ height, width, x, y });
+    const ring = ringOf(el, own, rings, rect, around);
+    // What it is in may be drawn larger too: it is fully round, or not, at the size it has there.
+    const larger = growthOf(el, getComputedStyle(el));
+    const drawn = { height: size.height * larger, width: size.width * larger };
+    return {
+      ...edgesBeside(
+        own,
+        border || undefined,
+        drawn,
+        growth,
+        filledIn(own, size).x
+      ),
+      ...(edged.length > 0 ? { edged } : {}),
+      ...(ring ? { ring } : {}),
+    };
+  };
+
+  // The shape styles draw in an element that shows nothing else: a fill or a border alone, which
+  // leaves room in the box it is in.
+  const shapeBeside = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    by: "after" | "before",
+    clips: Clips
+  ): StyledPicture | undefined => {
+    const own = shapeStyleOf(el, by);
+    if (!own) {
+      return;
+    }
+    const size = outerOf(own);
+    const laid = placeBeside(el, own, by, size, filledIn(own, size));
+    const place = laid && shownIn(el, style, own, laid);
+    const around = clipOf(own, clips);
+    // Where in the element it is laid may not be known: one moved by as much as that is large is out
+    // of it wherever it was, and one moved by less may be a thumb at the other end.
+    const isKnown = place?.x !== undefined && place.y !== undefined;
+    const isOut = !isKnown && isSlidOut(el, own, size, outerOf(style));
+    if (!place || isOut || isPlacedOutside(place, around)) {
+      return;
+    }
+    const fill = colourBeside(own, size);
+    const lines = linesBeside(el, own, size, place, around, fill);
+    if (fill === undefined && !lines.border) {
+      return;
+    }
+    const { height, width } = place;
+    const { a, b } = turnIn(own);
+    const isMoving = animatedBeside(by).has(el);
+    // Of one that stands askew, only the box around it is known.
+    const isUnsized = isMoving || Math.min(Math.abs(a), Math.abs(b)) > 0.01;
+    return {
+      ...lines,
+      ...(isMoving ? { height, width } : place),
+      by,
+      ...(fill === undefined ? {} : { fill }),
+      shape: true,
+      ...(isUnsized ? { unsized: true as const } : {}),
+    };
+  };
+
   // What is drawn of an element that no element here is: where, and the colours of its lines. What it
   // draws before and after what it holds is seen as that is, `inside` it.
   const unreadOf = (
@@ -2667,7 +2893,7 @@ export const recordInBrowser = (
       return { line, place: place && isRead ? { ...place, by } : place };
     });
     const { isFilled, lines, rings } = shadowsOf(style, box);
-    const ring = ringOf(el, style, rings, around);
+    const ring = ringOf(el, style, rings, el.getBoundingClientRect(), around);
     const isTinted =
       style.filter !== "none" && (tag === "img" || showsImage(el, style));
     const isAllOver =
@@ -2699,17 +2925,6 @@ export const recordInBrowser = (
       ...(places.length > 0 ? { unread: places } : {}),
     };
   };
-
-  // What draws something of its own under a mask, which then cuts more than a fill.
-  const CONTENT = [
-    "audio",
-    "canvas",
-    "embed",
-    "iframe",
-    "img",
-    "object",
-    "video",
-  ];
 
   // Whether its fill is cut to a shape: the colour of the icon that a mask's file draws.
   const isCutOut = (el: Element, tag: string, style: CSSStyleDeclaration) =>
@@ -3104,14 +3319,14 @@ export const recordInBrowser = (
     ].some((part) => name.toLowerCase().includes(part));
   // What an animation or a transition moves now.
   let animated: Set<Element> | undefined;
-  const animatedNow = () =>
+  const animatedNow = (pseudo: string | null = null) =>
     new Set(
       (inFrame ? root : document)
         .getAnimations()
         .flatMap(({ effect, playState }) =>
           effect instanceof KeyframeEffect &&
           effect.target &&
-          effect.pseudoElement === null &&
+          effect.pseudoElement === pseudo &&
           playState !== "finished" &&
           effect
             .getKeyframes()
@@ -3121,6 +3336,14 @@ export const recordInBrowser = (
             : []
         )
     );
+
+  // The elements whose box before or after what they show is moved now.
+  const besideNow = new Map<string, Set<Element>>();
+  const animatedBeside = (by: "after" | "before") => {
+    const found = besideNow.get(by) ?? animatedNow(`::${by}`);
+    besideNow.set(by, found);
+    return found;
+  };
 
   const isShifted = ({ transform, translate }: CSSStyleDeclaration) =>
     !(

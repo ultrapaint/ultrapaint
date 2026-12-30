@@ -105,18 +105,29 @@ const Glyph = Schema.Struct({
   turn: Schema.optional(Schema.String),
 });
 
-/** A picture an element's own styles draw, as a tick in a checkbox (`RecordedElement.styled`). */
+const Ring = Schema.Struct({
+  line: Schema.String,
+  side: Schema.Literals(["inside", "outside"]),
+});
+
+/**
+ * A picture an element's own styles draw, as a tick in a checkbox, or a `shape` alone in it, as a
+ * radio's dot (`RecordedElement.styled`).
+ */
 export const StyledPicture = Schema.Struct({
   border: Schema.optional(Schema.String),
   by: Schema.Literals(["after", "background", "before"]),
   corners: Schema.optional(Schema.Array(Schema.Number)),
   cutOut: Schema.optional(Schema.Literal(true)),
+  edged: Schema.optional(Schema.Array(Schema.String)),
   fill: Schema.optional(Schema.String),
   fitted: Schema.optional(Schema.Literal(true)),
   glyph: Schema.optional(Glyph),
   height: Schema.optional(Schema.Number),
   opacity: Schema.optional(Schema.Number),
   radius: Schema.Number,
+  ring: Schema.optional(Ring),
+  shape: Schema.optional(Schema.Literal(true)),
   side: Schema.optional(Schema.Literals(["bottom", "left", "right", "top"])),
   unsized: Schema.optional(Schema.Literal(true)),
   width: Schema.optional(Schema.Number),
@@ -173,12 +184,7 @@ export const RecordedElement = Schema.Struct({
   picture: Schema.optional(Schema.Literal(true)),
   placed: Schema.optional(Schema.Literal(true)),
   radius: Schema.Number,
-  ring: Schema.optional(
-    Schema.Struct({
-      line: Schema.String,
-      side: Schema.Literals(["inside", "outside"]),
-    })
-  ),
+  ring: Schema.optional(Ring),
   role: Schema.optional(Schema.String),
   rounds: Schema.optional(Schema.Literal(true)),
   spare: Schema.optional(Schema.Number),

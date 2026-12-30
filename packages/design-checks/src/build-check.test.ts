@@ -4418,7 +4418,10 @@ describe.skipIf(CHROME === undefined)("the box a record's styles draw", () => {
     const records = await recordedWith(
       `<style>.b{position:relative;width:100px;height:40px;background:#a1a1aa;${own}}.b::before{content:"";position:absolute;background:#ffffff;${css}}</style><div style="background:#f4f4f5;${around}"><div data-ed-node="b" class="b">${inside}</div></div>`
     );
-    return records.find((e) => e.id === "b")?.unread;
+    // What drew it is told only of what is read as a layer too.
+    return records
+      .find((e) => e.id === "b")
+      ?.unread?.map(({ by: _, ...place }) => place);
   };
   const INSIDE = { height: 38, width: 98, x: 25, y: 77 };
   const AROUND = { height: 42, width: 102, x: 23, y: 75 };
@@ -22081,5 +22084,417 @@ describe.skipIf(CHROME === undefined)(
         BROWSER_TIMEOUT
       );
     });
+  }
+);
+
+describe.skipIf(CHROME === undefined)(
+  "a shape that the styles of its box draw",
+  () => {
+    const UNSTYLED = "box-sizing:border-box;flex:none;margin:0;padding:0";
+    const RADIO = `${UNSTYLED};display:flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid #2563eb;border-radius:50%;background:#fff`;
+    const DOT =
+      "box-sizing:border-box;width:6px;height:6px;border-radius:50%;background:#2563eb";
+    const TRACK = `${UNSTYLED};display:flex;padding:2px;width:36px;height:20px;border:0;border-radius:10px`;
+    const ON = `${TRACK};justify-content:flex-end;background:#2563eb`;
+    const OFF = `${TRACK};background:#d4d4d8`;
+    const THUMB =
+      "box-sizing:border-box;width:16px;height:16px;border-radius:50%;background:#fff";
+    const line = (inside: string, id = "") =>
+      `<div ${id} style="display:flex;align-items:center;gap:8px;font:14px/20px sans-serif">${inside}</div>`;
+    /** The design's row: a box with a `look`, the shape in it where it has one, and its word. */
+    const row = (look: string, shape: string, css = "") =>
+      line(
+        `<div data-ed-node="box" style="${look}">${
+          shape && `<div data-ed-node="shape" style="${shape};${css}"></div>`
+        }</div><span data-ed-node="word">Weekly</span>`,
+        'data-ed-node="row"'
+      );
+    const LAYERS: DesignLayers = {
+      box: { name: "Box", type: "row" },
+      row: { crossAlign: "center", name: "Row", type: "row" },
+      shape: { name: "Shape", type: "box" },
+      word: { name: "Word", type: "text" },
+    };
+    const RADIO_INPUT = '<input class="box" type="radio" checked>';
+    const SWITCH_INPUT =
+      '<input class="box" type="checkbox" role="switch" checked>';
+    const SPAN = '<span class="box" role="switch" aria-checked="true"></span>';
+    const CONTROLS = [
+      SWITCH_INPUT,
+      '<button class="box" role="switch" aria-checked="true"></button>',
+      SPAN,
+    ];
+    /** What the check says of a build whose box has a `look`, with `rules` for what it draws. */
+    const told = async (
+      design: string,
+      look: string,
+      rules: string,
+      box: string
+    ) => {
+      const build = `<style>.box{appearance:none;${look}}${rules}</style>${line(`${box}<span>Weekly</span>`)}`;
+      const lines = await against(design, build, LAYERS);
+      return lines.slice(1);
+    };
+    const before = (css: string) => `.box::before{content:'';${css}}`;
+    const LOST = "1. *Shape* (shape) is missing";
+
+    it.each([
+      ["before it", before(DOT)],
+      ["after it", `.box::after{content:'';${DOT}}`],
+      [
+        "in a grid of one cell",
+        `.box{display:grid;place-content:center}${before(DOT)}`,
+      ],
+      [
+        "by its offsets",
+        `.box{position:relative}${before(`${DOT};position:absolute;inset:4px`)}`,
+      ],
+      [
+        "from the middle of it",
+        `.box{position:relative}${before(`${DOT};position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)`)}`,
+      ],
+      [
+        "larger, and scaled down",
+        before(`${DOT};width:12px;height:12px;transform:scale(.5)`),
+      ],
+      [
+        "as a shadow that fills it",
+        before(
+          `${DOT};background:none;box-shadow:inset 1em 1em #2563eb;font-size:16px`
+        ),
+      ],
+    ])(
+      "is found as a radio's dot drawn %s",
+      async (_, rules) => {
+        assert.deepStrictEqual(
+          await told(row(RADIO, DOT), RADIO, rules, RADIO_INPUT),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["in its row", before(THUMB)],
+      [
+        "by its offsets",
+        `.box{position:relative}${before(`${THUMB};position:absolute;top:2px;right:2px`)}`,
+      ],
+      [
+        "moved along it",
+        `.box{justify-content:flex-start}${before(`${THUMB};transform:translateX(16px);transition:transform .2s`)}`,
+      ],
+      [
+        "by a margin",
+        `.box{display:block}${before(`display:block;${THUMB};margin-left:16px`)}`,
+      ],
+      [
+        "by margins alone",
+        `.box{display:block;padding:0}${before(`display:block;${THUMB};margin:2px 2px 2px 18px`)}`,
+      ],
+    ])(
+      "is found as the thumb of a switch that is on, placed %s",
+      async (_, rules) => {
+        const each = CONTROLS.map((box) =>
+          told(row(ON, THUMB), ON, rules, box)
+        );
+        assert.deepStrictEqual(await Promise.all(each), [[], [], []]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["off", OFF, SWITCH_INPUT.replace(" checked", "")],
+      ["on", ON, SWITCH_INPUT],
+    ])(
+      "is found as the thumb of a switch that is %s, which its state moves",
+      async (_, look, box) => {
+        const rules = `.box{position:relative}${before(`${THUMB};position:absolute;top:2px;left:2px`)}.box:checked::before{translate:16px}`;
+        assert.deepStrictEqual(
+          await told(row(look, THUMB), look, rules, box),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found moved along a line of text in a box that hides what stands out of it",
+      async () => {
+        const rules = `.box{display:block;overflow:hidden;font-size:0}${before(`display:inline-block;${THUMB};transform:translateX(16px)`)}`;
+        assert.deepStrictEqual(await told(row(ON, THUMB), ON, rules, SPAN), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["a square one", "8px", []],
+      ["a square one", "6px", ["1. *Shape* (shape): radius 4 → 2"]],
+      ["a round one", "50%", ["1. *Shape* (shape): radius 4 → 999"]],
+    ])(
+      "has the corners of the part of it that is filled: %s of %s inside a clear border",
+      async (_, radius, expected) => {
+        const drawn = `box-sizing:border-box;width:24px;height:24px;border:4px solid transparent;border-radius:${radius};background:#fff;background-clip:padding-box;position:absolute;top:-2px;right:-2px`;
+        assert.deepStrictEqual(
+          await told(
+            row(ON, `${THUMB};border-radius:4px`),
+            ON,
+            `.box{position:relative}${before(drawn)}`,
+            SPAN
+          ),
+          expected
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found drawn in the element after a control that is not seen",
+      async () => {
+        const rules = `input{position:absolute;opacity:0}.box{position:relative}${before(`${THUMB};position:absolute;top:2px;left:2px;transition:translate .2s`)}:checked+.box::before{translate:100%}`;
+        const box = '<input type="checkbox" checked><span class="box"></span>';
+        assert.deepStrictEqual(await told(row(ON, THUMB), ON, rules, box), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is found while it moves, wherever it is then",
+      async () => {
+        const rules = `@keyframes go{from{translate:-16px}}${before(`${THUMB};animation:go 600s linear infinite`)}`;
+        assert.deepStrictEqual(await told(row(ON, THUMB), ON, rules, SPAN), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const SHAPES = [
+      ["with a border", `${THUMB};border:1px solid #a1a1aa`],
+      ["with a line around it", `${THUMB};box-shadow:0 0 0 1px #a1a1aa`],
+      ["with a shadow", `${THUMB};box-shadow:0 1px 3px #0004`],
+      [
+        "of a border alone",
+        `${THUMB};background:transparent;border:2px solid #fff`,
+      ],
+      ["as thin as a dash", "width:10px;height:2px;background:#fff"],
+    ] as const;
+
+    it.each(SHAPES)(
+      "is found as designed %s",
+      async (_, shape) => {
+        assert.deepStrictEqual(
+          await told(row(ON, shape), ON, before(shape), SWITCH_INPUT),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(SHAPES)(
+      "is missing where one designed %s is left out",
+      async (_, shape) => {
+        assert.deepStrictEqual(
+          await told(row(ON, shape), ON, "", SWITCH_INPUT),
+          [LOST]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of at the wrong end of a box that its margins alone keep it from",
+      async () => {
+        const look = `${ON};display:block;padding:0`;
+        const rules = before(`display:block;${THUMB};margin:2px`);
+        assert.deepStrictEqual(await told(row(ON, THUMB), look, rules, SPAN), [
+          "1. *Box* (box): inset left 18 → 2",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is as round as designed in a card that is scaled up",
+      async () => {
+        const bar =
+          "flex:none;width:200px;height:8px;border-radius:4px;background:#ddd";
+        const fill =
+          "width:80px;height:8px;border-radius:4px;background:#2563eb";
+        const scaled = (inside: string) =>
+          `<div data-ed-node="card" style="transform:scale(1.25);transform-origin:0 0">${inside}</div>`;
+        const layers: DesignLayers = {
+          ...LAYERS,
+          card: { name: "Card", type: "column" },
+        };
+        const design = scaled(row(bar, fill));
+        const lines = async (rules: string, inside = "") => {
+          const build = `<style>.box{${bar}}${rules}</style>${scaled(line(`<div class="box">${inside}</div><span>Weekly</span>`))}`;
+          const all = await against(design, build, layers);
+          return all.slice(1);
+        };
+        assert.deepStrictEqual(
+          await lines("", `<i style="display:block;${fill}"></i>`),
+          []
+        );
+        assert.deepStrictEqual(
+          await lines(before(`display:block;${fill}`)),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["found as the fill of a bar", "width:40%", []],
+      [
+        "found as the fill of a bar that is moved out of it",
+        "transform:translateX(-60%)",
+        [],
+      ],
+      [
+        "told of as the fill of a bar that is shorter",
+        "width:30%",
+        ["1. *Shape* (shape): size 80×8 → 60×8"],
+      ],
+    ])(
+      "is %s",
+      async (_, css, lines) => {
+        const bar =
+          "flex:none;overflow:hidden;width:200px;height:8px;border-radius:4px;background:#ddd";
+        const fill = "height:8px;border-radius:4px;background:#2563eb";
+        const design = row(bar, `${fill};width:80px`);
+        const box = '<div class="box" role="progressbar"></div>';
+        const rules = before(`display:block;${fill};${css}`);
+        assert.deepStrictEqual(await told(design, bar, rules, box), lines);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of once in each of two switches whose states are swapped",
+      async () => {
+        const switches = `.box{appearance:none;position:relative;${OFF}}.box:checked{background:#2563eb}${before(`${THUMB};position:absolute;top:2px;left:2px`)}.box:checked::before{translate:16px}`;
+        const design = `<div data-ed-node="column">${row(ON, THUMB)}${row(
+          OFF,
+          THUMB
+        )
+          .replaceAll(/data-ed-node="(\w+)"/g, 'data-ed-node="$1-2"')
+          .replace("Weekly", "Alerts")}</div>`;
+        const layers: DesignLayers = {
+          ...LAYERS,
+          "box-2": { name: "Box 2", type: "row" },
+          column: { name: "Column", type: "column" },
+          "row-2": { crossAlign: "center", name: "Row 2", type: "row" },
+          "shape-2": { name: "Shape 2", type: "box" },
+          "word-2": { name: "Alerts", type: "text" },
+        };
+        const off = SWITCH_INPUT.replace(" checked", "");
+        const lines = async (first: string, second: string) => {
+          const build = `<style>${switches}</style><div>${line(`${first}<span>Weekly</span>`)}${line(`${second}<span>Alerts</span>`)}</div>`;
+          const all = await against(design, build, layers);
+          return all.slice(1);
+        };
+        assert.deepStrictEqual(await lines(SWITCH_INPUT, off), []);
+        assert.deepStrictEqual(await lines(off, SWITCH_INPUT), [
+          "1. *Box* (box): fill #2563eb → #d4d4d8",
+          "2. *Box 2* (box-2): fill #d4d4d8 → #2563eb",
+          "3. *Box* (box): inset left 18 → 2",
+          "4. *Box 2* (box-2): inset left 2 → 18",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "fill",
+        "background:#16a34a",
+        ["1. *Shape* (shape): fill #ffffff → #16a34a"],
+      ],
+      [
+        "border",
+        "border:1px solid #16a34a",
+        ["1. *Shape* (shape): border none → 1 #16a34a"],
+      ],
+      ["radius", "border-radius:4px", ["1. *Shape* (shape): radius 999 → 4"]],
+      [
+        "size",
+        "width:12px;height:12px;align-self:center",
+        [
+          "1. *Shape* (shape): size 16×16 → 12×12",
+          "   - follows from it: *Box* (box): inset top 2 → 4",
+          "   - follows from it: *Box* (box): inset bottom 2 → 4",
+          "   - follows from it: *Box* (box): inset left 18 → 22",
+        ],
+      ],
+      ["place", "margin-right:16px", ["1. *Box* (box): inset left 18 → 2"]],
+    ])(
+      "is told of with another %s as an element of its own is",
+      async (_, css, expected) => {
+        const own = `<span class="box"><i style="${THUMB};${css}"></i></span>`;
+        const design = row(ON, THUMB);
+        assert.deepStrictEqual(await told(design, ON, "", own), expected);
+        const drawn = before(`${THUMB};${css}`);
+        assert.deepStrictEqual(await told(design, ON, drawn, SPAN), expected);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["left out", ""],
+      ["hidden", before(`${THUMB};opacity:0`)],
+      ["of no size", before(`${THUMB};transform:scale(0)`)],
+      ["clear", before(`${THUMB};background:transparent`)],
+      [
+        "out of what the box shows",
+        `.box{overflow:hidden}${before(`${THUMB};transform:translateX(20px)`)}`,
+      ],
+      [
+        "moved out of what the box shows from a line of text",
+        `.box{display:block;overflow:hidden}${before(`display:inline-block;${THUMB};transform:translateX(100px)`)}`,
+      ],
+      ["a line in its place", before("width:16px;height:2px;background:#fff")],
+      [
+        "a gradient in its place",
+        before(`${THUMB};background:linear-gradient(#fff,#eee)`),
+      ],
+      [
+        "a fill all over the box in its place",
+        `.box{position:relative}${before("position:absolute;inset:0;border-radius:10px;background:#1d4ed8")}`,
+      ],
+      [
+        "a ring around the box in its place",
+        `.box{position:relative}${before("position:absolute;inset:-4px;border:2px solid #93c5fd;border-radius:14px")}`,
+      ],
+    ])(
+      "is missing where it is %s",
+      async (_, rules) => {
+        const lines = await told(row(ON, THUMB), ON, rules, SWITCH_INPUT);
+        assert.deepStrictEqual(lines, [LOST]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [
+        "a fill over it for the pointer",
+        "inset:0;border-radius:50%;background:#2563eb14",
+      ],
+      [
+        "a ring around it",
+        "inset:-4px;border:2px solid #93c5fd;border-radius:50%",
+      ],
+      ["a clear box around it that is pressed as it is", "inset:-12px"],
+      ["a dot that is of no size", `inset:4px;${DOT};transform:scale(0)`],
+    ])(
+      "is none that the design lacks where a box draws %s",
+      async (_, css) => {
+        const rules = `.box{position:relative}${before(`position:absolute;${css}`)}`;
+        assert.deepStrictEqual(
+          await told(row(RADIO, ""), RADIO, rules, RADIO_INPUT),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
   }
 );
