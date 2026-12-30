@@ -754,8 +754,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   where the page keeps it and shows none of it (`unseen`, `seen.ts`); **clipped** says the same of a
   box (`clipped`). A box is **evened** where the layout says how high it is and leaves room in it
   (`spare`), under what it holds or in what grows there, as a shorter card in a row of cards of one
-  height (`heightsIn`). Given a PNG of the build it compares pictures only. Not one of the **design
-  checks**, which measure a drawn page against rules.
+  height (`layoutIn`). An end side, the bottom or the right, is **reached** where what a box holds
+  ends there with only its padding and its last margin between, so the layout leaves no room there
+  (`reached`): never the right of a box whose own words end there. Given a PNG of the build it
+  compares pictures only. Not one of the **design checks**, which measure a drawn page against rules.
 - **Check's finding**: a finding a check measured, not one a review model judged (ADR 0020;
   contracts' `CheckKind`, `apps/server/src/services/review/check-findings.ts`): groups set too close
   and rounded or filled rows touching, measured by the editor on the page it draws for the review,

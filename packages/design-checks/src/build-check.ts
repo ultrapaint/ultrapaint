@@ -486,20 +486,25 @@ const oncePerNode = <A>(of: (n: Node) => A) => {
   };
 };
 
+/** The sides a row and a column end at, as `SIDES` has them. */
+const END_SIDES = { 1: "right", 2: "bottom" } as const;
+type End = keyof typeof END_SIDES;
+
 /**
- * What gives the boxes of `nodes`, read from `records`, their heights. A box is **evened** where the
+ * What the layout does with the boxes of `nodes`, read from `records`: what gives them their heights,
+ * and where it leaves no room at their end. A box is **evened** where the
  * layout sets how high it is and leaves room in it, under what it holds or in what grows there, as
  * the shorter cards of a row are.
  */
-const heightsIn = (
+const layoutIn = (
   nodes: readonly Node[],
   records: readonly RecordedElement[]
 ) => {
+  /** Whether the layout of what is around `n` keeps no room for it. */
+  const isPlaced = (n: Node) => records[drawnFrom(n)]?.placed === true;
   /** What the layout of `n` keeps room for. */
   const laidIn = oncePerNode((n) =>
-    n.kids
-      .map((k) => nodes[k] as Node)
-      .filter((k) => !records[drawnFrom(k)]?.placed)
+    n.kids.map((k) => nodes[k] as Node).filter((k) => !isPlaced(k))
   );
   const lowestIn = (n: Node) => {
     const kids = laidIn(n);
@@ -557,7 +562,36 @@ const heightsIn = (
         beside.every((k) => Math.abs(k.height - n.height) <= 1))
     );
   };
-  return { giverOf, mayFollow, roomIn };
+  /** What ends furthest at the end `side` of `n`, but for empty boxes that draw nothing. */
+  const lastIn = (n: Node, side: End) => {
+    const endOf = (k: Node) => (side === 1 ? k.x + k.width : k.y + k.height);
+    const kids = laidIn(n).filter(
+      (k) => k.kids.length > 0 || k.text !== "" || isSeen(k)
+    );
+    const end = Math.max(...kids.map(endOf));
+    return kids.filter((k) => endOf(k) >= end - 1);
+  };
+  /** Whether what `n` holds reaches its end `side`. */
+  const isReached = (n: Node, side: End) =>
+    n.reached === "both" || n.reached === END_SIDES[side];
+  /**
+   * Whether nothing but space is between `kids` and the end `side` of `n`, none of it left there by
+   * the layout.
+   */
+  const endsWith = (n: Node, side: End, kids: ReadonlySet<number>): boolean =>
+    isReached(n, side) && isLastIn(n, side, kids);
+  /** Whether `kids` are what ends furthest at the end `side` of `n`, or in what does. */
+  const isLastIn = (n: Node, side: End, kids: ReadonlySet<number>): boolean => {
+    const last = lastIn(n, side);
+    // Under its last line a text may have room of its own.
+    const isLast = (k: Node) =>
+      kids.has(k.i) &&
+      (side === 1 || k.text === "" || isSeen(k) || isReached(k, side));
+    return last.length > 0
+      ? last.some((k) => isLast(k) || endsWith(k, side, kids))
+      : kids.has(n.i);
+  };
+  return { endsWith, giverOf, isLastIn, isPlaced, mayFollow, roomIn };
 };
 
 /** Whether `n` is drawn over `box`: its middle is inside it. */
@@ -7386,6 +7420,10 @@ const checkSides = (
     }
   };
   comparePartSizes();
+  const [ofDesign, ofBuild] = [
+    layoutIn(D, inSight.design),
+    layoutIn(B, inSight.build),
+  ];
   /**
    * The free sides of a group the build leaves out, `dIn` the space around what it holds: one
    * that is as large as what it holds, but for its padding, hands out no space.
@@ -7402,6 +7440,41 @@ const checkSides = (
       );
     };
     return new Set([...free].filter(handsOut));
+  };
+  /** The build's elements of `kids`, with those of what the groups it leaves out hold. */
+  const builtOf = (kids: readonly number[]): number[] =>
+    kids.flatMap((k) =>
+      leftOut.has(k)
+        ? builtOf(pairedKids(D[k] as Node))
+        : [pair.get(k) as number]
+    );
+  /**
+   * The free sides of a stack around `kids`: what it holds from its start leaves its end free, but
+   * where it is as large as they are in both the design and the build. So it is in the build alone
+   * where the design's is as high as what is beside it and the build's has more space than that.
+   */
+  const freeOfStack = (d: Node, kids: readonly number[]) => {
+    const free = freeSides(layers[d.id ?? ""]);
+    const b = B[pair.get(d.i) as number] as Node;
+    const held = new Set(kids);
+    const isOutgrown = () =>
+      Boolean(d.spare) &&
+      ofDesign.isLastIn(d, 2, held) &&
+      (insetsOf(b, span(kids.map(placeOf)))[2] as number) >
+        (insetsOf(d, span(kids.map(designPlaceOf)))[2] as number) + NEAR;
+    const isHeldAt = (side: End) =>
+      free.has(side) &&
+      !free.has((side + 2) % 4) &&
+      (ofDesign.endsWith(d, side, held) || (side === 2 && isOutgrown())) &&
+      ofBuild.endsWith(b, side, new Set(builtOf(kids))) &&
+      !(
+        side === 2 &&
+        ofBuild.isPlaced(B[pair.get(lastAmong(kids)) as number] as Node)
+      );
+    for (const side of ([1, 2] as const).filter(isHeldAt)) {
+      free.delete(side);
+    }
+    return free;
   };
   /** Whether `height` is more than one line of the words of `n` takes. */
   const isOverOneLine = (n: Node, height = wordsOf(n).height) =>
@@ -7422,7 +7495,7 @@ const checkSides = (
    */
   const freeOf = (d: Node, kids: number[], du: Span, dIn: number[]) => {
     const layer = layers[d.id ?? ""];
-    const free = leftOut.has(d.i) ? freeOfGroup(d, dIn) : freeSides(layer);
+    const free = leftOut.has(d.i) ? freeOfGroup(d, dIn) : freeOfStack(d, kids);
     const inner = d.width - (dIn[1] ?? 0) - (dIn[3] ?? 0) - 1;
     // A text narrower than its line may be centred by its parent's alignment; a field's words start
     // where its own padding puts them.
@@ -7668,15 +7741,26 @@ const checkSides = (
   /**
    * Whether what is drawn of `kids` is as far from `side` of a box as in the design: of `d`, or of
    * one around it up to the box that is seen, for the padding of a group that draws nothing may
-   * stand for that of the box around it.
+   * stand for that of the box around it. One that scrolls may end where `d` does, which is asked of
+   * the end of a stack alone.
    */
   const isSpacedAlike = (d: Node, kids: readonly number[], side: number) => {
     const drawn = drawnPlacesOf(kids);
+    const own = placesOf(d.i);
+    const isAtEnd = freeSides(layers[d.id ?? ""]).has(side);
+    const spaceIn = (box: CheckBox, inside: CheckBox) =>
+      insetsOf(box, span([inside]))[side] as number;
     return seenAroundOf(d).some((k) => {
       const box = placesOf(k);
-      const mine = insetsOf(box.mine, span([drawn.mine]))[side] as number;
-      const theirs = insetsOf(box.theirs, span([drawn.theirs]))[side] as number;
-      return Math.abs(mine - theirs) <= NEAR;
+      const off =
+        spaceIn(box.mine, drawn.mine) - spaceIn(box.theirs, drawn.theirs);
+      // How far `d` runs out under the box, where that scrolls.
+      const past =
+        side === 2 && isAtEnd
+          ? Math.min(0, spaceIn(box.mine, own.mine)) -
+            Math.min(0, spaceIn(box.theirs, own.theirs))
+          : 0;
+      return Math.min(Math.abs(off), Math.abs(off - past)) <= NEAR;
     });
   };
   /**
@@ -7783,10 +7867,6 @@ const checkSides = (
       Math.abs(theirs - mine - more) <= NEAR
     );
   };
-  const [ofDesign, ofBuild] = [
-    heightsIn(D, inSight.design),
-    heightsIn(B, inSight.build),
-  ];
   /** Whether a box around evened ones is as high as the design's, or is as high as its page. */
   const isAsHighAsDrawn = (d: Node | undefined, b: Node | undefined) =>
     !(d && b) ||
@@ -7832,25 +7912,129 @@ const checkSides = (
       ? own
       : seen;
   };
+  /** What ends lowest of `kids`, or in the groups of them that the build leaves out. */
+  const lastAmong = (kids: readonly number[]): number => {
+    const endOf = (k: number) => designPlaceOf(k).y + designPlaceOf(k).height;
+    const last = kids.reduce((p, k) => (endOf(k) > endOf(p) ? k : p));
+    const held = leftOut.has(last) ? pairedKids(D[last] as Node) : [];
+    return held.length > 0 ? lastAmong(held) : last;
+  };
+  /**
+   * Whether the space under the stack `d` differs by `more` for the lines of its last text, which
+   * are higher or lower in the build: a line has half of that under its words.
+   */
+  const isOfLastLine = (d: Node, kids: readonly number[], more: number) => {
+    const last = lastAmong(kids);
+    const mine = D[last]?.words?.line;
+    const its = B[pair.get(last) as number]?.words?.line;
+    return (
+      freeSides(layers[d.id ?? ""]).has(2) &&
+      mine !== undefined &&
+      its !== undefined &&
+      Math.abs(its - mine) > 1 &&
+      Math.abs(more - (its - mine) / 2) <= NEAR
+    );
+  };
   /**
    * The sides free of what `free` says, by the lines that are laid out: those written from the
    * right start there, so what is free at one side is free at the other. Where the build writes them
    * from the left it holds them at the other side, which their order tells of.
    */
-  const freeByLines = (free: Set<number>, laid: Laid) => {
+  const freeByLines = (sides: Set<number>, d: Node, laid: Laid) => {
     if (!laid.isFromRight) {
-      return free;
+      return sides;
     }
+    // Whether such a row leaves room at its left is not known, so its end is free as the layout has it.
+    const isEndFree = freeSides(layers[d.id ?? ""]).has(1);
+    const free = new Set(isEndFree ? [...sides, 1] : sides);
     return isWrittenFrom(3, laid.build) && !isWrittenFrom(1, laid.build)
       ? new Set([...free, 1, 3])
       : new Set([...free].map((side) => (side % 2 === 1 ? 4 - side : side)));
+  };
+  /** The spaces at the ends of stacks that are not the design's, listed after every other space. */
+  const stackEnds: { at: Node; list: () => void; more: number; side: End }[] =
+    [];
+  /**
+   * Lists the space at the end of each stack, but where a line tells already of what moved there:
+   * the space on that side, a gap before it that differs by as much the other way, or the space at
+   * its start that differs by as much: the other way what it holds moved, the same way one padding is
+   * on both. In the box of a field any space at its start tells of it: the padding of the field is on
+   * both.
+   */
+  const listStackEnds = () => {
+    const moves = new Map<number, Found[]>();
+    for (const f of found.filter(({ kind }) =>
+      ["gap", "inset"].includes(kind)
+    )) {
+      const at = [f.at, ...holdersOf(D[f.at] as Node)].find(
+        (k) => !leftOut.has(k)
+      );
+      moves.set(at ?? f.at, [...(moves.get(at ?? f.at) ?? []), f]);
+    }
+    for (const { at, list, more, side } of stackEnds) {
+      const isTold = moves.get(at.i)?.some((f) => {
+        const moved = Number(f.build) - Number(f.design);
+        if (f.kind === "gap") {
+          return Math.abs(moved + more) <= NEAR;
+        }
+        const isAsMuch =
+          pairedKids(at).some((k) => isField(D[k] as Node)) ||
+          Math.abs(Math.abs(moved) - Math.abs(more)) <= NEAR;
+        const isAtStart = f.side === (side + 2) % 4 && isAsMuch;
+        return f.at === at.i && (f.side === side || isAtStart);
+      });
+      if (!isTold) {
+        list();
+      }
+    }
+  };
+  /** Lists a space inside `d`, which waits for every other where it is at the end of a stack. */
+  const listSpace = (
+    d: Node,
+    b: Node,
+    side: number,
+    { built, drawn, left }: Spaces,
+    mayEnd: boolean
+  ) => {
+    const list = () => listInset(d.i, b.i, side, [drawn, built], { left });
+    if (
+      mayEnd &&
+      (side === 1 || side === 2) &&
+      freeSides(layers[d.id ?? ""]).has(side)
+    ) {
+      stackEnds.push({ at: d, list, more: built - drawn, side });
+    } else {
+      list();
+    }
+  };
+  /** The space on `side` of what `d` holds, which its layout fixes. */
+  const compareInset = (
+    d: Node,
+    b: Node,
+    kids: number[],
+    side: number,
+    { built, drawn, left }: Spaces,
+    laid: Laid
+  ) => {
+    const more = built - drawn;
+    if (
+      Math.abs(more) <= NEAR ||
+      isLineOfFrame(d, b, side, more) ||
+      isSpacedAlike(d, kids, side) ||
+      isHeldByWords(d, kids, side) ||
+      (side === 2 && isOfLastLine(d, kids, more))
+    ) {
+      return;
+    }
+    const mayEnd = side === 2 || (side === 1 && !laid.isFromRight);
+    listSpace(d, b, side, { built, drawn, left }, mayEnd);
   };
   /** The space around `d`'s children, on the sides the layout fixes. */
   const compareInsets = (d: Node, b: Node, kids: number[], laid: Laid) => {
     const du = span(kids.map(designPlaceOf));
     const dIn = insetsOf(d, du);
     const bIn = insetsOf(b, span(kids.map(placeOf)));
-    const free = freeByLines(freeOf(d, kids, du, dIn), laid);
+    const free = freeByLines(freeOf(d, kids, du, dIn), d, laid);
     // A box that centres what it holds leaves the space over and under it free, but a field places
     // its words itself: an input in the middle of its padding, a textarea under it. Padding that
     // differs moves them off the design's line, which is one mistake over and under them.
@@ -7866,22 +8050,11 @@ const checkSides = (
     if (beside !== undefined) {
       compareBeside(d, kids, beside);
     }
-    for (const s of line === undefined && beside === undefined
-      ? [0, 1, 2, 3]
-      : [1, 3]) {
-      const spaces = spacesOf(d, b, s, [dIn[s] as number, bIn[s] as number]);
-      const more = spaces.built - spaces.drawn;
-      if (
-        !free.has(s) &&
-        Math.abs(more) > NEAR &&
-        !isLineOfFrame(d, b, s, more) &&
-        !isSpacedAlike(d, kids, s) &&
-        !isHeldByWords(d, kids, s)
-      ) {
-        listInset(d.i, b.i, s, [spaces.drawn, spaces.built], {
-          left: spaces.left,
-        });
-      }
+    const sides =
+      line === undefined && beside === undefined ? [0, 1, 2, 3] : [1, 3];
+    for (const side of sides.filter((s) => !free.has(s))) {
+      const at = [dIn[side] as number, bIn[side] as number] as const;
+      compareInset(d, b, kids, side, spacesOf(d, b, side, at), laid);
     }
     compareStarts(d, b, laid, free);
   };
@@ -7936,7 +8109,7 @@ const checkSides = (
     const mine = insetsOf(d, span([words]));
     const its = seenWordsOf(n, B[pair.get(k) as number] as Node);
     const theirs = insetsOf(b, span([its]));
-    const free = freeSides(layers[d.id ?? ""]);
+    const free = freeOfStack(d, [k]);
     // Words its box cuts short end out of it, wherever their last line is.
     const isEndHeld =
       !isOverOneLine(n) ||
@@ -7949,9 +8122,10 @@ const checkSides = (
       ]);
       if (
         !(free.has(s) || isHeldByWords(d, [k], s)) &&
-        Math.abs(drawn - built) > NEAR
+        Math.abs(drawn - built) > NEAR &&
+        !(s === 2 && isOfLastLine(d, [k], built - drawn))
       ) {
-        listInset(d.i, b.i, s, [drawn, built], { left });
+        listSpace(d, b, s, { built, drawn, left }, s === 2);
       }
     }
   };
@@ -9606,6 +9780,7 @@ const checkSides = (
         compareWords(d, B[pair.get(di) as number] as Node, edge);
       }
     }
+    listStackEnds();
   };
   compareAllSpacing();
   /** What of the build holds all of the row `d`, which has no pair, and nothing of another layer. */

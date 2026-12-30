@@ -1364,6 +1364,8 @@ const control = (inside: string) =>
   `<div data-ed-node="control" style="position:relative;display:flex;align-items:center;gap:8px;width:200px;height:24px">${inside}</div>`;
 /** A picture with 4 px of room around it, as `rowsOf` writes it. */
 const PADDED_PICTURE = /<(?:svg|img).*?padding:4px;"(?:>.*?<\/svg>|>)/;
+const FOLLOWS_AT_RIGHT =
+  /follows from it: \*Page\* \(root\): inset right \d+ → \d+$/;
 /** The looks of a photo behind what an element holds. */
 const PHOTO = `background-image:url(&quot;${SAIL}&quot;)`;
 const photo = (css = "width:100%;height:100%") =>
@@ -6507,6 +6509,493 @@ describe.skipIf(CHROME === undefined)(
     );
   }
 );
+
+describe.skipIf(CHROME === undefined)("the space at the end of a stack", () => {
+  const FACE = "box-sizing:border-box;margin:0;font:14px/20px sans-serif";
+  const LAYERS: DesignLayers = {
+    body: { name: "Body", type: "text" },
+    box: { name: "Box", type: "box" },
+    card: { name: "Card", type: "column" },
+    day: { name: "Day", type: "text" },
+    foot: { name: "Foot", type: "text" },
+    icon: { name: "Icon", type: "box" },
+    inner: { name: "Inner", type: "column" },
+    other: { name: "Other", type: "column" },
+    root: { crossAlign: "start", name: "Page", type: "page" },
+    row: { name: "Row", type: "row" },
+    tag: { crossAlign: "center", name: "Tag", type: "row" },
+    title: { name: "Title", type: "text" },
+  };
+  const text = (id: string, words: string, css = "") =>
+    `<p data-ed-node="${id}" style="${FACE};${css}">${words}</p>`;
+  const block = (id: string, css: string) =>
+    `<div data-ed-node="${id}" style="box-sizing:border-box;flex:none;background:#dbeafe;${css}"></div>`;
+  const TITLE = text("title", "Berth 12");
+  const TEXTS = TITLE + text("body", "Two boats are in");
+  const BOX = block("box", "height:80px");
+  const WIDE_BOX = block("box", "height:80px;width:80px");
+  const SPACE = "padding:12px";
+  /** A column 300 px wide with a line around it. */
+  const stacked = (css = SPACE, inside = TEXTS, id = "card") =>
+    `<div data-ed-node="${id}" style="box-sizing:border-box;display:flex;flex-direction:column;width:300px;border:1px solid #d4d4d8;${css}">${inside}</div>`;
+  /** A word with an icon at its end, in a row as wide as they are. */
+  const tagged = (css = SPACE, inside?: string) =>
+    `<div data-ed-node="tag" style="box-sizing:border-box;display:flex;align-items:center;gap:8px;border:1px solid #d4d4d8;${css}">${inside ?? text("title", "Moored") + block("icon", "height:20px;width:20px")}</div>`;
+  const inner = (css = SPACE) =>
+    stacked(`width:auto;${css}`, text("body", "Two boats are in"), "inner");
+  const HIGH = "height:120px";
+  /** Another card, whose box and line are as high as the first one's two lines. */
+  const other = (css = SPACE, high = "height:20px") =>
+    stacked(css, block("box", high) + text("day", "Wednesday"), "other");
+  const row = (inside: string, css = "") =>
+    `<div data-ed-node="row" style="display:flex;gap:16px;${css}">${inside}</div>`;
+  /** What the check lists of a build drawing `built` for `drawn`, a line of text under each. */
+  const listed = async (
+    drawn: string,
+    built: string,
+    {
+      foot = text("foot", "Quay office"),
+      layers = LAYERS,
+      page = ["", ""],
+    } = {}
+  ) => {
+    const [design, build] = await Promise.all(
+      [drawn, unnamed(built)].map((inside, i) =>
+        recorded(
+          `<!doctype html><body class="ed-host" style="margin:0"><div data-ed-node="root" style="box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:16px;width:1440px;min-height:900px;padding:24px;${page[i]}">${inside}${foot}</div></body>`,
+          undefined
+        )
+      )
+    );
+    return reported(design ?? [], build ?? [], layers).slice(1);
+  };
+  const bottom = (space: number, name = "Card") =>
+    `1. *${name}* (${name.toLowerCase()}): inset bottom 13 → ${space}`;
+
+  it.each([
+    ["none, under a text", TEXTS, "padding:12px 12px 0", 1],
+    ["twice as much, under a text", TEXTS, "padding:12px 12px 24px", 25],
+    ["four times as much, under a text", TEXTS, "padding:12px 12px 52px", 53],
+    ["none, under a box", TITLE + BOX, "padding:12px 12px 0", 1],
+    ["twice as much, under a box", TITLE + BOX, "padding:12px 12px 24px", 25],
+  ])(
+    "is told of once, on a column with other padding at its bottom: %s",
+    async (_, inside, css, space) => {
+      assert.deepStrictEqual(
+        await listed(stacked(SPACE, inside), stacked(css, inside)),
+        [bottom(space)]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const MARK = block("icon", "height:20px;width:20px");
+  const WORD = text("title", "Moored");
+  it.each([
+    ["none, after an icon", WORD + MARK, "padding:12px 0 12px 12px", 1],
+    [
+      "twice as much, after an icon",
+      WORD + MARK,
+      "padding:12px 24px 12px 12px",
+      25,
+    ],
+    [
+      "four times as much, after an icon",
+      WORD + MARK,
+      "padding:12px 52px 12px 12px",
+      53,
+    ],
+    [
+      "twice as much, after a box",
+      WIDE_BOX + MARK,
+      "padding:12px 24px 12px 12px",
+      25,
+    ],
+  ])(
+    "is told of once, on a row with other padding at its right: %s",
+    async (_, inside, css, space) => {
+      assert.deepStrictEqual(
+        await listed(tagged(SPACE, inside), tagged(css, inside)),
+        [`1. *Tag* (tag): inset right 13 → ${space}`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "the inner one",
+      stacked(SPACE, TITLE + inner("padding:12px 12px 24px")),
+      "Inner",
+    ],
+    [
+      "the outer one",
+      stacked("padding:12px 12px 24px", TITLE + inner()),
+      "Card",
+    ],
+  ])(
+    "is told of on the one of two stacks that has it wrong: %s",
+    async (_, built, name) => {
+      assert.deepStrictEqual(
+        await listed(stacked(SPACE, TITLE + inner()), built),
+        [bottom(25, name)]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "one among cards as high, which makes the row higher",
+      other(),
+      stacked("padding:12px 12px 52px") + other(),
+      53,
+    ],
+    [
+      "one beside a higher card, so much more that it is the highest",
+      other(SPACE, HIGH),
+      stacked("padding:12px 12px 152px") + other(SPACE, HIGH),
+      153,
+    ],
+  ])(
+    "is told of on the card that makes its row as high: %s",
+    async (_, beside, built, space) => {
+      assert.deepStrictEqual(
+        await listed(row(stacked() + beside), row(built)),
+        [bottom(space)]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const HIGHER = other("padding:12px 12px 52px");
+  it.each([
+    ["with nothing in it", stacked()],
+    [
+      "that a box with nothing in it takes",
+      stacked(SPACE, `${TEXTS}<div style="flex:1"></div>`),
+    ],
+    [
+      "that pushes a box with nothing in it down",
+      stacked(SPACE, `${TEXTS}<div style="margin-top:auto"></div>`),
+    ],
+    [
+      "that pushes a line nobody sees down",
+      stacked(
+        SPACE,
+        `${TEXTS}<p style="margin-top:auto;visibility:hidden">Gone</p>`
+      ),
+    ],
+    [
+      "that what its styles draw after it takes",
+      `<style>.after::after{content:"";flex:1}</style>${stacked().replace("<div", '<div class="after"')}`,
+    ],
+  ])(
+    "is not told of on a card that a higher one beside it leaves room: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(
+        await listed(row(stacked() + other()), row(built + HIGHER)),
+        [bottom(53, "Other")]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+  it(
+    "is not told of on a card that a higher one beside it leaves room, over what stands at its bottom",
+    async () => {
+      const last = text("body", "Two boats are in", "margin-top:auto");
+      const built = row(stacked(SPACE, TITLE + last) + HIGHER);
+      assert.deepStrictEqual(await listed(row(stacked() + other()), built), [
+        "1. *Card* (card): gap 0 → 40",
+        `2. ${bottom(53, "Other").slice(3)}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const LINED = "width:300px;border:1px solid #d4d4d8";
+  /** An element of the build alone. */
+  const held = (css: string, inside: string) =>
+    `<div style="box-sizing:border-box;${css}">${inside}</div>`;
+  it.each([
+    ["the padding of a box in it", held(LINED, held(SPACE, TEXTS))],
+    [
+      "a margin around what it holds",
+      held(`${LINED};display:flow-root`, held("margin:12px", TEXTS)),
+    ],
+    [
+      "a margin under the last text",
+      held(
+        `${LINED};padding:12px 12px 0`,
+        TITLE + text("body", "Two boats are in", "margin-bottom:12px")
+      ),
+    ],
+    [
+      "a box with nothing in it",
+      held(`${LINED};padding:12px 12px 0`, TEXTS + held("height:12px", "")),
+    ],
+    ["a height of its own that is as large", stacked(`${SPACE};height:66px`)],
+    [
+      "its padding, over a line nobody sees",
+      stacked(SPACE, `${TEXTS}<p style="display:none">Gone</p>`),
+    ],
+    [
+      "its padding, under a badge out of its corner",
+      stacked(
+        `${SPACE};position:relative`,
+        `${TEXTS}<i style="position:absolute;right:0;bottom:-40px;width:1px;height:1px"></i>`
+      ),
+    ],
+  ])(
+    "is as drawn where the build makes it of %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await listed(stacked(), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a gap over what is at its end",
+      stacked(
+        "padding:12px 12px 24px",
+        TITLE + text("body", "Two boats are in", "margin-top:-12px")
+      ),
+      "gap",
+    ],
+    [
+      "the space at its start, by as much",
+      stacked("padding:24px 12px", TEXTS),
+      "inset top",
+    ],
+    [
+      "the space at its start, by as much the other way",
+      stacked("padding:24px 12px 0", TEXTS),
+      "inset top",
+    ],
+    [
+      "the space at the start of one text alone, by as much",
+      stacked("padding:24px 12px", TITLE),
+      "inset top",
+      stacked(SPACE, TITLE),
+    ],
+  ])(
+    "is not told of again where another line tells of it: %s",
+    async (_, built, line, drawn = stacked()) => {
+      const lines = await listed(drawn, built);
+      assert.lengthOf(lines, 1);
+      assert.include(lines[0], line);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const LARGER = `${SPACE};height:200px`;
+  it.each([
+    [
+      "a height",
+      stacked(LARGER),
+      stacked("padding:12px 12px 2px;height:200px"),
+    ],
+    [
+      "a least height",
+      stacked(LARGER),
+      stacked("padding:12px 12px 2px;min-height:200px"),
+    ],
+    [
+      "a width",
+      tagged(`${SPACE};width:200px`),
+      tagged("padding:12px 2px 12px 12px;width:200px"),
+    ],
+  ])(
+    "is not compared in a stack that has %s larger than what it holds",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await listed(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const LONG =
+    "The pilot comes out to meet every boat that draws more than three metres at low tide";
+  it.each([
+    [
+      "on another number of lines",
+      stacked(SPACE, TITLE + text("body", LONG)),
+      stacked(
+        "padding:12px 12px 24px",
+        TITLE + text("body", LONG, "letter-spacing:1.5px")
+      ),
+    ],
+    [
+      "wider, at the end of a row",
+      tagged(SPACE, MARK + WORD),
+      tagged(
+        "padding:12px 24px 12px 12px",
+        MARK + text("title", "Moored", "letter-spacing:2px")
+      ),
+    ],
+  ])(
+    "is not compared after a text that is %s",
+    async (_, drawn, built) => {
+      assert.deepStrictEqual(await listed(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["alone", SPACE, []],
+    [
+      "with no padding under them",
+      "padding:12px 12px 0",
+      ["1. *Card* (card): inset bottom 13 → 4"],
+    ],
+  ])(
+    "is not told of for the higher lines of its last text: %s",
+    async (_, css, told) => {
+      const lined = text(
+        "body",
+        "Two boats are in",
+        "font-size:16px;line-height:24px"
+      );
+      const lines = await listed(stacked(), stacked(css, TITLE + lined));
+      assert.deepStrictEqual(
+        lines.filter((line) => line.includes("inset")).map((l) => l.slice(3)),
+        told.map((l) => l.slice(3))
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const PILE =
+    "display:flex;flex-direction:column;align-items:flex-start;gap:4px";
+  const LISTS: DesignLayers = {
+    ...LAYERS,
+    pile: { name: "Pile", type: "column" },
+  };
+  it.each([
+    ["grows into it", "flex:1"],
+    ["it pushes on", "margin-left:auto"],
+  ])(
+    "is not told of on a row that a wider one leaves room, which a box with nothing in it that %s takes",
+    async (_, css) => {
+      const pile = (inside: string, spaced = "") =>
+        `<div data-ed-node="pile" style="${PILE};align-items:stretch">${tagged(`${SPACE};gap:0`, WORD + MARK + inside)}${text("day", "Wednesday", spaced)}</div>`;
+      assert.deepStrictEqual(
+        await listed(
+          pile(""),
+          pile(`<div style="${css}"></div>`, "letter-spacing:12px"),
+          { layers: LISTS }
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not told of for the higher lines of the last text of a group the build leaves out",
+    async () => {
+      const last = (css = "") =>
+        text("body", "Two boats are in") + text("day", "Wednesday", css);
+      const pile = `<div data-ed-node="pile" style="${PILE};gap:0">${last()}</div>`;
+      assert.deepStrictEqual(
+        await listed(
+          stacked(SPACE, TITLE + pile),
+          stacked(SPACE, TITLE + last("line-height:28px")),
+          { layers: LISTS }
+        ),
+        ["1. *Pile* (pile): gap 0 → 4"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on a row before the page's own, which follows from it",
+    async () => {
+      const { root: _, ...layers } = LAYERS;
+      const [own, page] = await listed(
+        tagged(),
+        tagged("padding:12px 32px 12px 12px"),
+        { layers: { ...layers, root: { name: "Page", type: "page" } } }
+      );
+      assert.strictEqual(own, "1. *Tag* (tag): inset right 13 → 33");
+      assert.match(page ?? "", FOLLOWS_AT_RIGHT);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const TALL = stacked(`${SPACE};height:1200px`);
+  it(
+    "is told of on a page as long as what it holds",
+    async () => {
+      const page = ["", "padding-bottom:64px"];
+      assert.deepStrictEqual(await listed(TALL, TALL, { page }), [
+        "1. *Page* (root): inset bottom 24 → 64",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not told of on a page whose last bar the build fixes to the window",
+    async () => {
+      const bar = (css = "") => tagged(`${SPACE};width:300px;${css}`);
+      const drawn = TALL + bar();
+      const fixed = TALL + bar("position:fixed;bottom:0");
+      const lines = await listed(drawn, fixed, {
+        foot: "",
+        page: ["", "padding-bottom:84px"],
+      });
+      assert.notInclude(lines.join(), "inset bottom");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of beside the space at its start, where the two are wrong by other amounts",
+    async () => {
+      const css = "padding:4px 12px 24px";
+      const told = [
+        "1. *Card* (card): inset top 13 → 5",
+        `2. ${bottom(25).slice(3)}`,
+      ];
+      assert.deepStrictEqual(await listed(stacked(), stacked(css)), told);
+      const alone = [stacked(SPACE, TITLE), stacked(css, TITLE)] as const;
+      assert.deepStrictEqual(await listed(...alone), told);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a margin under the last text and the padding under that",
+      held(
+        `${LINED};padding:12px 12px 4px`,
+        TITLE + text("body", "Two boats are in", "margin-bottom:8px")
+      ),
+    ],
+    [
+      "padding that a margin under the last text draws in",
+      held(
+        `${LINED};padding:12px 12px 20px`,
+        TITLE + text("body", "Two boats are in", "margin-bottom:-8px")
+      ),
+    ],
+    [
+      "the padding of the last text itself",
+      held(
+        `${LINED};padding:12px 12px 0`,
+        TITLE + text("body", "Two boats are in", "padding-bottom:12px")
+      ),
+    ],
+  ])(
+    "is as drawn where the build's comes to as much: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await listed(stacked(), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+});
 
 describe.skipIf(CHROME === undefined)("the edge of a text", () => {
   const LAYERS: DesignLayers = {
