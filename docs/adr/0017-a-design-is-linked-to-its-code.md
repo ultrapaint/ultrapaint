@@ -433,9 +433,9 @@ same way on both sides.
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else, and a control the browser draws; one that stands in another's place is there, whatever it
-  is drawn from, and is told of as said above. An element that shows words or holds others may draw
-  a picture beside them in its own styles: before or after them, or as a background that has a place
+  else, and a control the browser draws; one that stands in another's place is there, whatever it is
+  drawn from, and is told of as said above. An element that shows words or holds others may draw a
+  picture beside them in its own styles: before or after them, or as a background that has a place
   of its own in it, as a select's chevron. Such a picture stands for an icon or an image that the
   build has nothing else for, in the element that stands for the box around that icon or for the
   words beside it, or in one right around that, and is compared as one in an element of its own is.
@@ -446,18 +446,19 @@ same way on both sides.
   its dot, a switch its thumb and a bar how full it is: where that is the one thing its styles draw,
   leaves room in the element and is seen in it, it stands for the layer that is only a shape, alone
   in the box the element stands for, and is compared by its looks, its size and its place there. An
-  element that shows words, a photo or an icon may draw such a shape beside them, as a status dot
-  before its word or at the corner of an avatar. It stands for a layer that is only a shape and that
-  the build has nothing else for, in the box the element stands for or right beside the words or the
-  picture it stands for, and is compared as an element of its own is; one that covers all that the
-  element shows stands for none. Nothing is said of a shape the design does not have, as a fill under
-  the pointer or a ring around the element. A background behind the words, as a photo is, stands for
-  no icon, and an icon lost where the styles draw no picture, but a fill, a line or a gradient, is
+  element that shows words, a photo or an icon, its styles' own too, may draw such a shape beside
+  them, as a status dot before its word or at the corner of an avatar. It stands for a layer that is
+  only a shape and that the build has nothing else for, in the box the element stands for or right
+  beside the words or the picture it stands for, the likest one by size and fill where several are
+  drawn there, and is compared as an element of its own is; one that covers all that the element
+  shows stands for none. Nothing is said of a shape the design does not have, as a fill under the
+  pointer or a ring around the element. A background behind the words, as a photo is, stands for no
+  icon, and an icon lost where the styles draw no picture, but a fill, a line or a gradient, is
   missing. So is a shape lost where the styles draw a gradient or a fill all over the element. What
-  styles draw in the row, or in the line of the words, has no place that a page tells: the side it is
-  on is compared, where the layout tells it, and its distance from the words is not. Alone in its box,
-  it is where the box's layout puts its only child; where the layout does not tell that, as in a
-  line of text, for one that floats or in a grid of several cells, it is taken to be where the
+  styles draw in the row, or in the line of the words, has no place that a page tells: the side it
+  is on is compared, where the layout tells it, and its distance from the words is not. Alone in its
+  box, it is where the box's layout puts its only child; where the layout does not tell that, as in
+  a line of text, for one that floats or in a grid of several cells, it is taken to be where the
   design has it, and in height alone where a margin over it moves its box instead. One whose height
   its styles leave to its file is as large as the icon's box that its drawing would fill, as an
   image drawn whole in its box is; for one that is cut to its box, it is as large as it is drawn. A
