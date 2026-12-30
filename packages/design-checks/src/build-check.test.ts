@@ -22689,6 +22689,27 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it(
+      "is found at the corner of a button that the design has in a box with it",
+      async () => {
+        const look = `${WRAPPER};width:36px;height:36px`;
+        const pressed = `<div data-ed-node="button" style="${BUTTON}">${bell('data-ed-node="icon"')}</div>`;
+        const design = row(look, pressed + dot(UNSEEN));
+        const layers: DesignLayers = {
+          ...LAYERS,
+          button: { crossAlign: "center", name: "Button", type: "row" },
+        };
+        const of = async (rules: string) => {
+          const build = `<style>.box{${BUTTON}}${rules}</style>${line(`<button class="box">${bell()}</button><span>Ana Bell</span>`)}`;
+          const lines = await against(design, build, layers);
+          return lines.slice(1);
+        };
+        assert.deepStrictEqual(await of(after(UNSEEN)), []);
+        assert.deepStrictEqual(await of(""), ["1. *Dot* (dot) is missing"]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     const WORD_ROW = `${PLAIN};display:flex;align-items:center;gap:8px`;
     const PAID = `${ROUND};width:8px;height:8px;background:#16a34a`;
     const paid = (word: string) => `<span data-ed-node="word">${word}</span>`;
