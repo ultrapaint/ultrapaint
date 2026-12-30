@@ -1465,8 +1465,11 @@ export const recordInBrowser = (
     if (style.transform === "none" && style.rotate === "none") {
       return false;
     }
-    const { a, b } = turnIn(style);
-    return Math.min(Math.abs(a), Math.abs(b)) > 0.01;
+    const { a, b, c, d } = turnIn(style);
+    return [
+      [a, b],
+      [c, d],
+    ].some((side) => Math.min(...side.map(Math.abs)) > 0.01);
   };
 
   // Whether its own styles draw a box larger or smaller than it is laid out, or turn it to where
@@ -4301,6 +4304,37 @@ export const recordInBrowser = (
       : undefined;
   };
 
+  // Whether the image `at` its place in a background leaves none of an `area` empty. Of a file whose
+  // ratio is not known one fitted inside the area may, and one that covers it does where it is moved.
+  const isLaidOverAll = (
+    style: CSSStyleDeclaration,
+    { address, at }: { address: string; at: number },
+    area: Size
+  ) => {
+    const image = { address, as: "background", at } as const;
+    if (laidIn(style, image, area) !== "all") {
+      return false;
+    }
+    const said = (all: string) => {
+      const list = listOf(all);
+      return (list[at % list.length] ?? "").trim();
+    };
+    // Any share of what is left of an image larger than its area keeps it over all of that.
+    const isWithin = (part: string) => {
+      const share = Number.parseFloat(part);
+      return part.endsWith("%")
+        ? share >= 0 && share <= 100
+        : ["0px", "bottom", "left", "right", "top"].includes(part);
+    };
+    const size = said(style.backgroundSize);
+    return (
+      drawnAs(size, naturalAt(address), area) !== "cover" ||
+      ["repeat", "round"].includes(said(style.backgroundRepeat)) ||
+      (size === "cover" &&
+        partsOf(said(style.backgroundPosition)).every(isWithin))
+    );
+  };
+
   // The photo an element's background draws over its own fill and what is behind it.
   const coverOfBackground = (holder: Holder): Cover | undefined => {
     const { rect, style } = holder;
@@ -4321,7 +4355,7 @@ export const recordInBrowser = (
       const [file] = addressesIn(image);
       if (
         file !== undefined &&
-        laidIn(style, { address: file, as: "background", at }, area) === "all"
+        isLaidOverAll(style, { address: file, at }, area)
       ) {
         return {
           ...(isFramed(holder)
