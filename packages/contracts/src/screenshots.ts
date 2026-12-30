@@ -188,7 +188,7 @@ export const RecordedElement = Schema.Struct({
   ring: Schema.optional(Ring),
   role: Schema.optional(Schema.String),
   rounds: Schema.optional(Schema.Literal(true)),
-  seenCorners: Schema.optional(Schema.Array(Schema.Number)),
+  seenCorners: Schema.optional(Schema.Array(Schema.NullOr(Schema.Number))),
   spare: Schema.optional(Schema.Number),
   src: Schema.optional(Schema.String),
   styled: Schema.optional(Schema.Array(StyledPicture)),

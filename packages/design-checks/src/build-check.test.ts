@@ -4058,18 +4058,14 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
       "a box as round as itself",
       holding(CIRCLE, sail("border-radius:inherit")),
     ],
-    [
-      "itself, over the letters of a name",
-      holding(
-        `position:relative;${CIRCLE}`,
-        `<span aria-hidden="true"></span>`,
-        sail(`${FILLS};border-radius:50%`)
-      ),
-    ],
     ["a shape it is cut to", sail("clip-path:circle(50%)")],
     [
-      "the box whose background it is",
-      holding(`${CIRCLE};${PHOTO};background-size:cover`),
+      "a box that contains what it paints",
+      holding(`${CIRCLE};contain:paint`, sail()),
+    ],
+    [
+      "a box that contains it out of view",
+      holding(`${CIRCLE};content-visibility:auto`, sail()),
     ],
   ])(
     "are right where it is rounded by %s",
@@ -4080,21 +4076,87 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
   );
 
   it(
-    "are those of its fill too, which is cut with it",
+    "are told of over the letters of a name, where it is square",
     async () => {
-      const FILL = "background:#e2e8f0";
-      const filled = sail(`border-radius:50%;${FILL}`);
-      const cut = (radius: string) =>
-        holding(`${SIZE};border-radius:${radius};${CLIPS}`, sail(FILL));
-      assert.deepStrictEqual(await said(filled, cut("50%")), []);
-      assert.deepStrictEqual(await said(cut("50%"), filled), []);
-      assert.deepStrictEqual(await said(filled, cut("8px")), told(999, 8));
-      assert.deepStrictEqual(await said(filled, sail(FILL)), told(999, 0));
-      const behind = holding(`${SIZE};${FILL}`, sail("border-radius:50%"));
-      assert.deepStrictEqual(await said(filled, behind), told(999, 0));
+      const lettered = (css: string) =>
+        holding(
+          `position:relative;${CIRCLE}`,
+          '<p data-ed-node="letters" style="margin:0;font:14px/40px sans-serif;text-align:center">MQ</p>',
+          sail(`${FILLS};${css}`)
+        );
+      const drawn = lettered("border-radius:50%");
+      assert.deepStrictEqual(await said(drawn, drawn), []);
+      assert.deepStrictEqual(await said(drawn, lettered("")), told(999, 0));
     },
     BROWSER_TIMEOUT
   );
+
+  it(
+    "are told of beside another size, which is what moves the rest",
+    async () => {
+      const inFrame = (image: string) =>
+        named("frame", "width:80px;height:80px;background:#f1f5f9", image);
+      assert.deepStrictEqual(
+        await said(inFrame(ROUND), inFrame(sail("width:48px;height:48px"))),
+        [
+          ...told(999, 0),
+          "2. *Photo* (photo): size 40×40 → 48×48",
+          "   - follows from it: *Frame* (frame): inset bottom 40 → 32",
+        ]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are not known where the photo leaves part of its box empty",
+    async () => {
+      const fitted = (css: string) =>
+        sail(`width:64px;object-fit:contain;${css}`);
+      assert.deepStrictEqual(
+        await said(fitted("border-radius:8px"), fitted(""), {
+          ...LAYERS,
+          photo: { height: 40, name: "Photo", type: "image", width: 64 },
+        }),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  describe("with a fill", () => {
+    const FILL = "background:#e2e8f0";
+    const filled = sail(`border-radius:50%;${FILL}`);
+    const cut = (radius: string) =>
+      holding(`${SIZE};border-radius:${radius};${CLIPS}`, sail(FILL));
+
+    it.each([
+      ["the photo", filled, cut("50%")],
+      ["a box", cut("50%"), filled],
+    ])(
+      "are its fill's too, where the design's are cut by %s",
+      async (_, drawn, built) => {
+        assert.deepStrictEqual(await said(drawn, built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["cut by a sharper box", cut("8px"), 8],
+      ["square", sail(FILL), 0],
+      [
+        "over a square fill",
+        holding(`${SIZE};${FILL}`, sail("border-radius:50%")),
+        0,
+      ],
+    ])(
+      "are told of once where the photo is %s",
+      async (_, built, radius) => {
+        assert.deepStrictEqual(await said(filled, built), told(999, radius));
+      },
+      BROWSER_TIMEOUT
+    );
+  });
 
   it.each(["50%", "9999px", "20px", "1.25rem", "32px", "calc(infinity * 1px)"])(
     "are fully round with any radius of half its side or more: %s",
@@ -4127,6 +4189,19 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
       assert.deepStrictEqual(
         await said(drawn, holding(LINE, sail())),
         told(999, 0)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are told of where the photo is square over a thick line",
+    async () => {
+      const LINE = "border:8px solid #2563eb;border-radius:16px";
+      const drawn = named("frame", LINE, sail("border-radius:8px"));
+      assert.deepStrictEqual(
+        await said(drawn, holding(LINE, sail())),
+        told(8, 0)
       );
     },
     BROWSER_TIMEOUT
@@ -4167,8 +4242,14 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
     "are those of the box that cuts a larger photo",
     async () => {
       const larger = sail("width:60px;height:60px;margin:-10px 0 0 -10px");
-      const lines = await said(ROUND, holding(`${CIRCLE};${CLIPS}`, larger));
-      assert.notInclude(lines.join("\n"), "radius");
+      assert.deepStrictEqual(
+        await said(ROUND, holding(`${CIRCLE};${CLIPS}`, larger)),
+        [
+          "1. *Photo* (photo): size 40×40 → 60×60",
+          "   - follows from it: *Group* (group): inset left 16 → 6",
+          "   - follows from it: *Group* (group): gap 12 → 2",
+        ]
+      );
     },
     BROWSER_TIMEOUT
   );
@@ -4205,6 +4286,193 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
     BROWSER_TIMEOUT
   );
 
+  describe("at the edge of a box that is not the photo's", () => {
+    const WIDE = "width:200px;height:100px";
+    const layers: DesignLayers = {
+      ...LAYERS,
+      frame: { name: "Berths", type: "column" },
+      photo: { height: 100, name: "Photo", type: "image", width: 200 },
+      root: { name: "Berths", type: "page" },
+    };
+    const caption = (text: string) =>
+      `<p style="margin:0;padding:12px;font:14px/20px sans-serif">${text}</p>`;
+    const onCard = (image: string, below = caption("Berth 4")) =>
+      `<div data-ed-node="group" style="width:200px;background:#fafafa">${image}${below}</div>`;
+    const answer = async (drawn: string, built: string) =>
+      (await against(drawn, unnamed(built), layers)).slice(1);
+
+    describe("which is what an application shows the page in", () => {
+      const berthPage = (image: string) =>
+        `<div data-ed-node="root" style="width:200px;background:#fafafa">${image}${caption("Berth 4")}</div>`;
+      const inShell = (css: string, inside: string) =>
+        `<div style="padding:8px;background:#e4e4e7"><main style="width:200px;border-radius:12px;${css}">${inside}</main></div>`;
+      const drawnBerths = berthPage(sail(WIDE));
+      const onPage = async (built: string, drawn = drawnBerths) => {
+        const [design, build] = await Promise.all(
+          [drawn, unnamed(built)].map((html) =>
+            recorded(
+              `<body style="margin:0"><div class="ed-host">${html}</div></body>`,
+              undefined
+            )
+          )
+        );
+        return reported(design ?? [], build ?? [], layers).slice(1);
+      };
+
+      it.each([
+        ["cuts", CLIPS],
+        ["scrolls", "height:120px;overflow:auto"],
+      ])(
+        "are not those of one that %s it",
+        async (_, css) => {
+          assert.deepStrictEqual(await onPage(inShell(css, drawnBerths)), []);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["cuts", CLIPS],
+        ["scrolls", "height:120px;overflow:auto"],
+      ])(
+        "are its own where it has a fill in one that %s it",
+        async (_, css) => {
+          const filled = berthPage(
+            sail(`${WIDE};border-radius:8px;background:#f1f5f9`)
+          );
+          assert.deepStrictEqual(
+            await onPage(inShell(css, filled), filled),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "are told of by another corner than the one it scrolls",
+        async () => {
+          const rounded = berthPage(sail(`${WIDE};border-radius:8px`));
+          assert.deepStrictEqual(
+            await onPage(
+              inShell("height:120px;overflow:auto", drawnBerths),
+              rounded
+            ),
+            told(8, 0)
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "are told of where the photo itself is round",
+        async () => {
+          const rounded = berthPage(sail(`${WIDE};border-radius:12px`));
+          assert.deepStrictEqual(
+            await onPage(inShell("", rounded)),
+            told(0, 12)
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
+    it(
+      "are not those of a panel it scrolls in",
+      async () => {
+        const PLACES = [0, 1, 2, 3];
+        const piers = PLACES.map(
+          (n) => sail(WIDE, `photo${n}`) + caption(`Pier ${n}`)
+        ).join("");
+        const scrolled = (css: string) =>
+          onCard("", named("frame", `width:200px;${css}`, piers));
+        assert.deepStrictEqual(
+          (
+            await against(
+              scrolled(""),
+              unnamed(
+                scrolled("height:240px;border-radius:12px;overflow:auto")
+              ),
+              {
+                ...layers,
+                ...Object.fromEntries(
+                  PLACES.map((n) => [
+                    `photo${n}`,
+                    {
+                      height: 100,
+                      name: `Photo ${n}`,
+                      type: "image",
+                      width: 200,
+                    },
+                  ])
+                ),
+              }
+            )
+          ).filter((l) => l.includes("radius")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const matted = (css: string, own = "") =>
+      onCard(
+        "",
+        named(
+          "frame",
+          `width:208px;padding:4px;border-radius:16px;background:#e4e4e7;${css}`,
+          sail(`${WIDE};${own}`)
+        ) + caption("Berth 4")
+      );
+
+    it(
+      "are not those of a card around it that hardly reaches it",
+      async () => {
+        assert.deepStrictEqual(await answer(matted(CLIPS), matted("")), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are told of where it is square in such a card",
+      async () => {
+        assert.deepStrictEqual(
+          await answer(matted(CLIPS, "border-radius:12px"), matted(CLIPS)),
+          told(12, 0)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const sheet = `<div style="position:relative;margin-top:-20px;background:#ffffff;border-radius:20px 20px 0 0">${caption("Berth 4")}</div>`;
+
+    it(
+      "are not compared under a sheet drawn over them",
+      async () => {
+        assert.deepStrictEqual(
+          await answer(
+            onCard(sail(WIDE), sheet),
+            onCard(sail(`${WIDE};border-radius:0 0 12px 12px`), sheet)
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "are told of beside such a sheet",
+      async () => {
+        assert.deepStrictEqual(
+          await answer(
+            onCard(sail(WIDE), sheet),
+            onCard(sail(`${WIDE};border-radius:12px`), sheet)
+          ),
+          told(0, 12)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
   it(
     "are told of on the one wrong photo of a list",
     async () => {
@@ -4233,17 +4501,24 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
   );
 
   it(
-    "are told of on the instance they are part of",
+    "are told of on the instance that is the photo",
     async () => {
-      const lined = (inside: string) =>
-        `<div data-ed-node="control" style="display:flex;align-items:center;gap:8px;width:200px;height:40px">${inside}<span style="font:14px/20px sans-serif">Pier 9</span></div>`;
       const whole = named("avatar", SIZE, unnamed(ROUND));
-      const part = lined(unnamed(ROUND));
       assert.deepStrictEqual(await said(whole, whole), []);
       assert.deepStrictEqual(
         await said(whole, sail()),
         told(999, 0, "*Avatar* (avatar)")
       );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are told of in the instance the photo is a part of",
+    async () => {
+      const lined = (inside: string) =>
+        `<div data-ed-node="control" style="display:flex;align-items:center;gap:8px;width:200px;height:40px">${inside}<span style="font:14px/20px sans-serif">Pier 9</span></div>`;
+      const part = lined(unnamed(ROUND));
       assert.deepStrictEqual(await said(part, part), []);
       assert.deepStrictEqual(await said(part, lined(sail())), [
         "1. *Control* (control): a picture in it, 40×40 at 0, 0: radius 999 → 0",
