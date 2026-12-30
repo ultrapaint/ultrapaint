@@ -362,6 +362,20 @@ same way on both sides.
   the photo; a box with a space between its line and the photo, or with anything else in it, is a box
   of its own.
 
+  A photo's corners are the ones it is **seen with** (`seenCorners`): its own inside its line and
+  its padding, or those of a box around it that cuts what it holds, where that box's corner lies on
+  the photo's. So a photo rounded by its own radius and one rounded by a box, or by two, are the
+  same, a radius of half its side or more is fully round in any unit, and a square photo in a round
+  box that does not cut it is square. One seen with other corners than the design's is one `radius`
+  line on the photo with both values, those of the corner that is furthest off, and it is one line
+  for all that rounds it: what is told of its frame, of a box at its place or of the box that cuts
+  it is not told again of the photo. A photo's fill is cut with it, so it has the corners the photo
+  is seen with. A line around the photo is as round outside as the photo is inside but for its
+  width, and so is the padding of its own box, so a photo as round as either is right. Nothing is
+  said where a side's box does not tell the corners seen: a photo cut to a shape, drawn larger or
+  smaller than it is, or that leaves part of its box empty, nor of an icon or a drawing, which its
+  corners rarely reach.
+
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
   stroke, the same colour with less alpha being a shade of it. Where a side draws it inline the difference is a

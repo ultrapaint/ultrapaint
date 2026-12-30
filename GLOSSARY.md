@@ -729,7 +729,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   seen of a filled box around the filled box in it, read as the border of one box where the other
   side has one there (`readRims`). A photo's **frame** is the
   line around it, whether the photo draws it, the box that holds it alone or one laid over it
-  (`readFrames`). What the build **lays over** the page, out of its layout (`placed`), is a text it
+  (`readFrames`). The corners it is **seen with** are its own or those of a box around it that cuts
+  it there, whichever is rounder (`seenCorners`).
+  What the build **lays over** the page, out of its layout (`placed`), is a text it
   adds and nothing more, unless the page makes room for it, as for an application's own bar
   (`makesRoom`). An **application's frame** is what it draws around the page without words, a bar, a
   sidebar or a thin rim, which is no part of the page (`isFrame`). A field's **edge** is the element
