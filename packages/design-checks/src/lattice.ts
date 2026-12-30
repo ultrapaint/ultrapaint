@@ -1,6 +1,6 @@
 /**
- * The line that a filled box shows between the cells on it, and around them (ADR 0017): where they
- * cover all of it but for one even line, that is all that is seen of its fill.
+ * Where the line of a lattice lies (ADR 0017): between the cells of a grid and around them, read from
+ * the places of the cells alone, whichever boxes draw it.
  */
 
 import { type Bounds, SIDES_AROUND, type SideAround } from "./cells.ts";
@@ -14,12 +14,20 @@ export interface Seam {
   readonly second: number;
 }
 
+/** The side `at` of the cell `cell`, which nothing is beside. */
+export interface OpenSide {
+  readonly at: SideAround;
+  readonly cell: number;
+}
+
 /** The line of a box, by its cells' places in the list they are given in. */
 export interface Lattice {
   /** How wide the box shows around its cells on each side; undefined where no cell is at it. */
   readonly around: readonly (number | undefined)[];
   /** The cells at each side of the box. */
   readonly atSide: readonly (readonly number[])[];
+  /** The sides of cells with nothing beside them, as over the place a last row leaves empty. */
+  readonly open: readonly OpenSide[];
   readonly seams: readonly Seam[];
   readonly width: number;
 }
@@ -105,7 +113,7 @@ const widthOf = (facing: readonly Facing[]) => {
 };
 
 /** Whether `beside` run along all of the side `at` of `cell`, but for lines `width` px wide. */
-const isMet = (
+export const isMet = (
   cell: Bounds,
   at: SideAround,
   beside: readonly Bounds[],
@@ -122,17 +130,70 @@ const isMet = (
   return cell[to] - end <= width;
 };
 
+/** Whether each of `count` cells is beside another, and all of them are so of one another. */
+const isOnePiece = (count: number, facing: readonly Facing[]) => {
+  const beside = new Map<number, number[]>();
+  for (const { first, second } of facing) {
+    beside.set(first, [...(beside.get(first) ?? []), second]);
+    beside.set(second, [...(beside.get(second) ?? []), first]);
+  }
+  const reached = new Set([0]);
+  for (const i of reached) {
+    for (const next of beside.get(i) ?? []) {
+      reached.add(next);
+    }
+  }
+  return reached.size === count;
+};
+
+/** Of each of `cells`, those beside it on each of its sides. */
+const besideEach = (cells: readonly Bounds[], facing: readonly Facing[]) => {
+  const beside = cells.map(() => SIDES_AROUND.map((): Bounds[] => []));
+  for (const { at, first, second } of facing) {
+    beside[first]?.[at]?.push(cells[second] as Bounds);
+    beside[second]?.[oppositeOf(at)]?.push(cells[first] as Bounds);
+  }
+  return beside;
+};
+
+/** Those of `cells`, up to `most` px away, that are beside `cell` on its side `at`. */
+const nextTo = (
+  cell: Bounds,
+  at: SideAround,
+  cells: readonly Bounds[],
+  most: number
+) =>
+  cells.filter(
+    (place) =>
+      Math.abs(outFrom(cell, at, sideOf(place, oppositeOf(at)))) <= most &&
+      runsAlong(cell, place, at)
+  );
+
+/** The mean of `rooms`; undefined where there is none. */
+const meanOf = (rooms: readonly number[]) =>
+  rooms.length === 0
+    ? undefined
+    : rooms.reduce((sum, px) => sum + px, 0) / rooms.length;
+
+/** Whether all the cells at a side leave as much room there: they touch it, or leave the line. */
+const isAlike = (rooms: readonly number[], off: number) =>
+  rooms.length === 0 || Math.max(...rooms) - Math.min(...rooms) <= off;
+
 /**
  * The line of `box`, no wider than `most` px, where `cells` cover all of it but for that: on each of
  * its sides a cell has others, as far away as the line is wide or touching it, or the edge of the
  * box. What the box shows at `lacking`, where cells of the other side are that it has none for, is
- * no part of the line.
+ * no part of the line. Cells whose borders are the line `mayEnd` inside the box, as those of a last row
+ * with fewer do: they need not cover the box then, and are one piece, each beside another.
  */
 export const latticeOf = (
   box: Bounds,
   cells: readonly Bounds[],
   most: number,
-  lacking: readonly Bounds[] = []
+  {
+    lacking = [],
+    mayEnd = false,
+  }: { readonly lacking?: readonly Bounds[]; readonly mayEnd?: boolean } = {}
 ): Lattice | undefined => {
   const facing = facingOf(cells, most + 0.5);
   const width = widthOf(facing);
@@ -145,53 +206,48 @@ export const latticeOf = (
   ) {
     return;
   }
-  const beside = cells.map(() => SIDES_AROUND.map((): Bounds[] => []));
-  for (const { at, first, second } of facing) {
-    beside[first]?.[at]?.push(cells[second] as Bounds);
-    beside[second]?.[oppositeOf(at)]?.push(cells[first] as Bounds);
-  }
+  const beside = besideEach(cells, facing);
+  const besideAt = (i: number, at: SideAround) => [
+    ...(beside[i]?.[at] ?? []),
+    ...nextTo(cells[i] as Bounds, at, lacking, most),
+  ];
   const rooms = SIDES_AROUND.map((): number[] => []);
   const atSide = SIDES_AROUND.map((): number[] => []);
-  for (const [i, cell] of cells.entries()) {
-    for (const at of SIDES_AROUND) {
-      const room = outFrom(cell, at, sideOf(box, at));
-      if (Math.abs(room) <= off || isLine(room)) {
-        rooms[at]?.push(room);
-        atSide[at]?.push(i);
-        continue;
-      }
-      const near = lacking.filter((place) => {
-        const apart = outFrom(cell, at, sideOf(place, oppositeOf(at)));
-        return Math.abs(apart) <= most && runsAlong(cell, place, at);
-      });
-      if (
-        !isMet(cell, at, [...(beside[i]?.[at] ?? []), ...near], width + off)
-      ) {
-        return;
-      }
+  const open: OpenSide[] = [];
+  const sides = cells.flatMap((cell, i) =>
+    SIDES_AROUND.map((at) => ({ at, cell, i }))
+  );
+  for (const { at, cell, i } of sides) {
+    const room = outFrom(cell, at, sideOf(box, at));
+    if (Math.abs(room) <= off || isLine(room)) {
+      rooms[at]?.push(room);
+      atSide[at]?.push(i);
+      continue;
+    }
+    const met = besideAt(i, at);
+    if (met.length === 0 && mayEnd) {
+      open.push({ at, cell: i });
+    }
+    if (!(mayEnd || isMet(cell, at, met, width + off))) {
+      return;
     }
   }
-  const around = rooms.map((at) =>
-    at.length === 0
-      ? undefined
-      : at.reduce((sum, px) => sum + px, 0) / at.length
-  );
-  // All the cells at a side touch it, or all leave the line there.
-  const isEven = rooms.every(
-    (at) => at.length === 0 || Math.max(...at) - Math.min(...at) <= off
-  );
+  const around = rooms.map(meanOf);
+  const isEven = rooms.every((at) => isAlike(at, off));
   const isReached = lacking.length > 0 || !around.includes(undefined);
-  return isEven && isReached
-    ? {
-        around: around.map((px) => px && (isLine(px) ? width : 0)),
-        atSide,
-        seams: facing.map(({ apart, ...seam }) => ({
-          ...seam,
-          isLined: isLine(apart),
-        })),
-        width,
-      }
-    : undefined;
+  if (!(isEven && isReached) || (mayEnd && !isOnePiece(cells.length, facing))) {
+    return;
+  }
+  return {
+    around: around.map((px) => px && (isLine(px) ? width : 0)),
+    atSide,
+    open,
+    seams: facing.map(({ apart, ...seam }) => ({
+      ...seam,
+      isLined: isLine(apart),
+    })),
+    width,
+  };
 };
 
 /** The place of the cell at the corner of the box between its side `at` and the one before it. */

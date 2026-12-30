@@ -28,15 +28,15 @@
  * Comparing reads what shows. A box's looks (fill, border, corners) are read together with the
  * wrappers drawn at its place, so a build that draws a border on another element of the same box
  * matches. A ring, a line a shadow or an outline draws all around an edge, is read as the border it
- * looks like, where it is one. A filled box that shows between the cells on it, and around them, is
- * read as the line they share (`lattice.ts`), where the other side draws that by borders. A photo
- * and the box that only frames it are one framed photo, whichever of the two draws the line, and
- * the photo's size and place are its own, without it. A fill or a line the cells of a row draw
- * together is read as the row's (`cells.ts`), where the other side's row draws its own. An icon's
- * colour is read as it is seen, whether a mask or a drawing gives it. Space is measured between
- * boxes, never read from CSS: the insets between a box and what it holds, and the gaps between its
- * children. The design's layout says which sides are free space the layout hands out, so a text
- * that is wider in another face is not a spacing mistake.
+ * looks like, where it is one. A line that the cells of a grid share is read alike whichever boxes
+ * have it as their borders, or where a filled box shows between the cells on it, and around them
+ * (`lattice.ts`). A photo and the box that only frames it are one framed photo, whichever of the
+ * two draws the line, and the photo's size and place are its own, without it. A fill or a line the
+ * cells of a row draw together is read as the row's (`cells.ts`), where the other side's row draws
+ * its own. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is
+ * measured between boxes, never read from CSS: the insets between a box and what it holds, and the
+ * gaps between its children. The design's layout says which sides are free space the layout hands
+ * out, so a text that is wider in another face is not a spacing mistake.
  *
  * What the design shows and the build has no element for is listed on the layer that shows it, a
  * part of a component on its instance. One that is found is held to the design's looks and size
@@ -72,6 +72,7 @@ import {
 import { pairImages } from "./image-pairs.ts";
 import {
   cornerCell,
+  isMet,
   type Lattice,
   latticeOf,
   oppositeOf,
@@ -1105,6 +1106,49 @@ interface Bordered {
   readonly line: string;
 }
 
+/** The cells of a lattice as one side has them, with the lines between them and around them. */
+interface Latticed {
+  readonly around: readonly string[];
+  /** What is around all the cells, the innermost first. */
+  readonly boxes: readonly Node[];
+  /** In the order of the lattice's. */
+  readonly cells: readonly (Node | undefined)[];
+  readonly lattice: Lattice;
+  readonly line: string;
+  readonly nodes: readonly Node[];
+  /** The line on each open side of the lattice's. */
+  readonly open?: readonly string[];
+}
+
+/** The boxes around the cells of a grid, the innermost first. */
+interface BoxesAround {
+  /** What is at their edges, and has no line. */
+  readonly beyond: readonly Node[];
+  readonly boxes: readonly Node[];
+  /** On which sides the innermost has room between its cells and its own edge. */
+  readonly hasRoom: readonly boolean[];
+}
+
+/** A lattice drawn by borders, whichever boxes have them: the cells, and what holds them. */
+interface Lined extends Latticed, BoxesAround {
+  /** The cells with a line of their own, as that around a chosen day is. */
+  readonly chosen: ReadonlySet<Node>;
+  /** What draws the lines, but for the cells and the boxes around them. */
+  readonly drawers: ReadonlySet<Node>;
+  /** On which sides the line runs along all of the grid, beside a place left empty too. */
+  readonly isWhole: readonly boolean[];
+  readonly open: readonly string[];
+}
+
+/** How round a box is seen at its corners. */
+interface CornersSeen {
+  readonly corners: readonly number[];
+  readonly radius: number;
+}
+
+/** The cells of a lattice with what is around them, which may be round at its corners. */
+interface Rounded extends Pick<Latticed, "boxes" | "cells" | "lattice"> {}
+
 /** A line as it is written, `1 #d4d4d8`, or `""` where there is none. */
 const lineAs = (width: number, colour: string | undefined) =>
   width > 0 && colour ? `${Math.round(width * 10) / 10} ${colour}` : "";
@@ -1114,10 +1158,10 @@ const widthOfLine = (line: string | undefined) =>
   lineWidthOf(line || undefined);
 
 /** How wide the widest line is that either side has in a lattice or around it. */
-const widestOf = (
-  { lattice }: Filled,
-  { around, line }: Pick<Bordered, "around" | "line">
-) => Math.max(lattice.width, ...[line, ...around.flat()].map(widthOfLine));
+const widestOf = (sides: readonly Pick<Latticed, "around" | "line">[]) =>
+  Math.max(
+    ...sides.flatMap(({ around, line }) => [line, ...around]).map(widthOfLine)
+  );
 
 /** Whether two lines as they are written are one, or neither is there. */
 const isSameLine = (a: string, b: string) =>
@@ -1255,7 +1299,7 @@ const latticeOn = (
     insideOf(box),
     cells.map((cell) => boundsOf(withoutRing(cell))),
     LINE,
-    lacking
+    { lacking }
   );
   if (!lattice) {
     return;
@@ -1290,21 +1334,25 @@ const squareAlike = (a: Node, b: Node) => {
   }
 };
 
+/** How round a box is seen that is `radiusOf` a corner at each. */
+const cornersBy = (radiusOf: (at: SideAround) => number): CornersSeen => {
+  const corners = SIDES_AROUND.map(radiusOf);
+  return { corners, radius: Math.max(...corners) };
+};
+
 /** The corners of `box`, whose cells draw its line: those of the cells at them, or as it cuts them. */
 const cornersOfCells = (
   lattice: Lattice,
   cells: readonly (Node | undefined)[],
   box: Node
-) => {
-  const corners = SIDES_AROUND.map((at) => {
+) =>
+  cornersBy((at) => {
     const cell = cells[cornerCell(lattice, at) ?? -1];
     return Math.max(
       cell ? radiusAt(cell, at) : 0,
       box.rounds ? radiusAt(box, at) : 0
     );
   });
-  return { corners, radius: Math.max(...corners) };
-};
 
 /** The line the filled box of a lattice shows on its side `at`, with its own border; none if two. */
 const lineOfFill = ({ box, lattice }: Filled, at: SideAround) => {
@@ -1329,6 +1377,13 @@ const holderOfBoth = (nodes: readonly Node[], a: Node, b: Node) => {
   return one;
 };
 
+/** What holds all of `cells`; undefined where nothing does. */
+const holderOfAll = (nodes: readonly Node[], cells: readonly Node[]) =>
+  cells.reduce<Node | undefined>(
+    (both, cell) => both && holderOfBoth(nodes, both, cell),
+    cells[0]
+  );
+
 /** The lines that lie one on the other from the inside of `n` out on one side, and who draws them. */
 interface LinesOut {
   readonly by: readonly Node[];
@@ -1351,13 +1406,17 @@ const linesOut = (
     const line = linesAround(k)[at] ?? "";
     const own = widthOfLine(line);
     const inside = sideOf(boundsOf(placeInside(k)), at);
-    if (edge !== undefined && Math.abs(inside - edge) > NEAR) {
+    const over = edge === undefined ? 0 : (edge - inside) * outwards(at);
+    if (over < -NEAR || over > own + NEAR) {
       break;
     }
     if (line) {
       by.push(k);
       colours.push(lineColourOf(line) ?? "");
-      width += own;
+      // A line that reaches over that of what holds it, as a clipped cell's does, is one with it.
+      // What is left of that counts from where two borders are of another width.
+      const more = own - (over > ROUNDED ? Math.min(own, width, over) : 0);
+      width += more > 0.5 ? more : 0;
     }
     edge = sideOf(boundsOf(k), at);
   }
@@ -1470,6 +1529,405 @@ const besideNone = (
         )
     )
   );
+
+/** The one line in all of `places`; undefined where they differ. */
+const oneLineOf = (places: readonly LineSeen[]) => {
+  const line = places[0]?.line ?? "";
+  return places.every((o) => isSameLine(o.line, line)) ? line : undefined;
+};
+
+/** Whether a border is drawn on a side of `n`: a ring around it is none. */
+const hasBorder = (n: Node) => n.border !== undefined && !n.ring;
+
+/** The parts of a table, whose lines are read by themselves. */
+const OF_TABLE = new Set(["table", "tbody", "tfoot", "thead", "tr"]);
+
+/** All that `bounds` reach over. */
+const boundsAround = (bounds: readonly Bounds[]): Bounds => ({
+  bottom: Math.max(...bounds.map((o) => o.bottom)),
+  left: Math.min(...bounds.map((o) => o.left)),
+  right: Math.max(...bounds.map((o) => o.right)),
+  top: Math.min(...bounds.map((o) => o.top)),
+});
+
+/** Stands for the line around a lattice on a side where only cells with one of their own are. */
+const HIDDEN = "?";
+
+/** Whether a place has one line all through it, or none: `undefined` stands for several. */
+const isLineKnown = (line: string | undefined): line is string =>
+  line !== undefined;
+
+/** What may be the cells of the grid `box`: those that its rows hold, or what it holds itself. */
+const cellsToTry = (nodes: readonly Node[], box: Node) => {
+  const kidsOf = (n: Node) => n.kids.map((k) => nodes[k] as Node);
+  // A row is as high as the cells in it: one with room in it is a cell that holds something, or a
+  // column with fewer cells than the one beside it, each of them drawn, that `mayEnd` above its end.
+  const isRow = (n: Node, mayEnd: boolean) => {
+    if (n.text !== "" || n.kids.length === 0 || isPicture(n) || n.fill) {
+      return false;
+    }
+    const inside = boundsOf(placeInside(n));
+    const held = boundsAround(kidsOf(n).map(boundsOf));
+    return (
+      Math.abs(held.top - inside.top) <= NEAR &&
+      (Math.abs(held.bottom - inside.bottom) <= NEAR ||
+        (mayEnd && held.bottom < inside.bottom && kidsOf(n).every(draws)))
+    );
+  };
+  const kids = kidsOf(box);
+  const [whole = [], ended = []] = [false, true].map((mayEnd) =>
+    kids.filter((n) => isRow(n, mayEnd))
+  );
+  const inRows = [whole, ended.length > whole.length ? ended : []]
+    .filter(
+      (rows) =>
+        kids.length > 1 &&
+        rows.some((n) => hasBorder(n) || kidsOf(n).some(hasBorder))
+    )
+    .map((rows) => kids.flatMap((k) => (rows.includes(k) ? kidsOf(k) : [k])));
+  return [...inRows, kids]
+    .flatMap((cells) => {
+      const seen = cells.filter((n) => !showsNothing(n));
+      return seen.length < cells.length ? [cells, seen] : [cells];
+    })
+    .map((cells) => withoutLaidOver(box, cells))
+    .filter(
+      (cells) =>
+        cells.length > 1 && !cells.some((n) => isField(n) || isPicture(n))
+    );
+};
+
+/** The one of `cells` that is all there is in `n`, as in a row with one cell, or that holds it alone. */
+const cellAt = (nodes: readonly Node[], n: Node, cells: readonly Node[]) => {
+  let inside: Node | undefined = n;
+  while (inside && !cells.includes(inside)) {
+    inside =
+      inside.kids.length === 1 ? nodes[inside.kids[0] as number] : undefined;
+  }
+  let around: Node | undefined = n;
+  while (around && !cells.includes(around)) {
+    around = nodes[around.parent];
+    if (around?.kids.length !== 1) {
+      return inside;
+    }
+  }
+  return inside ?? around;
+};
+
+/** The lines on the sides of `n` and of the boxes that hold it alone, as a row does with one cell. */
+const linesAlone = (nodes: readonly Node[], n: Node) => {
+  const boxes = [n];
+  for (let up = nodes[n.parent]; up?.kids.length === 1; ) {
+    boxes.push(up);
+    up = nodes[up.parent];
+  }
+  return SIDES_AROUND.map(
+    (at) => boxes.map((o) => linesAround(o)[at]).find(Boolean) ?? ""
+  );
+};
+
+/**
+ * The boxes right around `cells`, which `all` holds, out to the last that has a line: each has the
+ * one before it at its edges, all the way around.
+ */
+const boxesAround = (
+  nodes: readonly Node[],
+  all: Node,
+  cells: readonly Node[]
+): BoxesAround => {
+  const held = boundsAround(cells.map(boundsOf));
+  const inside = boundsOf(placeInside(all));
+  const boxes = [all];
+  for (let n = nodes[all.parent]; n; n = nodes[n.parent]) {
+    const own = boundsOf(placeInside(n));
+    const edges = boundsOf(boxes.at(-1) as Node);
+    if (
+      SIDES_AROUND.some(
+        (at) => Math.abs(sideOf(own, at) - sideOf(edges, at)) > NEAR
+      )
+    ) {
+      break;
+    }
+    boxes.push(n);
+  }
+  const last = boxes.findLastIndex((n) => n.border !== undefined);
+  const count = Math.max(1, last + 1);
+  return {
+    beyond: boxes.slice(count),
+    boxes: boxes.slice(0, count),
+    hasRoom: SIDES_AROUND.map(
+      (at) => outFrom(held, at, sideOf(inside, at)) > NEAR
+    ),
+  };
+};
+
+/** How the boxes of a grid have a line. */
+interface LineHad {
+  /** Whether what is around the cells has it. */
+  readonly isAround: boolean;
+  /** Whether a box has it on some of its sides alone, as a cell with a neighbour does. */
+  readonly isInPart: boolean;
+  /** How many boxes have it. */
+  readonly times: number;
+}
+
+/** What may draw the line of a grid of cells, and each line that it has. */
+interface Drawers extends BoxesAround {
+  /** What is between the cells and the box around them, as their rows. */
+  readonly holders: ReadonlySet<Node>;
+  readonly lines: ReadonlyMap<string, LineHad>;
+}
+
+/** What may draw the line of the grid `cells`, which `all` holds. */
+const drawersOf = (
+  nodes: readonly Node[],
+  all: Node,
+  cells: readonly Node[]
+): Drawers => {
+  const holders = new Set<Node>();
+  for (const cell of cells) {
+    for (let n = nodes[cell.parent]; n && n !== all; n = nodes[n.parent]) {
+      holders.add(n);
+    }
+  }
+  const around = boxesAround(nodes, all, cells);
+  const lines = new Map<string, LineHad>();
+  const add = (own: readonly string[], isAround: boolean) => {
+    for (const line of new Set(own.filter(Boolean))) {
+      const had = lines.get(line);
+      lines.set(line, {
+        isAround: isAround || had?.isAround === true,
+        isInPart:
+          (!isAround && own.some((one) => one !== line)) ||
+          had?.isInPart === true,
+        times: (had?.times ?? 0) + 1,
+      });
+    }
+  };
+  for (const n of around.boxes) {
+    add(
+      linesAround(n).filter((_, at) => !around.hasRoom[at]),
+      true
+    );
+  }
+  for (const n of [...holders, ...cells]) {
+    add(linesAround(n), false);
+  }
+  return { ...around, holders, lines };
+};
+
+/**
+ * The line that most boxes of a grid have. Of two that as many have it is the one that is on some
+ * sides of a cell alone, else the one that more have in `other`, the grid on the other side, or that
+ * is around the cells: a cell with a line of its own, as one that is chosen, has it all around.
+ */
+const mainLineOf = ({ lines }: Drawers, other: Drawers) => {
+  const ranks = [...lines].map(([line, had]) => {
+    const theirs = other.lines.get(line);
+    const rank = [
+      had.times,
+      Number(had.isInPart),
+      theirs?.times ?? 0,
+      Number(had.isAround || theirs?.isAround === true),
+    ];
+    return { line, rank };
+  });
+  ranks.sort((a, b) => {
+    const at = a.rank.findIndex((n, i) => n !== b.rank[i]);
+    return (b.rank[at] ?? 0) - (a.rank[at] ?? 0);
+  });
+  return ranks[0]?.line;
+};
+
+/** The lattice with what is at the edges of its boxes, and has no line, counted as one of them. */
+const withBeyond = (grid: Lined): Lined => ({
+  ...grid,
+  beyond: [],
+  boxes: [...grid.boxes, ...grid.beyond],
+});
+
+/** Whether the line around two grids runs all along the same sides, of those that both have one on. */
+const isWholeAlike = (drawn: Lined, built: Lined) =>
+  SIDES_AROUND.every(
+    (at) =>
+      !(drawn.around[at] && built.around[at]) ||
+      drawn.isWhole[at] === built.isWhole[at]
+  );
+
+/** Whether a box around the cells of a lattice has a line further out than they are. */
+const isLinedFurtherOut = ({ boxes, hasRoom }: BoxesAround) =>
+  boxes.some((n) => linesAround(n).some((line, at) => line && hasRoom[at]));
+
+/**
+ * What each of `cells` covers inside the line `main` of its lattice: all of a `chosen` one but that,
+ * whose own line lies on it.
+ */
+const placesInLine = (
+  cells: readonly Node[],
+  chosen: ReadonlySet<Node>,
+  main: string
+) => {
+  const plain = cells.filter((cell) => !chosen.has(cell));
+  const held = boundsAround(cells.map(boundsOf));
+  const isAnyLined = plain.some((n) => linesAround(n).some(Boolean));
+  // A cell with a line of its own has the grid's where those at the same edge have it, or any has;
+  // where no other has a line, as beside the last of two, its own is all that is between them.
+  const isLinedAt = (cell: Node, at: SideAround) => {
+    const edge = sideOf(boundsOf(cell), at);
+    if (!isAnyLined) {
+      return Math.abs(sideOf(held, at) - edge) > ROUNDED;
+    }
+    const beside = plain.filter(
+      (n) => Math.abs(sideOf(boundsOf(n), at) - edge) <= ROUNDED
+    );
+    return (beside.length > 0 ? beside : plain).some((n) => linesAround(n)[at]);
+  };
+  return cells.map((cell) => {
+    if (!chosen.has(cell)) {
+      return boundsOf(placeInside(cell));
+    }
+    return cell.ring
+      ? boundsOf(withoutRing(cell))
+      : insideOf({
+          ...cell,
+          lines: linesAround(cell).map((own, at) =>
+            own && isLinedAt(cell, at as SideAround) ? main : ""
+          ),
+        });
+  });
+};
+
+/**
+ * The lattice that `cells`, which `all` holds, are with the lines between and around them, whichever
+ * boxes have these as borders: `own` is what may draw them, and `other` the same on the other side.
+ * None where a line is not the same all through it, or where cells leave more between them, are round
+ * inside it or each have a border beside the next one's.
+ */
+const linedGrid = (
+  nodes: readonly Node[],
+  all: Node,
+  cells: readonly Node[],
+  own: Drawers,
+  other: Drawers
+): Lined | undefined => {
+  const { beyond, boxes, hasRoom, holders } = own;
+  const main = mainLineOf(own, other);
+  if (!main) {
+    return;
+  }
+  const chosen = new Set(
+    cells.filter((cell) => {
+      const lines = linesAround(cell).filter(Boolean);
+      return lines.length > 0 && !lines.some((one) => isSameLine(one, main));
+    })
+  );
+  const insides = placesInLine(cells, chosen, main);
+  const lattice = latticeOf(boundsAround(insides), insides, LINE, {
+    mayEnd: true,
+  });
+  if (!lattice) {
+    return;
+  }
+  const isPlain = (i: number) => !chosen.has(cells[i] as Node);
+  const ends = lattice.atSide.map(
+    (atSide, at) =>
+      new Set([
+        ...atSide,
+        ...lattice.open.flatMap((o) => (o.at === at ? o.cell : [])),
+      ])
+  );
+  const seams = seamsSeen(
+    {
+      ...lattice,
+      seams: lattice.seams.filter(
+        ({ first, second }) => isPlain(first) && isPlain(second)
+      ),
+    },
+    cells,
+    nodes
+  );
+  // Where each line between two cells is beside a chosen one, it is that of the others.
+  const line = seams && (seams.length > 0 ? oneLineOf(seams) : main);
+  if (
+    !line ||
+    seams.some(
+      (seam) =>
+        widthOfLine(seam.line) >
+        Math.max(...seam.by.map((n) => lineWidthOf(n.border))) + 0.5
+    ) ||
+    !cells.every((cell, i) =>
+      isSquareInside(
+        cell,
+        ends.map((at) => at.has(i))
+      )
+    )
+  ) {
+    return;
+  }
+  const drawers = new Set(seams.flatMap(({ by }) => by));
+  if (seams.length === 0) {
+    for (const n of holders) {
+      if (n.border !== undefined) {
+        drawers.add(n);
+      }
+    }
+  }
+  const until = nodes[boxes.at(-1)?.parent ?? -1];
+  const around = lattice.atSide.map((atSide, at) => {
+    const plain = atSide.filter(isPlain).map((i) => cells[i] as Node);
+    const end = hasRoom[at] ? all : until;
+    const seen = plain.flatMap(
+      (cell) => lineBeyond(nodes, cell, at as SideAround, end) ?? []
+    );
+    const read = new Set(seen.flatMap(({ by }) => by));
+    for (const n of read) {
+      drawers.add(n);
+    }
+    if (plain.length === 0) {
+      return lineBeyond(nodes, all, at as SideAround, end)?.line || HIDDEN;
+    }
+    // One further in than the edges of the cells is not among the lines read from them.
+    const isUnread =
+      !hasRoom[at] && boxes.some((n) => linesAround(n)[at] && !read.has(n));
+    return isUnread || seen.length < plain.length ? undefined : oneLineOf(seen);
+  });
+  const open = lattice.open.map(({ at, cell }) => {
+    const seen = lineBeyond(nodes, cells[cell] as Node, at, all);
+    for (const n of seen?.by ?? []) {
+      drawers.add(n);
+    }
+    return seen?.line;
+  });
+  if (!(around.every(isLineKnown) && open.every(isLineKnown))) {
+    return;
+  }
+  const box = boundsAround(insides);
+  return {
+    around,
+    beyond,
+    boxes,
+    cells,
+    chosen,
+    drawers: new Set(
+      [...drawers].filter((n) => !(cells.includes(n) || boxes.includes(n)))
+    ),
+    hasRoom,
+    isWhole: SIDES_AROUND.map(
+      (at) =>
+        boxes.some((n) => linesAround(n)[at]) ||
+        isMet(
+          box,
+          at,
+          (lattice.atSide[at] ?? []).map((i) => insides[i] as Bounds),
+          LINE
+        )
+    ),
+    lattice,
+    line,
+    nodes,
+    open,
+  };
+};
 
 /** Where `n` comes in the order its side is drawn in. */
 const drawnFrom = (n: Node) => n.drawnAt ?? n.i;
@@ -4862,16 +5320,11 @@ const checkSides = (
     nodes: readonly Node[],
     until: Node | undefined
   ) => {
-    /** The one line in all of `places`; undefined where they differ. */
-    const oneOf = (places: readonly LineSeen[]) => {
-      const line = places[0]?.line ?? "";
-      return places.every((o) => isSameLine(o.line, line)) ? line : undefined;
-    };
     const seams = seamsSeen(lattice, cells, nodes);
     if (!seams) {
       return;
     }
-    const line = oneOf(seams);
+    const line = oneLineOf(seams);
     const drawers = new Set(besideNone(lattice, cells, line));
     for (const n of seams.flatMap(({ by }) => by)) {
       drawers.add(n);
@@ -4886,7 +5339,7 @@ const checkSides = (
       }
       return {
         isKnown: known.length > 0,
-        line: seen.length < known.length ? undefined : oneOf(seen),
+        line: seen.length < known.length ? undefined : oneLineOf(seen),
       };
     });
     if (!line || around.some((at) => at.line === undefined)) {
@@ -4912,12 +5365,10 @@ const checkSides = (
       : undefined;
   };
   /** How far the line of each cell is its own on each side: half of one it shares with another. */
-  const sharesOf = (
-    { cells, lattice }: Filled,
-    line: number,
-    around: readonly number[]
-  ) => {
-    const shares = cells.map(() => SIDES_AROUND.map(() => line / 2));
+  const sharesOf = ({ around, cells, lattice, line, open }: Latticed) => {
+    const shares = cells.map(() =>
+      SIDES_AROUND.map(() => widthOfLine(line) / 2)
+    );
     for (const { at, first, isLined, second } of lattice.seams) {
       if (!isLined) {
         (shares[first] as number[])[at] = 0;
@@ -4926,36 +5377,34 @@ const checkSides = (
     }
     for (const at of SIDES_AROUND) {
       for (const i of lattice.atSide[at] ?? []) {
-        (shares[i] as number[])[at] = around[at] ?? 0;
+        (shares[i] as number[])[at] = widthOfLine(around[at]);
       }
+    }
+    for (const [k, { at, cell }] of lattice.open.entries()) {
+      (shares[cell] as number[])[at] = widthOfLine(open?.[k]);
     }
     return shares;
   };
   /**
    * Where the line around each of `cells` has its middle, or its outer edge where nothing is beyond
-   * it, on each side of the cell; and the same of what holds the cells, up to `grid`. A cell ends
-   * inside the line around them on a side that is `unlike`: the other side has another there.
+   * it, on each side of the cell; and the same of what holds the cells, up to the last of `boxes`,
+   * those around them all. A cell ends inside the line around them on a side that is `unlike`: the
+   * other side has another there.
    */
-  const middlesOf = (
-    {
-      cells,
-      grid,
-      nodes,
-    }: {
-      readonly cells: readonly (Node | undefined)[];
-      readonly grid: Node | undefined;
-      readonly nodes: readonly Node[];
-    },
-    shares: readonly (readonly number[])[],
-    { atSide }: Lattice,
-    unlike: readonly boolean[]
-  ) => {
+  const middlesOf = (laid: Latticed, unlike: readonly boolean[]) => {
+    const { boxes, cells, lattice, nodes } = laid;
+    const { atSide } = lattice;
+    const shares = sharesOf(laid);
+    const last = boxes.at(-1);
     const middles = new Map<Node, number[]>();
     for (const [i, cell] of cells.entries()) {
       if (!cell) {
         continue;
       }
-      const inside = boundsOf(placeInside(cell));
+      // A ring takes no room in a cell, or beside it.
+      const inside = boundsOf(
+        cell.ring ? withoutRing(cell) : placeInside(cell)
+      );
       const outer = SIDES_AROUND.map(
         (at) => sideOf(inside, at) + outwards(at) * (shares[i]?.[at] ?? 0)
       );
@@ -4965,9 +5414,9 @@ const checkSides = (
           : (outer[at] as number)
       );
       middles.set(cell, inner);
-      for (let n = nodes[cell.parent]; grid && n; n = nodes[n.parent]) {
+      for (let n = nodes[cell.parent]; last && n; n = nodes[n.parent]) {
         const most = middles.get(n);
-        const own = n === grid ? outer : inner;
+        const own = boxes.includes(n) ? outer : inner;
         middles.set(
           n,
           SIDES_AROUND.map((at) => {
@@ -4977,7 +5426,7 @@ const checkSides = (
               : Math.min(edge, most?.[at] ?? edge);
           })
         );
-        if (n === grid) {
+        if (n === last) {
           break;
         }
       }
@@ -5055,10 +5504,7 @@ const checkSides = (
   const gridFor = (box: Node, cells: readonly Node[], side: Side) => {
     const { nodes } = otherThan(side);
     const own = nodes[side.matched.get(box.i) ?? -1];
-    const all = cells.reduce<Node | undefined>(
-      (both, cell) => both && holderOfBoth(nodes, both, cell),
-      cells[0]
-    );
+    const all = holderOfAll(nodes, cells);
     if (!all || cells.includes(all)) {
       return;
     }
@@ -5107,62 +5553,45 @@ const checkSides = (
       takenByLine.set(n.i, [all("width"), all("height")]);
     }
   };
-  /** Has the build's cells of a lattice, and what holds them, end where the design's do. */
+  /**
+   * Has the build's cells of a lattice, each with its own of the design's in `pairs`, and what holds
+   * them, end where the design's do.
+   */
   const fitLattice = (
-    filled: Filled,
-    side: Side,
-    { around, cells, grid, holder, line }: Bordered
+    [design, build]: readonly [Latticed, Latticed],
+    pairs: readonly (readonly [Node, Node])[]
   ) => {
-    const { nodes } = otherThan(side);
+    const around = design.around.map(
+      (line, at) => [line, build.around[at] ?? ""] as const
+    );
     const unlike = around.map((lines) => !isSameLine(...lines));
-    const own = middlesOf(
-      { cells: filled.cells, grid: holder, nodes: side.nodes },
-      sharesOf(
-        filled,
-        filled.lattice.width,
-        around.map(([mine]) => widthOfLine(mine))
-      ),
-      filled.lattice,
-      unlike
-    );
-    const theirs = middlesOf(
-      { cells, grid, nodes },
-      sharesOf(
-        filled,
-        widthOfLine(line),
-        around.map(([, other]) => widthOfLine(other))
-      ),
-      filled.lattice,
-      unlike
-    );
-    const isCell = new Set<Node | undefined>([...filled.cells, ...cells]);
-    const [drawn, built] = designFirst(side, [own, theirs]);
+    const drawn = middlesOf(design, unlike);
+    const built = middlesOf(build, unlike);
+    const isCell = new Set([...design.cells, ...build.cells]);
     const apartIn = (a: string, b: string) =>
       Math.abs(widthOfLine(a) - widthOfLine(b));
     const most =
-      apartIn(lineAs(filled.lattice.width, filled.box.fill), line) *
-        (cells.length + 1) +
+      apartIn(design.line, build.line) * (design.cells.length + 1) +
       Math.max(...around.map((lines) => apartIn(...lines)));
-    for (const n of drawn.keys()) {
-      if (most > 0 && !isCell.has(n)) {
+    const holders = [...drawn.keys()].filter((n) => !isCell.has(n));
+    if (most > 0) {
+      for (const n of holders) {
         shiftedIn.set(n.i, most);
       }
     }
-    const pairs = filled.cells.flatMap((cell, i) => {
-      const [d, b] = designFirst(side, [cell, cells[i]]);
-      return d && b ? [{ b, d, height: b.height, width: b.width }] : [];
-    });
-    const holders = [...drawn.keys()].filter((n) => !isCell.has(n));
+    const sized = pairs.map(([d, b]) => ({
+      b,
+      d,
+      height: b.height,
+      width: b.width,
+    }));
     fitTo(
       drawn,
       built,
-      [
-        ...pairs.map(({ b, d }) => [d, b] as const),
-        ...holders.map((n) => [n, B[pair.get(n.i) ?? -1]] as const),
-      ],
-      widestOf(filled, { around, line })
+      [...pairs, ...holders.map((n) => [n, B[pair.get(n.i) ?? -1]] as const)],
+      widestOf([design, build])
     );
-    noteTaken(pairs, holders);
+    noteTaken(sized, holders);
   };
   /**
    * Gives the cells of the other side, where they have no fill, that of the lattice's where it is
@@ -5183,26 +5612,18 @@ const checkSides = (
     }
   };
   /**
-   * Has the corners of the cells at those of the box be the design's, where they are as round on both
-   * sides, by themselves or by the box, or where how round the boxes are is told of them. `corners`
-   * are those that the box around the cells of the other side has by them.
+   * Has the corners of the build's cells at those of the box be the design's, where they are as round
+   * on both sides, by themselves or by the box, or where how round the boxes are `isTold` of them. A
+   * line is at most `wide`.
    */
   const roundCells = (
-    filled: Filled,
-    side: Side,
-    { around, cells, grid, holder, line }: Bordered,
-    corners: Partial<Pick<Node, "corners" | "radius">>
+    sides: readonly [Rounded, Rounded],
+    isTold: boolean,
+    wide: number
   ) => {
-    const own = [filled.box, holder];
-    const theirs = grid ? [{ ...grid, ...corners }] : [];
-    const isTold = grid !== undefined && side.matched.has(filled.box.i);
-    const wide = widestOf(filled, { around, line });
     for (const at of SIDES_AROUND) {
-      const i = cornerCell(filled.lattice, at) ?? -1;
-      const [d, b] = designFirst(side, [
-        { boxes: own, cell: filled.cells[i] },
-        { boxes: theirs, cell: cells[i] },
-      ]).map(({ boxes, cell }) => {
+      const [d, b] = sides.map(({ boxes, cells, lattice }) => {
+        const cell = cells[cornerCell(lattice, at) ?? -1];
         const box = Math.max(0, ...boxes.map((n) => radiusAt(n, at)));
         const ofCell = cell ? radiusAt(cell, at) : 0;
         return {
@@ -5272,14 +5693,11 @@ const checkSides = (
       new Set(known).size === known.length
         ? gridFor(box, known, side)
         : undefined;
+    const last =
+      held?.grid && boxesAround(nodes, held.grid, known).boxes.at(-1);
     const borders =
       held &&
-      bordersFor(
-        filled,
-        cells,
-        nodes,
-        held.grid ? nodes[held.grid.parent] : held.all
-      );
+      bordersFor(filled, cells, nodes, last ? nodes[last.parent] : held.all);
     const holder = (held && linedAround(filled, side)) ?? box;
     const mine = linesAroundOf(filled, holder);
     if (
@@ -5319,6 +5737,21 @@ const checkSides = (
       (own === undefined || (!draws(own) && ancestors(B, own).includes(b.i)))
     );
   };
+  /** Pairs `d` with `b`, and no more with what it had. */
+  const takeAnew = (d: Node, b: Node) => {
+    taken.delete(pair.get(d.i) ?? -1);
+    take(d.i, b.i);
+  };
+  /** Pairs `d` and `b` as the boxes around the cells of a lattice, where neither has another. */
+  const pairBoxes = (d: Node, b: Node) => {
+    if (isFreeFor(d, b)) {
+      if (d.id === undefined && !pair.has(d.i)) {
+        linePairs.add(d.i);
+      }
+      takeAnew(d, b);
+    }
+    return pair.get(d.i) === b.i;
+  };
   /**
    * Which of the boxes with a lattice's cells in them stands for `grid`, that around them on the
    * other side; they are paired where neither has another.
@@ -5333,20 +5766,16 @@ const checkSides = (
         (n) => grid !== undefined && side.matched.get(n.i) === grid.i
       ) ?? holder;
     const [d, b] = designFirst(side, [outer, grid]);
-    if (d && b && isFreeFor(d, b)) {
-      if (d.id === undefined && !pair.has(d.i)) {
-        linePairs.add(d.i);
-      }
-      taken.delete(pair.get(d.i) ?? -1);
-      take(d.i, b.i);
-    }
-    return { isPaired: d !== undefined && pair.get(d.i) === b?.i, outer };
+    return { isPaired: Boolean(d && b && pairBoxes(d, b)), outer };
   };
   /**
    * Takes the rings off the cells of a lattice, as that around a selected day is, and gives those
    * that the other side's cell lacks: one beside the line of its borders is only an edge there.
    */
-  const takeRings = ({ cells }: Filled, { cells: others }: Bordered) =>
+  const takeRings = (
+    cells: readonly Node[],
+    others: readonly (Node | undefined)[]
+  ) =>
     cells.flatMap((cell, i) => {
       const { border, ring } = cell;
       if (!ring) {
@@ -5359,6 +5788,67 @@ const checkSides = (
       );
       return isAlike ? [] : [[cell, border] as const];
     });
+  /**
+   * Has the cells of both sides, and what holds them, end where the design's do and be as round at
+   * the corners, where `side` draws its lattice as the filled box `filled`. `corners` are those that
+   * the box around the cells of the other side has by them.
+   */
+  const fitBordered = (
+    filled: Filled,
+    side: Side,
+    bordered: Bordered,
+    corners: Partial<Pick<Node, "corners" | "radius">>
+  ) => {
+    const { box, cells, lattice } = filled;
+    const { around, grid, holder } = bordered;
+    const own: Latticed = {
+      around: around.map(([mine]) => mine),
+      boxes: [...new Set([box, holder])],
+      cells,
+      lattice,
+      line: lineAs(lattice.width, box.fill),
+      nodes: side.nodes,
+    };
+    const theirs: Latticed = {
+      around: around.map(([, line]) => line),
+      boxes: grid ? [grid] : [],
+      cells: bordered.cells,
+      lattice,
+      line: bordered.line,
+      nodes: otherThan(side).nodes,
+    };
+    fitLattice(
+      designFirst(side, [own, theirs]),
+      cells.flatMap((cell, i) => {
+        const [d, b] = designFirst(side, [cell, bordered.cells[i]]);
+        return d && b ? [[d, b] as const] : [];
+      })
+    );
+    roundCells(
+      designFirst<Rounded>(side, [
+        own,
+        { ...theirs, boxes: grid ? [{ ...grid, ...corners }] : [] },
+      ]),
+      grid !== undefined && side.matched.has(box.i),
+      widestOf([own, theirs])
+    );
+  };
+  /** Has a lattice's line, `own`, be the border of its box `outer`, and that of the cells of `grid`. */
+  const lineGrids = (
+    outer: Node,
+    grid: Node,
+    own: string,
+    { around, line }: Bordered
+  ) => {
+    const linesOf = (which: 0 | 1) =>
+      borderedBy(
+        around.map((lines) =>
+          isSameLine(own, line) ? lines[which] : ([own, line][which] ?? "")
+        )
+      );
+    Object.assign(outer, linesOf(0));
+    Object.assign(grid, linesOf(1));
+  };
   /**
    * Reads the filled box of a lattice and its cells as those of the other side are drawn, whose line
    * is their border: it is then that of the box on both, where one that is another is told once.
@@ -5378,11 +5868,10 @@ const checkSides = (
     if (!(isPaired || isAlike)) {
       return false;
     }
-    const ringed = takeRings(filled, bordered);
-    fitLattice(filled, side, bordered);
+    const ringed = takeRings(filled.cells, bordered.cells);
     const corners =
       grid && !draws(grid) ? cornersOfCells(lattice, bordered.cells, grid) : {};
-    roundCells(filled, side, bordered, corners);
+    fitBordered(filled, side, bordered, corners);
     for (const n of [box, holder, ...drawers]) {
       Object.assign(n, NO_LINE);
     }
@@ -5392,14 +5881,8 @@ const checkSides = (
     fillCells(filled, side, bordered);
     Object.assign(outer, { fill: grid?.fill }, cornersOf(holder));
     if (isPaired && grid) {
-      const linesOf = (which: 0 | 1) =>
-        borderedBy(
-          around.map((lines) =>
-            isBetweenAlike ? lines[which] : ([own, bordered.line][which] ?? "")
-          )
-        );
-      Object.assign(outer, linesOf(0));
-      Object.assign(grid, linesOf(1), corners);
+      lineGrids(outer, grid, own, bordered);
+      Object.assign(grid, corners);
       squareAlike(outer, grid);
     }
     for (const [cell, border] of ringed) {
@@ -5476,10 +5959,499 @@ const checkSides = (
       );
     });
   };
+  /** The box of the design's around the cells of a grid that tells of its line, and the build's. */
+  const boxesOfLine = (sides: readonly [Lined, Lined]) => {
+    const [mine, theirs] = sides.map(({ boxes }) =>
+      [...boxes].sort(
+        (a, b) =>
+          Number(b.id !== undefined) - Number(a.id !== undefined) ||
+          Number(b.border !== undefined) - Number(a.border !== undefined)
+      )
+    ) as [Node[], Node[]];
+    const all = mine.flatMap((d) => theirs.map((b) => [d, b] as const));
+    return (
+      all.find(([d, b]) => pair.get(d.i) === b.i) ??
+      all.find(([d, b]) => pairBoxes(d, b))
+    );
+  };
   /**
-   * Reads the lattices of either side, a filled box that shows as the line between the cells on it,
-   * where the other side draws that line by borders, or that around them. Else each filled box is
-   * held to its own.
+   * Whether something else has the `line` that a grid lacks on its side `at`, as the header over a
+   * list may.
+   */
+  const isLinedBeside = (
+    { boxes, cells, drawers, nodes }: Lined,
+    at: SideAround,
+    line: string
+  ) => {
+    const box = boundsAround(
+      cells.map((cell) => boundsOf(placeInside(cell as Node)))
+    );
+    const ends = ([1, 2] as const).find((k) => k % 2 !== at % 2) as SideAround;
+    const edge = sideOf(box, at);
+    const far = widthOfLine(line) + NEAR;
+    return nodes.some((n) => {
+      if (n.border === undefined || boxes.includes(n) || drawers.has(n)) {
+        return false;
+      }
+      const own = boundsOf(n);
+      return (
+        outFrom(box, ends, sideOf(own, ends)) >= -NEAR &&
+        outFrom(box, oppositeOf(ends), sideOf(own, oppositeOf(ends))) >=
+          -NEAR &&
+        [at, oppositeOf(at)].some(
+          (k) =>
+            Math.abs(sideOf(own, k) - edge) <= far &&
+            isSameLine(linesAround(n)[k] ?? "", line)
+        ) &&
+        !cells.includes(n)
+      );
+    });
+  };
+  /** How round the box around the cells of a grid is seen: as those at its corners where none is. */
+  const cornersSeen = ({ boxes, cells, lattice }: Lined) => {
+    const drawn = boxes.filter((n) => draws(n) || n.rounds);
+    return cornersBy((at) => {
+      const cell = cells[cornerCell(lattice, at) ?? -1];
+      return drawn.length > 0
+        ? Math.max(...drawn.map((n) => radiusAt(n, at)))
+        : ((cell && radiusAt(cell, at)) ?? 0);
+    });
+  };
+  /** The line on each open side of the cell `n` of a grid; undefined on its other sides. */
+  const openOf = ({ cells, lattice, open }: Lined, n: Node) =>
+    SIDES_AROUND.map(
+      (at) =>
+        open[lattice.open.findIndex((o) => o.at === at && cells[o.cell] === n)]
+    );
+  /** Whether each of `pairs` has something beside it on the same sides in both grids. */
+  const isOpenAlike = (
+    drawn: Lined,
+    built: Lined,
+    pairs: readonly (readonly [Node, Node])[]
+  ) =>
+    pairs.every(([d, b]) => {
+      const theirs = openOf(built, b);
+      return openOf(drawn, d).every(
+        (line, at) => isLineKnown(line) === isLineKnown(theirs[at])
+      );
+    });
+  /** The seams of a grid where both cells are of `pairs`, each as its pair. */
+  const pairedSeams = (
+    { cells, lattice }: Lined,
+    pairs: readonly (readonly [Node, Node])[]
+  ) => {
+    const pairOf = new Map(
+      pairs.flatMap((both) => both.map((n) => [n, both] as const))
+    );
+    return lattice.seams.flatMap((seam) => {
+      const first = pairOf.get(cells[seam.first] as Node);
+      const second = pairOf.get(cells[seam.second] as Node);
+      return first && second ? [{ ...seam, first, second }] : [];
+    });
+  };
+  /**
+   * The lines between two cells that only one of the grids has, each with the cell to tell of it on:
+   * the first where the build lacks it, else the second.
+   */
+  const seamsApart = (
+    drawn: Lined,
+    built: Lined,
+    pairs: readonly (readonly [Node, Node])[]
+  ) => {
+    const plain = pairs.filter(
+      ([d, b]) => !(drawn.chosen.has(d) || built.chosen.has(b))
+    );
+    const theirs = new Map(
+      pairedSeams(built, plain).map(({ first, isLined, second }) => [
+        `${first[0].i} ${second[0].i}`,
+        isLined,
+      ])
+    );
+    return pairedSeams(drawn, plain).flatMap(
+      ({ at, first, isLined, second }) => {
+        const isTheirs = theirs.get(`${first[0].i} ${second[0].i}`) ?? isLined;
+        if (isTheirs === isLined) {
+          return [];
+        }
+        return [
+          {
+            at: isLined ? at : oppositeOf(at),
+            both: isLined ? first : second,
+            isLined,
+          },
+        ];
+      }
+    );
+  };
+  /** Has a line between two cells that only one of the grids has be told of on one of them. */
+  const lineSeams = (
+    drawn: Lined,
+    built: Lined,
+    pairs: readonly (readonly [Node, Node])[]
+  ) => {
+    const none = SIDES_AROUND.map(() => "");
+    const told = new Map<readonly [Node, Node], [string[], string[]]>();
+    for (const { at, both, isLined } of seamsApart(drawn, built, pairs)) {
+      const lines = told.get(both) ?? [none, none];
+      const k = isLined ? 0 : 1;
+      lines[k] = lines[k].with(at, (isLined ? drawn : built).line);
+      told.set(both, lines);
+    }
+    for (const [[d, b], [mine, its]] of told) {
+      Object.assign(d, borderedBy(mine));
+      Object.assign(b, borderedBy(its));
+    }
+  };
+  /**
+   * Has the cell `b` be lined as `d` is, but for a line of its own that either has, and one at the end
+   * of a last row with fewer cells that only one of them has, where `isAll` of the cells are there.
+   */
+  const lineCell = (
+    [d, b]: readonly [Node, Node],
+    [drawn, built]: readonly [Lined, Lined],
+    isAll: boolean
+  ) => {
+    const [isMine, isTheirs] = [drawn.chosen.has(d), built.chosen.has(b)];
+    if (!(isMine || isTheirs)) {
+      Object.assign(b, { border: d.border, lines: d.lines, ring: d.ring });
+      const [mine, theirs] = [openOf(drawn, d), openOf(built, b)];
+      const isApart = SIDES_AROUND.map(
+        (at) =>
+          isLineKnown(mine[at]) &&
+          isLineKnown(theirs[at]) &&
+          !isSameLine(mine[at], theirs[at])
+      );
+      if (
+        isAll &&
+        isApart.includes(true) &&
+        isSameLine(drawn.line, built.line)
+      ) {
+        const only = (lines: readonly (string | undefined)[]) =>
+          borderedBy(lines.map((line, at) => (isApart[at] && line) || ""));
+        Object.assign(d, only(mine));
+        Object.assign(b, only(theirs));
+      }
+      return;
+    }
+    if (isMine && isTheirs) {
+      return;
+    }
+    const [own, other] = isMine ? [d, b] : [b, d];
+    if (!own.ring) {
+      const { line } = isMine ? built : drawn;
+      Object.assign(other, borderedBy(SIDES_AROUND.map(() => line)));
+      return;
+    }
+    const [ringed] = takeRings([own], [other]);
+    Object.assign(other, { border: undefined, lines: undefined });
+    if (ringed) {
+      Object.assign(own, { border: ringed[1] });
+    }
+  };
+  /**
+   * The grid `one` with the line that its box has further out than its cells read as that around
+   * them, where `other` has one at its cells there: only the room beside it is then another.
+   */
+  const withLineMoved = (one: Lined, other: Lined): Lined => {
+    const around = one.around.map((line, at) => {
+      if (line === HIDDEN) {
+        const theirs = other.around[at] ?? "";
+        if (theirs === HIDDEN) {
+          return "";
+        }
+        return isSameLine(theirs, other.line) ? one.line : theirs;
+      }
+      const [beyond, ...more] = one.boxes.flatMap(
+        (n) => linesAround(n)[at] || []
+      );
+      return one.hasRoom[at] &&
+        !other.hasRoom[at] &&
+        other.around[at] &&
+        line === "" &&
+        beyond &&
+        more.length === 0
+        ? beyond
+        : line;
+    });
+    return {
+      ...one,
+      around,
+      hasRoom: one.hasRoom.map(
+        (has, at) => has && around[at] === one.around[at]
+      ),
+    };
+  };
+  /**
+   * Has the grid's line be told of by `own`, the one of its boxes for that, where it is given: `lines`
+   * on it, and none on its other boxes. A line that is further out than the cells stays as it is.
+   */
+  const lineBoxes = (
+    { boxes, drawers, hasRoom }: Lined,
+    own: Node | undefined,
+    lines: readonly string[],
+    corners: CornersSeen
+  ) => {
+    for (const n of drawers) {
+      Object.assign(n, NO_LINE);
+    }
+    for (const n of boxes) {
+      const kept = linesAround(n).map(
+        (line, at) => (hasRoom[at] && line) || ""
+      );
+      Object.assign(
+        n,
+        borderedBy(
+          kept.map((line, at) => line || (n === own && lines[at]) || "")
+        )
+      );
+      if (n === own) {
+        Object.assign(n, corners);
+      } else if (!draws(n)) {
+        Object.assign(n, SQUARE);
+      }
+    }
+  };
+  /** Has each cell of `d` and `b` tell of the line of its own grid, but for one with its own. */
+  const lineOwn = (d: Node, b: Node, drawn: Lined, built: Lined) => {
+    if (!(drawn.chosen.has(d) || built.chosen.has(b))) {
+      Object.assign(d, borderedBy(SIDES_AROUND.map(() => drawn.line)));
+      Object.assign(b, borderedBy(SIDES_AROUND.map(() => built.line)));
+    }
+  };
+  /** Pairs the cells of a grid with those of the build's that stand for them, where these are free. */
+  const pairCells = (pairs: readonly (readonly [Node, Node])[]) => {
+    for (const [d, b] of pairs) {
+      if (pair.get(d.i) !== b.i && !taken.has(b.i)) {
+        takeAnew(d, b);
+      }
+    }
+  };
+  /** The sides on which two grids have another line around them, that nothing beside them has. */
+  const otherAround = (drawn: Lined, built: Lined) =>
+    SIDES_AROUND.map((at) => {
+      const [mine = "", theirs = ""] = [drawn.around[at], built.around[at]];
+      return !(
+        isSameLine(mine, theirs) ||
+        (mine === "" && isLinedBeside(drawn, at, theirs)) ||
+        (theirs === "" && isLinedBeside(built, at, mine))
+      );
+    });
+  /**
+   * Whether the line around the cells of each grid is the one between them, but for the sides where
+   * only one of the grids has it: else the two are told of apart.
+   */
+  const isOneLined = (
+    drawn: Lined,
+    built: Lined,
+    isOther: readonly boolean[]
+  ) =>
+    SIDES_AROUND.every((at) => {
+      const [mine = "", theirs = ""] = [drawn.around[at], built.around[at]];
+      return mine === "" || theirs === ""
+        ? !isOther[at]
+        : isSameLine(mine, drawn.line) && isSameLine(theirs, built.line);
+    });
+  /** The lines a grid's box tells of: those around it that are `isOther`, or its own on each side. */
+  const linesTold = (
+    { around, line }: Lined,
+    isOther: readonly boolean[] | undefined
+  ) => around.map((seen, at) => (isOther ? (isOther[at] && seen) || "" : line));
+  /** Has the cells at the corners of two grids be as round, where `boxes` tell of what is not. */
+  const roundLined = (
+    sides: readonly [Lined, Lined],
+    corners: readonly CornersSeen[],
+    boxes: readonly Node[] | undefined
+  ) => {
+    const isBetweenAlike = isSameLine(sides[0].line, sides[1].line);
+    const hasLine = sides.some(({ around, line }) =>
+      isBetweenAlike ? around.some(Boolean) : line
+    );
+    const roundedAt = (k: 0 | 1): Rounded => ({
+      ...sides[k],
+      boxes: [
+        {
+          ...(sides[k].boxes[0] as Node),
+          ...corners[k],
+          rounds: sides[k].boxes.some((n) => n.rounds) || undefined,
+        },
+      ],
+    });
+    roundCells(
+      [roundedAt(0), roundedAt(1)],
+      boxes !== undefined &&
+        (hasLine || boxes.some((n) => n.fill !== undefined)),
+      widestOf(sides)
+    );
+  };
+  /**
+   * Reads two grids whose lines other boxes have as drawn alike, and has a line that is another be
+   * told of once: by `boxes`, one of each grid, and by its cells where that around them is apart.
+   * `isAll` where each cell has one that stands for it, and `isOther` on the sides where the line
+   * around them is another.
+   */
+  const tellLined = (
+    sides: readonly [Lined, Lined],
+    pairs: readonly (readonly [Node, Node])[],
+    {
+      boxes,
+      isAll,
+      isOther,
+    }: {
+      readonly boxes: readonly Node[] | undefined;
+      readonly isAll: boolean;
+      readonly isOther: readonly boolean[];
+    }
+  ) => {
+    const [drawn, built] = sides;
+    const isBetweenAlike = isSameLine(drawn.line, built.line);
+    const isOfCells =
+      !isBetweenAlike &&
+      (!isOneLined(drawn, built, isOther) || sides.some(isLinedFurtherOut));
+    const corners = sides.map(cornersSeen);
+    pairCells(pairs);
+    fitLattice(sides, pairs);
+    roundLined(sides, corners, boxes);
+    for (const [d, b] of pairs) {
+      lineCell([d, b], sides, isAll);
+      if (isOfCells) {
+        lineOwn(d, b, drawn, built);
+      }
+    }
+    lineSeams(drawn, built, pairs);
+    const around = isBetweenAlike || isOfCells ? isOther : undefined;
+    for (const [k, side] of sides.entries()) {
+      const lines =
+        isOther.includes(true) || !isBetweenAlike
+          ? linesTold(side, around)
+          : drawn.around;
+      lineBoxes(side, boxes?.[k], lines, corners[k] as CornersSeen);
+    }
+  };
+  /**
+   * Reads the grid of the build's as the design's is drawn, where other boxes have the lines between
+   * and around its cells as their borders: a line that is another is told of once, for the grid.
+   */
+  const joinLined = (
+    design: Lined,
+    build: Lined,
+    pairs: readonly (readonly [Node, Node])[]
+  ) => {
+    // One with fewer cells may end sooner, and is told of by those that are missing.
+    const isAll = [design, build].every((o) => o.cells.length === pairs.length);
+    // One that ends beside something in one grid alone is of another size, and its line as long.
+    if (isAll && !isOpenAlike(design, build, pairs)) {
+      return;
+    }
+    const near = [
+      withLineMoved(design, build),
+      withLineMoved(build, design),
+    ] as const;
+    // Where no two of the boxes with a line stand for each other, one that has none may tell of it.
+    const sides = boxesOfLine(near)
+      ? near
+      : (near.map(withBeyond) as [Lined, Lined]);
+    const [drawn, built] = sides;
+    const isOther = otherAround(drawn, built);
+    const isAlike =
+      isSameLine(drawn.line, built.line) && !isOther.includes(true);
+    if (isAll && !isWholeAlike(drawn, built)) {
+      return;
+    }
+    const boxes = boxesOfLine(sides);
+    if (boxes || isAlike) {
+      tellLined(sides, pairs, { boxes, isAll, isOther });
+    }
+  };
+  /** Whether the same boxes around the cells of a grid have the same sides lined in the build. */
+  const isBoxedAlike = (drawn: BoxesAround, built: BoxesAround) => {
+    const [mine, theirs] = [drawn, built].map(({ boxes }) =>
+      boxes.filter((n) => n.border !== undefined)
+    ) as [Node[], Node[]];
+    return (
+      mine.length === theirs.length &&
+      mine.every((d, k) => {
+        const b = theirs[k] as Node;
+        return pair.get(d.i) === b.i && isLinedAlike(d, b);
+      })
+    );
+  };
+  /** Whether what the build has for the cell `d` has the same sides lined, or the row it is alone in. */
+  const isCellAlike = (d: Node, b: Node) =>
+    isLinedAlike(d, b) ||
+    isLinedAlike(d, { ...b, ...borderedBy(linesAlone(B, b)) });
+  /** Whether the element `b`, or the words in it, stand for something of the design's outside `box`. */
+  const isOfOthers = (b: Node, box: Node) => {
+    const [first] = bTexts[b.i] ?? [];
+    const d = D[taken.get(b.i) ?? taken.get(first ?? -1) ?? -1];
+    return d !== undefined && holderOfBoth(D, box, d) !== box;
+  };
+  /**
+   * The grid that the build has for that of `cells`, with what stands for each of them in it. One that
+   * holds cells of others too, as where `box` is a part of the design's grid, is not its own.
+   */
+  const gridBuiltFor = (box: Node, cells: readonly Node[]) => {
+    const pairs = cells.flatMap((d) => {
+      const b = cellFor(d, inDesign, LINE);
+      return b ? [[d, b] as const] : [];
+    });
+    const theirs = new Set(pairs.map(([, b]) => b));
+    if (pairs.length < 2 || theirs.size < pairs.length) {
+      return;
+    }
+    const all = holderOfAll(B, [...theirs]);
+    const mine = drawersOf(D, box, cells);
+    if (
+      !all ||
+      theirs.has(all) ||
+      (pairs.every(([d, b]) => isCellAlike(d, b)) &&
+        isBoxedAlike(mine, boxesAround(B, all, [...theirs])))
+    ) {
+      return;
+    }
+    for (const own of cellsToTry(B, all)) {
+      const inOwn = pairs.flatMap(([d, b]) => {
+        const cell = cellAt(B, b, own);
+        // A column with room under its one cell is not that cell.
+        return cell && isOfSize(cell, b, 2 * LINE + NEAR)
+          ? [[d, cell] as const]
+          : [];
+      });
+      const its = new Set(inOwn.map(([, b]) => b));
+      if (
+        inOwn.length < pairs.length ||
+        own.some((b) => !its.has(b) && isOfOthers(b, box))
+      ) {
+        continue;
+      }
+      const drawers = drawersOf(B, all, own);
+      const grid = linedGrid(B, all, own, drawers, mine);
+      if (grid) {
+        return { drawers: [mine, drawers] as const, grid, pairs: inOwn };
+      }
+    }
+  };
+  /** Reads the lattices that both sides draw by borders, where other boxes have them in the build. */
+  const readLined = () => {
+    for (const box of D) {
+      const isGrid =
+        box.kids.length > 0 &&
+        box.text === "" &&
+        !OF_TABLE.has(box.tag) &&
+        !isPicture(box);
+      for (const cells of isGrid ? cellsToTry(D, box) : []) {
+        const built = gridBuiltFor(box, cells);
+        const drawn = built && linedGrid(D, box, cells, ...built.drawers);
+        if (drawn) {
+          joinLined(drawn, built.grid, built.pairs);
+          break;
+        }
+      }
+    }
+  };
+  /**
+   * Reads the lattices of the two sides as drawn alike: a filled box that shows as the line between
+   * the cells on it, where the other side draws that line by borders, or that around them; and
+   * borders, where other boxes have them on the other side. Else each box is held to its own.
    */
   const readLattices = () => {
     const drawn = latticesOf(inDesign).filter((o) => !joinLattice(o, inDesign));
@@ -5491,6 +6463,7 @@ const checkSides = (
         joinFilled(one, other);
       }
     }
+    readLined();
   };
   readLattices();
   /** The design's elements that draw a photo's frame: a box around it, or the photo itself. */

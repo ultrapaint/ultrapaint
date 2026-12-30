@@ -6835,20 +6835,25 @@ describe.skipIf(CHROME === undefined)(
 );
 
 describe.skipIf(CHROME === undefined)(
-  "a lattice, the grid of cells over a filled box,",
+  "a lattice, the grid of cells that one line parts,",
   () => {
     interface Grid {
+      /** How many cells a row has. */
+      readonly across?: number;
       /** What each cell has of its own. */
       readonly cell?: (i: number) => string;
       readonly columns?: string;
       readonly count?: number;
       readonly css?: string;
       readonly line?: string;
+      /** The text of each cell. */
+      readonly names?: readonly string[];
       readonly wide?: number;
       readonly width?: number;
     }
     const NAMES = ["Berths", "Cranes", "Pilots", "Tides", "Buoys", "Locks"];
     const SQUARE = {
+      across: 2,
       columns: "1fr 1fr",
       count: 4,
       css: "",
@@ -6864,13 +6869,15 @@ describe.skipIf(CHROME === undefined)(
     };
     /** The cells of a grid, which `drawn` says the lines of. */
     const cellsOf = (
-      { cell = () => "", count = SQUARE.count }: Grid,
+      { cell = () => "", count = SQUARE.count, names = NAMES }: Grid,
       drawn: (i: number) => string = () => ""
     ) =>
-      NAMES.slice(0, count).map(
-        (name, i) =>
-          `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}"><p style="margin:0">${name}</p></div>`
-      );
+      names
+        .slice(0, count)
+        .map(
+          (name, i) =>
+            `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}"><p style="margin:0">${name}</p></div>`
+        );
     const gridOf = (
       { columns = SQUARE.columns, css = "", wide = SQUARE.wide }: Grid,
       drawn: string,
@@ -6901,14 +6908,14 @@ describe.skipIf(CHROME === undefined)(
     };
     /** The same in a box with a border, each cell with the line on its right and under it. */
     const sided = (grid: Grid = {}, css?: string) => {
-      const { count, line, width } = { ...SQUARE, ...grid };
+      const { across, count, line, width } = { ...SQUARE, ...grid };
       return gridOf(
         grid,
         css ?? `border:${width}px solid ${line}`,
         cellsOf(
           grid,
           (i) =>
-            `border:0 solid ${line};border-right-width:${i % 2 ? 0 : width}px;border-bottom-width:${i < count - 2 ? width : 0}px`
+            `border:0 solid ${line};border-right-width:${(i + 1) % across ? width : 0}px;border-bottom-width:${i < count - across ? width : 0}px`
         )
       );
     };
@@ -6926,6 +6933,21 @@ describe.skipIf(CHROME === undefined)(
       ...(await said(one, two)),
       ...(await said(two, one)),
     ];
+
+    /** What the check says of each of `grids` as a build of each other, by their places. */
+    const amongAll = async (grids: readonly string[]) => {
+      const drawn = await Promise.all(grids.map(recordedWith));
+      const built = await Promise.all(
+        grids.map((grid) => recordedWith(unnamed(grid)))
+      );
+      return drawn.flatMap((design, d) =>
+        built.flatMap((build, b) =>
+          reported(design, build, LAYERS)
+            .slice(1)
+            .map((line) => `${d} ← ${b}: ${line}`)
+        )
+      );
+    };
 
     it.each<[string, Grid]>([
       ["a grid", {}],
@@ -7344,6 +7366,751 @@ describe.skipIf(CHROME === undefined)(
         assert.deepStrictEqual(red, [
           "1. *Control* (control): a box in it, 97×24 at 0, 0: border 1 #d4d4d8 → 1 #ef4444",
         ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A grid in a box with a border on its top and left, each cell with one on its right and under it. */
+    const cornered = (grid: Grid = {}) => {
+      const { line, width } = { ...SQUARE, ...grid };
+      return gridOf(
+        grid,
+        `border:0 solid ${line};border-width:${width}px 0 0 ${width}px`,
+        cellsOf(
+          grid,
+          () => `border:0 solid ${line};border-width:0 ${width}px ${width}px 0`
+        )
+      );
+    };
+    /** A grid in a box that has the border, each cell with one where it has a neighbour. */
+    const wrapped = (grid: Grid = {}) => {
+      const { line, wide, width } = { ...SQUARE, ...grid };
+      return `<div style="box-sizing:border-box;width:${wide}px;border:${width}px solid ${line}">${sided({ ...grid, wide: wide - 2 * width }, "")}</div>`;
+    };
+    const THREE = { across: 3, columns: "repeat(3, 1fr)", count: 6 };
+    const ROWS = { across: 1, columns: "1fr", count: 3 };
+    const CHOSEN = "border:1px solid #2563eb;position:relative";
+
+    it.each<[string, Grid]>([
+      ["a grid", THREE],
+      ["a grid with a line of 2 px", { width: 2 }],
+      ["a strip", { across: 4, columns: "repeat(4, 1fr)" }],
+      ["a list's rows, as wide as a phone", { ...ROWS, wide: 342 }],
+      ["cells that fall on fractions", { ...THREE, wide: 397.5 }],
+      ["cells of a set height", { cell: () => "height:80px" }],
+      [
+        "cells sized without their border",
+        { cell: () => "box-sizing:content-box" },
+      ],
+      ["dark cells", { cell: () => "background:#18181b", line: "#3f3f46" }],
+      ["cells with no fill", { cell: () => "background:none" }],
+      [
+        "a cell of another fill",
+        { cell: (i) => (i === 1 ? "background:#eff6ff" : "") },
+      ],
+      ["a cell with a ring in it", { cell: ringed("inset 0 0 0 2px #2563eb") }],
+    ])(
+      "is those cells whichever boxes have the borders between them: %s",
+      async (_, grid) => {
+        const forms = [over, sided, cornered, wrapped].map((form) =>
+          form(grid)
+        );
+        assert.deepStrictEqual(await amongAll(forms), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells whichever boxes have the borders, in a last row with fewer",
+      async () => {
+        const five = { ...THREE, count: 5 };
+        // The empty place has a line on two sides in the first two, and all around the grid in the others.
+        assert.deepStrictEqual(
+          await amongAll([over(five), cornered(five)]),
+          []
+        );
+        assert.deepStrictEqual(
+          await amongAll([sided(five), wrapped(five)]),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells whichever boxes have the borders, where one spans two columns",
+      async () => {
+        const spans: Grid = {
+          ...THREE,
+          cell: (i) => (i === 4 ? "grid-column:span 2" : ""),
+          count: 5,
+        };
+        const around = `<div style="box-sizing:border-box;width:400px;border:0 solid #d4d4d8;border-width:1px 0 0 1px">${cornered({ ...spans, css: "border:0", wide: 399 })}</div>`;
+        assert.deepStrictEqual(
+          await amongAll([over(spans), cornered(spans), around]),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells whichever boxes have the borders, under round corners that cut them",
+      async () => {
+        const cut = { css: ROUND };
+        const around = `<div style="box-sizing:border-box;width:400px;${AROUND};${ROUND}">${sided({ wide: 398 }, "")}</div>`;
+        assert.deepStrictEqual(await amongAll([sided(cut), around]), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Grid, string, string]>([
+      ["in another colour", THREE, "#ef4444", "border 1 #d4d4d8 → 1 #ef4444"],
+      [
+        "at another width",
+        { ...THREE, width: 2 },
+        "#d4d4d8",
+        "border 1 #d4d4d8 → 2 #d4d4d8",
+      ],
+      [
+        "in another colour, in a list",
+        ROWS,
+        "#ef4444",
+        "border 1 #d4d4d8 → 1 #ef4444",
+      ],
+    ])(
+      "has its borders told of once, for the grid, %s",
+      async (_, grid, line, told) => {
+        const lines = await Promise.all(
+          [over, sided, cornered].flatMap((design, _d, forms) =>
+            forms
+              .filter((form) => form !== design)
+              .map((build) =>
+                said(design({ ...grid, width: 1 }), build({ ...grid, line }))
+              )
+          )
+        );
+        assert.deepStrictEqual(
+          lines,
+          lines.map(() => [`1. *Grid* (grid): ${told}`])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    type Draws = (grid?: Grid) => string;
+    /** Ways to draw a grid's borders, each with another that its build has. */
+    const WAYS: readonly (readonly [Draws, Draws])[] = [
+      [over, cornered],
+      [sided, over],
+      [cornered, sided],
+      [wrapped, over],
+      [over, wrapped],
+    ];
+    /** What the check says of each of `WAYS`, its build with `mistake`. */
+    const eachWay = (mistake: Grid) =>
+      Promise.all(
+        WAYS.map(([design, build]) =>
+          said(design(THREE), build({ ...THREE, ...mistake }))
+        )
+      );
+    /** The line around the grid is not of its cells' in the second and the fourth. */
+    const IS_BOXED = [false, true, false, true, false];
+
+    it.each<
+      [string, Grid, (isBoxed: boolean, at: number) => readonly string[]]
+    >([
+      [
+        "of another fill",
+        { cell: (i) => (i === 2 ? "background:#fef3c7" : "") },
+        () => ["1. *C2* (c2): fill #ffffff → #fef3c7"],
+      ],
+      [
+        "with a border of its own",
+        { cell: (i) => (i === 4 ? CHOSEN : "") },
+        () => ["1. *C4* (c4): border 1 #d4d4d8 → 1 #2563eb"],
+      ],
+      [
+        "rounder at the corner",
+        { cell: (i) => (i ? "" : "border-top-left-radius:12px") },
+        (isBoxed) => [
+          `1. ${isBoxed ? "*Grid* (grid)" : "*C0* (c0)"}: radius 0 → 12`,
+        ],
+      ],
+      [
+        "with more room in it",
+        { cell: (i) => (i === 1 ? "padding-left:20px" : "") },
+        (_, at) => [
+          `1. *C1* (c1): inset left ${WAYS[at]?.[0] === over ? "13 → 21" : "12 → 20"}`,
+        ],
+      ],
+      [
+        "the last is missing",
+        { count: 5 },
+        () => ['1. Text "Locks" is missing (*C5* (c5))'],
+      ],
+      [
+        "one is missing, and those after it move up",
+        { count: 5, names: NAMES.filter((name) => name !== "Pilots") },
+        (_, at) => [
+          '1. Text "Pilots" is missing (*C2* (c2))',
+          ...(WAYS[at]?.[0] === over
+            ? []
+            : ["   - follows from it: *Grid* (grid): gap 0 → -45"]),
+        ],
+      ],
+    ])(
+      "has the one cell told of whichever boxes have the borders: %s",
+      async (_, mistake, lines) => {
+        assert.deepStrictEqual(await eachWay(mistake), IS_BOXED.map(lines));
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has room under its cells told of whichever boxes have the borders",
+      async () => {
+        assert.deepStrictEqual(
+          await eachWay({ css: "padding-bottom:9px" }),
+          [0, 1, 0, 0, 0].map((px) => [
+            `1. *Grid* (grid): inset bottom ${px} → 9`,
+          ])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a box over a cell told of whichever boxes have the borders",
+      async () => {
+        const on = { ...THREE, css: "position:relative" };
+        const bar =
+          '<div style="position:absolute;left:30px;top:10px;width:40px;height:24px;background:#d4d4d8"></div>';
+        assert.deepStrictEqual(await said(sided(on), withMore(over(on), bar)), [
+          "1. *Grid* (grid): a box in it, 40×24 at 30, 10, fill #d4d4d8, is not in the design",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has all its borders told of where the build has none",
+      async () => {
+        const none = gridOf(THREE, "", cellsOf(THREE));
+        const lost = "border 1 #d4d4d8 → none";
+        assert.deepStrictEqual(await said(over(THREE), none), [
+          `1. *C0* (c0) and 5 more like it (c1, c2, c3, c4, c5): ${lost}`,
+        ]);
+        assert.deepStrictEqual(await said(sided(THREE), none), [
+          `1. *C0* (c0) and 5 more like it (c1, c2, c3, c4, grid): ${lost}`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its borders told of once, for the box right around it that draws none",
+      async () => {
+        const clip = (inside: string) =>
+          `<div data-ed-node="grid" style="width:400px;overflow:hidden">${inside}</div>`;
+        const named = clip(over(THREE).replace(' data-ed-node="grid"', ""));
+        assert.deepStrictEqual(await bothWays(named, sided(THREE)), []);
+        const red = { ...THREE, line: "#ef4444" };
+        const forms = [sided, cornered, wrapped];
+        assert.deepStrictEqual(
+          await Promise.all(forms.map((form) => said(named, form(red)))),
+          forms.map(() => ["1. *Grid* (grid): border 1 #d4d4d8 → 1 #ef4444"])
+        );
+        assert.deepStrictEqual(await said(sided(red), named), [
+          "1. *Grid* (grid): border 1 #ef4444 → 1 #d4d4d8",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line around it told of apart from those between its cells",
+      async () => {
+        const between = sided(THREE, "");
+        const forms = [over, cornered, wrapped];
+        assert.deepStrictEqual(
+          await Promise.all(forms.map((form) => said(form(THREE), between))),
+          forms.map(() => ["1. *Grid* (grid): border 1 #d4d4d8 → none"])
+        );
+        assert.deepStrictEqual(
+          await Promise.all(forms.map((form) => said(between, form(THREE)))),
+          forms.map(() => ["1. *Grid* (grid): border none → 1 #d4d4d8"])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([0, 1, 2])(
+      "has the one of three told of that is chosen, the first after %i others",
+      async (at) => {
+        const row = { ...THREE, count: 3 };
+        const chosen: Grid = {
+          ...row,
+          cell: (i) => (i === at ? CHOSEN : ""),
+        };
+        const told = [`1. *C${at}* (c${at}): border 1 #d4d4d8 → 1 #2563eb`];
+        assert.deepStrictEqual(await said(cornered(row), sided(chosen)), told);
+        assert.deepStrictEqual(await said(over(row), wrapped(chosen)), told);
+        assert.deepStrictEqual(await said(sided(row), over(chosen)), told);
+        assert.deepStrictEqual(await bothWays(over(chosen), sided(chosen)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is no grid of borders where boxes stand apart",
+      async () => {
+        const cards = gridOf(
+          {},
+          "gap:12px",
+          cellsOf({}, () => AROUND)
+        );
+        assert.deepStrictEqual(await said(cards, over()), [
+          "1. *Grid* (grid): gap 12 → -1",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the lines between the parts of a bar told of where the build has none",
+      async () => {
+        const strip = (css: string) =>
+          `<div data-ed-node="grid" style="display:flex;width:400px;background:#ffffff;border-bottom:1px solid #d4d4d8">${cellsOf({}, (i) => `flex:1;background:none;${i ? css : ""}`).join("")}</div>`;
+        const parted = strip("border-left:1px solid #d4d4d8");
+        assert.deepStrictEqual(await bothWays(parted, parted), []);
+        assert.deepStrictEqual(await said(parted, strip("")), [
+          "1. *C1* (c1) and 2 more like it (c2, c3): border 1 #d4d4d8 → none",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the lines told of that the build has on one axis only",
+      async () => {
+        const NO_RIGHT = "border-right-width:0";
+        const NO_BOTTOM = "border-bottom-width:0";
+        const lacking = (css: string) => sided({ ...THREE, cell: () => css });
+        const forms = [over, sided, cornered, wrapped];
+        const [columns, rows] = await Promise.all(
+          [NO_RIGHT, NO_BOTTOM].map((css) =>
+            Promise.all(forms.map((form) => said(form(THREE), lacking(css))))
+          )
+        );
+        const COLUMNS = "*C0* (c0) and 3 more like it (c1, c3, c4)";
+        const ROWS_OF = "*C0* (c0) and 2 more like it (c1, c2)";
+        const lost = "border 1 #d4d4d8 → none";
+        assert.deepStrictEqual(
+          columns,
+          forms.map(() => [`1. ${COLUMNS}: ${lost}`])
+        );
+        assert.deepStrictEqual(
+          rows,
+          forms.map(() => [`1. ${ROWS_OF}: ${lost}`])
+        );
+        assert.deepStrictEqual(await said(lacking(NO_RIGHT), over(THREE)), [
+          "1. *C1* (c1) and 3 more like it (c2, c4, c5): border none → 1 #d4d4d8",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line around it told of beside those between its cells, where both are others",
+      async () => {
+        const red = "border 1 #d4d4d8 → 1 #ef4444";
+        const cells = `*C0* (c0) and 5 more like it (c1, c2, c3, c4, c5): ${red}`;
+        const RED = { ...THREE, line: "#ef4444" };
+        const saysOf = (css: string) =>
+          Promise.all(
+            [over, cornered, wrapped].map(async (form) =>
+              (await said(form(THREE), sided(RED, css))).map((line) =>
+                line.slice(3)
+              )
+            )
+          );
+        const grid = "*Grid* (grid): border 1 #d4d4d8";
+        const told = [
+          ["border:1px solid #2563eb", [`${grid} → 1 #2563eb`]],
+          ["", [`${grid} → none`]],
+          [AROUND, []],
+        ] as const;
+        const lines = await Promise.all(told.map(([css]) => saysOf(css)));
+        assert.deepStrictEqual(
+          lines.map((forms) => forms.map((form) => form.toSorted())),
+          told.map(([, around]) => [0, 1, 2].map(() => [cells, ...around]))
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each<[string, Grid, readonly number[]]>([
+      [
+        "one of two",
+        { ...THREE, across: 2, columns: "1fr 1fr", count: 2 },
+        [0],
+      ],
+      ["two of four", {}, [0, 3]],
+      ["two of six", THREE, [0, 4]],
+    ])(
+      "has the cells told of that are chosen, %s",
+      async (_, grid, at) => {
+        const chosen: Grid = {
+          ...grid,
+          cell: (i) => (at.includes(i) ? CHOSEN : ""),
+        };
+        const rest = at.length > 1 ? ` and 1 more like it (c${at[1]})` : "";
+        const told = [`1. *C0* (c0)${rest}: border 1 #d4d4d8 → 1 #2563eb`];
+        const forms = [over, sided, cornered, wrapped];
+        const lines = await Promise.all(
+          forms.flatMap((design) =>
+            forms
+              .filter((form) => form !== design)
+              .map((build) => said(design(grid), build(chosen)))
+          )
+        );
+        assert.deepStrictEqual(
+          lines,
+          lines.map(() => told)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a ring in one of its cells told of by no more than the ring",
+      async () => {
+        const two = { ...ROWS, count: 2 };
+        const chosen = { ...two, cell: ringed("inset 0 0 0 2px #2563eb") };
+        const told = ["1. *C1* (c1): border none → 2 #2563eb"];
+        const lines = await Promise.all(
+          [wrapped, sided].flatMap((design) =>
+            [wrapped, sided].map((build) => said(design(two), build(chosen)))
+          )
+        );
+        assert.deepStrictEqual(
+          lines,
+          lines.map(() => told)
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A bordered box with two parts, each with its own styles. */
+    const parted = (one: string, two: string, inside = "Cranes") =>
+      `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;background:#ffffff;${AROUND};font:14px/20px sans-serif"><div data-ed-node="c0" style="padding:12px;${one}">Berths</div><div data-ed-node="c1" style="padding:12px;${two}">${inside}</div></div>`;
+
+    it(
+      "is no grid of borders where the line between two parts is shorter in the build",
+      async () => {
+        const under = parted("border-bottom:1px solid #d4d4d8", "");
+        const LINE_OVER = "border-top:1px solid #d4d4d8";
+        assert.deepStrictEqual(
+          await bothWays(under, parted("", LINE_OVER)),
+          []
+        );
+        assert.deepStrictEqual(
+          await said(
+            under,
+            parted("", `${LINE_OVER};margin:0 12px;padding:12px 0`)
+          ),
+          [
+            "1. *C0* (c0): border 1 #d4d4d8 → none",
+            "2. *C1* (c1): border none → 1 #d4d4d8",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells where all that one holds is a box in it",
+      async () => {
+        const box =
+          '<div data-ed-node="c2" style="padding:12px"><p data-ed-node="c3" style="margin:0">Cranes</p><p data-ed-node="c4" style="margin:0">Pilots</p></div>';
+        assert.deepStrictEqual(
+          await bothWays(
+            parted("border-bottom:1px solid #d4d4d8", "padding:0", box),
+            parted("", "border-top:1px solid #d4d4d8;padding:0", box)
+          ),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is no table, each of whose cells is held to its own line",
+      async () => {
+        const table = (line: string) =>
+          `<table data-ed-node="grid" style="width:400px;table-layout:fixed;border-collapse:collapse"><tbody>${[
+            0, 2,
+          ]
+            .map(
+              (at) =>
+                `<tr>${["Berths", "Cranes", "Pilots", "Tides"]
+                  .map(
+                    (word, i) =>
+                      `<td data-ed-node="c${i}" style="padding:12px;border:1px solid ${line};font:14px/20px sans-serif">${word}</td>`
+                  )
+                  .slice(at, at + 2)
+                  .join("")}</tr>`
+            )
+            .join("")}</tbody></table>`;
+        assert.deepStrictEqual(await said(table("#d4d4d8"), table("#ef4444")), [
+          "1. *C0* (c0) and 3 more like it (c1, c2, c3): border 1 #d4d4d8 → 1 #ef4444",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A list whose rows, of two cells each, have the line between them. */
+    const inRows = (line = "#d4d4d8") =>
+      `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;border:1px solid ${line}">${[
+        0, 2, 4,
+      ]
+        .map(
+          (at) =>
+            `<div style="display:grid;grid-template-columns:1fr 1fr;${at ? `border-top:1px solid ${line}` : ""}">${cellsOf(
+              { count: 6 },
+              (i) => (i % 2 ? `border-left:1px solid ${line}` : "")
+            )
+              .slice(at, at + 2)
+              .join("")}</div>`
+        )
+        .join("")}</div>`;
+
+    it(
+      "is those cells where their rows have the borders between them",
+      async () => {
+        const grid = { count: 6 };
+        assert.deepStrictEqual(
+          await amongAll([over(grid), sided(grid), inRows()]),
+          []
+        );
+        assert.deepStrictEqual(await said(over(grid), inRows("#ef4444")), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 1 #ef4444",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** Cells in `parts`, each in a box of its own, in a box with a border around them that is `css`. */
+    const inParts = (
+      css: string,
+      cells: readonly string[],
+      parts: readonly (readonly number[])[]
+    ) =>
+      `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;border:1px solid #d4d4d8;${css}">${parts
+        .map(
+          (part, k) =>
+            `<div data-ed-node="part${k}">${part.map((i) => cells[i] ?? "").join("")}</div>`
+        )
+        .join("")}</div>`;
+
+    it(
+      "is those cells where boxes hold some of a list's rows each",
+      async () => {
+        const list = { ...ROWS, count: 6 };
+        const rows = cellsOf(list, (i) =>
+          i < 5 ? "border-bottom:1px solid #d4d4d8" : ""
+        );
+        const forms = [
+          over(list),
+          sided(list),
+          inParts("", rows, [
+            [0, 1, 2],
+            [3, 4, 5],
+          ]),
+          inParts("", rows, [
+            [0, 1],
+            [2, 3],
+            [4, 5],
+          ]),
+        ];
+        assert.deepStrictEqual(await amongAll(forms), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells where its columns hold them, and one of these is a cell short",
+      async () => {
+        const three = { across: 3, columns: "repeat(3, 1fr)", count: 6 };
+        const columns = `display:grid;grid-template-columns:${three.columns}`;
+        const parts = [
+          [0, 3],
+          [1, 4],
+          [2, 5],
+        ];
+        const forms = [
+          [
+            columns,
+            cellsOf(
+              three,
+              (i) =>
+                `border:0 solid #d4d4d8;border-right-width:${i % 3 < 2 ? 1 : 0}px;border-bottom-width:${i < 3 ? 1 : 0}px`
+            ),
+          ],
+          [
+            `${columns};border-width:0;padding:0 1px 1px 0`,
+            cellsOf(
+              three,
+              () => "border:1px solid #d4d4d8;margin:0 -1px -1px 0"
+            ),
+          ],
+        ] as const;
+        const whole = [over(three), sided(three)];
+        const inColumns = forms.map(([css, cells]) =>
+          inParts(css, cells, parts)
+        );
+        assert.deepStrictEqual(await amongAll([...whole, ...inColumns]), []);
+        const short = forms.map(([css, cells]) =>
+          inParts(css, cells.slice(0, 5), parts)
+        );
+        const told = await Promise.all(
+          whole.flatMap((grid) => short.map((build) => said(grid, build)))
+        );
+        assert.deepStrictEqual(
+          told,
+          told.map(() => ['1. Text "Locks" is missing (*C5* (c5))'])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is no other grid where rows of one cell have a border as wide in both",
+      async () => {
+        const rows = (line: string) =>
+          `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;border:2px solid ${line}">${cellsOf(
+            ROWS,
+            () => ""
+          )
+            .map(
+              (cell, i) =>
+                `<div style="${i ? `border-top:2px solid ${line}` : ""}">${cell}</div>`
+            )
+            .join("")}</div>`;
+        assert.deepStrictEqual(
+          await said(rows("#d4d4d8"), rows("#d4d4d8")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells under a header that has the line between it and them",
+      async () => {
+        const headed = (header: string, list: string) =>
+          `<div style="box-sizing:border-box;width:400px;${AROUND}"><div data-ed-node="c5" style="padding:12px;font:14px/20px sans-serif;${header}">Harbour</div>${sided({ ...ROWS, wide: 398 }, list)}</div>`;
+        const ofHeader = headed("border-bottom:1px solid #d4d4d8", "");
+        const ofList = headed("", "border-top:1px solid #d4d4d8");
+        assert.deepStrictEqual(await bothWays(ofHeader, ofList), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has its other line told of once, not a chosen cell that stays as it is in that colour",
+      async () => {
+        const chosen: Grid = { ...THREE, cell: (i) => (i === 4 ? CHOSEN : "") };
+        const blue = { ...THREE, line: "#2563eb" };
+        const [toBlue, toGrey] = [
+          "border 1 #d4d4d8 → 1 #2563eb",
+          "border 1 #2563eb → 1 #d4d4d8",
+        ];
+        const rest = "1. *C0* (c0) and 4 more like it (c1, c2, c3, c5)";
+        assert.deepStrictEqual(await said(over(chosen), over(blue)), [
+          `${rest}: ${toBlue}`,
+        ]);
+        assert.deepStrictEqual(await said(over(blue), over(chosen)), [
+          `${rest}: ${toGrey}`,
+        ]);
+        const forms = [sided, cornered, wrapped];
+        assert.deepStrictEqual(
+          await Promise.all(
+            forms.map((form) => bothWays(over(chosen), form(blue)))
+          ),
+          forms.map(() => [
+            `1. *Grid* (grid): ${toBlue}`,
+            `1. *Grid* (grid): ${toGrey}`,
+          ])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a wider border told of that is seen through its clear cells",
+      async () => {
+        const clear = "background:none";
+        const drawn = over({ ...THREE, cell: () => clear });
+        /** The cells laid over a border on what holds them, and `out` beyond it. */
+        const under = (width: number, colour: string, out = 0) =>
+          over({
+            ...THREE,
+            cell: () =>
+              `${clear};position:relative;left:-${width + out}px;top:-${width + out}px`,
+            columns: "repeat(3, 133px)",
+            css: `border:${width}px solid ${colour};padding:0;height:${91 - 2 * out}px;width:${400 - 2 * out}px`,
+          });
+        assert.deepStrictEqual(await said(drawn, under(1, "#d4d4d8")), []);
+        assert.deepStrictEqual(await said(drawn, under(2, "#d4d4d8")), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8",
+        ]);
+        assert.deepStrictEqual(await said(drawn, under(2, "#ef4444")), [
+          "1. *Grid* (grid): border none → 2 #ef4444",
+        ]);
+        const ring = `<div data-ed-node="grid" style="box-sizing:border-box;width:400.4px;margin:-0.2px;padding:0.2px;box-shadow:inset 0 0 0 1.6px #d4d4d8">${drawn.replace(' data-ed-node="grid"', "")}</div>`;
+        assert.deepStrictEqual(await said(drawn, ring), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 1.6 #d4d4d8",
+        ]);
+        assert.deepStrictEqual(await said(drawn, under(1, "#ef4444", 6)), [
+          "1. *Grid* (grid): border none → 1 #ef4444",
+          "2. *Grid* (grid): inset top 0 → -6",
+          "3. *Grid* (grid): inset right 0 → -6",
+          "4. *Grid* (grid): inset bottom 0 → -6",
+          "5. *Grid* (grid): inset left 0 → -6",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the lines between its cells told of on these, where the box has its own further out",
+      async () => {
+        const css = `padding:8px;${AROUND}`;
+        const before = gridOf(
+          ROWS,
+          css,
+          cellsOf(ROWS, (i) => (i ? "border-top:1px solid #d4d4d8" : ""))
+        );
+        assert.deepStrictEqual(await bothWays(before, sided(ROWS, css)), []);
+        assert.deepStrictEqual(
+          await said(before, sided({ ...ROWS, line: "#ef4444" }, css)),
+          [
+            "1. *C0* (c0) and 2 more like it (c1, c2): border 1 #d4d4d8 → 1 #ef4444",
+          ]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells over a filled box where the border is on what holds the grid",
+      async () => {
+        assert.deepStrictEqual(
+          await bothWays(wrapped(THREE), filled(THREE)),
+          []
+        );
       },
       BROWSER_TIMEOUT
     );
