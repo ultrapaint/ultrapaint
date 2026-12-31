@@ -495,6 +495,26 @@ same way on both sides.
   compared as any other, so a logo on another colour, or on none, is told of, and one only the build
   has is not (`settleBehind`).
 
+  A **soft shadow** lies around a box with a blur, or with an offset and no blur, and is neither a
+  ring nor a line on one side. Only whether there is one is compared: one that a single side shows
+  is a `shadow` line, once, on the box that has it, `shadow 0 4px 12px #00000033 → none`, with the
+  one that shows most where a box has several. How strong, how large, in which colour and where it
+  is are the application's own scale, and nothing is said of them. So a shadow is right with any
+  other at that place, however it is drawn: by `box-shadow` or a `drop-shadow` filter, on the box,
+  on a wrapper around it, on a box laid under what it holds, or by its styles before or after that;
+  and with a line or a filled box that looks like it, a hairline for one no further out than a line,
+  or a box in its colour for one with no blur.
+
+  It counts where it is seen, by the same rule on both sides: its colour just outside the box,
+  thinned by its blur, by its place and by the opacity it is drawn with, is told from what the box
+  lies on, by more than two fills taken for one differ. One over a picture or a gradient is held to
+  a middle grey. So it is none where it is too faint, black on a page nearly black, cut away by what
+  is around the box, or covered on every side by what is drawn after it. Nothing is said either of
+  one around the page or what is as large as it, one in what is told of as missing or added, one
+  that marks one of several alike parts of a component as chosen, or one that is not sure: a
+  `drop-shadow` on a box with no fill of its own, which follows what that holds, one that is blurred
+  or cut to a shape, and one that may say where the page's focus is. A record made before shadows were read says nothing of them.
+
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
   stroke, the same colour with less alpha being a shade of it. Where a side draws it inline the difference is a
@@ -701,7 +721,7 @@ same way on both sides.
   growth it shares, or under the space around the part where padding left it less; and the fill of a
   dot under the words beside it that say something else. An icon in the colour of its words changes
   with them, which the line on the words says. The share of layers found stays.
-- **What a build adds.** A box (a fill or a border) or a picture the build draws and the design has
+- **What a build adds.** A box (a fill, a border or a soft shadow) or a picture the build draws and the design has
   not is one line, on the nearest layer the build shows it in, with its size, its place there and
   its looks: `*Row* (row): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design`. Of
   those added one in the other, with nothing of the design's between them, only the outermost is

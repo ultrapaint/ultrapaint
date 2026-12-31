@@ -34,6 +34,19 @@ export const fadedTo = (colour: string | undefined, opacity = 1) => {
   return `${colour.slice(0, 7)}${alpha.toString(16).padStart(2, "0")}`;
 };
 
+/** The colour seen where `fill` is drawn over `under`, which nothing is seen through. */
+export const seenOver = (fill: string | undefined, under: string) => {
+  if (!(fill?.startsWith("#") && under.startsWith("#"))) {
+    return fill;
+  }
+  const [alpha = 255] = channels(fill).slice(3);
+  const below = channels(under);
+  const mixed = channels(fill)
+    .slice(0, 3)
+    .map((v, k) => (v * alpha + (below[k] ?? 0) * (255 - alpha)) / 255);
+  return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+};
+
 export const sameBorder = (a: string | undefined, b: string | undefined) => {
   if (a === undefined || b === undefined) {
     return a === b;

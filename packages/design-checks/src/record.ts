@@ -65,6 +65,19 @@ export interface StyledPicture extends Partial<RecordedPlace> {
   readonly unsized?: true;
 }
 
+/** The soft shadows around a box. */
+export interface BoxShadow {
+  readonly cast: readonly CastShadow[];
+  /** Whether its styles lay it over what follows it in the page. */
+  readonly raised?: true;
+  readonly unsure?: true;
+}
+/** One of them: how it is written, and how much of it is seen on each side from the top around. */
+export interface CastShadow {
+  readonly css: string;
+  readonly seen: readonly number[];
+}
+
 /**
  * One element the page shows: its box in CSS pixels from the root's top left corner (from the page's
  * in a build, whose body stands for its page), what it looks like, its own words, and what it is to
@@ -182,6 +195,14 @@ export interface RecordedElement {
    * box.
    */
   readonly seenCorners?: readonly (number | null)[];
+  /**
+   * The soft shadows around it, which are neither a ring nor a line at its edge: each `cast` as
+   * `0 4px 12px #00000033`, the uppermost first, with how much of its colour is seen just outside
+   * the box at its top, right, bottom and left, once its blur has thinned it and what is around the
+   * box has cut it. `unsure` says that something soft is drawn there whose looks are not read. The
+   * outermost element always has it, so one read before shadows were is known by its absence.
+   */
+  readonly shadow?: BoxShadow;
   /**
    * Of one that what is around it says the height of, how much room that leaves under what it
    * holds, over its padding: none where it is no higher than that. It is as high as its line in a
@@ -1810,17 +1831,9 @@ export const recordInBrowser = (
     return at;
   };
 
-  // Where styles draw something before or after an element: where they place it, else somewhere in
-  // the element. One that is an edge alone, all around the element, is a line at its edge.
-  const besideOf = (
-    el: Element,
-    side: "::after" | "::before",
-    box: RecordedPlace
-  ): { readonly line?: string; readonly place?: UnreadPlace } => {
-    if (!drawnBeside(el, side)) {
-      return {};
-    }
-    const style = getComputedStyle(el, side);
+  // Where styles place the box they draw before or after an element, and whether it is drawn as it is
+  // placed: undefined where they leave it to the layout.
+  const boxBeside = (el: Element, style: CSSStyleDeclaration) => {
     const [left, top, width, height] = (
       ["left", "top", "width", "height"] as const
     ).map((of) => Number.parseFloat(style[of])) as [
@@ -1831,12 +1844,11 @@ export const recordInBrowser = (
     ];
     const isPlaced = style.position === "absolute";
     if (!(isPlaced && Number.isFinite(left + top + width + height))) {
-      return { place: box };
+      return;
     }
     const around = placedIn(el);
     const rect = around.getBoundingClientRect();
-    const border = borderOf(style);
-    const [thick = "0", line] = border?.split(" ") ?? [];
+    const thick = Number.parseFloat(borderOf(style) ?? "0");
     const { a, b, c, d, e, f } = new DOMMatrixReadOnly(
       style.transform === "none" ? "" : style.transform
     );
@@ -1852,13 +1864,35 @@ export const recordInBrowser = (
         style.clipPath,
         style.maskImage,
       ].every((value) => value === "none");
-    const edges = style.boxSizing === "border-box" ? 0 : 2 * Number(thick);
-    const place = {
-      height: height + edges,
-      width: width + edges,
-      x: (rect.left - origin.left) / scale + around.clientLeft + left + e,
-      y: (rect.top - origin.top) / scale + around.clientTop + top + f,
+    const edges = style.boxSizing === "border-box" ? 0 : 2 * thick;
+    return {
+      isAsPlaced,
+      place: {
+        height: height + edges,
+        width: width + edges,
+        x: (rect.left - origin.left) / scale + around.clientLeft + left + e,
+        y: (rect.top - origin.top) / scale + around.clientTop + top + f,
+      },
     };
+  };
+
+  // Where styles draw something before or after an element: where they place it, else somewhere in
+  // the element. One that is an edge alone, all around the element, is a line at its edge.
+  const besideOf = (
+    el: Element,
+    side: "::after" | "::before",
+    box: RecordedPlace
+  ): { readonly line?: string; readonly place?: UnreadPlace } => {
+    if (!drawnBeside(el, side)) {
+      return {};
+    }
+    const style = getComputedStyle(el, side);
+    const placed = boxBeside(el, style);
+    if (!placed) {
+      return { place: box };
+    }
+    const { isAsPlaced, place } = placed;
+    const line = borderOf(style)?.split(" ")[1];
     const isEmpty = style.content.replace(/["\s\u200B]/g, "") === "";
     const isAround =
       Math.abs(place.width - box.width) <= 12 &&
@@ -1883,7 +1917,13 @@ export const recordInBrowser = (
         place.width < box.width
       );
     return isBox
-      ? { place: { ...place, corners: cornersOf(style, width, height), fill } }
+      ? {
+          place: {
+            ...place,
+            corners: cornersOf(style, place.width, place.height),
+            fill,
+          },
+        }
       : { place };
   };
 
@@ -2787,17 +2827,32 @@ export const recordInBrowser = (
       : { colour, side: isOutside ? "outside" : "inside", width };
   };
 
-  // The shadows of an element that have a colour, the uppermost first. One is computed as
-  // `rgb(0, 0, 0) 0px 1px 0px 0px inset`.
+  /** A shadow as styles write it, in CSS pixels. */
+  interface Shadow {
+    readonly blur: number;
+    readonly colour: string;
+    readonly isInset: boolean;
+    readonly spread: number;
+    readonly x: number;
+    readonly y: number;
+  }
+  // The shadow a style lists, computed as `rgb(0, 0, 0) 0px 1px 0px 0px inset`: none that has no
+  // colour.
+  const shadowIn = (css: string): readonly Shadow[] => {
+    const sizes = css.match(/-?[\d.]+px/g)?.map(Number.parseFloat) ?? [];
+    const [x = 0, y = 0, blur = 0, spread = 0] = sizes;
+    const colour = colourOf(css.replace(/(-?[\d.]+px|inset)/g, "").trim());
+    return sizes.length === 0 || colour === undefined
+      ? []
+      : [{ blur, colour, isInset: css.includes("inset"), spread, x, y }];
+  };
+  // The shadows of an element's box, the uppermost first, and those its filter draws.
   const shadowsIn = (style: CSSStyleDeclaration) =>
-    style.boxShadow.split(/,(?![^(]*\))/g).flatMap((shadow) => {
-      const sizes = shadow.match(/-?[\d.]+px/g)?.map(Number.parseFloat) ?? [];
-      const [x = 0, y = 0, blur = 0, spread = 0] = sizes;
-      const colour = colourOf(shadow.replace(/(-?[\d.]+px|inset)/g, "").trim());
-      return sizes.length === 0 || colour === undefined
-        ? []
-        : [{ blur, colour, isInset: shadow.includes("inset"), spread, x, y }];
-    });
+    style.boxShadow.split(/,(?![^(]*\))/g).flatMap(shadowIn);
+  const droppedIn = ({ filter }: CSSStyleDeclaration) =>
+    [...filter.matchAll(/drop-shadow\(((?:[^()]|\([^()]*\))*)\)/g)].flatMap(
+      ([, shadow = ""]) => shadowIn(shadow)
+    );
 
   // The lines an element's shadows and outline draw at its edge, those of them that are rings along
   // it, the uppermost first, and whether a shadow fills it. Those inside it may be `hidden`.
@@ -3333,6 +3388,11 @@ export const recordInBrowser = (
    * it scrolls, or of the box that does, on from where it starts.
    */
   interface Around extends Shown {
+    /**
+     * Where what stands out of a box is painted, when that is less than what is around it leaves: a
+     * box that scrolls paints all it scrolls to, and nothing beside it.
+     */
+    readonly area?: Shown;
     /** The boxes with round corners around it that cut it there. */
     readonly cutters?: readonly RoundBox[];
     readonly page?: Shown;
@@ -3407,11 +3467,15 @@ export const recordInBrowser = (
       ...(isOwn && isBackward(own) && ALL),
     };
     const bottom = inFrame ? origin.bottom : window.innerHeight;
-    const fixed = {
+    const beside = {
       ...ALL,
       ...(inFrame ? across : { left: 0, right: clientWidth }),
-      page: { ...ALL, bottom },
       top: inFrame ? top : 0,
+    };
+    const fixed = {
+      ...beside,
+      area: { ...beside, bottom },
+      page: { ...ALL, bottom },
     };
     return {
       fixed,
@@ -3606,6 +3670,35 @@ export const recordInBrowser = (
         style.contain.split(" ").includes(name)
       ));
 
+  // Where an element paints what it holds: in the box that `holder` is of it, and over all it
+  // scrolls to where it scrolls.
+  const paintedIn = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    holder: Shown,
+    around: Around
+  ): Shown => {
+    const cut = cutBy(holder, around.area ?? around);
+    const isBack = isBackward(style);
+    const [across, down] = [style.overflowX, style.overflowY].map(scrollsIn);
+    const wide = el.scrollWidth * scale;
+    const start =
+      style.direction === "rtl"
+        ? holder.right - el.scrollLeft * scale - wide
+        : holder.left - el.scrollLeft * scale;
+    const top = holder.top - el.scrollTop * scale;
+    const { bottom, left, right, top: above } = ALL;
+    return {
+      ...cut,
+      ...(across &&
+        (isBack ? { left, right } : { left: start, right: start + wide })),
+      ...(down &&
+        (isBack
+          ? { bottom, top: above }
+          : { bottom: top + el.scrollHeight * scale, top })),
+    };
+  };
+
   // What an element leaves of what it holds. All that one scrolls to can be seen, where it is
   // itself seen.
   const flowIn = (
@@ -3617,7 +3710,11 @@ export const recordInBrowser = (
   ): Around => {
     if (!holder) {
       return isPaintContained(style)
-        ? { ...around, ...cuttersIn(el, style, rect, around) }
+        ? {
+            ...around,
+            area: cutBy(insideBorder(style, rect), around.area ?? around),
+            ...cuttersIn(el, style, rect, around),
+          }
         : around;
     }
     const { overflowX, overflowY } = style;
@@ -3627,6 +3724,7 @@ export const recordInBrowser = (
     }
     const reached = {
       ...rest,
+      area: paintedIn(el, style, holder, around),
       ...([overflowX, overflowY].includes("visible")
         ? around.cutters && { cutters: around.cutters }
         : cuttersIn(el, style, rect, around)),
@@ -3909,6 +4007,8 @@ export const recordInBrowser = (
   // What is drawn larger or smaller than it is built, or may be now, and what cuts all it holds.
   const resized = new Set<Element>();
   const cutting = new Set<Element>();
+  // What is cut to a shape, by its own styles or by those of what holds it.
+  const shaped = new Set<Element>();
   const noteResized = (el: Element, style: CSSStyleDeclaration) => {
     animated ??= animatedNow();
     const { parentElement: holder } = el;
@@ -3916,11 +4016,12 @@ export const recordInBrowser = (
     if (isIn || (el !== root && (isReshaped(style) || animated.has(el)))) {
       resized.add(el);
     }
-    if (
-      el !== root &&
-      (style.clipPath !== "none" || style.maskImage !== "none")
-    ) {
+    const isCutting = style.clipPath !== "none" || style.maskImage !== "none";
+    if (el !== root && isCutting) {
       cutting.add(el);
+    }
+    if (isCutting || (holder && shaped.has(holder))) {
+      shaped.add(el);
     }
   };
 
@@ -4158,6 +4259,197 @@ export const recordInBrowser = (
     };
   };
 
+  // How much of a soft edge is still there `z` deviations inside it: the normal distribution, by a
+  // curve within 0.0002 of it. The edge of a shadow that fades is as soft as that.
+  const heldAt = (z: number) =>
+    1 / (1 + Math.exp(-1.5976 * z - 0.070_56 * z ** 3));
+
+  /** A shadow around a box, and how far its edge fades: the deviation of its blur. */
+  interface Cast extends Shadow {
+    readonly soft: number;
+    /** How much of it there is: less for one that styles draw fainter than the box. */
+    readonly strength: number;
+  }
+  // The least a shadow with no blur stands out of one side alone and is no line there.
+  const OFFSET = 4;
+  // Whether a shadow lies around the box, and is neither a ring nor a line at one side of it.
+  const isCast = ({ blur, isInset, spread, x, y }: Shadow) =>
+    !isInset &&
+    (blur > 0 ||
+      (x !== 0 && y !== 0 && spread <= 0) ||
+      ((x !== 0 || y !== 0) &&
+        Math.max(Math.abs(x), Math.abs(y)) + spread > OFFSET));
+
+  // How much of a shadow's colour is seen beside a box on each side from the top around: half a pixel
+  // from its edge, or in the middle of what stands out there, where what is around the box leaves
+  // room for it.
+  const seenAround = (
+    { soft, spread, strength, x, y }: Cast,
+    rect: DOMRect,
+    around: Around
+  ) => {
+    const painted = around.area ?? around;
+    const wide = rect.width / scale;
+    const high = rect.height / scale;
+    const fade = Math.max(soft, 0.01);
+    // What a shadow as long as `long`, moved by `by`, leaves at `at` along the box.
+    const between = (at: number, long: number, by: number) =>
+      heldAt((long + spread + by - at) / fade) -
+      heldAt((by - spread - at) / fade);
+    const middle = (long: number, by: number) =>
+      between(Math.min(Math.max(long / 2 + by, 0), long), long, by);
+    return (
+      [
+        [high, -y, middle(wide, x), rect.top - painted.top],
+        [wide, x, middle(high, y), painted.right - rect.right],
+        [high, y, middle(wide, x), painted.bottom - rect.bottom],
+        [wide, -x, middle(high, y), rect.left - painted.left],
+      ] as const
+    ).map(([long, out, along, room]) => {
+      if (room < scale || wide + 2 * spread <= 0 || high + 2 * spread <= 0) {
+        return 0;
+      }
+      const far = out + spread;
+      const near = out - spread - long;
+      const at = Math.min(Math.max(0.5, (far + near) / 2), room / scale);
+      const held = heldAt((far - at) / fade) - heldAt((near - at) / fade);
+      return Math.round(held * along * strength * 1000) / 1000;
+    });
+  };
+
+  const px = (n: number) => (round(n) === 0 ? "0" : `${round(n)}px`);
+  const castAs = ({ blur, colour, spread, x, y }: Shadow) =>
+    `${[x, y, blur, ...(spread === 0 ? [] : [spread])].map(px).join(" ")} ${colour}`;
+
+  // The shadows a style draws around its box, those of its filter under the box's own. A filter's
+  // follow what is drawn, which is the box where it has a fill as strong as `filled`; its blur fades
+  // twice as far.
+  const castsIn = (style: CSSStyleDeclaration, filled: number, faded = 1) => [
+    ...(style.boxShadow === "none" ? [] : shadowsIn(style)).filter(isCast).map(
+      (shadow): Cast => ({
+        ...shadow,
+        soft: shadow.blur / 2,
+        strength: faded,
+      })
+    ),
+    ...(style.filter === "none" ? [] : droppedIn(style)).filter(isCast).map(
+      (shadow): Cast => ({
+        ...shadow,
+        soft: shadow.blur,
+        strength: faded * filled,
+      })
+    ),
+  ];
+
+  const isBlurred = ({ filter }: CSSStyleDeclaration) =>
+    filter.includes("url(") ||
+    filter.replaceAll("blur(0px)", "").includes("blur(");
+  const strengthOf = (fill: string | undefined) =>
+    fill === undefined ? 0 : alphaOf(fill) / 255;
+
+  // The shadows of the box styles draw before or after what an element shows: the element's where
+  // that box fills it, undefined where it is elsewhere or its place is not known.
+  const castsBeside = (
+    el: Element,
+    side: "::after" | "::before",
+    box: RecordedPlace
+  ): readonly Cast[] | undefined => {
+    const style = getComputedStyle(el, side);
+    if (
+      !isShownBeside(style) ||
+      (style.boxShadow === "none" && style.filter === "none")
+    ) {
+      return [];
+    }
+    const filled = strengthOf(colourOf(style.backgroundColor));
+    const casts = castsIn(style, filled || 1, Number(style.opacity));
+    if (casts.length === 0 && !isBlurred(style)) {
+      return [];
+    }
+    const beside = boxBeside(el, style);
+    const isDropped = filled === 0 && style.filter !== "none";
+    if (!beside?.isAsPlaced || isDropped || isBlurred(style)) {
+      return;
+    }
+    const { height, width, x, y } = beside.place;
+    const isAsLarge = [
+      x - box.x,
+      y - box.y,
+      x + width - box.x - box.width,
+      y + height - box.y - box.height,
+    ].every((apart) => Math.abs(apart) <= OFFSET);
+    return isAsLarge ? casts : undefined;
+  };
+
+  // Whether styles lay a box over what follows it in the page.
+  const isRaised = ({ position, zIndex }: CSSStyleDeclaration) =>
+    ["absolute", "fixed", "sticky"].includes(position) ||
+    (position !== "static" && Number(zIndex) > 0);
+
+  // The shadows of an element's box and of those its styles draw that fill it, each with what is
+  // around it, and whether something soft is drawn there that is not read: by a filter, around what
+  // is not known to be a box, or by a box that is elsewhere.
+  const castsOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace,
+    fill: string | undefined,
+    around: Around,
+    inside: Clips
+  ) => {
+    const isPhoto =
+      el instanceof HTMLImageElement && opaque.has(el.currentSrc || el.src);
+    const filled = isPhoto ? 1 : strengthOf(fill);
+    const beside = (["::before", "::after"] as const).map((side) =>
+      castsBeside(el, side, box)
+    );
+    return {
+      casts: [
+        ...castsIn(style, filled).map((cast) => ({ around, cast })),
+        ...beside
+          .flatMap((casts) => casts ?? [])
+          .map((cast) => ({ around: inside.placed, cast })),
+      ],
+      isUnread:
+        beside.includes(undefined) ||
+        (style.filter !== "none" &&
+          (isBlurred(style) || (filled === 0 && droppedIn(style).length > 0))),
+    };
+  };
+
+  // The soft shadows around an element's box. It is not sure of one that says where the page's focus
+  // is, nor of one cut to a shape.
+  const shadowOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect,
+    fill: string | undefined,
+    parent: number,
+    around: Around,
+    inside: Clips
+  ): Pick<RecordedElement, "shadow"> => {
+    const none = parent === -1 ? { shadow: { cast: [] } } : {};
+    if (isPage(el)) {
+      return none;
+    }
+    const box = placeOf(rect);
+    const { casts, isUnread } = castsOf(el, style, box, fill, around, inside);
+    const isUnsure =
+      isUnread || (casts.length > 0 && (shaped.has(el) || isFocused(el)));
+    const cast = casts
+      .map((one) => ({
+        css: castAs(one.cast),
+        seen: seenAround(one.cast, rect, one.around),
+      }))
+      .filter(({ seen }) => seen.some((share) => share > 0));
+    if (cast.length === 0 && !isUnsure) {
+      return none;
+    }
+    const raised = isRaised(style) ? { raised: true as const } : {};
+    const unsure = isUnsure ? { unsure: true as const } : {};
+    return { shadow: { cast, ...raised, ...unsure } };
+  };
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -4195,6 +4487,7 @@ export const recordInBrowser = (
       ...(cutOut ? { cutOut: true } : {}),
       ...(picture ? { picture: true } : {}),
       ...(!cutOut && seenCornersOf(el, tag, style, rect, around)),
+      ...shadowOf(el, style, rect, looks.fill, parent, around, inside),
       ...unreadOf(el, tag, style, box, around, inside, isUnseen, hidden),
       ...meaningOf(el, tag),
     };
