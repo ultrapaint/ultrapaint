@@ -3716,31 +3716,23 @@ export const recordInBrowser = (
   ): Shown => {
     const cut = cutBy(holder, around.area ?? around);
     const isBack = isBackward(style);
+    const isRtl = style.direction === "rtl";
     const [across, down] = [style.overflowX, style.overflowY].map(scrollsIn);
-    const wide = el.scrollWidth * scale;
-    const start =
-      style.direction === "rtl"
-        ? holder.right - el.scrollLeft * scale - wide
-        : holder.left - el.scrollLeft * scale;
-    const top = holder.top - el.scrollTop * scale;
-    const { bottom, left, right, top: above } = ALL;
+    const [x, y] = [el.scrollLeft * scale, el.scrollTop * scale];
+    // How much further than its box it reaches, at the end it scrolls to: one laid out backward may
+    // do so at either.
+    const wider = el.scrollWidth * scale - (holder.right - holder.left);
+    const higher = el.scrollHeight * scale - (holder.bottom - holder.top);
     return {
       ...cut,
-      ...(across &&
-        (isBack
-          ? { left, right }
-          : {
-              left: start + cut.left - holder.left,
-              right: start + wide + cut.right - holder.right,
-            })),
-      ...(down &&
-        (isBack
-          ? { bottom, top: above }
-          : {
-              bottom:
-                top + el.scrollHeight * scale + cut.bottom - holder.bottom,
-              top: top + cut.top - holder.top,
-            })),
+      ...(across && {
+        left: cut.left - x - (isBack || isRtl ? wider : 0),
+        right: cut.right - x + (isBack || !isRtl ? wider : 0),
+      }),
+      ...(down && {
+        bottom: cut.bottom - y + higher,
+        top: cut.top - y - (isBack ? higher : 0),
+      }),
     };
   };
 

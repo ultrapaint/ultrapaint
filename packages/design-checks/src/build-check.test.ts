@@ -6912,6 +6912,11 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
 
   it.each([
     ["cut away around what scrolls", "width:300px;overflow:auto", ""],
+    [
+      "cut away around what scrolls backward",
+      "width:300px;overflow:auto;display:flex;flex-direction:row-reverse",
+      "width:300px",
+    ],
     ["on a card beside what is painted", "display:flex", "margin-left:260px"],
   ])(
     "is none where it is %s",
