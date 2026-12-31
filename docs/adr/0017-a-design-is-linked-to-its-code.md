@@ -523,9 +523,9 @@ same way on both sides.
   A ring nothing is seen through hides one that reaches no further than it. Nothing is said either
   of one around the page or what is as large as it, one in what is told of as missing or added, one
   that marks a part of a component as chosen where the other side has it on another part alike, or
-  one that is not sure: a `drop-shadow` on a box with no fill of its own, or a filter that blurs,
-  fades or is a drawing's, either of which draws all the box holds, so nothing is said of what the
-  other side has in one either; one cut to a shape; one that styles draw beside the box; and one
+  one that is not sure: a `drop-shadow` on a box with no fill of its own, or a filter that blurs
+  or fades, changes how light it is or is a drawing's, either of which draws all the box holds, so
+  nothing is said of what the other side has in one either; one cut to a shape; one that styles draw beside the box; and one
   that may say where the page's focus is. A record made before shadows were read says nothing of
   them.
 

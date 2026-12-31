@@ -10089,6 +10089,9 @@ const checkSides = (
     };
     const shown = new Map<Shadowed, SeenShadow | undefined>();
     const uncovered = new Map<Shadowed, SeenShadow | undefined>();
+    /** The record of the element `k` of a side is drawn from, as a photo's frame is from the photo's. */
+    const recordAt = (side: Side, k: number) =>
+      recordsOf(side)[drawnFrom(side.nodes[k] as Node)] as RecordedElement;
     /** `o` and `n` with all that is around each, the innermost first, and what is around `both`. */
     const chainsOf = (side: Side, o: Node, n: Node) => {
       const chains = [o, n].map((one) => [
@@ -10104,12 +10107,11 @@ const checkSides = (
      * it holds, but for what is placed below 0 in an `n` that has no level for it to be in.
      */
     const isPaintedOver = (side: Side, o: Node, n: Node) => {
-      const records = recordsOf(side);
       const { both, chains } = chainsOf(side, o, n);
       if (both === o.i) {
         return false;
       }
-      const its = records[n.i]?.level;
+      const its = recordAt(side, n.i).level;
       if (both === n.i && (its === "top" || typeof its === "number")) {
         return true;
       }
@@ -10117,7 +10119,7 @@ const checkSides = (
         levelIn(
           chain
             .slice(0, both === undefined ? undefined : chain.indexOf(both))
-            .map((k) => records[k]?.level)
+            .map((k) => recordAt(side, k).level)
         )
       ) as [number, number];
       return above === below ? drawnFrom(o) > drawnFrom(n) : above > below;
@@ -10128,20 +10130,19 @@ const checkSides = (
      * what holds that; what is `pinned` by nothing around it.
      */
     const cuttersBeside = (side: Side, o: Node, n: Node) => {
-      const records = recordsOf(side);
       const { both, chains } = chainsOf(side, o, n);
       if (both === o.i) {
         return [];
       }
       const end = both === undefined ? undefined : chains[0].indexOf(both);
       const last = both === n.i ? (end ?? 0) + 1 : end;
-      let isOut = records[o.i]?.placed === true;
-      let isLoose = records[o.i]?.pinned === true;
+      let isOut = recordAt(side, o.i).placed === true;
+      let isLoose = recordAt(side, o.i).pinned === true;
       return chains[0]
         .slice(1, last)
-        .map((k) => records[k] as RecordedElement)
+        .map((k) => recordAt(side, k))
         .filter((r) => {
-          if (isLoose || (isOut && r.level === undefined)) {
+          if (isLoose || (isOut && (r.level === undefined || r.passes))) {
             return false;
           }
           isOut = r.placed === true;
@@ -10190,10 +10191,9 @@ const checkSides = (
     };
     /** Whether `o`, or what holds it beside `n`, is over `n` only for the moment. */
     const isPinnedOver = (side: Side, o: Node, n: Node) => {
-      const records = recordsOf(side);
       const { both, chains } = chainsOf(side, o, n);
       const end = both === undefined ? undefined : chains[0].indexOf(both);
-      return chains[0].slice(0, end).some((k) => records[k]?.pinned);
+      return chains[0].slice(0, end).some((k) => recordAt(side, k).pinned);
     };
     /**
      * What is seen of the shadows of `one`, over what is painted under it where each falls, and is

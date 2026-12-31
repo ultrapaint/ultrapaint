@@ -731,10 +731,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   side has one there (`readRims`). A **soft shadow** is one around a box with a blur, or with an
   offset and no blur, that is no ring and no line on a side (`record.ts`'s `shadowOf` records how
   much of it is seen on each side, `soft-shadows.ts` whether it shows; an element's `level`, which
-  its `levelOf` records where that is not in the order of the page, says what is painted over it,
-  `cuts`, on a box that hides what stands out of it, what of that is seen, and `pinned` whether it
-  stays in the window while the page moves under it); only whether a box has one is compared
-  (`compareShadows`). A **lattice** is a grid of cells that one even line parts, drawn
+  its `levelOf` records where that is not in the order of the page, says what is painted over it;
+  `passes`, that it leaves what it holds to be placed by a box around it; `cuts`, on a box that hides
+  what stands out of it, what of that is seen; and `pinned`, that it stays in the window while the
+  page moves under it); only whether a box has one is compared (`compareShadows`). A **lattice** is a grid of cells that one even line parts, drawn
   by a filled box that shows between them or by borders, read alike whichever boxes have these: the
   cells, their rows or what is around them (`lattice.ts`, `readLattices`). A photo's **frame** is the
   line around it, whether the photo draws it, the box that holds it alone or one laid over it

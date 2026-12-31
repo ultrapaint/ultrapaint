@@ -82,6 +82,12 @@ describe("what is seen of a box's shadows", () => {
     assert.isDefined(seenShadowOf({ cast: [CARD] }, on(undefined)));
   });
 
+  it("is as seen over a colour that lets what is not known through", () => {
+    const black = cast("0 0 8px #000000", 0, 0, 0.001, 0);
+    assert.isUndefined(seenShadowOf({ cast: [black] }, on("#ffffff80")));
+    assert.isDefined(seenShadowOf({ cast: [CARD] }, on("#ffffff80")));
+  });
+
   it("is nothing for a box with none", () => {
     assert.isUndefined(seenShadowOf({ cast: [] }, on("#ffffff")));
   });

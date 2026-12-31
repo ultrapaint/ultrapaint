@@ -192,6 +192,7 @@ export const RecordedElement = Schema.Struct({
   lines: Schema.optional(Schema.Array(Schema.String)),
   opacity: Schema.optional(Schema.Number),
   parent: Schema.Number,
+  passes: Schema.optional(Schema.Literal(true)),
   picture: Schema.optional(Schema.Literal(true)),
   pinned: Schema.optional(Schema.Literal(true)),
   placed: Schema.optional(Schema.Literal(true)),

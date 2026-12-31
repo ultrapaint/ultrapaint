@@ -167,6 +167,11 @@ export interface RecordedElement {
   /** The nearest recorded element holding it, by its place in the list; -1 for none. */
   readonly parent: number;
   /**
+   * Whether it has a `level` and yet leaves what it holds that is `placed` to what is around it, as
+   * one that is only faded does.
+   */
+  readonly passes?: true;
+  /**
    * Whether it shows a picture its tag does not tell: a background's, an icon its styles draw
    * before or after it, a tree of its own, or a control the browser draws, as a checkbox.
    */
@@ -4422,11 +4427,15 @@ export const recordInBrowser = (
     ].filter(isCast);
   };
 
-  // Whether a filter may change what is drawn, so that its shadows are not read.
+  // Whether a filter may change what is drawn, so that its shadows are not read: one that blurs or
+  // fades it, or may draw it in the colour of what is behind.
   const isAltered = ({ filter }: CSSStyleDeclaration) =>
-    filter.includes("url(") ||
-    filter.includes("opacity(") ||
-    filter.replaceAll("blur(0px)", "").includes("blur(");
+    /(?:blur|brightness|contrast|invert|opacity|url)\(/g.test(
+      filter.replaceAll(
+        /blur\(0px\)|invert\(0\)|(?:brightness|contrast|opacity)\(1\)/g,
+        ""
+      )
+    );
   const strengthOf = (fill: string | undefined) =>
     fill === undefined ? 0 : alphaOf(fill) / 255;
 
@@ -4622,11 +4631,15 @@ export const recordInBrowser = (
     if (style.position !== "fixed") {
       return style.position === "sticky" && style.bottom !== "auto";
     }
+    // A frame stands for the window; a build's body moves with the page.
     let at = el.parentElement;
-    while (at && at !== root && !holdsPlaced(getComputedStyle(at))) {
+    while (at && (isBuild || at !== root)) {
+      if (holdsPlaced(getComputedStyle(at))) {
+        return false;
+      }
       at = at.parentElement;
     }
-    return !at || at === root;
+    return true;
   };
   // Where an element is painted in the `holder` it is recorded in, by its own styles and those of
   // what is between the two, which has no size and so no record.
@@ -4634,7 +4647,7 @@ export const recordInBrowser = (
     el: Element,
     style: CSSStyleDeclaration,
     holder: Element | undefined
-  ): Pick<RecordedElement, "level" | "pinned"> => {
+  ): Pick<RecordedElement, "level" | "passes" | "pinned"> => {
     if (el === root) {
       return {};
     }
@@ -4652,8 +4665,11 @@ export const recordInBrowser = (
       level = isKept ? level : around;
       at = at.parentElement;
     }
+    const passes =
+      level !== undefined && style.position === "static" && !holdsPlaced(style);
     return {
       ...(level !== undefined && { level }),
+      ...(passes && { passes }),
       ...(pinned && { pinned }),
     };
   };
