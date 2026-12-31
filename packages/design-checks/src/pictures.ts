@@ -145,7 +145,8 @@ export const keepSteadyInBrowser = () => {
 /**
  * Carries the page's backdrops past its window: one held in the window (an element's background
  * attached `fixed`) is drawn in the window's part of a picture of the whole page and nowhere else,
- * so one whose box goes further is laid over that box instead.
+ * so one whose box goes further is laid over that box instead. What the element's own style said is
+ * kept on it, for `returnBackdropsInBrowser`.
  */
 export const carryBackdropsInBrowser = () => {
   for (const el of document.querySelectorAll<HTMLElement>("*")) {
@@ -157,12 +158,23 @@ export const carryBackdropsInBrowser = () => {
     // The root's and the body's are the page's own, however tall their boxes are.
     const isPage = el === document.body || el === document.documentElement;
     if (isPage || top < 0 || bottom > window.innerHeight) {
+      el.dataset.carriedBackdrop = el.style.cssText;
       el.style.setProperty(
         "background-attachment",
         attached.replaceAll("fixed", "scroll"),
         "important"
       );
     }
+  }
+};
+
+/** Holds the backdrops `carryBackdropsInBrowser` carried in the window again, as the page has them. */
+export const returnBackdropsInBrowser = () => {
+  for (const el of document.querySelectorAll<HTMLElement>(
+    "[data-carried-backdrop]"
+  )) {
+    el.style.cssText = el.dataset.carriedBackdrop ?? "";
+    delete el.dataset.carriedBackdrop;
   }
 };
 
