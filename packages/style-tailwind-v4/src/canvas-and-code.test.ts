@@ -267,7 +267,7 @@ const shadowValue = (
     .join(", ");
 
 /** A value both sides can be compared by; null when it cannot be worked out here. */
-const normal = (
+const worked = (
   property: string,
   value: string,
   tailwind: {
@@ -320,6 +320,24 @@ const normal = (
     v = placedStops(v);
   }
   return v.replace(COMMA_RE, ",").toLowerCase();
+};
+
+/**
+ * `worked`, each value read once: only one that names a variable of Tailwind's own turns on the
+ * classes beside it.
+ */
+const normals = new Map<string, string | null>();
+const normal: typeof worked = (property, value, tailwind, custom) => {
+  if (value.includes("--tw-")) {
+    return worked(property, value, tailwind, custom);
+  }
+  const key = `${property}:${value}`;
+  let known = normals.get(key);
+  if (known === undefined) {
+    known = worked(property, value, tailwind);
+    normals.set(key, known);
+  }
+  return known;
 };
 
 /** A class's variants, and its utility as Tailwind names the rule it compiles; each read once. */
@@ -575,38 +593,6 @@ const distinct = (all: readonly Written[]): Written[] => {
   });
 };
 
-/**
- * Tailwind's utilities with its own theme and the tokens the pages name, as the application's
- * stylesheet declares them (their values do not matter: classes are compared by variable).
- */
-const compiled = async (
-  utilities: readonly string[],
-  tokens: ReadonlySet<string>
-) => {
-  const themeCss = tailwindTheme();
-  const theme = new Map(
-    Array.from(themeCss.matchAll(THEME_RE), (m) => [m[1] ?? "", m[2] ?? ""])
-  );
-  const declared = [...tokens]
-    .filter((name) => !theme.has(`--${name}`) && spacingStepOf(name) === null)
-    .map((name) => `--${name}: ${name.startsWith("color-") ? "#000" : "1px"};`);
-  const css = await compile(
-    `${themeCss}\n@theme { ${declared.join(" ")} }\n@tailwind utilities;`,
-    {}
-  );
-  const built = css.build([...utilities]);
-  const initial = new Map(
-    Array.from(built.matchAll(PROPERTY_RE), (m) => [
-      m[1] ?? "",
-      (m[2] ?? "").trim(),
-    ])
-  );
-  const out = built
-    .split("@layer properties {")[0]
-    ?.replace(PROPERTY_BLOCK_RE, "");
-  return { initial, sets: rulesOf(out ?? ""), theme };
-};
-
 /** Whether a value is several, `8px 16px`, rather than one, `calc(var(--spacing) * 4)`. */
 const spacedAtTop = (value: string) => {
   let depth = 0;
@@ -642,6 +628,44 @@ const longhands = (
     }
   }
   return out;
+};
+
+/**
+ * Tailwind's utilities with its own theme and the tokens the pages name, as the application's
+ * stylesheet declares them (their values do not matter: classes are compared by variable).
+ */
+const compiled = async (
+  utilities: readonly string[],
+  tokens: ReadonlySet<string>
+) => {
+  const themeCss = tailwindTheme();
+  const theme = new Map(
+    Array.from(themeCss.matchAll(THEME_RE), (m) => [m[1] ?? "", m[2] ?? ""])
+  );
+  const declared = [...tokens]
+    .filter((name) => !theme.has(`--${name}`) && spacingStepOf(name) === null)
+    .map((name) => `--${name}: ${name.startsWith("color-") ? "#000" : "1px"};`);
+  const css = await compile(
+    `${themeCss}\n@theme { ${declared.join(" ")} }\n@tailwind utilities;`,
+    {}
+  );
+  const built = css.build([...utilities]);
+  const initial = new Map(
+    Array.from(built.matchAll(PROPERTY_RE), (m) => [
+      m[1] ?? "",
+      (m[2] ?? "").trim(),
+    ])
+  );
+  const out = built
+    .split("@layer properties {")[0]
+    ?.replace(PROPERTY_BLOCK_RE, "");
+  const sets = new Map(
+    Array.from(rulesOf(out ?? ""), ([utility, rule]) => [
+      utility,
+      { all: rule, long: longhands(rule) },
+    ])
+  );
+  return { initial, sets, theme };
 };
 
 interface Setter {
@@ -743,20 +767,20 @@ describe("the canvas and the Code tab", () => {
             continue;
           }
           const sets = tailwind.sets.get(utility);
-          if (sets === undefined || sets.size === 0) {
+          if (sets === undefined || sets.all.size === 0) {
             problems.push(`${where}: Tailwind generates nothing for ${cls}`);
             continue;
           }
-          for (const [p, v] of sets) {
-            const from = fromWidth(variants);
+          const from = fromWidth(variants);
+          for (const [p, v] of sets.all) {
             if (p.startsWith("--tw-") && from >= (customFrom.get(p) ?? 0)) {
               custom.set(p, v);
               customFrom.set(p, from);
             }
           }
-          for (const [p, v] of longhands(sets)) {
+          for (const [p, v] of sets.long) {
             const list = setBy.get(p) ?? [];
-            list.push({ cls, from: fromWidth(variants), value: v });
+            list.push({ cls, from, value: v });
             setBy.set(p, list);
           }
         }
