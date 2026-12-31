@@ -350,7 +350,10 @@ same way on both sides.
   outline, for which sides it is on is not recorded, and only where a side or two differ or both
   boxes have a border, for one that is a line all around is read as a ring. Where the widest lines of
   the two boxes are alike it is also what is drawn over a whole box and says no colour, as a gradient
-  or a veil; and there, of two lines in two colours, one over the other, either may be the box's.
+  or a veil.
+
+  Where one page has two lines in two colours on an edge, one over the other, the side is right with
+  the one that is drawn last; and with either where the widest lines of the two boxes are alike.
 
   A box's line counts together with that of a box around it, in it or next to it which lies along it,
   so one of the two that is lost is told of. The cells of a table are held to the wider of the two,

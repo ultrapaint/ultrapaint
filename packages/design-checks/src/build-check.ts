@@ -8437,8 +8437,8 @@ const checkSides = (
    * other page draws there in another way is alike. What only may draw it there counts where the
    * page that has the line has nothing like it. A shadow draws a line on a side or two, or on the
    * sides a border leaves. Where the widest lines of the two are alike (`isWidestAlike`), so counts
-   * what is drawn over the whole box and does not say its colour, and a side is alike too where the
-   * one line lies over the other: else they differ in what is seen first, and that is told of.
+   * what is drawn over the whole box and does not say its colour. A side is alike too where one page
+   * has both lines, one over the other: either of them there, and elsewhere the one drawn last.
    */
   const sidesApart = (
     lines: readonly (readonly string[])[],
@@ -8452,8 +8452,8 @@ const checkSides = (
         if (isSameLine(mine, theirs)) {
           return false;
         }
-        const own = { drawn: design, line: mine, n: boundsOf(d) };
-        const other = { drawn: build, line: theirs, n: boundsOf(b) };
+        const own = { by: d.i, drawn: design, line: mine, n: boundsOf(d) };
+        const other = { by: b.i, drawn: build, line: theirs, n: boundsOf(b) };
         /** Whether the line of `one` is drawn on the page of `two` as well, as wide. */
         const isDrawnBy = (one: typeof own, two: typeof own) => {
           const width = lineWidthOf(one.line);
@@ -8477,14 +8477,12 @@ const checkSides = (
         const isTheirsDrawn = isDrawnBy(other, own);
         /** Whether the line of `one` is on the other page where that one's own `two` is. */
         const liesOver = (one: typeof own, two: typeof own) =>
-          two.drawn.isAcross(
-            two.n,
-            at,
-            lineColourOf(one.line) ?? "",
-            lineWidthOf(two.line)
-          );
+          two.drawn.isAcross(two.n, at, {
+            colour: lineColourOf(one.line) ?? "",
+            width: lineWidthOf(two.line),
+            ...(!isWidestAlike && { after: two.by }),
+          });
         const isOneOver =
-          isWidestAlike &&
           mine !== "" &&
           theirs !== "" &&
           !sameColour(lineColourOf(mine), lineColourOf(theirs)) &&
