@@ -64,6 +64,7 @@ import {
 } from "./cells.ts";
 import {
   channels,
+  fadedTo,
   isOpaque,
   isSameLine,
   lineColourOf,
@@ -2215,15 +2216,6 @@ const seenOver = (fill: string | undefined, under: string) => {
     .slice(0, 3)
     .map((v, k) => (v * alpha + (below[k] ?? 0) * (255 - alpha)) / 255);
   return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
-};
-
-/** `colour` as one drawn at `opacity` is, which fades it. */
-const fadedTo = (colour: string | undefined, opacity = 1) => {
-  if (opacity >= 1 || !colour?.startsWith("#")) {
-    return colour;
-  }
-  const alpha = Math.round((channels(colour)[3] ?? 255) * opacity);
-  return `${colour.slice(0, 7)}${alpha.toString(16).padStart(2, "0")}`;
 };
 
 /**
@@ -8395,7 +8387,7 @@ const checkSides = (
    * that `n` is in, by its own width, which is how a line is hidden. Which boxes cut is not recorded
    * but for the round ones (`rounds`), so in another only a thin line is taken for hidden, or one of
    * a border that `n` has on a side within that box as well: a wider one on its own hangs beside its
-   * column, as an accent does. A box further out is seen there.
+   * column, as an accent does, and so does one that is placed. A box further out is seen there.
    */
   const isSideCut = (nodes: readonly Node[], n: Node, at: SideAround) => {
     const lines = linesInside(n);
@@ -8407,24 +8399,24 @@ const checkSides = (
       const wide = lines[side] ?? 0;
       return out >= Math.max(wide, 0.5) - 0.25 && out <= wide + ROUNDED;
     };
-    return (
-      !n.placed &&
-      ancestors(nodes, n).some((k) => {
-        const around = nodes[k] as Node;
-        return (
-          isOver(n, around) &&
-          isJustOut(around, at) &&
-          (around.rounds === true ||
-            width <= HAIRLINE ||
-            SIDES_AROUND.some(
-              (side) =>
-                own[side] &&
-                isSameLine(own[side] ?? "", own[at] ?? "") &&
-                !isJustOut(around, side)
-            ))
-        );
-      })
-    );
+    const records = nodes === D ? compared.design : compared.build;
+    const isOffFlow = records[drawnFrom(n)]?.placed === true;
+    return ancestors(nodes, n).some((k) => {
+      const around = nodes[k] as Node;
+      return (
+        isOver(n, around) &&
+        isJustOut(around, at) &&
+        (around.rounds === true ||
+          (!isOffFlow &&
+            (width <= HAIRLINE ||
+              SIDES_AROUND.some(
+                (side) =>
+                  own[side] &&
+                  isSameLine(own[side] ?? "", own[at] ?? "") &&
+                  !isJustOut(around, side)
+              ))))
+      );
+    });
   };
   /** The lines of `drawn` that are seen: none in the colour beside it or behind its box, or cut away. */
   const seenSidesOf = (nodes: readonly Node[], drawn?: DrawnLine) => {
@@ -8463,12 +8455,20 @@ const checkSides = (
         if (isSameLine(mine, theirs)) {
           return false;
         }
-        const own = { by: d.i, drawn: design, line: mine, n: boundsOf(d) };
-        const other = { by: b.i, drawn: build, line: theirs, n: boundsOf(b) };
+        /** The line `line` of `of`, in the colour it has as faded as `of` is. */
+        const drawnBy = (of: Node, line: string, drawn: Edges) => ({
+          by: of.i,
+          colour: fadedTo(lineColourOf(line), of.opacity) ?? "",
+          drawn,
+          line,
+          n: boundsOf(of),
+        });
+        const own = drawnBy(d, mine, design);
+        const other = drawnBy(b, theirs, build);
         /** Whether the line of `one` is drawn on the page of `two` as well, as wide. */
         const isDrawnBy = (one: typeof own, two: typeof own) => {
           const width = lineWidthOf(one.line);
-          const colour = lineColourOf(one.line) ?? "";
+          const { colour } = one;
           const [here, there] = [one, two].map(({ drawn, n }) =>
             drawn.widthAt(n, at, colour)
           ) as [number, number];
@@ -8489,7 +8489,7 @@ const checkSides = (
         /** Whether the line of `one` is on the other page where that one's own `two` is. */
         const liesOver = (one: typeof own, two: typeof own) =>
           two.drawn.isAcross(two.n, at, {
-            colour: lineColourOf(one.line) ?? "",
+            colour: one.colour,
             width: lineWidthOf(two.line),
             ...(!isWidestAlike && { after: two.by }),
           });
@@ -8532,6 +8532,24 @@ const checkSides = (
       ).length > 0
     );
   };
+  /** Whether the lines of two boxes are as wide on each side, or are seen to be others there. */
+  const isWidthTold = (d: Node, b: Node) => {
+    const [mine = [], theirs = []] = [d, b].map(linesInside);
+    const isAsWide = (at: SideAround) =>
+      Math.abs((mine[at] ?? 0) - (theirs[at] ?? 0)) <= 0.5;
+    if (SIDES_AROUND.every(isAsWide)) {
+      return true;
+    }
+    const [m = [], t = []] = [
+      { n: d, side: inDesign },
+      { n: b, side: inBuild },
+    ].map(({ n, side }) =>
+      seenSidesOf(side.nodes, drawnLinesOf({ side, stack: [n] })[0])
+    );
+    return SIDES_AROUND.every(
+      (at) => isAsWide(at) || !isSameLine(m[at] ?? "", t[at] ?? "")
+    );
+  };
   /** Whether the lines of a box are its place's in a grid, and not its own. */
   const isLinedAnew = (line?: DrawnLine) =>
     line !== undefined && linedAnew.has(line.n);
@@ -8545,14 +8563,21 @@ const checkSides = (
       isSameLine(line, theirs[at] ?? "")
     );
   };
-  /** How much wider the build's lines are than the design's, on each side. */
-  const takesOf = (mine: readonly string[], theirs: readonly string[]) =>
-    SIDES_AROUND.map((at) => lineWidthOf(theirs[at]) - lineWidthOf(mine[at]));
+  /**
+   * How much more room the build's line takes in its box than the design's, on each side: a ring
+   * outside a box takes none.
+   */
+  const takesOf = (m?: DrawnLine, t?: DrawnLine) => {
+    const [mine, theirs] = [m, t].map((line) =>
+      line ? linesInside(line.n) : []
+    );
+    return SIDES_AROUND.map((at) => (theirs?.[at] ?? 0) - (mine?.[at] ?? 0));
+  };
   /** What a line says of two borders as they are, whichever sides they are on. */
   const wholeBorders = (m?: DrawnLine, t?: DrawnLine) => ({
     build: t?.border ?? "none",
     design: m?.border ?? "none",
-    takes: takesOf(m ? linesAround(m.n) : [], t ? linesAround(t.n) : []),
+    takes: takesOf(m, t),
   });
   /**
    * What a line says of two borders side by side (`toldBySide`), or nothing where they are alike. A
@@ -8584,7 +8609,7 @@ const checkSides = (
     }
     return {
       ...toldBySide(lines, sides),
-      takes: takesOf(...lines).map((by, at) =>
+      takes: takesOf(m, t).map((by, at) =>
         sides.includes(at as SideAround) ? by : 0
       ),
     };
@@ -10431,7 +10456,8 @@ const checkSides = (
     !worded.has(d.i) && (joined.has(d.i) || d.text === BLANK);
   /**
    * Whether a photo or its frame is as large as the design's but for the line of the frame, which is
-   * told by itself: it is so inside that line, or out to it.
+   * told by itself: it is so inside that line, or out to it. A side of the line that is as wide as
+   * the design's, or is told of, says so; one that nobody sees is told of by nothing but the size.
    */
   const isSizedInFrame = (d: Node, b: Node) => {
     const around = frameAround.get(d.i);
@@ -10441,8 +10467,9 @@ const checkSides = (
     const outer = around ? (B[pair.get(around.i) ?? -1] ?? b) : b;
     const isFilled = outer === b || isOfSize(placeInside(outer), b, NEAR);
     return (
-      isOfSize(placeInside(d), placeInside(b), NEAR) ||
-      (isFilled && isOfSize(around ?? d, outer, NEAR))
+      isWidthTold(around ?? d, outer) &&
+      (isOfSize(placeInside(d), placeInside(b), NEAR) ||
+        (isFilled && isOfSize(around ?? d, outer, NEAR)))
     );
   };
   /** Lists the size the build's `b` has for the design's `d`, once. */

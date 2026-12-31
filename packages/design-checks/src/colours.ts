@@ -25,6 +25,15 @@ export const sameColour = (a: string | undefined, b: string | undefined) => {
 export const isOpaque = (colour: string | undefined) =>
   colour?.startsWith("#") === true && channels(colour)[3] === 255;
 
+/** `colour` as one drawn at `opacity` is, which fades it. */
+export const fadedTo = (colour: string | undefined, opacity = 1) => {
+  if (opacity >= 1 || !colour?.startsWith("#")) {
+    return colour;
+  }
+  const alpha = Math.round((channels(colour)[3] ?? 255) * opacity);
+  return `${colour.slice(0, 7)}${alpha.toString(16).padStart(2, "0")}`;
+};
+
 export const sameBorder = (a: string | undefined, b: string | undefined) => {
   if (a === undefined || b === undefined) {
     return a === b;
