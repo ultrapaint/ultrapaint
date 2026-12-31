@@ -8351,6 +8351,55 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it.each([3, 5])(
+      "has another line told of for the grid in a list of %i whose rows are in boxes with the line above them, the first of them chosen",
+      async (count) => {
+        const list = { ...ROWS, cell: chosenIn([0]), count };
+        assert.deepStrictEqual(
+          await said(inBoxes(list), inBoxes({ ...list, line: "#ef4444" })),
+          [`1. *Grid* (grid): border ${GREY} → ${RED}`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(["top", "right", "bottom", "left"])(
+      "has a chosen cell told of, and no other, where what fills it has its border at the %s alone",
+      async (side) => {
+        const built = filled({
+          ...THREE,
+          cell: chosenIn([1], "padding:0"),
+          names: NAMES.map((name, i) =>
+            i === 1
+              ? `<span style="display:block;padding:12px;border-${side}:1px solid #2563eb">${name}</span>`
+              : name
+          ),
+        });
+        const told = [`1. *C1* (c1): border none → ${GREY}`];
+        assert.deepStrictEqual(await said(over(DAY), built), told);
+        assert.deepStrictEqual(await said(sided(DAY), built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(["top", "right", "bottom", "left"])(
+      "has no other cell told of where the chosen one has its border at the %s alone",
+      async (side) => {
+        const built = filled({
+          ...THREE,
+          cell: chosenIn([1], `border-${side}:1px solid #2563eb`),
+        });
+        const told = await Promise.all(
+          [over(DAY), sided(DAY)].map((design) => said(design, built))
+        );
+        assert.deepStrictEqual(
+          told.flat().filter((line) => !line.includes("*C1* (c1):")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
     /** A grid's cells, the second with a border of `colour` on what `css` lays over it. */
     const laidOver = (css: string, colour = "#2563eb") => ({
       ...THREE,
