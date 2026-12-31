@@ -505,18 +505,29 @@ same way on both sides.
   what it holds, by its styles before or after that, or one by one on boxes that touch, as the rows
   of a list and the buttons of a group do, where the other side has it around them all; and with a
   line or a filled box that looks like it, a hairline for one no further out than a line, or a box
-  in its colour for one with no blur. One on a smaller box in it is another.
+  in its colour for one with no blur. One on a smaller box in it is another. Boxes touch in a
+  column, in a row, or in rows that touch.
 
   It counts where it is seen, by the same rule on both sides: its colour just outside the box,
-  thinned by its blur, by its place and by the opacity it is drawn with, is told from what the box
-  lies on, by more than two fills taken for one differ. One over a picture or a gradient is held to
-  a middle grey. So it is none where it is too faint, black on a page nearly black, cut away by what
-  is around the box, or covered on every side by what is drawn after it. Nothing is said either of
-  one around the page or what is as large as it, one in what is told of as missing or added, one
+  thinned by its blur, by its place and by the opacity it is drawn with, is told from what it falls
+  on at that side, by more than two fills taken for one differ. One over a picture or a gradient is
+  held to a middle grey. So it is none where it is too faint, black on a page nearly black, cut
+  away by what is around the box, or covered on every side by what is painted over it: what comes
+  later in the page at its level, or is painted at a higher one, as a header that sticks and an
+  open menu are over what follows them (`level`). Several boxes side by side cover it as one does,
+  one with round corners all but there, and one that is faded only where nothing of the shadow is
+  told through it. What the box around it cuts away covers nothing, and nothing falls on it
+  (`cuts`); nor does what lies beside a list cover the cards one scrolls to in it. What is there
+  for the moment covers nothing either, as a bar fixed in the window or an open dialog (`pinned`):
+  one lost under it is told of, and one that both sides draw is right though it is covered on one.
+  A ring nothing is seen through hides one that reaches no further than it. Nothing is said either
+  of one around the page or what is as large as it, one in what is told of as missing or added, one
   that marks a part of a component as chosen where the other side has it on another part alike, or
-  one that is not sure: a `drop-shadow` on a box with no fill of its own, which may be that of all
-  it holds, one that is blurred or cut to a shape, and one that may say where the page's focus is. A
-  record made before shadows were read says nothing of them.
+  one that is not sure: a `drop-shadow` on a box with no fill of its own, or a filter that blurs,
+  fades or is a drawing's, either of which draws all the box holds, so nothing is said of what the
+  other side has in one either; one cut to a shape; one that styles draw beside the box; and one
+  that may say where the page's focus is. A record made before shadows were read says nothing of
+  them.
 
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
@@ -737,7 +748,7 @@ same way on both sides.
   looks, and nothing is said where the design has lost a box, a sign or a border there, or draws
   there what is read nowhere, which the photo may show. The share of layers found stays. A wrapper
   that draws nothing, or whose fill is the colour behind it, is only structure unless it has a soft
-  shadow the design has no box for, and a layer of the
+  shadow the design has no box for and none at that place, and a layer of the
   same size is not told it has a fill. Not listed either: what is as large as the page, or lies
   above or beside it, as a dialog's backdrop and a closed panel do; what its holder clips away; the
   build's own background where the design's page has no fill; and a panel laid over the window

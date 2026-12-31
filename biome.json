@@ -5,6 +5,9 @@
     "ultracite/biome/react",
     "ultracite/biome/vitest"
   ],
+  "files": {
+    "maxSize": 2097152
+  },
   "linter": {
     "rules": {
       "nursery": {
