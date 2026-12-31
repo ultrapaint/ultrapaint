@@ -378,8 +378,11 @@ same way on both sides.
 
   Cells that are missing are told of themselves, and not by the line, whichever cells move up to
   their places. A cell with a border of its own in another colour, as a chosen day has, is told of
-  on that cell, and the others are held to the line. Where the same boxes have the same sides lined
-  on both sides, or a cell ends sooner in one grid alone, each box is held to its own.
+  on that cell, and the others are held to the line: so whichever way each side draws the line, and
+  whether that border is the cell's own or that of what fills it, inside the cell or over the line
+  around it. Where the same boxes have the same sides lined in the design and in the build, or a cell
+  ends sooner in one grid alone, each box is held to its own; but where such lines are those of the
+  rows, each around one cell, in another colour or width, that is the grid's line and told once.
 
   Each cell is held to its own fill, and to the size and the place it has without the line it shares.
   A size may be off by that line, and so may that of a cell whose set height has its borders in it.
@@ -395,9 +398,12 @@ same way on both sides.
   - its cells leave more of it than a line, as a panel with cards on it, or the empty place at the
     end of a last row that the fill is seen in;
   - a cell of it is clear, and shows the fill;
+  - most of its cells have a border or a ring of their own, as cards on a panel do;
+  - a cell with a border of its own reaches further out than that border and the line do;
   - both sides draw it so, each with the line around as its padding or each as its border: each is
     held to its own. With a padding on one side and a border on the other, the two are read as one;
-  - the other side draws no line, or one in one place and none, or another, in the next.
+  - the other side draws no line, or one that is not the same around all the cells but the few that
+    have their own.
 
   A photo's **frame** is a line around it: a border or a ring of its own, of the box that holds it
   alone and leaves exactly the photo inside, or of an empty box laid over the photo's edge. Whichever
