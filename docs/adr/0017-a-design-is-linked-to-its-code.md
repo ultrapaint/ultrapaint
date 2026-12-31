@@ -334,16 +334,17 @@ same way on both sides.
   Two borders are held to each other **side by side**, and the sides that differ are one difference,
   on the box, which names them: `border bottom 1 #d4d4d8 → none`, `border top, right none → 1
   #d4d4d8`, and `border left 4 #2563eb → right 4 #2563eb` for a line that moved. No side is named
-  where a border has one line and all of it is lost, added or another in the same places, whoever
-  draws a side of it. The space and the size that the box gains or loses by those lines are part of
-  that mistake, not a second one. This is said after a line is read as another box's, as below, and
-  a side is right where:
+  where all of a border is lost or added, or where it is one line and another in the same places,
+  whoever draws a side of it. The space and the size that the box gains or loses by those lines are
+  part of that mistake, not a second one. This is said after a line is read as another box's, as
+  below, and a side is right where:
   - the other side draws the same line along that edge, as wide, in another way: by a box around it,
     in it or next to it, or by a thin filled box;
   - it is seen on neither: it is in the colour beside it or behind its box, or a box around it cuts
     it away. Which boxes cut is recorded only of the round ones, so in another a line is taken for
-    cut only where it is thin and lies outside the box by its own width; a wider one hangs beside its
-    column, as an accent does, and is seen.
+    cut only where it lies outside the box by its own width, and is thin or of a border that the box
+    has on a side within it too; a wider one on its own hangs beside its column, as an accent does,
+    and is seen.
 
   What only **may** draw a line there is no reason to say nothing of one that is lost, so it counts
   only where the page that has the line has nothing like it on that edge. It is a shadow or an
@@ -356,10 +357,10 @@ same way on both sides.
   the one that is drawn last; and with either where the widest lines of the two boxes are alike.
 
   A box's line counts together with that of a box around it, in it or next to it which lies along it,
-  so one of the two that is lost is told of. The cells of a table are held to the wider of the two,
-  for those with collapsed borders each have the one line between them: of two lines side by side
-  between two such cells, one that is lost is not told of. Of a field, the border of its box is held
-  side by side, and one of its own inside that by its widest line.
+  so one of the two that is lost is told of. The cells and the rows of a table are held to the wider
+  of the two, for those with collapsed borders each have the one line between them: of two lines side
+  by side between two such cells, one that is lost is not told of. Of a field, the border of its box
+  is held side by side, and one of its own inside that by its widest line.
 
   A line may also be drawn as two filled boxes, a grey circle with a white one in it 1 px smaller on
   each side. A **rim** is all that is seen of a filled box around the filled box in it: as wide on

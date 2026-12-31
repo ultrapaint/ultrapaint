@@ -38,7 +38,7 @@ interface Line {
   readonly colour?: string;
   /** From where to where it is, across its width. */
   readonly from: number;
-  /** Whether it is of a cell of a table, which has the line it shares with the next one too. */
+  /** Whether it is of a cell or a row of a table, which has the line it shares with the next one too. */
   readonly isOfCell?: true;
   /**
    * What only may draw a line there: a shadow or an outline, which does not say how wide it is nor on
@@ -56,6 +56,9 @@ interface Line {
 }
 
 const isDown = (at: SideAround) => at % 2 === 1;
+
+/** What of a table draws the one line between two of its own, where its borders are collapsed. */
+const OF_TABLE = new Set(["tbody", "td", "tfoot", "th", "thead", "tr"]);
 
 /** From where to where the side `at` of a box runs. */
 const runOf = (n: Bounds, at: SideAround): readonly [number, number] =>
@@ -100,7 +103,7 @@ const linesOf = (records: readonly RecordedElement[]) => {
   const addBorder = (n: RecordedElement) => {
     const box = boundsOf(n);
     const lines = linesAround(n);
-    const isOfCell = n.tag === "td" || n.tag === "th";
+    const isOfCell = OF_TABLE.has(n.tag);
     for (const at of SIDES_AROUND) {
       const own = lines[at] ?? "";
       if (own) {
@@ -201,8 +204,8 @@ export interface Edges {
   ) => boolean;
   /**
    * How wide a line in `colour` is seen all along the side `at` of `n`, whatever draws it: inside its
-   * edge and beyond it together, or the wider of the two where a cell of a table draws one, for those
-   * whose borders are collapsed each have the one line between them.
+   * edge and beyond it together, or the wider of the two where a cell or a row of a table draws one,
+   * for those whose borders are collapsed each have the one line between them.
    */
   readonly widthAt: (n: Bounds, at: SideAround, colour: string) => number;
 }
