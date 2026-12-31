@@ -8115,6 +8115,46 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    /** The second cell with a border of its own, as the day that is chosen has, and `css`. */
+    const chosenIn =
+      (at: readonly number[] = [1], css = CHOSEN) =>
+      (i: number) =>
+        at.includes(i) ? css : "";
+
+    it(
+      "has a list answered whose rows are boxes with a wide line, the first and the last of them chosen",
+      async () => {
+        const list = {
+          across: 1,
+          cell: chosenIn([0, 3]),
+          columns: "1fr",
+          count: 4,
+          width: 2,
+        } satisfies Grid;
+        const rows = cellsOf(list)
+          .map(
+            (row, i) =>
+              `<div style="${i ? "border-top:2px solid #d4d4d8" : ""}">${row}</div>`
+          )
+          .join("");
+        const design = `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;border:2px solid #d4d4d8">${rows}</div>`;
+        const before = gridOf(
+          list,
+          "padding:2px 0 0 2px",
+          cellsOf(list, () => "border:2px solid #d4d4d8;margin:-2px 0 0 -2px")
+        );
+        assert.deepStrictEqual(await said(design, before), [
+          "1. *C0* (c0): border 2 #d4d4d8 → none",
+          "2. *C1* (c1) and 1 more like it (c2): border none → 2 #d4d4d8",
+          "3. *Grid* (grid): a box in it, 396×48 at 2, 140: border 2 #d4d4d8 → 1 #2563eb",
+          "4. *Grid* (grid): a box in it, 396×48 at 2, 140: size 396×48 → 398×46",
+          "5. *C1* (c1): inset top 12 → 14",
+          "6. *C2* (c2): inset top 12 → 14",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     const HAS_FILL = "*Grid* (grid): fill none → #d4d4d8";
     const HAS_NONE = "*Grid* (grid): fill #d4d4d8 → none";
     it.each<[string, string, string, readonly string[]]>([
