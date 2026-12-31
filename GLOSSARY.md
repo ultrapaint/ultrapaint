@@ -838,10 +838,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   them (contracts' `DecidedBy`, written `Declined by the user:`), on the round's finding and in
   the findings log; any other decline, a check's always, is the designer's.
 - **Work paint**: how an agent at work is shown wherever it is, in the person's accent (ADR 0019):
-  strokes of a brush that cross what it changes while it works, and one stroke as a message is sent
-  or a change lands (`WorkPaint`); a painted squiggle as an icon (`WorkingMark`).
+  drops of watercolour that fall on what it changes while it works, and one that floods as a message
+  is sent or a change lands (`WorkPaint`); a drop that fills as an icon (`WorkingMark`).
   `components/work-paint.tsx`. The **splash paint** is the pointer's, on the opening.
-  _Avoid_: spinner, sweep, wash.
+  _Avoid_: spinner, sweep, stroke.
 - **Turn**: a prompt of the person's and all that came of it, as a chat shows it (ADR 0019,
   `apps/web/src/lib/thread-turns.ts`): the prompt, the agent's **steps** folded under one line and
   named in words, the run's progress, the review's line, the chats it **started**, each with its

@@ -139,7 +139,7 @@ describe("the message box's paint (ADR 0019)", () => {
     container.querySelector(`[data-work-paint="${moment}"]`);
 
   it("moves while the agent works, and leaves while the person types", () => {
-    expect(paint("work")?.parentElement?.className).toContain("opacity-80");
+    expect(paint("work")?.parentElement?.className).toContain("opacity-60");
     type("and the footer");
     expect(paint("work")?.parentElement?.className).toContain("opacity-0");
   });

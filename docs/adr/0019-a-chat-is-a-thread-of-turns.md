@@ -10,16 +10,19 @@ output, with every step one click away.
 The canvas has one colour per meaning: blue (`--selection`) for a plain element, purple
 (`--component`) for a component, the person's own accent (`--agent`) for an agent, and an orange-red
 (`--measure`) for measuring (ADR 0024). An agent works for the person, so its work has their colour,
-and it is shown one way wherever it shows: paint laid by a brush, the one in Ultrapaint's mark and on
-the opening's splash (`components/work-paint.tsx`).
+and it is shown one way wherever it shows: watercolour that falls in drops, spreads and dries
+(`components/work-paint.tsx`).
 
 | Moment | What moves |
 | --- | --- |
 | Nothing runs, or the pointer passes | Nothing |
-| A message is sent | One stroke, out of Send and across the message box |
-| The agent works | Stroke after stroke across the message box and what it changes on the canvas, wet at the front and drying behind; a squiggle painted from end to end as an icon in the chat, the list of chats and the frame's label |
-| Its change lands | One stroke, on past the element's edge, and the paint dries in 1.4s |
+| A message is sent | One drop, on Send, that floods the message box |
+| The agent works | Drop after drop on the message box and on what it changes on the canvas, each on its own spot; as an icon in the chat, the list of chats and the frame's label, a drop that fills from its foot |
+| Its change lands | One drop in the element's middle that floods it and fades out just past its edge; the paint dries in 1.4s |
 | It asks, or is stopping | Nothing in the message box; the chat says which |
+
+Paint has no direction: nothing crosses an element from side to side or at a slant, which over a
+page of text reads as a glare and pulls the eye along.
 
 The message box's paint leaves while the person types. `--agent` is the accent held at a middle
 lightness, so that it shows on a white page and on a black one with white words on it; `--working` is the
@@ -39,15 +42,15 @@ Whether the paint moves is the person's **Agents at work** (`agentsAtWork` in `P
 Appearance › Motion): **Animated** (the default) or **Calm**. It moves only under Animated with
 motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise it lies still and faint, and
 sending shows nothing. `WorkPaint` decides in code, not in the stylesheet, so Calm leaves out what
-would move and never shows a stroke stopped in place. The bristles' streaks are a mask that stands
-still, and the paint passes behind it by transforms alone (ADR 0008).
+would move and never shows a drop stopped as it spreads. A drop is a mask (`paint/drop.svg`) that moves by
+scale and opacity alone (ADR 0008).
 
 ## A chat shows a turn as its prompt, one line and the agent's last message
 
 A turn is a prompt of the person's and all that came of it up to their next
 (`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, the pictures sent with
 it over it as themselves, each opening large (`PictureViewer`), and what else it named as chips; everything of the agent's stands on the chat's own ground, with no card and no avatar on
-either side. While the agent works, the turn ends in one line: the painted squiggle, what it does now
+either side. While the agent works, the turn ends in one line: the drop that fills, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
 the turn is over stands above the answer as "Took 5m · 9 steps · review 88–90", opening to one line per
 tool call in words, then the review's rounds. The time runs from the prompt to the end, the person's

@@ -95,7 +95,7 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     useEditor.setState({ rects: {} });
   });
 
-  it("lays strokes across it under Animated, Full drawing it even when the computer asks for reduced motion", () => {
+  it("drops paint on it under Animated, Full drawing it even when the computer asks for reduced motion", () => {
     system.reduces = true;
     prefer({ agentsAtWork: "animated", motion: "full" });
     draw();
@@ -130,7 +130,7 @@ describe("an agent's work on the canvas, by how the person draws it", () => {
     expect(outline()).not.toBeNull();
   });
 
-  it("lands once its turn ended: one stroke of paint, which lies still under Calm", () => {
+  it("lands once its turn ended: one drop of paint, which lies still under Calm", () => {
     draw({ done: true });
     expect(paint()).toBe("land");
     prefer({ agentsAtWork: "calm" });

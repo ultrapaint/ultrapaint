@@ -67,7 +67,7 @@ const ICON = "size-3.5 shrink-0";
 
 /**
  * The mark of a state. Only what needs the person takes a colour: a question the warning, a
- * failure the destructive one. An agent at work is the painted squiggle, in the person's accent.
+ * failure the destructive one. An agent at work is the drop that fills, in the person's accent.
  */
 const StateMark = ({ kind }: { kind: RowState["kind"] }) => {
   switch (kind) {

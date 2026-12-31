@@ -1,7 +1,7 @@
 /**
  * An agent's work, on the elements it changes: an outline in the person's accent, whichever agent
- * it is, and the paint of an agent's work across it (`WorkPaint`), stroke after stroke while it works
- * and one on past the edge as the change lands; and its name and what it is doing on the edge of the
+ * it is, and the paint of an agent's work across it (`WorkPaint`), drop after drop while it works
+ * and one that floods it, past the edge, as the change lands; and its name and what it is doing on the edge of the
  * first of them.
  * The text and pictures it announced and has not changed yet are skeletons, drawn by the preview.
  * This is where an agent's work shows; nothing about it sits at the bottom of the canvas.
@@ -33,7 +33,7 @@ import { frameOf } from "./editor-frame.ts";
 const MAX_OUTLINES = 12;
 
 /** A landing's paint reaches past the element, 36px on screen, so a small change is seen too. */
-const LANDS = "-inset-[calc(36px*var(--inv))]";
+const LANDS = "work-paint-past";
 
 interface FrameWork {
   /** Outermost changed nodes only: a row and the cells inside it are one piece of work. */

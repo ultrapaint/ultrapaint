@@ -457,8 +457,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
 };
 
 /**
- * The agent's paint behind the message box (ADR 0019): a stroke out of Send as a message goes, then
- * stroke after stroke while the agent works, faint behind the row of controls, whose names are read over it.
+ * The agent's paint behind the message box (ADR 0019): a drop on Send as a message goes, then drop
+ * after drop while the agent works, faint enough to read the controls over, gone toward the first line.
  * It leaves while the person types, and at rest there is none.
  */
 const ComposerPaint = ({
@@ -476,8 +476,8 @@ const ComposerPaint = ({
   >
     <span
       className={cn(
-        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,rgb(0_0_0/0.25)_2.25rem,#000_3.25rem,transparent_90%)]",
-        working && !typing ? "opacity-80" : "opacity-0"
+        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,#000_40%,transparent)]",
+        working && !typing ? "opacity-60" : "opacity-0"
       )}
     >
       {working ? <WorkPaint moment="work" /> : null}

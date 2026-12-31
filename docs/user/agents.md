@@ -93,10 +93,10 @@ it again.
 
 ## Chats
 
-While it works, what it changes shows on the canvas: brush strokes in your accent colour
-cross the elements, with its name and what it is doing on their edge, and the text it is
-rewriting turns to placeholders until it is done. When it is, one last stroke crosses and the paint
-dries away. The same paint crosses the message box, and a small painted squiggle stands beside the
+While it works, what it changes shows on the canvas: drops of paint in your accent colour
+spread over the elements, with its name and what it is doing on their edge, and the text it is
+rewriting turns to placeholders until it is done. When it is, one last drop floods them and the paint
+dries away. The same paint falls on the message box, and a small drop that fills stands beside the
 chat's name, while an agent works. **Settings › Appearance › Agents at work** keeps it still.
 
 In the chat, one line at the bottom says what the agent is doing and for how long; press it to see

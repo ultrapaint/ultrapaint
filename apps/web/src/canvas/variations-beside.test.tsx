@@ -1070,7 +1070,7 @@ describe("an agent's takes on the thing (ADR 0021)", () => {
     }
   );
 
-  it("lays strokes across one still coming under Animated with Full motion", () => {
+  it("drops paint on one still coming under Animated with Full motion", () => {
     drawComing({ agentsAtWork: "animated", motion: "full" });
     expect(comingPaint()).toBe("work");
   });
