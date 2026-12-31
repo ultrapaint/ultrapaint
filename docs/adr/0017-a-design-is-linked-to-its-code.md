@@ -379,11 +379,12 @@ same way on both sides.
   Cells that are missing are told of themselves, and not by the line, whichever cells move up to
   their places. A cell with a border of its own in another colour, as a chosen day has, is told of
   on that cell, and the others are held to the line: so whichever way each side draws the line, and
-  whether that border is the cell's own or that of what fills it, on the same sides, inside the cell
-  or over the line around it. Where the same boxes have the same sides lined in the design and in
-  the build, or a cell ends sooner in one grid alone, each box is held to its own; but where such
-  lines are those of the rows, each around one cell, in another colour or width, that is the grid's
-  line and told once.
+  whether that border is the cell's own or that of what fills it, where that has a line on every
+  side the cell's own has, inside the cell or over the line around it. A border of the cell's own on
+  some of its sides alone is not told of. Where the same boxes have the same sides lined in the
+  design and in the build, or a cell ends sooner in one grid alone, each box is held to its own; but
+  where such lines are those of the rows, each around one cell, in another colour or width, that is
+  the grid's line and told once.
 
   Each cell is held to its own fill, and to the size and the place it has without the line it shares.
   A size may be off by that line, and so may that of a cell whose set height has its borders in it.

@@ -1433,28 +1433,29 @@ const latticeOn = (
 };
 
 /**
- * Whether something in the cell `cell` draws a border at its edges, inside it or over the line around
- * it, as the button that fills it or a box laid over it does: on each side that `other` has one.
+ * What draws a border in the cell `cell` at its edges, inside it or over the line around it, as the
+ * button that fills it or a box laid over it does.
  */
-const isLinedWithin = (
-  nodes: readonly Node[],
-  cell: Node,
-  other: Node
-): boolean =>
-  cell.kids.some((k) => {
+const linedWithin = (nodes: readonly Node[], cell: Node): readonly Node[] =>
+  cell.kids.flatMap((k) => {
     const n = nodes[k] as Node;
-    const lines = linesAround(n);
-    return (
-      (n.border !== undefined &&
-        linesAround(other).every((line, at) => line === "" || lines[at]) &&
-        SIDES_AROUND.every(
-          (at) =>
-            Math.abs(outFrom(boundsOf(cell), at, sideOf(boundsOf(n), at))) <=
-            LINE + ROUNDED
-        )) ||
-      isLinedWithin(nodes, n, other)
-    );
+    const isLined =
+      n.border !== undefined &&
+      SIDES_AROUND.every(
+        (at) =>
+          Math.abs(outFrom(boundsOf(cell), at, sideOf(boundsOf(n), at))) <=
+          LINE + ROUNDED
+      );
+    return isLined ? [n, ...linedWithin(nodes, n)] : linedWithin(nodes, n);
   });
+
+/** Whether what is in the cell `cell` has a border at its edges on each side that `other` has one. */
+const isLinedWithin = (nodes: readonly Node[], cell: Node, other: Node) => {
+  const within = linedWithin(nodes, cell);
+  return linesAround(other).every(
+    (line, at) => line === "" || within.some((n) => linesAround(n)[at])
+  );
+};
 
 /** Those of `cells` with lines of which none is the line `main` of their grid. */
 const chosenAmong = (
@@ -1931,6 +1932,56 @@ const isHeldByOther = (
       );
     })
   );
+};
+
+/**
+ * What may draw a grid's line, but for the line that most of them have where that is only the one
+ * cells have of their own on the other side too, as where two rows of three are chosen. `pairs` are
+ * the other side's cells, each with its own of this one. Nothing where what is around the
+ * cells has that line too, on the sides that the cells' own is on: the two are not told apart. All
+ * of it where another cell has no line left and no row has one: that cell lost its own.
+ */
+const withoutLineOfChosen = (
+  pairs: readonly (readonly [Node, Node])[],
+  own: Drawers,
+  other: Drawers
+): Drawers | undefined => {
+  const main = mainLineOf(own, other) ?? "";
+  const chosen = chosenAmong(
+    pairs.map(([theirs]) => theirs),
+    mainLineOf(other, own)
+  );
+  const hasMain = (n: Node) =>
+    linesAround(n).some((line) => line && isSameLine(line, main));
+  const withMain = pairs.filter(([, mine]) => hasMain(mine));
+  const around = [...own.holders, ...own.boxes];
+  const isAround = around.some(hasMain);
+  const isRowsLined = [...own.holders].some((n) => n.border);
+  const isOfChosen = ([theirs, mine]: readonly [Node, Node]) => {
+    const lines = linesAround(mine);
+    return isAround
+      ? chosen.has(theirs) &&
+          linesAround(theirs).every((line, at) => !line === !lines[at])
+      : hasMain(theirs) && (isRowsLined || chosen.has(theirs));
+  };
+  const isLost =
+    !isRowsLined &&
+    pairs.some(
+      ([theirs, mine]) => theirs.border && !(mine.border || hasMain(theirs))
+    );
+  if (withMain.length === 0 || !withMain.every(isOfChosen)) {
+    return own;
+  }
+  if (isAround) {
+    return;
+  }
+  if (isLost) {
+    return own;
+  }
+  return {
+    ...own,
+    lines: new Map([...own.lines].filter(([line]) => !isSameLine(line, main))),
+  };
 };
 
 /** The lattice with what is at the edges of its boxes, and has no line, counted as one of them. */
@@ -6149,9 +6200,30 @@ const checkSides = (
     }
   };
   /**
-   * Has the cells with a border of their own on one side alone be told of by it, beside the line that
-   * the other side's cell shares, which is `mine` in the filled box. One on the filled box that has a
-   * ring, or holds what has a border at its edges, is held to the other's border by that.
+   * Has the border of `other`, that its `cell` on the filled box of `side` has not, be told of beside
+   * the `line` of that box: not where what the cell holds has one on each side that the other's is on.
+   */
+  const tellLost = (
+    { nodes }: Side,
+    [cell, other]: readonly [Node, Node],
+    line: string
+  ) => {
+    if (isLinedWithin(nodes, cell, other)) {
+      return;
+    }
+    // The part of the border that it has is told of with the rest.
+    for (const n of linedWithin(nodes, cell)) {
+      if (sameBorder(n.border, other.border)) {
+        Object.assign(n, NO_LINE);
+      }
+    }
+    tellBorder(other, cell, line);
+  };
+  /**
+   * Has the cells with a border of their own be left out of the grid's line, and one that only one
+   * side has be told of by it, beside the line that the other side's cell shares, which is `mine` in
+   * the filled box. One on the filled box that has a ring, or holds what has a border on each side
+   * that the other's is on, is held to the other's by that.
    */
   const keepChosen = (
     filled: Filled,
@@ -6162,17 +6234,15 @@ const checkSides = (
     for (const [i, cell] of filled.cells.entries()) {
       const other = cells[i];
       const isMine = filled.chosen.has(cell);
-      if (!(other && (isMine || chosen.has(other)))) {
+      const isTheirs = other !== undefined && chosen.has(other);
+      if (!(other && (isMine || isTheirs))) {
         continue;
       }
       ownLined.add(designFirst(side, [cell, other])[0]);
-      if (isMine && chosen.has(other)) {
-        continue;
-      }
-      if (isMine) {
+      if (isMine && !isTheirs) {
         tellBorder(cell, other, line);
-      } else if (!(cell.border || isLinedWithin(side.nodes, cell, other))) {
-        tellBorder(other, cell, mine);
+      } else if (isTheirs && !(isMine || cell.border)) {
+        tellLost(side, [cell, other], mine);
       }
     }
   };
@@ -6787,7 +6857,8 @@ const checkSides = (
     isLinedAlike(d, { ...b, ...borderedBy(linesAlone(B, b)) });
   /**
    * Whether each cell of a grid has its lines on the same sides in the build. One may have them by
-   * what it holds, as the chosen row does, where the others' are in the same colour and width too.
+   * what it holds, as the chosen row does, where the rows that the others are alone in have theirs
+   * in the same colour and width too.
    */
   const isEachAlike = (pairs: readonly (readonly [Node, Node])[]) =>
     pairs.every((one) => isCellAlike(...one)) ||
@@ -6799,6 +6870,38 @@ const checkSides = (
     const [first] = bTexts[b.i] ?? [];
     const d = D[taken.get(b.i) ?? taken.get(first ?? -1) ?? -1];
     return d !== undefined && holderOfBoth(D, box, d) !== box;
+  };
+  /** The cell `cell` of the build's for `d`, or what fills it where that has the border of `d`. */
+  const linedFor = (d: Node, cell: Node) =>
+    (d.border !== undefined &&
+      cell.border === undefined &&
+      linedWithin(B, cell).find(
+        (n) =>
+          sameBorder(d.border, n.border) && withLoneRows(B, n).includes(cell)
+      )) ||
+    cell;
+  /**
+   * What draws the lines of the grid of `cells`, and of the build's of `lined`, without the line of
+   * the chosen cells: none where that is not to be told from the grid's, or where a box that holds
+   * a cell has another line.
+   */
+  const drawersOfBoth = (
+    pairs: readonly (readonly [Node, Node])[],
+    [cells, lined]: readonly [readonly Node[], readonly Node[]],
+    [mine, theirs]: readonly [Drawers, Drawers]
+  ) => {
+    const drawn = withoutLineOfChosen(
+      pairs.map(([d, b]) => [b, d] as const),
+      mine,
+      theirs
+    );
+    const built = withoutLineOfChosen(pairs, theirs, mine);
+    return drawn &&
+      built &&
+      !isHeldByOther(lined, built, drawn) &&
+      !isHeldByOther(cells, drawn, built)
+      ? ([drawn, built] as const)
+      : undefined;
   };
   /**
    * The grid that the build has for that of `cells`, with what stands for each of them in it. One that
@@ -6838,16 +6941,22 @@ const checkSides = (
       ) {
         continue;
       }
-      const drawers = drawersOf(B, all, own);
-      if (
-        isHeldByOther(own, drawers, mine) ||
-        isHeldByOther(cells, mine, drawers)
-      ) {
+      const built = inOwn.map(([d, b]) => [d, linedFor(d, b)] as const);
+      const lined = own.map((cell) => {
+        const at = inOwn.findIndex(([, b]) => b === cell);
+        return built[at]?.[1] ?? cell;
+      });
+      const drawers = drawersOfBoth(
+        built,
+        [cells, lined],
+        [mine, drawersOf(B, all, lined)]
+      );
+      if (!drawers) {
         return;
       }
-      const grid = linedGrid(B, all, own, drawers, mine);
+      const grid = linedGrid(B, all, lined, drawers[1], drawers[0]);
       if (grid) {
-        return { drawers: [mine, drawers] as const, grid, pairs: inOwn };
+        return { drawers, grid, pairs: built };
       }
     }
   };
