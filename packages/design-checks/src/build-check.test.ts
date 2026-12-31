@@ -23628,6 +23628,32 @@ describe.skipIf(CHROME === undefined)("the sides of a border", () => {
     BROWSER_TIMEOUT
   );
 
+  /** Rows in a table whose borders are collapsed, each with the lines `css` gives it. */
+  const rowsOfTable = (css: (at: number) => string) =>
+    `<table style="width:300px;border-collapse:collapse;background:#ffffff">${[0, 1, 2, 3].map((at) => `<tr style="${css(at)}"><td style="padding:8px 0">${words(at)}</td></tr>`).join("")}</table>`;
+  const drawnRows = `<div data-ed-node="grid" style="width:300px;background:#ffffff;border-top:${GREY}">${[0, 1, 2, 3].map((at) => `<div data-ed-node="box${at}" style="padding:8px 0;${RULE}">${words(at)}</div>`).join("")}</div>`;
+
+  it(
+    "are right on the rows of a table that each have the lines above and below them",
+    async () => {
+      const both = rowsOfTable(() => `border-top:${GREY};${RULE}`);
+      assert.deepStrictEqual(await said(drawnRows, both), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are listed on the rows of a table that have lost their lines",
+    async () => {
+      const [told] = await said(
+        drawnRows,
+        rowsOfTable(() => "")
+      );
+      assert.include(told, "border 1 #d4d4d8 → none");
+    },
+    BROWSER_TIMEOUT
+  );
+
   it.each([
     ["in a gap", 12],
     ["with one line between them", 0],
@@ -23833,6 +23859,23 @@ describe.skipIf(CHROME === undefined)("the sides of a border", () => {
           cut(`${LINED};border-left:0;border-right:0`),
           cut(`${LINED};padding:16px`)
         ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are none where a square box cuts away one side of a wider border",
+    async () => {
+      const held = (outer: string, css: string) =>
+        `<div style="width:300px;height:160px;${outer}"><div data-ed-node="box0" style="box-sizing:border-box;padding:16px;background:#ffffff;border:2px solid #d4d4d8;${css}">${words(0)}</div></div>`;
+      const told = await said(
+        held("", "height:160px;border-bottom:0"),
+        held("overflow:hidden", "height:162px")
+      );
+      assert.deepStrictEqual(
+        told.filter((line) => line.includes("border")),
         []
       );
     },

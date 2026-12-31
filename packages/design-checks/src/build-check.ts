@@ -2391,8 +2391,6 @@ const placeAround = (d: Node, b: Node, mine: Span, theirs: Span): Node => ({
   y: d.y + theirs.top - mine.top,
 });
 
-/** The side names, in the order insets are kept. */
-
 /** A way across the page: where a box starts and how long it is there, and the side it starts at. */
 const HORIZONTAL = { len: "width", pos: "x", start: 3 } as const;
 const VERTICAL = { len: "height", pos: "y", start: 0 } as const;
@@ -8395,22 +8393,35 @@ const checkSides = (
   /**
    * Whether what is around `n` cuts away its line on the side `at`: the line lies just outside a box
    * that `n` is in, by its own width, which is how a line is hidden. Which boxes cut is not recorded
-   * but for the round ones (`rounds`), so in another only a thin line is taken for hidden: a wider
-   * one hangs beside its column, as an accent does. A box further out is seen there.
+   * but for the round ones (`rounds`), so in another only a thin line is taken for hidden, or one of
+   * a border that `n` has on a side within that box as well: a wider one on its own hangs beside its
+   * column, as an accent does. A box further out is seen there.
    */
   const isSideCut = (nodes: readonly Node[], n: Node, at: SideAround) => {
-    const width = linesInside(n)[at] ?? 0;
-    const edge = sideOf(boundsOf(n), at);
+    const lines = linesInside(n);
+    const width = lines[at] ?? 0;
+    const box = boundsOf(n);
+    const own = linesAround(n);
+    const isJustOut = (around: Node, side: SideAround) => {
+      const out = outFrom(boundsOf(around), side, sideOf(box, side));
+      const wide = lines[side] ?? 0;
+      return out >= Math.max(wide, 0.5) - 0.25 && out <= wide + ROUNDED;
+    };
     return (
       !n.placed &&
       ancestors(nodes, n).some((k) => {
         const around = nodes[k] as Node;
-        const out = outFrom(boundsOf(around), at, edge);
         return (
           isOver(n, around) &&
-          (around.rounds === true || width <= HAIRLINE) &&
-          out >= Math.max(width, 0.5) - 0.25 &&
-          out <= width + ROUNDED
+          isJustOut(around, at) &&
+          (around.rounds === true ||
+            width <= HAIRLINE ||
+            SIDES_AROUND.some(
+              (side) =>
+                own[side] &&
+                isSameLine(own[side] ?? "", own[at] ?? "") &&
+                !isJustOut(around, side)
+            ))
         );
       })
     );
