@@ -2237,6 +2237,30 @@ const colourAt = (nodes: readonly Node[], box: CheckBox) => {
   return seen;
 };
 
+/** How high each band is that `acrossOf` sorts a page into. */
+const BAND = 64;
+
+/**
+ * Finds what of `nodes` is drawn at the height of the middle of a box, in their order: all that can
+ * be over that, or cover the box, without the whole page being read for each.
+ */
+const acrossOf = (nodes: readonly Node[]) => {
+  const bands = new Map<number, Node[]>();
+  for (const n of nodes) {
+    const last = Math.floor((n.y + n.height) / BAND);
+    for (let k = Math.floor(n.y / BAND); k <= last; k += 1) {
+      const band = bands.get(k);
+      if (band) {
+        band.push(n);
+      } else {
+        bands.set(k, [n]);
+      }
+    }
+  }
+  return (box: CheckBox): readonly Node[] =>
+    bands.get(Math.floor((box.y + box.height / 2) / BAND)) ?? [];
+};
+
 /** How far inside `outer`, out to the ring around it, the line of `n` starts, where farthest. */
 const depthIn = (outer: Node, n: Node) => {
   const [a, b] = [outer, n].map((o) => {
@@ -9889,12 +9913,23 @@ const checkSides = (
     const own = isRead ? shadowedIn(mine) : [];
     const others = own.length > 0 ? shadowedIn(theirs) : [];
     const ownOf = new Map(own.map((one) => [one.n.i, one] as const));
+    const otherOf = new Map(others.map((one) => [one.n.i, one] as const));
+    const [acrossMine, acrossTheirs] = [mine, theirs].map(({ nodes }) =>
+      acrossOf(own.length > 0 ? nodes : [])
+    ) as [ReturnType<typeof acrossOf>, ReturnType<typeof acrossOf>];
+    const places = new Map<Shadowed, readonly CheckBox[]>();
+    /** Where `theirs` may draw the box of `one`. */
+    const placesOf = (one: Shadowed) => {
+      const at = places.get(one) ?? drawn.placesOf(one.n);
+      places.set(one, at);
+      return at;
+    };
     const shown = new Map<Shadowed, SeenShadow | undefined>();
     /** What is seen of the shadows of `one`, over what lies under it and is not as large. */
-    const shownOf = ({ nodes }: Side, one: Shadowed) => {
+    const shownOf = (across: typeof acrossMine, one: Shadowed) => {
       if (!shown.has(one)) {
-        const beneath = drawnUnder(nodes, one.n).filter(
-          (o) => !isOfSize(o, one.box, NEAR)
+        const beneath = across(one.box).filter(
+          (o) => o.i < drawnFrom(one.n) && !isOfSize(o, one.box, NEAR)
         );
         const behind = colourAt(beneath, one.box);
         shown.set(one, seenShadowOf(one.shadow, behind, one.n.opacity));
@@ -9914,9 +9949,10 @@ const checkSides = (
       ];
       return (
         shadow.raised !== true &&
-        seen.sides.every((side) =>
-          isHidden(mine.nodes, beside[side] as Node, [n])
-        )
+        seen.sides.every((side) => {
+          const strip = beside[side] as Node;
+          return isHidden(acrossMine(strip), strip, [n]);
+        })
       );
     };
     /** The elements of `theirs` that hold the texts of `n`, and no others: the innermost first. */
@@ -9933,7 +9969,8 @@ const checkSides = (
         : [];
     };
     /** What `theirs` has for the box of `one`, which the shadow would be around. */
-    const hostOf = ({ box, n }: Shadowed): Node | undefined => {
+    const hostOf = (one: Shadowed): Node | undefined => {
+      const { box, n } = one;
       const its = theirs.nodes[mine.matched.get(n.i) ?? -1];
       if (its) {
         return its;
@@ -9941,12 +9978,12 @@ const checkSides = (
       const around = aroundTexts(n)
         .filter((o) => isSizedAs(box, o))
         .sort((a, b) => apart(box, a) - apart(box, b));
-      const places = drawn.placesOf(n);
       return (
         around[0] ??
         theirs.nodes.findLast(
           (o) =>
-            isSeen(o) && places.some((place) => isAtEdges(o, place, AT_PLACE))
+            isSeen(o) &&
+            placesOf(one).some((place) => isAtEdges(o, place, AT_PLACE))
         )
       );
     };
@@ -9961,20 +9998,30 @@ const checkSides = (
     };
     /** Whether `theirs` has a shadow around `host`, its box for `one`, or may have. */
     const isThere = (one: Shadowed, host: Node) => {
-      if (others.length === 0) {
-        return false;
+      const isSeenAt = (other: Shadowed) =>
+        other.shadow.unsure || shownOf(acrossTheirs, other) !== undefined;
+      const itsOwn = otherOf.get(host.i);
+      if (others.length === 0 || (itsOwn && isSeenAt(itsOwn))) {
+        return itsOwn !== undefined;
       }
-      const places = [boxOf(host), ...drawn.placesOf(one.n)];
+      const isAt = (place: CheckBox) =>
+        others.some(
+          (other) =>
+            isAtEdges(
+              other.box,
+              place,
+              other.shadow.unsure && place === host ? MOVED : AT_PLACE
+            ) && isSeenAt(other)
+        );
       const around = new Set(aroundTexts(one.n));
-      return others.some((other) => {
-        const isAt =
-          other.n === host ||
-          places.some((place) => isAtEdges(other.box, place, AT_PLACE)) ||
-          (around.has(other.n) && !isOfAnother(other, one));
-        return other.shadow.unsure
-          ? isAt || isAtEdges(other.box, host, MOVED)
-          : isAt && shownOf(theirs, other) !== undefined;
-      });
+      return (
+        isAt(host) ||
+        others.some(
+          (other) =>
+            around.has(other.n) && !isOfAnother(other, one) && isSeenAt(other)
+        ) ||
+        placesOf(one).some(isAt)
+      );
     };
     /**
      * Whether `theirs` draws the shadow `css` at `host` as a line, where the box `n` has none: a
@@ -9993,7 +10040,7 @@ const checkSides = (
       const at = { ...boxOf(host), x: host.x + x, y: host.y + y };
       return (
         (isLined && sameColour(lineColourOf(line), colour)) ||
-        theirs.nodes.some(
+        acrossTheirs(at).some(
           (o) => sameColour(o.fill, colour) && isAtEdges(o, at, AT_PLACE)
         )
       );
@@ -10003,7 +10050,7 @@ const checkSides = (
       if (one.shadow.unsure || isThere(one, host)) {
         return;
       }
-      const seen = shownOf(mine, one);
+      const seen = shownOf(acrossMine, one);
       return seen && !(isCovered(one, seen) || isLineThere(seen.css, one, host))
         ? seen.css
         : undefined;
@@ -10011,7 +10058,8 @@ const checkSides = (
     /** The shadow seen around `n`, as it is written. */
     const shadowOf = (n: Node): string | undefined => {
       const one = ownOf.get(n.i);
-      const seen = one && !one.shadow.unsure ? shownOf(mine, one) : undefined;
+      const seen =
+        one && !one.shadow.unsure ? shownOf(acrossMine, one) : undefined;
       return one && seen && !isCovered(one, seen) ? seen.css : undefined;
     };
     return { hostOf, lostAt, own, ownOf, shadowOf };
@@ -10365,9 +10413,18 @@ const checkSides = (
       n: Node,
       those: ReadonlySet<number | undefined>
     ) => those.has(n.i) || ancestors(nodes, n).some((k) => those.has(k));
-    /** The layer drawn as the box of `d`, on it or in it: a wrapper may be the one with the shadow. */
-    const layerAt = (d: Node) =>
-      stackOf(D, dTexts, d).find((n) => n.id !== undefined)?.i;
+    /**
+     * The layer drawn as the box of `d`: itself, else the first in it, as the shadow may be on a
+     * wrapper, else the nearest around it.
+     */
+    const layerAt = (d: Node) => {
+      const stack = stackOf(D, dTexts, d);
+      const at = stack.indexOf(d);
+      const isLayer = (n: Node) => n.id !== undefined;
+      return (
+        stack.slice(at).find(isLayer) ?? stack.slice(0, at).findLast(isLayer)
+      )?.i;
+    };
     /** How a line names the design's box `d`, which the build has as `b`. */
     const namedOn = (d: Node, b: Node) => {
       const layer = layerAt(d) ?? layerOf(d);
