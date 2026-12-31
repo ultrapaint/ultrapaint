@@ -220,7 +220,8 @@ type Unshaped =
   | "pinned"
   | "placed"
   | "seenCorners"
-  | "shadow";
+  | "shadow"
+  | "shaped";
 
 interface Node extends Omit<ReadElement, Unshaped> {
   /** Of the frame a photo draws itself, read as a box around it: the photo, where it is drawn. */
@@ -349,7 +350,7 @@ const besideFramed = (
 const nodesOf = (records: readonly ReadElement[]): Node[] => {
   const nodes = records.map(
     (
-      { cuts, drawn, level, pinned, placed, seenCorners, shadow, ...r },
+      { cuts, drawn, level, pinned, placed, seenCorners, shadow, shaped, ...r },
       i
     ): Node => ({
       ...r,
@@ -2189,6 +2190,29 @@ const linedGrid = (
 /** Where `n` comes in the order its side is drawn in. */
 const drawnFrom = (n: Node) => n.drawnAt ?? n.i;
 
+/**
+ * What of `around`, all that is around `n` from the nearest out, may cut it. What is placed is cut
+ * only by what it is placed in, and by what holds that; what is `pinned` by nothing around it.
+ */
+const holdingOf = (
+  n: Node,
+  around: readonly Node[],
+  records: readonly RecordedElement[]
+) => {
+  const recordOf = (one: Node) => records[drawnFrom(one)];
+  let isOut = recordOf(n)?.placed === true;
+  let isLoose = recordOf(n)?.pinned === true;
+  return around.filter((one) => {
+    const r = recordOf(one);
+    if (isLoose || (isOut && (r?.level === undefined || r.passes))) {
+      return false;
+    }
+    isOut = r?.placed === true;
+    isLoose = r?.pinned === true;
+    return true;
+  });
+};
+
 /** What is drawn under `n` in `nodes`, before it. */
 const drawnUnder = (nodes: readonly Node[], n: Node) =>
   nodes.slice(0, drawnFrom(n));
@@ -2637,7 +2661,7 @@ interface Looks {
   readonly theirs: ReturnType<typeof lookOf>;
 }
 
-/** What two stacks show, as it is compared: `corners` where the design's are seen. */
+/** What two stacks show, as it is compared: `corners` where theirs are to be held to each other. */
 interface HeldLooks extends Pick<Looks, "mine" | "theirs"> {
   readonly corners: boolean;
   /** Their icons' colours, under the word a difference between them is listed by. */
@@ -4447,6 +4471,19 @@ const checkSides = (
     (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : OTHER_LOOK) +
     (sameBorder(b.border, d.border) || isLinedAround(b, d) ? 0 : OTHER_LOOK) +
     (isSeen(d) && !isSeen(b) ? OTHER_LOOK : 0);
+  /** What it costs the box `d` to be the build's photo `b`, while the photo that fills `d` has no pair. */
+  const photoCost = (b: Node, d: Node) =>
+    isPhoto(b) &&
+    !isPicture(d) &&
+    seenOf(d).some(
+      (n) =>
+        isPhoto(n) &&
+        !pair.has(n.i) &&
+        Math.abs(n.width - d.width) <= NEAR &&
+        Math.abs(n.height - d.height) <= NEAR
+    )
+      ? OTHER_LOOK
+      : 0;
   /** Whether the two are of one size and one look: one of them may be the other, moved. */
   const isTwin = (b: Node, d: Node) =>
     isPicture(b) === isPicture(d) &&
@@ -4509,7 +4546,8 @@ const checkSides = (
           : dx <= d.width / 2 && dy <= d.height / 2;
       // Most are elsewhere, and looks take the longest to compare: they come last.
       if (placed && isFree(b, d) && isSized(b, d)) {
-        options.push([distance + looksCost(b, d), d.i, b.i]);
+        const looks = looksCost(b, d) + photoCost(b, d);
+        options.push([distance + looks, d.i, b.i]);
       }
     }
     // At its place, one in another look waits for the search of what moved, after all that match.
@@ -8476,6 +8514,124 @@ const checkSides = (
     (mine === undefined &&
       (isFilledAs(theirs, colourAt(drawnUnder(B, outer), outer)) ||
         layers[D[at]?.id ?? ""]?.type === "page"));
+  /** The corners the photo of `stack` is seen with, where all are known. */
+  const seenCornersIn = (
+    stack: readonly Node[],
+    records: readonly RecordedElement[]
+  ) => {
+    const corners = records[stack.find(isPhoto)?.i ?? -1]?.seenCorners;
+    return corners?.includes(null) === false ? corners : undefined;
+  };
+  /**
+   * Whether the corners seen on `stack`, which draws a box, are those of its photo, and not of a line
+   * around it or of the room a padding leaves.
+   */
+  const isPhotoSeenRound = (stack: readonly Node[]) => {
+    const photo = stack.find(isPhoto);
+    const corners = seenCornersIn(stack, inSight.design);
+    return (
+      photo !== undefined &&
+      corners !== undefined &&
+      boxLookOf(stack).border === undefined &&
+      corners.every(
+        (seen, at) => radiusAt(photo, at) - pxOf(seen ?? 0, photo) <= 0.5
+      )
+    );
+  };
+  /**
+   * How round `around` cuts the corner `at` of `n`, which may be larger than it: 0 where the corner
+   * is clear of its own, undefined where it only cuts into it.
+   */
+  const cutAt = (around: Node, n: Node, at: number) => {
+    const radius = Math.max(0, radiusAt(around, at) - lineInside(around));
+    const [top = 0, right = 0, bottom = 0, left = 0] = roomIn(
+      placeInside(around),
+      n
+    );
+    const across = at === 0 || at === 3 ? left : right;
+    const down = at < 2 ? top : bottom;
+    if (Math.max(across, down) <= NEAR) {
+      return radius;
+    }
+    const isClear =
+      Math.max(across, down) >= radius ||
+      Math.hypot(radius - across, radius - down) <= radius;
+    return isClear ? 0 : undefined;
+  };
+  /**
+   * How round what `stack` draws around its `photo` is at each corner: by itself, by the photo or by
+   * what cuts it. Undefined where that is not known.
+   */
+  const cornersCut = (
+    { nodes }: Side,
+    records: readonly RecordedElement[],
+    stack: readonly Node[],
+    photo: Node | undefined
+  ) => {
+    const around = photo ? ancestors(nodes, photo) : [];
+    const cutting = photo
+      ? holdingOf(
+          photo,
+          around.map((k) => nodes[k] as Node),
+          records
+        ).filter((n) => n.rounds)
+      : [];
+    const isShaped = photo && records[photo.i]?.shaped;
+    const roundest = pxOf(999, stack.at(-1) as Node) - 0.5;
+    return [0, 1, 2, 3].map((at) => {
+      const cuts = photo ? cutting.map((n) => cutAt(n, photo, at)) : [];
+      const own = stack
+        .filter((n) => n === photo || draws(n))
+        .map((n) => radiusAt(n, at));
+      const radius = Math.max(0, ...own, ...cuts.map((cut) => cut ?? 0));
+      const seen = radius > 0 && radius >= roundest ? 999 : radius;
+      return isShaped || cuts.includes(undefined) ? undefined : seen;
+    });
+  };
+  /**
+   * The boxes two stacks draw behind their pictures. With none drawn a photo has corners too, those
+   * it is cut to: they are compared by themselves where they are known as they are seen, and here
+   * where they are not, by the corner that is furthest off.
+   */
+  const heldBoxes = (
+    stack: readonly Node[],
+    built: readonly Node[]
+  ): HeldLooks => {
+    const mine = boxLookOf(stack);
+    const theirs = boxLookOf(built);
+    if (draws(mine) && draws(theirs)) {
+      return { corners: true, mine, theirs };
+    }
+    /** The photo of a stack, or the one it holds that is as large or larger. */
+    const photoIn = (nodes: readonly Node[], seenOn: typeof seenOf) => {
+      const inner = nodes.at(-1) as Node;
+      return (
+        nodes.find(isPhoto) ??
+        seenOn(inner).find((n) => isPhoto(n) && isCovering(n, inner))
+      );
+    };
+    const photo = photoIn(stack, seenOf);
+    const builtPhoto = photoIn(built, seenInBuild);
+    const isBoxHidden =
+      builtPhoto !== undefined &&
+      stack.some((n) => n.covered?.fill !== undefined);
+    const isElsewhere =
+      isPhotoSeenRound(stack) && seenCornersIn(built, inSight.build);
+    const theirCorners = cornersCut(inBuild, inSight.build, built, builtPhoto);
+    const [furthest] = cornersCut(inDesign, inSight.design, stack, photo)
+      .map((radius, at) => {
+        const other = theirCorners[at] ?? radius ?? 0;
+        return { other, radius: radius ?? other };
+      })
+      .sort(
+        (x, y) => Math.abs(y.radius - y.other) - Math.abs(x.radius - x.other)
+      );
+    return {
+      corners: (draws(mine) || isBoxHidden) && !isElsewhere,
+      mine: { ...mine, radius: furthest?.radius ?? 0 },
+      theirs: { ...theirs, radius: furthest?.other ?? 0 },
+    };
+  };
   /**
    * What two stacks show, to be held one to the other. An icon's colour is the one it is seen in,
    * whether a mask cuts it out of a fill or a drawing is painted in it, and is held to the other
@@ -8497,9 +8653,7 @@ const checkSides = (
     if (!holds || builtDrawn.length === 0) {
       return { corners: draws(mine), mine, theirs };
     }
-    const box = boxLookOf(stack);
-    const builtBox = boxLookOf(built);
-    const boxes = { corners: draws(box), mine: box, theirs: builtBox };
+    const boxes = heldBoxes(stack, built);
     const design = inkOf(drawn);
     const build = inkOf(builtDrawn);
     if (design === undefined || build === undefined) {
@@ -8510,8 +8664,8 @@ const checkSides = (
       return {
         corners: true,
         ink: { build, design, what: "fill" },
-        mine: { ...box, radius: mine.radius },
-        theirs: { ...builtBox, radius: theirs.radius },
+        mine: { ...boxes.mine, radius: mine.radius },
+        theirs: { ...boxes.theirs, radius: theirs.radius },
       };
     }
     // A drawing has a colour and no fill: that word would be for a square behind it.
@@ -10126,8 +10280,7 @@ const checkSides = (
     };
     /**
      * What cuts `o` beside `n`: of what holds only `o` of the two, or is `n`. What holds both cuts
-     * them alike, and may be scrolled. What is placed is cut only by what it is placed in, and by
-     * what holds that; what is `pinned` by nothing around it.
+     * them alike, and may be scrolled.
      */
     const cuttersBeside = (side: Side, o: Node, n: Node) => {
       const { both, chains } = chainsOf(side, o, n);
@@ -10136,19 +10289,10 @@ const checkSides = (
       }
       const end = both === undefined ? undefined : chains[0].indexOf(both);
       const last = both === n.i ? (end ?? 0) + 1 : end;
-      let isOut = recordAt(side, o.i).placed === true;
-      let isLoose = recordAt(side, o.i).pinned === true;
-      return chains[0]
-        .slice(1, last)
-        .map((k) => recordAt(side, k))
-        .filter((r) => {
-          if (isLoose || (isOut && (r.level === undefined || r.passes))) {
-            return false;
-          }
-          isOut = r.placed === true;
-          isLoose = r.pinned === true;
-          return r.cuts;
-        });
+      const around = chains[0].slice(1, last).map((k) => side.nodes[k] as Node);
+      return holdingOf(o, around, recordsOf(side))
+        .map((by) => recordAt(side, by.i))
+        .filter((r) => r.cuts);
     };
     /**
      * What is left of the box of `o` beside `n`: undefined where nothing is. Where what cuts `n`

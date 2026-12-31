@@ -210,6 +210,7 @@ export const RecordedElement = Schema.Struct({
       unsure: Schema.optional(Schema.Literals(["held", "own"])),
     })
   ),
+  shaped: Schema.optional(Schema.Literal(true)),
   spare: Schema.optional(Schema.Number),
   src: Schema.optional(Schema.String),
   styled: Schema.optional(Schema.Array(StyledPicture)),

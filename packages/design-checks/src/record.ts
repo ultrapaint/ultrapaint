@@ -225,6 +225,8 @@ export interface RecordedElement {
    * it, so one read before shadows were is known by its absence.
    */
   readonly shadow?: BoxShadow;
+  /** Whether it is a picture cut to a shape, by a clip path or a mask of its own or around it. */
+  readonly shaped?: true;
   /**
    * Of one that what is around it says the height of, how much room that leaves under what it
    * holds, over its padding: none where it is no higher than that. It is as high as its line in a
@@ -4533,6 +4535,15 @@ export const recordInBrowser = (
       : { shadow: { cast, ...(unsure && { unsure }) } };
   };
 
+  const pictureOf = (
+    el: Element,
+    tag: string,
+    picture: boolean
+  ): Pick<RecordedElement, "picture" | "shaped"> => ({
+    ...(picture ? { picture: true } : {}),
+    ...((picture || isImage(tag)) && shaped.has(el) ? { shaped: true } : {}),
+  });
+
   const recordOf = (
     el: Element,
     tag: string,
@@ -4569,7 +4580,7 @@ export const recordInBrowser = (
       ...(glyph === undefined ? {} : { glyph }),
       ...(ink === undefined ? {} : { ink }),
       ...(cutOut ? { cutOut: true } : {}),
-      ...(picture ? { picture: true } : {}),
+      ...pictureOf(el, tag, picture),
       ...(!cutOut && seenCornersOf(el, tag, style, rect, around)),
       ...shadowOf(el, style, rect, looks.fill, parent, around, inside),
       ...unreadOf(el, tag, style, box, around, inside, isUnseen, hidden),

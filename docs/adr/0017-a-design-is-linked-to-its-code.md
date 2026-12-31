@@ -469,7 +469,11 @@ same way on both sides.
   part of its box empty; a corner that a box around it only reaches into, or that is under something
   drawn over it; the edge of a panel the photo scrolls in, or of what an application shows the page
   in. An icon, a drawing and a photo that styles draw as a background have no corners of this kind:
-  the box they are drawn in is compared by its own.
+  the box they are drawn in is compared by its own. Where the design has a filled box behind a
+  photo and the build has the photo alone, each corner of the box is held to the one the photo is
+  cut to, by its own radius or by a box around it that cuts it, also where they are not known as
+  seen: a background, a turned photo, one that leaves part of its box empty. A photo cut to a shape
+  (`shaped`) and a corner that a box only cuts into are held to nothing there either.
 
   A photo **covers** what is drawn behind it: its own fill and shadow inside its box, and those of
   each box around it that it lies over whole, corners included, an opaque border around it covering
@@ -487,13 +491,15 @@ same way on both sides.
   doing so), has padding, is rounder than it, is faded, blended, masked, clipped, turned, slanted
   or moving, or the ring is on something laid over the photo.
 
-  Only a file that can hold nothing clear is sure to cover: a JPEG, or a WebP that says it has no
-  alpha channel, which a simple lossless one does not. It is told by how the file starts, never by
-  its address (`opaqueInBrowser`), and asked only of photos with a fill or a shadow behind them. Any
-  other, one the page may not read or one not loaded yet, may be a logo with clear parts, and what
-  is behind it is recorded with that said (`behind`): a fill or a ring the design draws there is
-  compared as any other, so a logo on another colour, or on none, is told of, and one only the build
-  has is not (`settleBehind`).
+  Only a file that can hold nothing clear is sure to cover: a JPEG, a WebP that says it has no
+  alpha channel, which a simple lossless one does not, or a PNG that says so, has no clear colour
+  and is not animated, where its picture starts within its first 64 KB. It is told by how the file
+  starts, never by its address or its pixels (`opaqueInBrowser`), and asked only of photos with a
+  fill or a shadow behind them. Any other, a PNG with an alpha channel all solid, one the page may
+  not read or one not loaded yet, may be a logo with clear parts, and what is behind it is recorded
+  with that said (`behind`): a fill or a ring the design draws there is compared as any other, so a
+  logo on another colour, or on none, is told of, and one only the build has is not
+  (`settleBehind`).
 
   A **soft shadow** lies around a box with a blur, or with an offset and no blur, and is no line at
   its edge: not a ring, nor one of up to 4 px on one side or a hairline on two. Only whether there
