@@ -3166,7 +3166,7 @@ describe.skipIf(CHROME === undefined)("what the cells of a row draw", () => {
       BROWSER_TIMEOUT
     );
 
-    it.each<[string, Looks, Looks, string, string]>([
+    it.each<[string, Looks, Looks, string | null, string]>([
       [
         "8 px are between them",
         { row: `${FILL};gap:8px` },
@@ -3234,22 +3234,24 @@ describe.skipIf(CHROME === undefined)("what the cells of a row draw", () => {
         "the last has no line",
         { row: RULE },
         { cell: RULE, nth: { 4: "border:0" } },
-        "*cell0* (cell0) and 3 more like it (cell1, cell2, cell3): border none → 1 #d4d4d8",
+        null,
         LOST_LINE,
       ],
       [
         "they draw one line of two",
         { row: `${OVER};${RULE}` },
         { cell: RULE },
-        `${ALL}: border none → 1 #d4d4d8`,
-        LOST_LINE,
+        null,
+        "*Group* (group): border top 1 #d4d4d8 → none",
       ],
     ])(
       "are not the row's where %s",
       async (_name, drawn, built, onCells, onRow) => {
         assert.deepStrictEqual(
           await listed(design(drawn), days(built)),
-          design === days ? [`1. ${onCells}`, `2. ${onRow}`] : [`1. ${onRow}`]
+          design === days && onCells !== null
+            ? [`1. ${onCells}`, `2. ${onRow}`]
+            : [`1. ${onRow}`]
         );
       },
       BROWSER_TIMEOUT
@@ -3381,17 +3383,24 @@ describe.skipIf(CHROME === undefined)("what the cells of a row draw", () => {
   );
 
   it.each([
-    ["fill", FILL, "fill none → #f4f4f5", "fill #f4f4f5 → none"],
-    ["line", RULE, "border none → 1 #d4d4d8", "border 1 #d4d4d8 → none"],
+    [
+      "fill",
+      FILL,
+      [
+        `1. ${ALL}: fill none → #f4f4f5`,
+        "2. *Group* (group): fill #f4f4f5 → none",
+      ],
+    ],
+    ["line", RULE, ["1. *cell4* (cell4): border none → 1 #d4d4d8"]],
   ])(
     "are not the row's where the last runs out beside it with its %s",
-    async (_name, look, added, lost) => {
+    async (_name, look, told) => {
       assert.deepStrictEqual(
         await listed(
           days({ cell: "flex:0 0 55px", row: look }),
           days({ cell: `flex:0 0 55px;${look}` })
         ),
-        [`1. ${ALL}: ${added}`, `2. *Group* (group): ${lost}`]
+        told
       );
     },
     BROWSER_TIMEOUT
@@ -3753,7 +3762,7 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
           image,
           layersOf(ON_IMAGE)
         ),
-        [`1. ${IMAGE}: size 44×44 → 40×42`]
+        [`1. ${IMAGE}: border top, right, left 2 #2563eb → none`]
       );
       assert.include(await said(ON_BOX, image), `1. ${FRAME} is missing`);
       // On the same side it is one line again, whichever draws it.
@@ -3836,7 +3845,7 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
   );
 
   it(
-    "is told by what it moves where one side is wider and the widest is not",
+    "is told by its line on one side where that is wider and the widest is not",
     async () => {
       const [drawn, built] = ["2px 4px", "4px 4px 2px"].map(
         (widths) => `border:solid #2563eb;border-width:${widths}`
@@ -3849,12 +3858,15 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
         sail(`${SIZE};${css}`)
       ) as [string, string];
       assert.deepStrictEqual(await said(image, wider, layers), [
-        `1. ${IMAGE}: size 48×44 → 48×46`,
+        `1. ${IMAGE}: border top ${BLUE} → 4 #2563eb`,
       ]);
       const box = framed(drawn, sail(SIZE));
-      const inset = [`1. ${FRAME}: inset top 2 → 4`];
-      assert.deepStrictEqual(await said(box, wider), inset);
-      assert.deepStrictEqual(await said(box, framed(built, sail(SIZE))), inset);
+      const border = [`1. ${FRAME}: border top ${BLUE} → 4 #2563eb`];
+      assert.deepStrictEqual(await said(box, wider), border);
+      assert.deepStrictEqual(
+        await said(box, framed(built, sail(SIZE))),
+        border
+      );
     },
     BROWSER_TIMEOUT
   );
@@ -3864,7 +3876,7 @@ describe.skipIf(CHROME === undefined)("a photo's frame", () => {
     async () => {
       const line = "border:solid #2563eb;border-width:2px";
       const drawn = framed(line, sail(SIZE));
-      const border = `1. ${FRAME}: border ${BLUE} → 4 #2563eb`;
+      const border = `1. ${FRAME}: border right ${BLUE} → 4 #2563eb`;
       const right = `${line} 4px 2px 2px`;
       assert.deepStrictEqual(await said(drawn, framed(right, sail(SIZE))), [
         border,
@@ -5880,7 +5892,6 @@ describe.skipIf(CHROME === undefined)("a border drawn as a ring", () => {
       assert.deepStrictEqual(await said(BOXED, clipped("visible")), []);
       assert.deepStrictEqual(await said(BOXED, clipped("hidden")), [
         ...LOST_BORDER,
-        "3. *Box* (box): size 240×36 → 238×34",
       ]);
     },
     BROWSER_TIMEOUT
@@ -7827,10 +7838,7 @@ describe.skipIf(CHROME === undefined)(
             under,
             parted("", `${LINE_OVER};margin:0 12px;padding:12px 0`)
           ),
-          [
-            "1. *C0* (c0): border 1 #d4d4d8 → none",
-            "2. *C1* (c1): border none → 1 #d4d4d8",
-          ]
+          ["1. *C0* (c0): border 1 #d4d4d8 → none"]
         );
       },
       BROWSER_TIMEOUT
@@ -8382,9 +8390,14 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    it.each(["top", "right", "bottom", "left"])(
-      "has a chosen one's own border that is at the %s alone not told of, and no other cell either",
-      async (side) => {
+    it.each([
+      ["top", "right, bottom, left"],
+      ["right", "top, bottom, left"],
+      ["bottom", "top, right, left"],
+      ["left", "top, right, bottom"],
+    ])(
+      "has a chosen one's own border that is at the %s alone told of on it by its other sides, and no other cell",
+      async (side, others) => {
         const built = filled({
           ...THREE,
           cell: chosenIn([1], `border-${side}:1px solid #2563eb`),
@@ -8392,7 +8405,8 @@ describe.skipIf(CHROME === undefined)(
         const told = await Promise.all(
           [over(DAY), sided(DAY)].map((design) => said(design, built))
         );
-        assert.deepStrictEqual(told, [[], []]);
+        const line = `1. *C1* (c1): border ${others} ${BLUE} → none`;
+        assert.deepStrictEqual(told, [[line], [line]]);
       },
       BROWSER_TIMEOUT
     );
@@ -8485,7 +8499,7 @@ describe.skipIf(CHROME === undefined)(
       ["none", "", 4, [2, 3]],
       ["a line", undefined, 6, [2, 3, 4]],
     ] as const)(
-      "has a lost line above a row that is all chosen told of on the cell that has none left, with %s around the grid",
+      "has a lost line above a row that is all chosen told of on each cell above it, with %s around the grid",
       async (_, css, count, on) => {
         const chosen = chosenIn(on);
         const lost = (i: number) => `border-bottom-width:0;${chosen(i)}`;
@@ -8494,7 +8508,10 @@ describe.skipIf(CHROME === undefined)(
             sided({ cell: chosen, count }, css),
             sided({ cell: lost, count }, css)
           ),
-          [`1. *C1* (c1): border ${GREY} → none`]
+          [
+            `1. *C0* (c0): border bottom ${GREY} → none`,
+            `2. *C1* (c1): border ${GREY} → none`,
+          ]
         );
       },
       BROWSER_TIMEOUT
@@ -11634,6 +11651,18 @@ describe.skipIf(CHROME === undefined)(
         box(),
         box("border-color:#dc2626"),
         `${BOX}border 1 #18181b → 1 #dc2626`,
+      ],
+      [
+        "a box with one side of its border in another colour",
+        box(),
+        box("border-bottom-color:#dc2626"),
+        `${BOX}border bottom 1 #18181b → 1 #dc2626`,
+      ],
+      [
+        "a box without one side of its border",
+        box(),
+        box("border-left-width:0"),
+        `${BOX}border left 1 #18181b → none`,
       ],
       [
         "a box with a wider border",
@@ -14804,7 +14833,7 @@ describe.skipIf(CHROME === undefined)(
           "the wrapper's own border",
           plain,
           held("border-bottom:2px solid #dc2626"),
-          "1. *Card* (card): border 1 #e4e4e7 → 2 #dc2626",
+          "1. *Card* (card): border bottom 1 #e4e4e7 → 2 #dc2626",
         ],
         [
           "the wrapper's own border all round",
@@ -23411,6 +23440,297 @@ describe.skipIf(CHROME === undefined)("a row that breaks into lines", () => {
   });
 });
 
+describe.skipIf(CHROME === undefined)("the sides of a border", () => {
+  const GREY = "1px solid #d4d4d8";
+  const BLUE = "4px solid #2563eb";
+  const DAY = "1px solid #2563eb";
+  const LINED = `border:${GREY}`;
+  const ACCENT = `border-left:${BLUE}`;
+  const RULE = `border-bottom:${GREY}`;
+  const words = (at: number) =>
+    `<p data-ed-node="words${at}" style="margin:0;font:14px/20px sans-serif">Berth ${at}</p>`;
+  /** A white box 300 px wide around one text, drawn with `css`. */
+  const box = (css: string, at = 0) =>
+    `<div data-ed-node="box${at}" style="box-sizing:border-box;width:300px;padding:16px;background:#ffffff;${css}">${words(at)}</div>`;
+  const cards = (css: string) =>
+    `<div data-ed-node="stack" style="display:flex;flex-direction:column;gap:12px">${[0, 1, 2].map((at) => box(css, at)).join("")}</div>`;
+  /** A list of four rows, each as `row` draws the one at its place. */
+  const list = (row: (at: number) => string, css = "") =>
+    `<div data-ed-node="list" style="width:300px;background:#ffffff;${css}">${[
+      0, 1, 2, 3,
+    ]
+      .map(
+        (at) =>
+          `<div data-ed-node="box${at}" style="padding:12px;${row(at)}">${words(at)}</div>`
+      )
+      .join("")}</div>`;
+  /** Nine cells in three columns with one line around and between them, each with `own` besides. */
+  const grid = (own: (at: number) => string, gap = 0) =>
+    `<div data-ed-node="grid" style="display:grid;grid-template-columns:repeat(3,100px);gap:${gap}px">${Array.from(
+      { length: 9 },
+      (_, at) => {
+        const first = `${at < 3 ? `border-top:${GREY};` : ""}${at % 3 === 0 ? `border-left:${GREY};` : ""}`;
+        const lines =
+          gap > 0
+            ? `${LINED};`
+            : `border-right:${GREY};border-bottom:${GREY};${first}`;
+        return `<div data-ed-node="box${at}" style="padding:12px;background:#ffffff;${lines}${own(at)}">${words(at)}</div>`;
+      }
+    ).join("")}</div>`;
+  const said = async (drawn: string, built: string) =>
+    (await against(drawn, unnamed(built))).slice(1);
+  const BOX = "*box0* (box0)";
+  const CARDS = "*box0* (box0) and 2 more like it (box1, box2)";
+
+  it.each([
+    [
+      "a line on one side that is on all four, with the space it takes",
+      ACCENT,
+      `border:${BLUE}`,
+      "border top, right, bottom none → 4 #2563eb",
+    ],
+    [
+      "a line on another side",
+      ACCENT,
+      `border-right:${BLUE}`,
+      "border left 4 #2563eb → right 4 #2563eb",
+    ],
+    [
+      "a line under it that is over it",
+      RULE,
+      `border-top:${GREY}`,
+      "border bottom 1 #d4d4d8 → top 1 #d4d4d8",
+    ],
+    [
+      "one side that is missing",
+      LINED,
+      `${LINED};border-bottom:0`,
+      "border bottom 1 #d4d4d8 → none",
+    ],
+    [
+      "three sides that are missing",
+      `${LINED};${ACCENT}`,
+      ACCENT,
+      "border top, right, bottom 1 #d4d4d8 → none",
+    ],
+    [
+      "the wider side lost beside the others",
+      `${LINED};${ACCENT}`,
+      LINED,
+      "border left 4 #2563eb → 1 #d4d4d8",
+    ],
+    [
+      "one side in another colour",
+      LINED,
+      `${LINED};border-bottom-color:#dc2626`,
+      "border bottom 1 #d4d4d8 → 1 #dc2626",
+    ],
+    [
+      "one side in another width",
+      LINED,
+      `${LINED};border-bottom-width:3px`,
+      "border bottom 1 #d4d4d8 → 3 #d4d4d8",
+    ],
+    [
+      "two sides, each in a colour of its own",
+      LINED,
+      `${LINED};border-top-color:#2563eb;border-bottom-color:#dc2626`,
+      "border top, bottom 1 #d4d4d8 → top 1 #2563eb, bottom 1 #dc2626",
+    ],
+    ["all of it missing", LINED, "", "border 1 #d4d4d8 → none"],
+    ["the only side missing", ACCENT, "", "border 4 #2563eb → none"],
+    [
+      "all of it in another colour",
+      LINED,
+      "border:1px solid #dc2626",
+      "border 1 #d4d4d8 → 1 #dc2626",
+    ],
+  ])(
+    "are listed once, on one box and on many alike: %s",
+    async (_name, drawn, built, line) => {
+      assert.deepStrictEqual(await said(box(drawn), box(built)), [
+        `1. ${BOX}: ${line}`,
+      ]);
+      assert.deepStrictEqual(await said(cards(drawn), cards(built)), [
+        `1. ${CARDS}: ${line}`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A box inside another that draws `css`, neither with a look of its own but that. */
+  const boxedIn = (css: string, inner = "") =>
+    `<div style="box-sizing:border-box;width:300px;${css}"><div style="padding:16px;background:#ffffff;${inner}">${words(0)}</div></div>`;
+  it.each([
+    ["a box around it", RULE, boxedIn(RULE)],
+    [
+      "a box around it and its own",
+      LINED,
+      boxedIn(
+        `border-top:${GREY};${RULE}`,
+        `border-left:${GREY};border-right:${GREY}`
+      ),
+    ],
+    [
+      "a thin filled box",
+      RULE,
+      `<div style="width:300px"><div style="padding:16px;background:#ffffff">${words(0)}</div><div style="height:1px;background:#d4d4d8"></div></div>`,
+    ],
+    ["a shadow", RULE, box("box-shadow:0 1px 0 #d4d4d8")],
+    ["its logical side", ACCENT, box(`border-inline-start:${BLUE}`)],
+  ])(
+    "are right where the same line is drawn by %s",
+    async (_name, drawn, built) => {
+      assert.deepStrictEqual(await said(box(drawn), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const ROW_LINES = {
+    "a border above": (at: number) => (at > 0 ? `border-top:${GREY}` : ""),
+    "a border below": (at: number) => (at < 3 ? RULE : ""),
+    "a shadow above": (at: number) =>
+      at > 0 ? "margin-top:1px;box-shadow:0 -1px 0 #d4d4d8" : "",
+  } as const;
+  const LINE_KINDS = Object.keys(ROW_LINES) as (keyof typeof ROW_LINES)[];
+  it.each(LINE_KINDS.flatMap((a) => LINE_KINDS.map((b) => [a, b] as const)))(
+    "are right between rows where %s is built as %s",
+    async (drawn, built) => {
+      assert.deepStrictEqual(
+        await said(list(ROW_LINES[drawn]), list(ROW_LINES[built])),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are right in a table, whichever cell has the line two of them share",
+    async () => {
+      const table = (
+        css: string,
+        cell: (row: number, column: number) => string
+      ) =>
+        `<table data-ed-node="grid" style="width:300px;${css}">${[0, 1, 2]
+          .map(
+            (row) =>
+              `<tr>${[0, 1].map((column) => `<td data-ed-node="box${row * 2 + column}" style="padding:8px;${cell(row, column)}">${words(row * 2 + column)}</td>`).join("")}</tr>`
+          )
+          .join("")}</table>`;
+      const collapsed = table("border-collapse:collapse", () => LINED);
+      const parted = table(
+        `border-spacing:0;border-top:${GREY};border-left:${GREY}`,
+        () => `border-right:${GREY};${RULE}`
+      );
+      assert.deepStrictEqual(await said(collapsed, parted), []);
+      assert.deepStrictEqual(await said(parted, collapsed), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["in a gap", 12],
+    ["with one line between them", 0],
+  ])(
+    "are listed on the one cell of a grid that lacks one, %s",
+    async (_name, gap) => {
+      const chosen = (css: string) =>
+        grid((at) => (at === 4 ? `border:${DAY};${css}` : ""), gap);
+      assert.deepStrictEqual(await said(chosen(""), chosen("")), []);
+      assert.deepStrictEqual(
+        await said(chosen(""), chosen("border-bottom:0")),
+        ["1. *box4* (box4): border bottom 1 #2563eb → none"]
+      );
+      assert.deepStrictEqual(
+        await said(chosen(""), chosen("border-bottom-color:#d4d4d8")),
+        ["1. *box4* (box4): border bottom 1 #2563eb → 1 #d4d4d8"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["in the colour beside it", "border-color:#ffffff #ffffff #d4d4d8"],
+    ["clear", "border-color:transparent transparent #d4d4d8"],
+  ])(
+    "are none where they are %s, in the design and in the build",
+    async (_name, css) => {
+      const ruled = box(`padding:17px 17px 16px;${RULE}`);
+      const unseen = box(`${LINED};${css}`);
+      assert.deepStrictEqual(await said(ruled, unseen), []);
+      assert.deepStrictEqual(await said(unseen, ruled), []);
+      assert.deepStrictEqual(await said(box(LINED), unseen), [
+        `1. ${BOX}: border top, right, left 1 #d4d4d8 → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are listed where the box around them has the same line beside theirs",
+    async () => {
+      const ringed = (css: string) =>
+        `<div data-ed-node="outer" style="box-sizing:border-box;width:302px;background:#ffffff;${LINED}">${box(css)}</div>`;
+      assert.deepStrictEqual(
+        await said(ringed(LINED), ringed("padding:17px")),
+        [`1. ${BOX}: border 1 #d4d4d8 → none`]
+      );
+      assert.deepStrictEqual(
+        await said(
+          ringed(LINED),
+          ringed(`${LINED};border-bottom:0;padding-bottom:17px`)
+        ),
+        [`1. ${BOX}: border bottom 1 #d4d4d8 → none`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are listed where a pseudo-element draws a line in another colour there",
+    async () => {
+      const drawnOver = (colour: string) =>
+        `<style>.berth{position:relative}.berth::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:${colour}}</style><div class="berth" style="width:300px">${box("padding-bottom:17px")}</div>`;
+      assert.deepStrictEqual(await said(box(RULE), drawnOver("#d4d4d8")), []);
+      const [line] = await said(box(RULE), drawnOver("#dc2626"));
+      assert.strictEqual(line, `1. ${BOX}: border 1 #d4d4d8 → none`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are compared at the edge of the screen, where a side of a bar lies past it",
+    async () => {
+      const bar = (css: string) =>
+        `<div data-ed-node="box0" style="box-sizing:border-box;align-self:stretch;margin:0 -25px;padding:16px;background:#ffffff;${css}">${words(0)}</div>`;
+      assert.deepStrictEqual(
+        await said(
+          bar(`${RULE};padding:17px 17px 16px`),
+          bar(`${LINED};border-top:0;padding-top:17px`)
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are none where a box around them cuts them away",
+    async () => {
+      const cut = (css: string) =>
+        `<div style="width:300px;border-radius:0.1px;overflow:hidden"><div data-ed-node="box0" style="box-sizing:border-box;width:302px;margin:0 -1px;padding:16px 17px;background:#ffffff;${css}">${words(0)}</div></div>`;
+      assert.deepStrictEqual(
+        await said(
+          cut(`${LINED};border-left:0;border-right:0`),
+          cut(`${LINED};padding:16px`)
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe("a list whose rows changed places", () => {
   const [first = "", second = "", third = "", ...rest] = BOATS;
 
@@ -24296,10 +24616,7 @@ describe.skipIf(CHROME === undefined)("a page with something over it", () => {
     [
       "a border of its own",
       { body: `${WHITE};border:4px solid #dc2626` },
-      [
-        "*Page* (root): border none → 4 #dc2626",
-        "*Page* (root): inset top 24 → 28",
-      ],
+      ["*Page* (root): border none → 4 #dc2626"],
     ],
     [
       "a fill over the page's",

@@ -330,6 +330,24 @@ same way on both sides.
     around the box that stands for its element;
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
 
+  Two borders are held to each other **side by side**, and the sides that differ are one difference,
+  on the box, which names them: `border bottom 1 #d4d4d8 → none`, `border top, right none → 1
+  #d4d4d8`, and `border left 4 #2563eb → right 4 #2563eb` for a line that moved. No side is named
+  where all of a border is lost, or is another on every side it has, whoever draws a side of it. The
+  space and the size that the box gains or loses by those lines are part of that mistake, not a
+  second one. This is said after a line is read as another box's, as below, and a side is right
+  where:
+  - the other side draws the same line along that edge, as wide, in another way: by a box around it,
+    in it or next to it, or by a thin filled box. A shadow counts where a side or two differ, for
+    which sides it is on is not recorded, and one that is a line all around is read as a ring;
+  - it is seen on neither: it is in the colour beside it or behind its box, or a box around it cuts
+    it away, as one that is moved out of that box by its own width.
+
+  A box's line counts together with that of a box around it which lies along it, so one of the two
+  that is lost is told of. Of what is drawn inside an edge and beyond it the wider counts, for the
+  cells of a table with collapsed borders each have the one line between them: of two lines side by
+  side between two boxes that touch, one that is lost is not told of.
+
   A line may also be drawn as two filled boxes, a grey circle with a white one in it 1 px smaller on
   each side. A **rim** is all that is seen of a filled box around the filled box in it: as wide on
   all four sides, with corners the inner's follow, the inner opaque and in another colour, and
@@ -380,11 +398,13 @@ same way on both sides.
   their places. A cell with a border of its own in another colour, as a chosen day has, is told of
   on that cell, and the others are held to the line: so whichever way each side draws the line, and
   whether that border is the cell's own or that of what fills it, where that has a line on every
-  side the cell's own has, inside the cell or over the line around it. A border of the cell's own on
-  some of its sides alone is not told of. Where the same boxes have the same sides lined in the
-  design and in the build, or a cell ends sooner in one grid alone, each box is held to its own; but
-  where such lines are those of the rows, each around one cell, in another colour or width, that is
-  the grid's line and told once.
+  side the cell's own has, inside the cell or over the line around it. Where the design's cell has
+  that border and the build's has it on fewer sides, the sides it lost are told of on that cell; one
+  that only the build has, on some of its sides alone, is not told of. A cell read by the grid's
+  line is held to that line as a whole, not side by side. Where the same boxes have the same sides
+  lined in the design and in the build, or a cell ends sooner in one grid alone, each box is held to
+  its own; but where such lines are those of the rows, each around one cell, in another colour or
+  width, that is the grid's line and told once.
 
   Each cell is held to its own fill, and to the size and the place it has without the line it shares.
   A size may be off by that line, and so may that of a cell whose set height has its borders in it.
@@ -414,10 +434,9 @@ same way on both sides.
   line with both values, and one the build has nowhere is said once. The photo's size is compared
   without the line's width, and written as the design draws it: the photo's own inside a box's frame,
   and out to its line where the photo draws it. In a frame of the design's size, a photo that a wider
-  line leaves less room is told by the `border` line alone; a side that is wider while the widest is
-  not is told by the size or the space it changes. An element that shows nothing is not counted beside
-  the photo; a box with a space between its line and the photo, or with anything else in it, is a box
-  of its own.
+  line leaves less room is told by the `border` line alone. An element that shows nothing is not
+  counted beside the photo; a box with a space between its line and the photo, or with anything else
+  in it, is a box of its own.
 
   A photo's corners are the ones it is **seen with** (`seenCorners`): its own inside its line and
   its padding, or those of a box around it that cuts what it holds, where that box's corner lies on
