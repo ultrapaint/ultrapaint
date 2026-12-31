@@ -11,6 +11,7 @@
  * is none.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { afterAll, assert, beforeAll, describe, it } from "vitest";
 import {
@@ -282,10 +283,84 @@ const serveIcons = (page: Page) =>
     });
   });
 
+/** A part of a PNG file: its length, its name, what it holds and its sum. */
+const pngPart = (name: string, holds = Buffer.alloc(0)) => {
+  const body = Buffer.concat([Buffer.from(name), holds]);
+  const part = Buffer.alloc(body.length + 8);
+  part.writeUInt32BE(holds.length);
+  body.copy(part, 4);
+  part.writeUInt32BE(crc32(body), body.length + 4);
+  return part;
+};
+/** How many values a pixel has in a PNG of each colour type. */
+const PNG_VALUES = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+/** A PNG 8 px square, solid all over, of a `colour` type, with `parts` before its image data. */
+const pngOf = (
+  colour: keyof typeof PNG_VALUES,
+  parts: readonly Buffer[] = [],
+  { depth = 8, isInterlaced = false } = {}
+) => {
+  const size = [0, 0, 0, 8, 0, 0, 0, 8];
+  const head = [...size, depth, colour, 0, 0, isInterlaced ? 1 : 0];
+  // Interlaced, its rows are more and shorter, each with a 0 of its own before it: it is all 0, and
+  // what is left over is not read.
+  const row = [
+    0,
+    ...new Array((8 * PNG_VALUES[colour] * depth) / 8).fill(
+      isInterlaced ? 0 : 255
+    ),
+  ];
+  const rows = Buffer.from(new Array(16).fill(row).flat());
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    pngPart("IHDR", Buffer.from(head)),
+    ...(colour === 3 ? [pngPart("PLTE", Buffer.alloc(768, 200))] : []),
+    ...parts,
+    pngPart("IDAT", deflateSync(rows)),
+    pngPart("IEND"),
+  ]).toString("base64");
+};
+/** A part that says it is as long as a PNG's may say, and is not. */
+const endless = pngPart("tEXt");
+endless.writeUInt32BE(2 ** 32 - 1);
+
 /** The pictures `http://photos.test/` serves, by the first folder of the address. */
 const PHOTO_FILES = {
   jpeg: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAFA3PEY8MlBGQUZaVVBfeMiCeG5uePWvuZHI////////////////////////////////////////////////////wAALCAAIAAgBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z",
   png: "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIBAMAAAA2IaO4AAAAD1BMVEUAAAB8Ou0AAAAAAAAAAABml76hAAAABHRSTlMA/wAADQtSdwAAABVJREFUeNpjYEAAQUEGJgYGBiQCAQAERwApVL884wAAAABJRU5ErkJggg==",
+  "png-alpha": pngOf(6),
+  "png-animated": pngOf(2, [
+    pngPart("acTL", Buffer.from([0, 0, 0, 1, 0, 0, 0, 0])),
+  ]),
+  "png-clear": pngOf(2, [pngPart("tRNS", Buffer.alloc(6))]),
+  "png-cut": Buffer.from(
+    pngOf(2, [pngPart("tEXt", Buffer.alloc(900))]),
+    "base64"
+  )
+    .subarray(0, 300)
+    .toString("base64"),
+  // The name of its picture's part is the last thing before 64 KB, or 1 byte past it.
+  "png-edge": pngOf(2, [pngPart("tEXt", Buffer.alloc(65_483))]),
+  "png-edge-past": pngOf(2, [pngPart("tEXt", Buffer.alloc(65_484))]),
+  "png-endless": pngOf(2, [endless]),
+  "png-grey": pngOf(0),
+  "png-grey-alpha": pngOf(4),
+  "png-interlaced": pngOf(2, [], { depth: 16, isInterlaced: true }),
+  "png-late": pngOf(2, [pngPart("tEXt", Buffer.alloc(66_000))]),
+  "png-late-clear": pngOf(2, [
+    pngPart("tEXt", Buffer.alloc(60_000)),
+    pngPart("tRNS", Buffer.alloc(6)),
+  ]),
+  "png-nameless": Buffer.from(
+    Buffer.from(pngOf(2), "base64").toString("latin1").replace("IHDR", "junk"),
+    "latin1"
+  ).toString("base64"),
+  "png-palette": pngOf(3),
+  "png-solid": pngOf(2),
+  "png-text": pngOf(2, [
+    pngPart("tEXt"),
+    pngPart("tEXt", Buffer.alloc(60_000)),
+  ]),
   webp: "UklGRjYAAABXRUJQVlA4ICoAAABwAQCdASoIAAgAAsBMJaACdAFAAAD+6Di/+cS/+gX/gLvx3SfqfygAAAA=",
   "webp-clear":
     "UklGRloAAABXRUJQVlA4WAoAAAAQAAAABwAABwAAQUxQSAwAAAABDzD/ERFieCL6HzxWUDggKAAAAFABAJ0BKggACAACwEwlAF2AKAAA/ug4vA4/8wHz4S/4CZW2MksAAAA=",
@@ -4357,6 +4432,57 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
       BROWSER_TIMEOUT
     );
 
+    describe("where the build has none", () => {
+      const LOST = "1. *Photo* (photo): fill #e2e8f0 → none";
+      const isTold = (design: number, build: number) => [
+        LOST,
+        `2. *Photo* (photo): radius ${design} → ${build}`,
+      ];
+      const fitted = (css: string) =>
+        sail(`width:64px;object-fit:contain;${css}`);
+      const wrapped = (css: string) =>
+        holding(`width:64px;height:40px;${css}`, fitted(""));
+
+      it.each([
+        ["round", sail("border-radius:50%"), [LOST]],
+        ["cut by a round box", holding(`${CIRCLE};${CLIPS}`, sail()), [LOST]],
+        ["cut to another radius", sail("border-radius:8px"), isTold(999, 8)],
+        ["square", sail(), isTold(999, 0)],
+        ["square in a box", holding(SIZE, sail()), isTold(999, 0)],
+      ])(
+        "are the photo's, and it is %s",
+        async (_, built, lines) => {
+          assert.deepStrictEqual(await said(filled, built), lines);
+          assert.deepStrictEqual(await said(cut("50%"), built), lines);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([
+        ["round", fitted("border-radius:8px"), [LOST]],
+        ["cut by a round box", wrapped(`border-radius:8px;${CLIPS}`), [LOST]],
+        ["square", fitted(""), isTold(8, 0)],
+        [
+          "not cut by its round box",
+          wrapped("border-radius:8px"),
+          isTold(8, 0),
+        ],
+      ])(
+        "are those it is cut to where it leaves part of its box empty, and it is %s",
+        async (_, built, lines) => {
+          const wide: DesignLayers = {
+            ...LAYERS,
+            photo: { height: 40, name: "Photo", type: "image", width: 64 },
+          };
+          assert.deepStrictEqual(
+            await said(fitted(`border-radius:8px;${FILL}`), built, wide),
+            lines
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
     it.each([
       ["cut by a sharper box", cut("8px"), 8],
       ["square", sail(FILL), 0],
@@ -4803,9 +4929,10 @@ describe.skipIf(CHROME === undefined)("the corners of a photo", () => {
 });
 
 describe.skipIf(CHROME === undefined)("what a photo covers", () => {
-  /** A file that holds no transparency, and one that is clear around what it draws. */
+  /** Two files that can hold nothing clear, and one that is clear around what it draws. */
   const OPAQUE = `data:image/jpeg;base64,${PHOTO_FILES.jpeg}`;
   const CUT_OUT = `data:image/png;base64,${PHOTO_FILES.png}`;
+  const SOLID = `data:image/png;base64,${PHOTO_FILES["png-solid"]}`;
   const SIZE = "width:40px;height:40px";
   const GREY = "background:#f4f4f5";
   const SAND = "background:#fde68a";
@@ -4974,20 +5101,197 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     BROWSER_TIMEOUT
   );
 
-  it(
-    "is no difference where the design's box with a fill is not built",
-    async () => {
-      const own = "border-radius:8px";
-      assert.deepStrictEqual(
-        await said(
-          named("frame", `background:#ffffff;${own}`, shot(own)),
-          shot(own)
-        ),
-        []
-      );
-    },
-    BROWSER_TIMEOUT
-  );
+  describe("where the design's box with a fill is not built", () => {
+    const own = "border-radius:8px";
+    const box = `background:#ffffff;${own}`;
+    const SOFT = "0 4px 12px #00000033";
+    const MISSING = [
+      "1. *Frame* (frame) is missing",
+      "2. *Photo* (photo): fill #ffffff → none",
+    ];
+
+    const FILES = [
+      ["a JPEG", OPAQUE],
+      ["a PNG with no alpha channel", SOLID],
+      ["one from a server", "http://photos.test/png-solid/1.png"],
+      [
+        "one whose address is in lines",
+        `data:image/png;base64,${PHOTO_FILES["png-text"].replaceAll(/.{70}/g, "$&%0A")}`,
+      ],
+    ] as const;
+
+    it.each(FILES)(
+      "is no difference behind %s",
+      async (_, file) => {
+        const alone = picture(file, own);
+        assert.deepStrictEqual(
+          await said(named("frame", box, alone), alone),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FILES)(
+      "is told of by its soft shadow alone behind %s",
+      async (_, file) => {
+        const alone = picture(file, own);
+        assert.deepStrictEqual(
+          await said(named("frame", `${box};box-shadow:${SOFT}`, alone), alone),
+          [`1. *Frame* (frame): shadow ${SOFT} → none`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FILES)(
+      "is told of by its lost ring alone, and no photo as missing, behind %s",
+      async (_, file) => {
+        const drawn = (css: string) =>
+          named(
+            "frame",
+            css,
+            named("photo", `background:url('${file}') center/cover`)
+          );
+        assert.deepStrictEqual(
+          await said(
+            drawn(`background:#ffffff;box-shadow:${RING}`),
+            drawn("background:#ffffff")
+          ),
+          ["1. *Frame* (frame): border 2 #2563eb → none"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["with an alpha channel", "png-alpha"],
+      ["with a clear colour", "png-clear"],
+    ] as const)(
+      "is told of behind a PNG %s, whose corners are the design's",
+      async (_, kind) => {
+        const file = `data:image/png;base64,${PHOTO_FILES[kind]}`;
+        const alone = picture(file, own);
+        const cut = `${box};overflow:hidden`;
+        const told = await Promise.all(
+          [named("frame", box, alone), named("frame", cut, picture(file))].map(
+            (drawn) => said(drawn, alone)
+          )
+        );
+        assert.deepStrictEqual(told, [MISSING, MISSING]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const styled = (file: string, css = "") =>
+      named("photo", `background:url(${file}) center/cover;${css}`);
+    const turned = (file: string, css = "") =>
+      picture(file, `transform:rotate(3deg);${css}`);
+    it.each([
+      ["a JPEG in a background", OPAQUE, styled],
+      ["a PNG in a background", SOLID, styled],
+      ["a PNG that is turned", SOLID, turned],
+    ])(
+      "is told of by the corners alone of %s",
+      async (_, file, of) => {
+        const drawn = of(file, `background-color:#ffffff;${own}`);
+        assert.deepStrictEqual(await said(drawn, of(file, own)), []);
+        assert.deepStrictEqual(await said(drawn, of(file)), [
+          "1. *Photo* (photo): radius 8 → 0",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each(FILES)(
+      "is told of by the corners a box cuts %s to, where the box holds it",
+      async (_, file) => {
+        const looks = `background:url('${file}') center/cover;${own}`;
+        const drawn = named("frame", box, named("photo", looks));
+        // A box that is not placed itself cuts nothing that is placed.
+        const cutBy = (css: string) =>
+          holding(
+            "position:relative",
+            holding(
+              `overflow:hidden;border-radius:16px;${css}`,
+              holding(`position:absolute;top:0;left:0;${looks}`)
+            )
+          );
+        assert.deepStrictEqual(await said(drawn, cutBy("")), []);
+        assert.deepStrictEqual(await said(drawn, cutBy("position:relative")), [
+          "1. *Photo* (photo): radius 8 → 16",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const CUT = "clip-path:inset(0 round 8px)";
+    const clips = `${own};overflow:hidden`;
+    const KINDS = [
+      ["a JPEG", OPAQUE],
+      ["a PNG", SOLID],
+    ] as const;
+    const laid = (file: string) =>
+      picture(file, "position:absolute;top:-10%;height:120%");
+    it.each(
+      KINDS.flatMap(([kind, file]) =>
+        (
+          [
+            ["is cut to a shape", picture(file, CUT)],
+            ["is in a box cut to a shape", holding(CUT, picture(file))],
+            ["is a background cut to a shape", styled(file, CUT)],
+            [
+              "is larger than the round box it is in",
+              holding(`position:relative;${clips}`, laid(file)),
+            ],
+            [
+              "is drawn larger than the round box it is in",
+              holding(clips, picture(file, "transform:scale(1.05)")),
+            ],
+          ] as const
+        ).map(([how, built]) => [kind, how, file, built] as const)
+      )
+    )(
+      "has the corners of %s that %s",
+      async (_, _how, file, built) => {
+        const drawn = [
+          picture(file, box),
+          named("frame", box, picture(file, own)),
+          styled(file, `background-color:#ffffff;${own}`),
+        ];
+        const told = await Promise.all(drawn.map((one) => said(one, built)));
+        assert.notInclude(told.flat().join(), "radius");
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const FILLED = "background-color:#ffffff";
+    it.each(KINDS)(
+      "is told of by each corner of %s, whichever a card around it cuts",
+      async (_, file) => {
+        const inCard = (inside: string) =>
+          `<div data-ed-node="card" style="flex:none;width:40px;height:80px;border-radius:12px;overflow:hidden;background:#dddddd">${inside}</div>`;
+        const drawn = inCard(styled(file, `${FILLED};${own}`));
+        const lost = ["1. *Photo* (photo): radius 8 → 0"];
+        const top = "border-radius:8px 8px 0 0";
+        const square = inCard(styled(file));
+        assert.deepStrictEqual(
+          await said(drawn, inCard(styled(file, own))),
+          []
+        );
+        assert.deepStrictEqual(await said(drawn, square), lost);
+        assert.deepStrictEqual(
+          await said(inCard(styled(file, `${FILLED};${top}`)), square),
+          []
+        );
+        assert.deepStrictEqual(
+          await said(styled(file, `${FILLED};${own}`), styled(file, top)),
+          lost
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
 
   it.each([
     ["the fill", "background:#ffffff"],
@@ -5180,6 +5484,21 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     ["a lossless WebP", "webp-lossless/1", true],
     ["a PNG whose address names another kind", "png/1.jpg", true],
     ["a JPEG its server keeps from the page", "jpeg/1.jpg?kept", true],
+    ["a PNG with no alpha channel", "png-solid/1.png", false],
+    ["one whose address names another kind", "png-solid/1.jpg?w=80", false],
+    ["one in greys", "png-grey/1.png", false],
+    ["one with a palette", "png-palette/1.png", false],
+    ["one of 16 bits, interlaced", "png-interlaced/1.png", false],
+    ["one with 60 KB before its picture", "png-text/1.png", false],
+    ["one with more than 64 KB before its picture", "png-late/1.png", true],
+    ["one with a clear colour", "png-clear/1.png", true],
+    ["one with a clear colour after 60 KB", "png-late-clear/1.png", true],
+    ["one with an alpha channel", "png-alpha/1.png", true],
+    ["one in greys with an alpha channel", "png-grey-alpha/1.png", true],
+    ["one that is animated", "png-animated/1.png", true],
+    ["one cut short before its picture", "png-cut/1.png", true],
+    ["one with a part longer than itself", "png-endless/1.png", true],
+    ["one its server keeps from the page", "png-solid/1.png?kept", true],
   ])(
     "is held to what the file can hold: %s",
     async (_, address, isTold) => {
@@ -5188,6 +5507,29 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
         await said(of(GREY), of("")),
         isTold ? fill("#f4f4f5", "none") : []
       );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["with its picture's part named within 64 KB", "png-edge", false],
+    ["with it named past them", "png-edge-past", true],
+    ["whose first part is no header", "png-nameless", true],
+  ] as const)(
+    "is held to what a PNG can hold alike in an address and from a server: one %s",
+    async (_, kind, isTold) => {
+      const told = await Promise.all(
+        [
+          `data:image/png;base64,${PHOTO_FILES[kind]}`,
+          `http://photos.test/${kind}/1.png`,
+        ].map((file) => {
+          const of = (css: string) =>
+            named("photo", `background:${css} url('${file}') center/cover`);
+          return said(of("#f4f4f5"), of(""));
+        })
+      );
+      const lines = isTold ? fill("#f4f4f5", "none") : [];
+      assert.deepStrictEqual(told, [lines, lines]);
     },
     BROWSER_TIMEOUT
   );
@@ -5472,11 +5814,11 @@ describe.skipIf(CHROME === undefined)("what a photo covers", () => {
     BROWSER_TIMEOUT
   );
 
-  it(
-    "is told by the file of a photo the page made",
-    async () => {
+  it.each(["jpeg", "png-text"] as const)(
+    "is told by the file of a photo the page made: %s",
+    async (kind) => {
       const made = (css: string) =>
-        `${shot(css).replace(OPAQUE, "")}<script>document.querySelector("img").src=URL.createObjectURL(new Blob([Uint8Array.from(atob("${PHOTO_FILES.jpeg}"),(c)=>c.charCodeAt(0))]))</script>`;
+        `${shot(css).replace(OPAQUE, "")}<script>document.querySelector("img").src=URL.createObjectURL(new Blob([Uint8Array.from(atob("${PHOTO_FILES[kind]}"),(c)=>c.charCodeAt(0))]))</script>`;
       assert.deepStrictEqual(await said(made(GREY), made("")), []);
     },
     BROWSER_TIMEOUT
