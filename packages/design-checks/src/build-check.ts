@@ -2646,6 +2646,54 @@ interface Shadowed {
   readonly shadow: BoxShadow;
 }
 
+/** By each of `all` that touches others as wide in a column, or as high in a row, all of those. */
+const togetherIn = (all: readonly Shadowed[]) => {
+  const found = new Map<Shadowed, readonly Shadowed[]>();
+  const collect = (
+    keyOf: (box: CheckBox) => string,
+    startOf: (box: CheckBox) => number,
+    endOf: (box: CheckBox) => number
+  ) => {
+    const lanes = new Map<string, Shadowed[]>();
+    for (const one of all) {
+      const key = keyOf(one.box);
+      const lane = lanes.get(key);
+      if (lane) {
+        lane.push(one);
+      } else {
+        lanes.set(key, [one]);
+      }
+    }
+    for (const lane of lanes.values()) {
+      let row: Shadowed[] = [];
+      for (const one of lane.sort((a, b) => startOf(a.box) - startOf(b.box))) {
+        const last = row.at(-1);
+        const isNext =
+          last && Math.abs(startOf(one.box) - endOf(last.box)) <= NEAR;
+        row = isNext ? row : [];
+        row.push(one);
+        if (row.length === 2) {
+          found.set(row[0] as Shadowed, row);
+        }
+        if (row.length > 1) {
+          found.set(one, row);
+        }
+      }
+    }
+  };
+  collect(
+    ({ width, x }) => `${Math.round(x)} ${Math.round(width)}`,
+    ({ y }) => y,
+    ({ height, y }) => y + height
+  );
+  collect(
+    ({ height, y }) => `${Math.round(y)} ${Math.round(height)}`,
+    ({ x }) => x,
+    ({ width, x }) => x + width
+  );
+  return found;
+};
+
 /** The two sides compared as `compared` reads what is `inSight` of them. */
 const checkSides = (
   inSight: ReturnType<typeof seenRecordsOf>,
@@ -9892,6 +9940,7 @@ const checkSides = (
    * The boxes of `mine` with something soft around them, held to those of `theirs`, where
    * `drawn` says how that may draw what `mine` has. Only whether there is a shadow is compared: any
    * around the same box, or around one as large at its place, stands for it, whatever its values.
+   * Boxes that touch in a row or a column are as large together as the one around them.
    */
   const softShadowsOf = (
     mine: Side,
@@ -9914,21 +9963,21 @@ const checkSides = (
     const others = own.length > 0 ? shadowedIn(theirs) : [];
     const ownOf = new Map(own.map((one) => [one.n.i, one] as const));
     const otherOf = new Map(others.map((one) => [one.n.i, one] as const));
-    const [acrossMine, acrossTheirs] = [mine, theirs].map(({ nodes }) =>
+    const [underMine, underTheirs] = [mine, theirs].map(({ nodes }) =>
       acrossOf(own.length > 0 ? nodes : [])
     ) as [ReturnType<typeof acrossOf>, ReturnType<typeof acrossOf>];
-    const places = new Map<Shadowed, readonly CheckBox[]>();
-    /** Where `theirs` may draw the box of `one`. */
-    const placesOf = (one: Shadowed) => {
-      const at = places.get(one) ?? drawn.placesOf(one.n);
-      places.set(one, at);
+    const places = new Map<Node, readonly CheckBox[]>();
+    /** Where `theirs` may draw `n`. */
+    const placesOf = (n: Node) => {
+      const at = places.get(n) ?? drawn.placesOf(n);
+      places.set(n, at);
       return at;
     };
     const shown = new Map<Shadowed, SeenShadow | undefined>();
     /** What is seen of the shadows of `one`, over what lies under it and is not as large. */
-    const shownOf = (across: typeof acrossMine, one: Shadowed) => {
+    const shownOf = (at: typeof underMine, one: Shadowed) => {
       if (!shown.has(one)) {
-        const beneath = across(one.box).filter(
+        const beneath = at(one.box).filter(
           (o) => o.i < drawnFrom(one.n) && !isOfSize(o, one.box, NEAR)
         );
         const behind = colourAt(beneath, one.box);
@@ -9937,7 +9986,11 @@ const checkSides = (
       return shown.get(one);
     };
     /** Whether what is drawn after `one` covers its shadow on every side it is `seen` on. */
-    const isCovered = ({ box, n, shadow }: Shadowed, seen: SeenShadow) => {
+    const isCovered = (
+      at: typeof underMine,
+      { box, n, shadow }: Shadowed,
+      seen: SeenShadow
+    ) => {
       const { bottom, left, right, top } = boundsOf(box);
       const across = { ...n, height: 1, radius: 0, width: box.width, x: left };
       const down = { ...n, height: box.height, radius: 0, width: 1, y: top };
@@ -9951,7 +10004,7 @@ const checkSides = (
         shadow.raised !== true &&
         seen.sides.every((side) => {
           const strip = beside[side] as Node;
-          return isHidden(acrossMine(strip), strip, [n]);
+          return isHidden(at(strip), strip, [n]);
         })
       );
     };
@@ -9968,9 +10021,8 @@ const checkSides = (
             .filter((o) => sameSet(theirs.texts[o.i] as Set<number>, wanted))
         : [];
     };
-    /** What `theirs` has for the box of `one`, which the shadow would be around. */
-    const hostOf = (one: Shadowed): Node | undefined => {
-      const { box, n } = one;
+    /** What `theirs` has for the `box` of `n`, which a shadow of it would be around. */
+    const hostOf = (n: Node, box: CheckBox): Node | undefined => {
       const its = theirs.nodes[mine.matched.get(n.i) ?? -1];
       if (its) {
         return its;
@@ -9983,7 +10035,7 @@ const checkSides = (
         theirs.nodes.findLast(
           (o) =>
             isSeen(o) &&
-            placesOf(one).some((place) => isAtEdges(o, place, AT_PLACE))
+            placesOf(n).some((place) => isAtEdges(o, place, AT_PLACE))
         )
       );
     };
@@ -9996,31 +10048,77 @@ const checkSides = (
         !isAtEdges(its.box, one.box, AT_PLACE)
       );
     };
+    /** What is seen of the shadows of `one`, where something drawn later does not cover them. */
+    const uncoveredOf = (at: typeof underMine, one: Shadowed) => {
+      const seen = shownOf(at, one);
+      return seen && !isCovered(at, one, seen) ? seen : undefined;
+    };
+    const ownTogether = togetherIn(own);
+    /** The shadows of `theirs`, one by one and, of boxes that touch, as one around them all. */
+    const othersAt = [
+      ...others,
+      ...[...new Set(togetherIn(others).values())].map(
+        (row): Shadowed => ({
+          ...(row[0] as Shadowed),
+          box: boxAt(span(row.map(({ box }) => box))),
+        })
+      ),
+    ];
+    const together = new Map<readonly Shadowed[], CheckBox>();
+    /** Where `theirs` has all the boxes that `one` touches in a row with a shadow each. */
+    const togetherAt = (one: Shadowed) => {
+      const row = ownTogether.get(one);
+      if (!row) {
+        return;
+      }
+      const at =
+        together.get(row) ??
+        boxAt(span(row.flatMap((each) => hostOf(each.n, each.box) ?? [])));
+      together.set(row, at);
+      return at;
+    };
+    /** Whether a filter around `host` draws what no one reads, a shadow of all it holds for one. */
+    const isInUnread = (host: Node) =>
+      ancestors(theirs.nodes, host).some((k) => {
+        const around = otherOf.get(k)?.shadow;
+        return around?.unsure === true && around.cast.length === 0;
+      });
+    const isSeenAt = (other: Shadowed) =>
+      other.shadow.unsure || uncoveredOf(underTheirs, other) !== undefined;
+    /** Whether `theirs` has a shadow at `place`: one not known is as much as `unsureBy` away. */
+    const isAt = (place: CheckBox, unsureBy = AT_PLACE) =>
+      othersAt.some(
+        (other) =>
+          isAtEdges(
+            other.box,
+            place,
+            other.shadow.unsure ? unsureBy : AT_PLACE
+          ) && isSeenAt(other)
+      );
+    /** Whether `theirs` has a shadow where it may draw `n`, around that or boxes that touch there. */
+    const isAtPlaceOf = (n: Node) => placesOf(n).some((place) => isAt(place));
     /** Whether `theirs` has a shadow around `host`, its box for `one`, or may have. */
     const isThere = (one: Shadowed, host: Node) => {
-      const isSeenAt = (other: Shadowed) =>
-        other.shadow.unsure || shownOf(acrossTheirs, other) !== undefined;
       const itsOwn = otherOf.get(host.i);
       if (others.length === 0 || (itsOwn && isSeenAt(itsOwn))) {
         return itsOwn !== undefined;
       }
-      const isAt = (place: CheckBox) =>
-        others.some(
-          (other) =>
-            isAtEdges(
-              other.box,
-              place,
-              other.shadow.unsure && place === host ? MOVED : AT_PLACE
-            ) && isSeenAt(other)
-        );
+      const isAsLarge = ({ box }: Shadowed) =>
+        isSizedAs(box, host) || isSizedAs(box, one.box);
       const around = new Set(aroundTexts(one.n));
+      const row = togetherAt(one);
       return (
-        isAt(host) ||
+        isAt(host, MOVED) ||
         others.some(
           (other) =>
-            around.has(other.n) && !isOfAnother(other, one) && isSeenAt(other)
+            around.has(other.n) &&
+            isAsLarge(other) &&
+            !isOfAnother(other, one) &&
+            isSeenAt(other)
         ) ||
-        placesOf(one).some(isAt)
+        (row !== undefined && isAt(row)) ||
+        isAtPlaceOf(one.n) ||
+        isInUnread(host)
       );
     };
     /**
@@ -10040,29 +10138,47 @@ const checkSides = (
       const at = { ...boxOf(host), x: host.x + x, y: host.y + y };
       return (
         (isLined && sameColour(lineColourOf(line), colour)) ||
-        acrossTheirs(at).some(
+        underTheirs(at).some(
           (o) => sameColour(o.fill, colour) && isAtEdges(o, at, AT_PLACE)
         )
       );
     };
-    /** The shadow of `one`, as it is written, where it is seen and `theirs` has none at `host`. */
-    const lostAt = (one: Shadowed, host: Node): string | undefined => {
-      if (one.shadow.unsure || isThere(one, host)) {
-        return;
-      }
-      const seen = shownOf(acrossMine, one);
-      return seen && !(isCovered(one, seen) || isLineThere(seen.css, one, host))
-        ? seen.css
+    /**
+     * The shadow of `one`, as it is written, where it is seen and `theirs` has a box for it, its
+     * `host`, and none there.
+     */
+    const lostAt = (one: Shadowed) => {
+      const host = one.shadow.unsure ? undefined : hostOf(one.n, one.box);
+      const css =
+        host && !isThere(one, host)
+          ? uncoveredOf(underMine, one)?.css
+          : undefined;
+      return host && css && !isLineThere(css, one, host)
+        ? { css, host }
         : undefined;
     };
     /** The shadow seen around `n`, as it is written. */
     const shadowOf = (n: Node): string | undefined => {
       const one = ownOf.get(n.i);
-      const seen =
-        one && !one.shadow.unsure ? shownOf(acrossMine, one) : undefined;
-      return one && seen && !isCovered(one, seen) ? seen.css : undefined;
+      return one && !one.shadow.unsure
+        ? uncoveredOf(underMine, one)?.css
+        : undefined;
     };
-    return { hostOf, lostAt, own, ownOf, shadowOf };
+    /** Whether a shadow is seen around the box at `place`. */
+    const isShadowedAt = (place: CheckBox) =>
+      own.some(
+        (one) =>
+          isAtEdges(one.box, place, AT_PLACE) && shadowOf(one.n) !== undefined
+      );
+    return {
+      hostOf,
+      isAtPlaceOf,
+      isShadowedAt,
+      lostAt,
+      own,
+      ownOf,
+      shadowOf,
+    };
   };
   const shadowsLost = softShadowsOf(inDesign, inBuild, drawnByBuild);
   const shadowsAdded = softShadowsOf(inBuild, inDesign, drawnInDesign);
@@ -10215,13 +10331,14 @@ const checkSides = (
       drawnInDesign.isUnseen({ ...b, border: undefined }, places)
         ? undefined
         : b.fill;
-    /** Whether `b` has a soft shadow, and the design no box for it that would be told to lack it. */
+    /** Whether `b` has a soft shadow, and the design none there, nor a box that is told to lack it. */
     const isShadowedAlone = (b: Node) => {
       const one = shadowsAdded.ownOf.get(b.i);
       return (
         one !== undefined &&
         shadowsAdded.shadowOf(b) !== undefined &&
-        shadowsAdded.hostOf(one) === undefined
+        shadowsAdded.hostOf(b, one.box) === undefined &&
+        !shadowsAdded.isAtPlaceOf(b)
       );
     };
     /** Whether the design has `b` in another way or another place, which it then takes. */
@@ -10437,19 +10554,27 @@ const checkSides = (
       }
       return isPartOf(d, layer) ? partOf(d, b) : undefined;
     };
-    /** Whether another part alike beside `d` is not as it is: which has a shadow is a state. */
-    const isOneState = (d: Node) =>
-      layerAt(d) === undefined &&
-      D.some(
-        (n) =>
-          n !== d &&
-          n.tag === d.tag &&
-          n.id === undefined &&
-          layerOf(n) === layerOf(d) &&
-          isAlikeBeside(n, d) &&
-          (shadowsLost.shadowOf(n) === undefined) !==
-            (shadowsLost.shadowOf(d) === undefined)
+    /**
+     * Whether the build has it the other way round on another part alike beside `d`: which of them
+     * has a shadow, as the tab that is open, is a state.
+     */
+    const isOneState = (d: Node) => {
+      const isShadowed = shadowsLost.shadowOf(d) !== undefined;
+      return (
+        layerAt(d) === undefined &&
+        D.some((n) => {
+          const isOther =
+            n !== d &&
+            n.tag === d.tag &&
+            n.id === undefined &&
+            layerOf(n) === layerOf(d) &&
+            isAlikeBeside(n, d) &&
+            (shadowsLost.shadowOf(n) !== undefined) !== isShadowed;
+          const b = isOther ? shadowsLost.hostOf(n, boxOf(n)) : undefined;
+          return b !== undefined && shadowsAdded.isShadowedAt(b) === isShadowed;
+        })
       );
+    };
     /** As large, side by side; or as high in one box, around as many words, as tabs are. */
     const isAlikeBeside = (n: Node, d: Node) =>
       isInLine(n, d) ||
@@ -10466,20 +10591,20 @@ const checkSides = (
         found.push({ ...on, ...looks, kind: "look", what: "shadow" });
       }
     };
-    for (const one of shadowsLost.own.filter(({ n }) => !isIn(D, n, missing))) {
-      const host = shadowsLost.hostOf(one);
-      const design = host && shadowsLost.lostAt(one, host);
-      if (host && design) {
-        tell(one.n, host, { build: "none", design });
+    const lost = shadowsLost.own.filter(({ n }) => !isIn(D, n, missing));
+    for (const one of lost) {
+      const at = shadowsLost.lostAt(one);
+      if (at) {
+        tell(one.n, at.host, { build: "none", design: at.css });
       }
     }
-    for (const one of shadowsAdded.own.filter(
+    const gained = shadowsAdded.own.filter(
       ({ n }) => !(isPageSized(n) || isIn(B, n, added))
-    )) {
-      const host = shadowsAdded.hostOf(one);
-      const build = host && shadowsAdded.lostAt(one, host);
-      if (host && build) {
-        tell(host, one.n, { build, design: "none" });
+    );
+    for (const one of gained) {
+      const at = shadowsAdded.lostAt(one);
+      if (at) {
+        tell(at.host, one.n, { build: at.css, design: "none" });
       }
     }
   };

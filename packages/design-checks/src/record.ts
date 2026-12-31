@@ -4272,11 +4272,15 @@ export const recordInBrowser = (
   }
   // The least a shadow with no blur stands out of one side alone and is no line there.
   const OFFSET = 4;
-  // Whether a shadow lies around the box, and is neither a ring nor a line at one side of it.
+  // Whether a shadow lies around the box, and is neither a ring nor a line at one side of it, nor at
+  // two: a hairline there is what a grid draws between its cells.
   const isCast = ({ blur, isInset, spread, x, y }: Shadow) =>
     !isInset &&
     (blur > 0 ||
-      (x !== 0 && y !== 0 && spread <= 0) ||
+      (x !== 0 &&
+        y !== 0 &&
+        spread <= 0 &&
+        Math.max(Math.abs(x), Math.abs(y)) > 1) ||
       ((x !== 0 || y !== 0) &&
         Math.max(Math.abs(x), Math.abs(y)) + spread > OFFSET));
 
@@ -4324,22 +4328,26 @@ export const recordInBrowser = (
   // The shadows a style draws around its box, those of its filter under the box's own. A filter's
   // follow what is drawn, which is the box where it has a fill as strong as `filled`; its blur fades
   // twice as far.
-  const castsIn = (style: CSSStyleDeclaration, filled: number, faded = 1) => [
-    ...(style.boxShadow === "none" ? [] : shadowsIn(style)).filter(isCast).map(
-      (shadow): Cast => ({
+  const castsIn = (
+    style: CSSStyleDeclaration,
+    filled: number,
+    faded = 1
+  ): readonly Cast[] => {
+    const own = style.boxShadow === "none" ? [] : shadowsIn(style);
+    const dropped = style.filter === "none" ? [] : droppedIn(style);
+    return [
+      ...own.map((shadow) => ({
         ...shadow,
         soft: shadow.blur / 2,
         strength: faded,
-      })
-    ),
-    ...(style.filter === "none" ? [] : droppedIn(style)).filter(isCast).map(
-      (shadow): Cast => ({
+      })),
+      ...dropped.map((shadow) => ({
         ...shadow,
         soft: shadow.blur,
         strength: faded * filled,
-      })
-    ),
-  ];
+      })),
+    ].filter(isCast);
+  };
 
   const isBlurred = ({ filter }: CSSStyleDeclaration) =>
     filter.includes("url(") ||
@@ -4347,6 +4355,8 @@ export const recordInBrowser = (
   const strengthOf = (fill: string | undefined) =>
     fill === undefined ? 0 : alphaOf(fill) / 255;
 
+  // How far from the edges of an element's box one its styles draw may end and still fill it.
+  const FILLING = 4;
   // The shadows of the box styles draw before or after what an element shows: the element's where
   // that box fills it, undefined where it is elsewhere or its place is not known.
   const castsBeside = (
@@ -4377,14 +4387,17 @@ export const recordInBrowser = (
       y - box.y,
       x + width - box.x - box.width,
       y + height - box.y - box.height,
-    ].every((apart) => Math.abs(apart) <= OFFSET);
+    ].every((apart) => Math.abs(apart) <= FILLING);
     return isAsLarge ? casts : undefined;
   };
 
   // Whether styles lay a box over what follows it in the page.
-  const isRaised = ({ position, zIndex }: CSSStyleDeclaration) =>
-    ["absolute", "fixed", "sticky"].includes(position) ||
-    (position !== "static" && Number(zIndex) > 0);
+  const isRaised = ({ position, zIndex }: CSSStyleDeclaration) => {
+    const level = zIndex === "auto" ? 0 : Number(zIndex);
+    return position === "relative"
+      ? level > 0
+      : position !== "static" && level >= 0;
+  };
 
   // The shadows of an element's box and of those its styles draw that fill it, each with what is
   // around it, and whether something soft is drawn there that is not read: by a filter, around what

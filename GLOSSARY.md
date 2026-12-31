@@ -729,7 +729,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   records it), read as its border where it looks like one (`readRings`). A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other
   side has one there (`readRims`). A **soft shadow** is one around a box with a blur, or with an
-  offset and no blur, that is no ring and no line on one side (`castsOf` records how much of it is
+  offset and no blur, that is no ring and no line on a side (`shadowOf` records how much of it is
   seen on each side, `soft-shadows.ts` whether it shows); only whether a box has one is compared
   (`compareShadows`). A **lattice** is a grid of cells that one even line parts, drawn
   by a filled box that shows between them or by borders, read alike whichever boxes have these: the
