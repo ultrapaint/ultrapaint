@@ -6049,8 +6049,12 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   it(
     "is told of where the build leaves out a photo's box with it",
     async () => {
-      const framed = `<div data-ed-node="card" style="width:128px;height:64px;${SHADOW}">${PHOTO_FILE}</div>`;
+      const frame = (css: string) =>
+        `<div data-ed-node="card" style="width:128px;height:64px;${css}${SHADOW}">${PHOTO_FILE}</div>`;
+      const framed = frame("");
       assert.deepStrictEqual(await said(framed, PHOTO_FILE), LOST);
+      const hidden = frame("background:#eeeeee;");
+      assert.deepStrictEqual(await said(hidden, PHOTO_FILE), LOST);
       assert.deepStrictEqual(
         await said(framed, PHOTO_FILE.replace("display:block", `$&;${SHADOW}`)),
         []
@@ -6094,16 +6098,25 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   );
 
   it(
-    "leaves the ring beside it a border, and is none itself",
+    "leaves the ring beside it a border",
     async () => {
       const ringed = "box-shadow:0 0 0 1px #d4d4d8";
       const small = (css: string) =>
         tide(`width:158px;padding:15px;margin:1px;${css}`);
       const lined = tide(`${LINED};padding:15px`);
       assert.deepStrictEqual(await said(lined, small(ringed)), []);
-      assert.deepStrictEqual(await said(lined, small(`${ringed},${SOFT}`)), [
-        `1. *Card* (card): shadow none → ${SOFT}`,
-      ]);
+      assert.deepStrictEqual(
+        await said(lined, small(`${ringed},${SOFT}`)),
+        GAINED
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no border itself",
+    async () => {
+      const lined = tide(`${LINED};padding:15px`);
       assert.deepStrictEqual(
         await said(lined, tide(`padding:16px;${SHADOW}`)),
         [
@@ -6220,6 +6233,246 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
       const lines = await said(tide(""), added);
       assert.lengthOf(lines, 1);
       assert.include(lines[0], `shadow ${SOFT}`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** Boxes that touch in one around them: `outer` on that, `inner` on each. */
+  const joined = (direction: string, outer: string, inner: string) =>
+    `<div data-ed-node="group" style="display:flex;flex-direction:${direction};width:360px;${outer}">${[
+      "Tides",
+      "Berths",
+      "Locks",
+    ]
+      .map(
+        (word, at) =>
+          `<div data-ed-node="${["first", "second", "last"][at]}" style="flex:1;padding:12px;${WHITE};${inner}"><p style="margin:0;font:14px/20px sans-serif">${word}</p></div>`
+      )
+      .join("")}</div>`;
+
+  it.each(["column", "row"])(
+    "is the design's where boxes that touch in a %s have it one by one, or together",
+    async (direction) => {
+      const [together, apart, none] = [
+        joined(direction, SHADOW, ""),
+        joined(direction, "", SHADOW),
+        joined(direction, "", ""),
+      ];
+      assert.deepStrictEqual(await said(together, apart), []);
+      assert.deepStrictEqual(await said(apart, together), []);
+      assert.deepStrictEqual(await said(together, none), [
+        `1. *Group* (group): shadow ${SOFT} → none`,
+      ]);
+      assert.deepStrictEqual(await said(apart, none), [
+        `1. *First* (first) and 2 more like it (second, last): shadow ${SOFT} → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the design's where a box the build has more draws it around boxes that touch",
+    async () => {
+      const held = (inner: string, around: string) =>
+        `${joined("column", "box-sizing:border-box;padding:16px", inner).replace('<div data-ed-node="first"', `<div style="${around}">$&`)}</div>`;
+      assert.deepStrictEqual(
+        await said(
+          joined("column", "box-sizing:border-box;padding:16px", SHADOW),
+          held("", SHADOW)
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on the one box that lost it, where the next covers that of the one beside it",
+    async () => {
+      const cell = (id: string, css: string, under = "") =>
+        `<div data-ed-node="${id}" style="position:relative;z-index:0;width:160px;height:52px;${css}">${under}${HINT}</div>`;
+      const row = (first: string, second: string) =>
+        holding("display:flex;overflow:hidden;width:320px", first + second);
+      const laid = `<span style="position:absolute;inset:0;z-index:-1;${WHITE};${SHADOW}"></span>`;
+      const own = `${WHITE};${SHADOW}`;
+      assert.deepStrictEqual(
+        await said(
+          row(cell("card", own), cell("second", `${own};width:140px`)),
+          row(cell("card", "", laid), cell("second", `${WHITE};width:140px`))
+        ),
+        [`1. *Second* (second): shadow ${SOFT} → none`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the design's where a filter on the row of cards draws it",
+    async () => {
+      const row = (css: string, inner: string) =>
+        holding(
+          `display:flex;gap:24px;${css}`,
+          tide(inner) + tide(inner, "Berths").replace('"card"', '"second"')
+        );
+      assert.deepStrictEqual(
+        await said(
+          row("", SHADOW),
+          row("filter:drop-shadow(0 4px 6px #00000033)", "")
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of where what follows covers it on one side alone",
+    async () => {
+      const header = (css: string) =>
+        `<div style="width:360px"><div data-ed-node="card" style="margin:0 -24px;padding:12px;${WHITE};box-shadow:0 2px 8px #00000033;${css}">${HINT}</div><div style="margin:0 -24px;height:80px;background:#f4f4f5"></div></div>`;
+      const raised = header("position:relative;z-index:1");
+      const [above, below] = [raised, header("")].map((html) =>
+        // Only its foot is seen: the page ends at its top and at its sides.
+        holding("width:360px;overflow:hidden", html)
+      ) as [string, string];
+      assert.deepStrictEqual(await said(above, below), [
+        "1. *Card* (card): shadow 0 2px 8px #00000033 → none",
+      ]);
+      assert.deepStrictEqual(await said(below, below), []);
+      assert.deepStrictEqual(await said(above, above), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of where the build has it on a smaller box in the card",
+    async () => {
+      const upload = (css: string) =>
+        `<span data-ed-node="photo" style="display:block;box-sizing:border-box;width:80px;height:36px;margin:24px;background:#2563eb;color:#ffffff;font:14px/36px sans-serif;${css}">Upload</span>`;
+      assert.deepStrictEqual(
+        await said(tide(SHADOW, upload("")), tide("", upload(SHADOW))),
+        [...LOST, `2. *Photo* (photo): shadow none → ${SOFT}`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is a state on one of the parts of a component, but not where the build has it on none",
+    async () => {
+      const tabs = (chosen: number) =>
+        control(
+          ["Day", "Week"]
+            .map(
+              (word, at) =>
+                `<span style="flex:none;padding:4px 12px;border-radius:6px;font:14px/20px sans-serif;${WHITE};${at === chosen ? SHADOW : ""}">${word}</span>`
+            )
+            .join("")
+        );
+      assert.deepStrictEqual(await said(tabs(0), tabs(1)), []);
+      const plans = (chosen: number) =>
+        `<div data-ed-node="group" style="display:flex;gap:24px">${[
+          "Day",
+          "Week",
+        ]
+          .map((word, at) =>
+            holding(
+              `width:120px;padding:16px;${WHITE};${LINED};${at === chosen ? SHADOW : ""}`,
+              `<p style="margin:0;font:14px/20px sans-serif">${word}</p>`
+            )
+          )
+          .join("")}</div>`;
+      assert.deepStrictEqual(await said(plans(0), plans(1)), []);
+      const lost = await said(tabs(0), tabs(-1));
+      assert.lengthOf(lost, 1);
+      assert.include(lost[0], `shadow ${SOFT} → none`);
+      const added = await said(tabs(-1), tabs(0));
+      assert.lengthOf(added, 1);
+      assert.include(added[0], `shadow none → ${SOFT}`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen as faint as its box is drawn",
+    async () => {
+      const [faint, half] = ["opacity:0.05", "opacity:0.5"];
+      const lost = (css: string) => said(tide(`${css};${SHADOW}`), tide(css));
+      assert.deepStrictEqual(await lost(faint), []);
+      assert.deepStrictEqual(await lost(half), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "the page's focus",
+      `${tide(SHADOW).replace("<div", "<div tabindex=0")}<script>document.querySelector('[tabindex]').focus()</script>`,
+    ],
+    ["a shape", tide(`${SHADOW};clip-path:inset(-20px)`)],
+    [
+      "a filter on a box with no fill",
+      tide("background:none;filter:drop-shadow(0 4px 6px #00000033)"),
+    ],
+  ])(
+    "is not known, and so not told of, on %s",
+    async (_, unread) => {
+      const plain = unread.includes("background:none")
+        ? tide("background:none")
+        : tide("");
+      assert.deepStrictEqual(await said(unread, plain), []);
+      assert.deepStrictEqual(await said(plain, unread), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a border in place of a shadow no further out",
+      "box-shadow:0 1px 2px #0000001a",
+      `${LINED};padding:15px`,
+    ],
+    ["a box laid under the card", "box-shadow:6px 6px 0 #18181b", "under"],
+  ])(
+    "is the line the build draws there: %s",
+    async (_, css, built) => {
+      const under = holding(
+        "position:relative;width:160px",
+        `${holding("position:absolute;inset:0;transform:translate(6px,6px);border-radius:8px;background:#18181b", "")}${tide("")}`
+      );
+      const lines = await said(
+        tide(css),
+        built === "under" ? under : tide(built)
+      );
+      assert.isFalse(lines.some((line) => line.includes("shadow")));
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["one", "1px 1px 0 #d4d4d8"],
+    [
+      "four",
+      "1px 0 0 #d4d4d8,0 1px 0 #d4d4d8,1px 1px 0 #d4d4d8,inset 1px 1px 0 #d4d4d8",
+    ],
+  ])(
+    "is no hairline between the cells of a grid, drawn by %s with no blur",
+    async (_, shadows) => {
+      const grid = (css: string, cell: string) =>
+        `<div data-ed-node="group" style="display:grid;grid-template-columns:120px 120px;gap:1px;width:241px;padding:1px;${css}">${[
+          "Tides",
+          "Berths",
+        ]
+          .map(
+            (word) =>
+              `<div style="padding:8px;${WHITE};${cell}"><p style="margin:0;font:14px/20px sans-serif">${word}</p></div>`
+          )
+          .join("")}</div>`;
+      const lines = await said(
+        grid("background:#d4d4d8", ""),
+        grid("", `box-shadow:${shadows}`)
+      );
+      assert.isFalse(lines.some((line) => line.includes("shadow")));
     },
     BROWSER_TIMEOUT
   );

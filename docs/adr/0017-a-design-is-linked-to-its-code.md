@@ -495,15 +495,17 @@ same way on both sides.
   compared as any other, so a logo on another colour, or on none, is told of, and one only the build
   has is not (`settleBehind`).
 
-  A **soft shadow** lies around a box with a blur, or with an offset and no blur, and is neither a
-  ring nor a line on one side. Only whether there is one is compared: one that a single side shows
-  is a `shadow` line, once, on the box that has it, `shadow 0 4px 12px #00000033 → none`, with the
-  one that shows most where a box has several. How strong, how large, in which colour and where it
-  is are the application's own scale, and nothing is said of them. So a shadow is right with any
-  other at that place, however it is drawn: by `box-shadow` or a `drop-shadow` filter, on the box,
-  on a wrapper around it, on a box laid under what it holds, or by its styles before or after that;
-  and with a line or a filled box that looks like it, a hairline for one no further out than a line,
-  or a box in its colour for one with no blur.
+  A **soft shadow** lies around a box with a blur, or with an offset and no blur, and is no line at
+  its edge: not a ring, nor one of up to 4 px on one side or a hairline on two. Only whether there
+  is one is compared: one that a single side shows is a `shadow` line, once, on the box that has it,
+  `shadow 0 4px 12px #00000033 → none`, with the one that shows most where a box has several. How
+  strong, how large, in which colour and where it is are the application's own scale, and nothing is
+  said of them. So a shadow is right with any other at that place, however it is drawn: by
+  `box-shadow` or a `drop-shadow` filter, on the box, on a wrapper around it, on a box laid under
+  what it holds, by its styles before or after that, or one by one on boxes that touch, as the rows
+  of a list and the buttons of a group do, where the other side has it around them all; and with a
+  line or a filled box that looks like it, a hairline for one no further out than a line, or a box
+  in its colour for one with no blur. One on a smaller box in it is another.
 
   It counts where it is seen, by the same rule on both sides: its colour just outside the box,
   thinned by its blur, by its place and by the opacity it is drawn with, is told from what the box
@@ -511,9 +513,10 @@ same way on both sides.
   a middle grey. So it is none where it is too faint, black on a page nearly black, cut away by what
   is around the box, or covered on every side by what is drawn after it. Nothing is said either of
   one around the page or what is as large as it, one in what is told of as missing or added, one
-  that marks one of several alike parts of a component as chosen, or one that is not sure: a
-  `drop-shadow` on a box with no fill of its own, which follows what that holds, one that is blurred
-  or cut to a shape, and one that may say where the page's focus is. A record made before shadows were read says nothing of them.
+  that marks a part of a component as chosen where the other side has it on another part alike, or
+  one that is not sure: a `drop-shadow` on a box with no fill of its own, which may be that of all
+  it holds, one that is blurred or cut to a shape, and one that may say where the page's focus is. A
+  record made before shadows were read says nothing of them.
 
   An icon's colour is the one it is seen in, however each side draws it: the fill a mask's file cuts
   to its shape, or the one colour an inline drawing's shapes are painted in, by their fill or their
@@ -668,8 +671,9 @@ same way on both sides.
   not listed, nor a picture whose nearest layer is the page: a dialog draws its backdrop outside
   its instance. A box of a component's that holds texts is not listed either, only its picture.
 - **The looks and the size of a part.** A part the build has at its place is held to the design's
-  fill, border, corners and size, and an icon to its colour, as a layer is. What differs is told of
-  on the layer a lost part is listed on, and the line says which part it is as it is in the design:
+  fill, border, corners, soft shadow and size, and an icon to its colour, as a layer is. What
+  differs is told of on the layer a lost part is listed on, and the line says which part it is as it
+  is in the design:
   `*Terms* (terms): a box in it, 16×16 at 0, 2: fill #18181b → #dc2626`. An image or an inline
   drawing that draws nothing else is as large and stands where it is drawn, inside its padding and
   its clear border, on both sides and as a layer too: an icon of 16 px in an `<svg>` of 20 with 2 px
@@ -721,8 +725,8 @@ same way on both sides.
   growth it shares, or under the space around the part where padding left it less; and the fill of a
   dot under the words beside it that say something else. An icon in the colour of its words changes
   with them, which the line on the words says. The share of layers found stays.
-- **What a build adds.** A box (a fill, a border or a soft shadow) or a picture the build draws and the design has
-  not is one line, on the nearest layer the build shows it in, with its size, its place there and
+- **What a build adds.** A box (a fill, a border or a soft shadow) or a picture the build draws and
+  the design has not is one line, on the nearest layer the build shows it in, with its size, its place there and
   its looks: `*Row* (row): a box in it, 24×24 at -4, 6, fill #dc2626, is not in the design`. Of
   those added one in the other, with nothing of the design's between them, only the outermost is
   listed; one that holds only texts the design has not is told by them. A space it is drawn in, or a
@@ -732,7 +736,8 @@ same way on both sides.
   Only a photo is told so: a drawing, a `<canvas>` or what styles draw in the layer may be its own
   looks, and nothing is said where the design has lost a box, a sign or a border there, or draws
   there what is read nowhere, which the photo may show. The share of layers found stays. A wrapper
-  that draws nothing, or whose fill is the colour behind it, is only structure, and a layer of the
+  that draws nothing, or whose fill is the colour behind it, is only structure unless it has a soft
+  shadow the design has no box for, and a layer of the
   same size is not told it has a fill. Not listed either: what is as large as the page, or lies
   above or beside it, as a dialog's backdrop and a closed panel do; what its holder clips away; the
   build's own background where the design's page has no fill; and a panel laid over the window

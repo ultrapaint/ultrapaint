@@ -1,17 +1,14 @@
 /**
- * The soft shadows around a box, as they are seen (ADR 0017): which one shows most over what the box
- * lies on, and whether any does. Pure: `record.ts` says how much of each is seen on each side.
+ * The soft shadows around a box, as they are seen (ADR 0017): which one shows most over what the
+ * box lies on, and whether any does. Pure: `record.ts` says how much of each is seen on each side.
  */
 
+import { SIDES_AROUND, type SideAround } from "./cells.ts";
 import { channels, fadedTo, sameColour, seenOver } from "./colours.ts";
 import type { BoxShadow, CastShadow } from "./record.ts";
 
 /** What a shadow is taken to lie on where that is a picture or a gradient, not one known colour. */
 const UNKNOWN = "#808080";
-
-/** The sides of a box, from the top around, as `CastShadow.seen` has them. */
-const SIDES = [0, 1, 2, 3] as const;
-export type ShadowSide = (typeof SIDES)[number];
 
 /** The colour of a shadow as it is written, `#00000033` of `0 4px 12px #00000033`. */
 export const shadowColourOf = (css: string) => css.split(" ").at(-1) ?? "";
@@ -42,7 +39,7 @@ export const isSharp = (css: string) => sizesOf(css).blur === 0;
 /** What is seen of a box's soft shadows: the one that shows most, and the sides any is seen on. */
 export interface SeenShadow {
   readonly css: string;
-  readonly sides: readonly ShadowSide[];
+  readonly sides: readonly SideAround[];
 }
 
 /**
@@ -55,10 +52,10 @@ export const seenShadowOf = (
   opacity = 1
 ): SeenShadow | undefined => {
   const under = behind?.startsWith("#") ? behind : UNKNOWN;
-  const over = ({ css, seen }: CastShadow, side: ShadowSide, on: string) =>
+  const over = ({ css, seen }: CastShadow, side: SideAround, on: string) =>
     seenOver(fadedTo(shadowColourOf(css), (seen[side] ?? 0) * opacity), on) ??
     on;
-  const sides = SIDES.filter(
+  const sides = SIDES_AROUND.filter(
     (side) =>
       !sameColour(
         cast.reduceRight((on, shadow) => over(shadow, side, on), under),
@@ -72,7 +69,7 @@ export const seenShadowOf = (
   /** How far from what is behind the box a shadow by itself is, on the side it shows most. */
   const strengthOf = (shadow: CastShadow) =>
     Math.max(
-      ...SIDES.flatMap((side) =>
+      ...SIDES_AROUND.flatMap((side) =>
         channels(over(shadow, side, under)).map((v, k) =>
           Math.abs(v - (from[k] ?? 0))
         )
