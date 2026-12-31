@@ -33,7 +33,8 @@
  * (`lattice.ts`). A photo and the box that only frames it are one framed photo, whichever of the
  * two draws the line, and the photo's size and place are its own, without it. A fill or a line the
  * cells of a row draw together is read as the row's (`cells.ts`), where the other side's row draws
- * its own. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is
+ * its own. Of a soft shadow only whether it is seen around a box is read (`soft-shadows.ts`), for its
+ * values are the application's own scale. An icon's colour is read as it is seen, whether a mask or a drawing gives it. Space is
  * measured between boxes, never read from CSS: the insets between a box and what it holds, and the
  * gaps between its children. The design's layout says which sides are free space the layout hands
  * out, so a text that is wider in another face is not a spacing mistake.
@@ -63,7 +64,6 @@ import {
   type SideAround,
 } from "./cells.ts";
 import {
-  channels,
   fadedTo,
   isOpaque,
   isSameLine,
@@ -71,6 +71,7 @@ import {
   lineWidthOf,
   sameBorder,
   sameColour,
+  seenOver,
 } from "./colours.ts";
 import { type Edges, edgesOf, toldBySide } from "./edges.ts";
 import {
@@ -92,8 +93,16 @@ import {
   sideOf,
 } from "./lattice.ts";
 import { linesIn, numbersIn, onOneLine } from "./lines.ts";
-import type { RecordedElement } from "./record.ts";
+import type { BoxShadow, RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
+import {
+  isSharp,
+  offsetOf,
+  reachOf,
+  type SeenShadow,
+  seenShadowOf,
+  shadowColourOf,
+} from "./soft-shadows.ts";
 import { type ReadElement, withStyledPictures } from "./styled-pictures.ts";
 
 /** What the check reads of a design's layer: its name, and how it sizes and lays out. */
@@ -326,12 +335,12 @@ const besideFramed = (
 
 /**
  * The elements of a page, an image's as large and where it is `drawn`, not with the padding around
- * it. They are without `placed` and `seenCorners`: few say them, and those of one shape are read
- * faster.
+ * it. They are without `placed`, `seenCorners` and `shadow`: few say them, and those of one shape
+ * are read faster.
  */
 const nodesOf = (records: readonly ReadElement[]): Node[] => {
   const nodes = records.map(
-    ({ drawn, placed: _, seenCorners: __, ...r }, i): Node => ({
+    ({ drawn, placed: _, seenCorners: __, shadow: ___, ...r }, i): Node => ({
       ...r,
       ...drawn,
       ...(r.ring && ringedAs(r)),
@@ -362,6 +371,13 @@ const sameBox = (a: CheckBox, b: CheckBox) =>
     Math.abs(a.y - b.y) <= 1 &&
     Math.abs(a.width - b.width) <= 2 &&
     Math.abs(a.height - b.height) <= 2);
+
+/** Whether each edge of the one box is within `off` of the other's. */
+const isAtEdges = (a: CheckBox, b: CheckBox, off: number) =>
+  Math.abs(a.x - b.x) <= off &&
+  Math.abs(a.y - b.y) <= off &&
+  Math.abs(a.x + a.width - b.x - b.width) <= off &&
+  Math.abs(a.y + a.height - b.y - b.height) <= off;
 
 /** The box `a`, no longer than `b`. */
 const cutTo = (a: CheckBox, b: CheckBox): CheckBox => ({
@@ -460,8 +476,8 @@ const isSeen = (n: Node) => draws(n) || isPicture(n);
  * Whether it is a box or a picture seen whole, with no words: not a shape that styles draw beside what
  * their element shows, which is a line or a fill over that where it is not the design's.
  */
-const mayBeExtraBox = (n: Node) =>
-  isSeen(n) &&
+const mayBeExtraBox = (n: Node, isShadowed: (n: Node) => boolean) =>
+  (isSeen(n) || isShadowed(n)) &&
   !(n.clipped || n.shapeBeside) &&
   n.text === "" &&
   Math.min(n.width, n.height) >= 1 &&
@@ -2169,7 +2185,7 @@ const drawnUnder = (nodes: readonly Node[], n: Node) =>
  */
 const stackOf = (
   nodes: readonly Node[],
-  texts: readonly Set<number>[],
+  texts: readonly ReadonlySet<number>[],
   n: Node
 ): Node[] => {
   const up: Node[] = [];
@@ -2203,19 +2219,6 @@ const stackOf = (
     at = only;
   }
   return [...up.reverse(), n, ...down];
-};
-
-/** The colour seen where `fill` is drawn over `under`, which nothing is seen through. */
-const seenOver = (fill: string | undefined, under: string) => {
-  if (!(fill?.startsWith("#") && under.startsWith("#"))) {
-    return fill;
-  }
-  const [alpha = 255] = channels(fill).slice(3);
-  const below = channels(under);
-  const mixed = channels(fill)
-    .slice(0, 3)
-    .map((v, k) => (v * alpha + (below[k] ?? 0) * (255 - alpha)) / 255);
-  return `#${mixed.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 };
 
 /**
@@ -2610,6 +2613,13 @@ interface HeldLooks extends Pick<Looks, "mine" | "theirs"> {
 /** A check, and which element of the build stands for one of the design, by their places. */
 interface PairedCheck extends BuildCheck {
   readonly pair: ReadonlyMap<number, number>;
+}
+
+/** An element with something soft around the `box` it was recorded with. */
+interface Shadowed {
+  readonly box: CheckBox;
+  readonly n: Node;
+  readonly shadow: BoxShadow;
 }
 
 /** The two sides compared as `compared` reads what is `inSight` of them. */
@@ -9854,6 +9864,160 @@ const checkSides = (
 
   /** What the design draws where the build has an element of its own. */
   const drawnInDesign = drawnOn(inDesign, inBuild);
+  /**
+   * The boxes of `mine` with something soft around them, held to those of `theirs`, where
+   * `drawn` says how that may draw what `mine` has. Only whether there is a shadow is compared: any
+   * around the same box, or around one as large at its place, stands for it, whatever its values.
+   */
+  const softShadowsOf = (
+    mine: Side,
+    theirs: Side,
+    drawn: ReturnType<typeof drawnOn>
+  ) => {
+    const recordsOf = ({ nodes }: Side) =>
+      nodes === D ? compared.design : compared.build;
+    const shadowedIn = (side: Side): Shadowed[] =>
+      recordsOf(side).flatMap((r, i) =>
+        r.shadow && (r.shadow.unsure || r.shadow.cast.length > 0)
+          ? [{ box: boxOf(r), n: side.nodes[i] as Node, shadow: r.shadow }]
+          : []
+      );
+    // One read before shadows were says of none that it is there, nor that it is not.
+    const isRead = [mine, theirs].every((side) =>
+      recordsOf(side).some((r) => r.shadow)
+    );
+    const own = isRead ? shadowedIn(mine) : [];
+    const others = own.length > 0 ? shadowedIn(theirs) : [];
+    const ownOf = new Map(own.map((one) => [one.n.i, one] as const));
+    const shown = new Map<Shadowed, SeenShadow | undefined>();
+    /** What is seen of the shadows of `one`, over what lies under it and is not as large. */
+    const shownOf = ({ nodes }: Side, one: Shadowed) => {
+      if (!shown.has(one)) {
+        const beneath = drawnUnder(nodes, one.n).filter(
+          (o) => !isOfSize(o, one.box, NEAR)
+        );
+        const behind = colourAt(beneath, one.box);
+        shown.set(one, seenShadowOf(one.shadow, behind, one.n.opacity));
+      }
+      return shown.get(one);
+    };
+    /** Whether what is drawn after `one` covers its shadow on every side it is `seen` on. */
+    const isCovered = ({ box, n, shadow }: Shadowed, seen: SeenShadow) => {
+      const { bottom, left, right, top } = boundsOf(box);
+      const across = { ...n, height: 1, radius: 0, width: box.width, x: left };
+      const down = { ...n, height: box.height, radius: 0, width: 1, y: top };
+      const beside = [
+        { ...across, y: top - 1 },
+        { ...down, x: right },
+        { ...across, y: bottom },
+        { ...down, x: left - 1 },
+      ];
+      return (
+        shadow.raised !== true &&
+        seen.sides.every((side) =>
+          isHidden(mine.nodes, beside[side] as Node, [n])
+        )
+      );
+    };
+    /** The elements of `theirs` that hold the texts of `n`, and no others: the innermost first. */
+    const aroundTexts = (n: Node): Node[] => {
+      const texts = [...(mine.texts[n.i] as Set<number>)].map((t) =>
+        mine.matched.get(t)
+      );
+      const first = theirs.nodes[texts[0] ?? -1];
+      const wanted = new Set(texts.filter((t) => t !== undefined));
+      return first && wanted.size === texts.length
+        ? [first.i, ...ancestors(theirs.nodes, first)]
+            .map((k) => theirs.nodes[k] as Node)
+            .filter((o) => sameSet(theirs.texts[o.i] as Set<number>, wanted))
+        : [];
+    };
+    /** What `theirs` has for the box of `one`, which the shadow would be around. */
+    const hostOf = ({ box, n }: Shadowed): Node | undefined => {
+      const its = theirs.nodes[mine.matched.get(n.i) ?? -1];
+      if (its) {
+        return its;
+      }
+      const around = aroundTexts(n)
+        .filter((o) => isSizedAs(box, o))
+        .sort((a, b) => apart(box, a) - apart(box, b));
+      const places = drawn.placesOf(n);
+      return (
+        around[0] ??
+        theirs.nodes.findLast(
+          (o) =>
+            isSeen(o) && places.some((place) => isAtEdges(o, place, AT_PLACE))
+        )
+      );
+    };
+    /** Whether `other` is the shadow of another box of `mine`, which it is at the place of. */
+    const isOfAnother = (other: Shadowed, one: Shadowed) => {
+      const its = ownOf.get(theirs.matched.get(other.n.i) ?? -1);
+      return (
+        its !== undefined &&
+        its !== one &&
+        !isAtEdges(its.box, one.box, AT_PLACE)
+      );
+    };
+    /** Whether `theirs` has a shadow around `host`, its box for `one`, or may have. */
+    const isThere = (one: Shadowed, host: Node) => {
+      if (others.length === 0) {
+        return false;
+      }
+      const places = [boxOf(host), ...drawn.placesOf(one.n)];
+      const around = new Set(aroundTexts(one.n));
+      return others.some((other) => {
+        const isAt =
+          other.n === host ||
+          places.some((place) => isAtEdges(other.box, place, AT_PLACE)) ||
+          (around.has(other.n) && !isOfAnother(other, one));
+        return other.shadow.unsure
+          ? isAt || isAtEdges(other.box, host, MOVED)
+          : isAt && shownOf(theirs, other) !== undefined;
+      });
+    };
+    /**
+     * Whether `theirs` draws the shadow `css` at `host` as a line, where the box `n` has none: a
+     * shadow no further out than one, or one with no blur in its colour; or as a box laid under it.
+     */
+    const isLineThere = (css: string, { n }: Shadowed, host: Node) => {
+      const line = lookOf(stackOf(theirs.nodes, theirs.texts, host)).border;
+      const isLined =
+        line !== undefined &&
+        lookOf(stackOf(mine.nodes, mine.texts, n)).border === undefined;
+      const colour = shadowColourOf(css);
+      if (!isSharp(css)) {
+        return isLined && reachOf(css) <= LINE;
+      }
+      const { x, y } = offsetOf(css);
+      const at = { ...boxOf(host), x: host.x + x, y: host.y + y };
+      return (
+        (isLined && sameColour(lineColourOf(line), colour)) ||
+        theirs.nodes.some(
+          (o) => sameColour(o.fill, colour) && isAtEdges(o, at, AT_PLACE)
+        )
+      );
+    };
+    /** The shadow of `one`, as it is written, where it is seen and `theirs` has none at `host`. */
+    const lostAt = (one: Shadowed, host: Node): string | undefined => {
+      if (one.shadow.unsure || isThere(one, host)) {
+        return;
+      }
+      const seen = shownOf(mine, one);
+      return seen && !(isCovered(one, seen) || isLineThere(seen.css, one, host))
+        ? seen.css
+        : undefined;
+    };
+    /** The shadow seen around `n`, as it is written. */
+    const shadowOf = (n: Node): string | undefined => {
+      const one = ownOf.get(n.i);
+      const seen = one && !one.shadow.unsure ? shownOf(mine, one) : undefined;
+      return one && seen && !isCovered(one, seen) ? seen.css : undefined;
+    };
+    return { hostOf, lostAt, own, ownOf, shadowOf };
+  };
+  const shadowsLost = softShadowsOf(inDesign, inBuild, drawnByBuild);
+  const shadowsAdded = softShadowsOf(inBuild, inDesign, drawnInDesign);
   /** The design's texts and pictures that both have, in `n` of `side` or `n` itself. */
   const contentOf = (side: Side, n: Node) =>
     new Set(
@@ -10003,6 +10167,15 @@ const checkSides = (
       drawnInDesign.isUnseen({ ...b, border: undefined }, places)
         ? undefined
         : b.fill;
+    /** Whether `b` has a soft shadow, and the design no box for it that would be told to lack it. */
+    const isShadowedAlone = (b: Node) => {
+      const one = shadowsAdded.ownOf.get(b.i);
+      return (
+        one !== undefined &&
+        shadowsAdded.shadowOf(b) !== undefined &&
+        shadowsAdded.hostOf(one) === undefined
+      );
+    };
     /** Whether the design has `b` in another way or another place, which it then takes. */
     const takesKnown = (b: Node, places: readonly CheckBox[]) => {
       const holdsNone = contentOf(inBuild, b).size === 0;
@@ -10011,8 +10184,9 @@ const checkSides = (
         const top = D.findLast((n) => isOver(place, n)) ?? d;
         return !isPage(layerOf(d)) && layerOf(top) === layerOf(d);
       };
+      const isShadowed = isShadowedAlone(b);
       return (
-        drawnInDesign.isUnseen(b, places) ||
+        (!isShadowed && drawnInDesign.isUnseen(b, places)) ||
         places.some((place) =>
           drawnInDesign.isUnreadAt(place, (d) => isOwn(d, place))
         ) ||
@@ -10024,7 +10198,7 @@ const checkSides = (
         (holdsNone && isDrawnInDesign(b, places)) ||
         // One a row is told to have too many is not one lost elsewhere that moved here.
         takesLost(b, places, holdsNone && !addedToRow.has(b.i)) ||
-        (!isPicture(b) &&
+        (!(isPicture(b) || isShadowed) &&
           seenFillOf(b, places) === undefined &&
           (b.border === undefined || isFramed(b, places)))
       );
@@ -10056,12 +10230,14 @@ const checkSides = (
       const at = layerAround(holder);
       const box = B[pair.get(at) ?? holder] as Node;
       const fill = seenFillOf(b, places);
+      const shadow = shadowsAdded.shadowOf(b);
       const { place, what } = describedIn(b, box);
       const looks = isPicture(b)
         ? []
         : [
             ...(fill === undefined ? [] : [`fill ${fill}`]),
             ...(b.border === undefined ? [] : [`border ${b.border}`]),
+            ...(shadow === undefined ? [] : [`shadow ${shadow}`]),
           ];
       listed.add(b.i);
       found.push({
@@ -10158,7 +10334,8 @@ const checkSides = (
       if (isKept) {
         reportPhotoOf(b, holder);
       }
-      const isOne = mayBeExtraBox(b) && !(isKept || isOffPage(b));
+      const isOne =
+        !(isKept || isOffPage(b)) && mayBeExtraBox(b, isShadowedAlone);
       if (!isOne || holder === undefined || isBesidePage(b, holder)) {
         continue;
       }
@@ -10173,6 +10350,83 @@ const checkSides = (
     }
   };
   reportExtraBoxes();
+
+  /**
+   * The soft shadows that one side alone draws, each once, on the design's box that has it or that
+   * the build gives it.
+   */
+  const compareShadows = () => {
+    const toldAs = (kind: Found["kind"], of: "at" | "buildAt") =>
+      new Set(found.filter((f) => f.kind === kind).map((f) => f[of]));
+    const missing = toldAs("missing", "at");
+    const added = toldAs("extra", "buildAt");
+    const isIn = (
+      nodes: readonly Node[],
+      n: Node,
+      those: ReadonlySet<number | undefined>
+    ) => those.has(n.i) || ancestors(nodes, n).some((k) => those.has(k));
+    /** The layer drawn as the box of `d`, on it or in it: a wrapper may be the one with the shadow. */
+    const layerAt = (d: Node) =>
+      stackOf(D, dTexts, d).find((n) => n.id !== undefined)?.i;
+    /** How a line names the design's box `d`, which the build has as `b`. */
+    const namedOn = (d: Node, b: Node) => {
+      const layer = layerAt(d) ?? layerOf(d);
+      const box = D[layer] as Node;
+      if (box.id === undefined || isPage(layer)) {
+        return;
+      }
+      if (layer === d.i || sameBox(box, d)) {
+        return { at: layer, buildAt: b.i };
+      }
+      return isPartOf(d, layer) ? partOf(d, b) : undefined;
+    };
+    /** Whether another part alike beside `d` is not as it is: which has a shadow is a state. */
+    const isOneState = (d: Node) =>
+      layerAt(d) === undefined &&
+      D.some(
+        (n) =>
+          n !== d &&
+          n.tag === d.tag &&
+          n.id === undefined &&
+          layerOf(n) === layerOf(d) &&
+          isAlikeBeside(n, d) &&
+          (shadowsLost.shadowOf(n) === undefined) !==
+            (shadowsLost.shadowOf(d) === undefined)
+      );
+    /** As large, side by side; or as high in one box, around as many words, as tabs are. */
+    const isAlikeBeside = (n: Node, d: Node) =>
+      isInLine(n, d) ||
+      (n.parent === d.parent &&
+        Math.abs(n.height - d.height) <= NEAR &&
+        (dTexts[d.i]?.size ?? 0) > 0 &&
+        dTexts[n.i]?.size === dTexts[d.i]?.size);
+    const told = new Set<string>();
+    const tell = (d: Node, b: Node, looks: Pick<Found, "build" | "design">) => {
+      const on = namedOn(d, b);
+      const key = `${on?.at} ${on && "part" in on ? on.part : ""}`;
+      if (on && !told.has(key) && !isCutAway(d, b) && !isOneState(d)) {
+        told.add(key);
+        found.push({ ...on, ...looks, kind: "look", what: "shadow" });
+      }
+    };
+    for (const one of shadowsLost.own.filter(({ n }) => !isIn(D, n, missing))) {
+      const host = shadowsLost.hostOf(one);
+      const design = host && shadowsLost.lostAt(one, host);
+      if (host && design) {
+        tell(one.n, host, { build: "none", design });
+      }
+    }
+    for (const one of shadowsAdded.own.filter(
+      ({ n }) => !(isPageSized(n) || isIn(B, n, added))
+    )) {
+      const host = shadowsAdded.hostOf(one);
+      const build = host && shadowsAdded.lostAt(one, host);
+      if (host && build) {
+        tell(host, one.n, { build, design: "none" });
+      }
+    }
+  };
+  compareShadows();
 
   /**
    * The design's texts the build lays over a field, or over the edge around it. What holds one there

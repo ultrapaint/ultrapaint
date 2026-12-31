@@ -196,6 +196,15 @@ export const RecordedElement = Schema.Struct({
   role: Schema.optional(Schema.String),
   rounds: Schema.optional(Schema.Literal(true)),
   seenCorners: Schema.optional(Schema.Array(Schema.NullOr(Schema.Number))),
+  shadow: Schema.optional(
+    Schema.Struct({
+      cast: Schema.Array(
+        Schema.Struct({ css: Schema.String, seen: Schema.Array(Schema.Number) })
+      ),
+      raised: Schema.optional(Schema.Literal(true)),
+      unsure: Schema.optional(Schema.Literal(true)),
+    })
+  ),
   spare: Schema.optional(Schema.Number),
   src: Schema.optional(Schema.String),
   styled: Schema.optional(Schema.Array(StyledPicture)),
