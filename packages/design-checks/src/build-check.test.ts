@@ -6170,6 +6170,22 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   );
 
   it(
+    "is told of on the card itself where a layer around it is as large",
+    async () => {
+      const list = (inner: string) =>
+        `<div data-ed-node="list" style="display:flex;width:160px">${inner}</div>`;
+      assert.deepStrictEqual(
+        await said(list(tide(SHADOW)), list(tide(""))),
+        LOST
+      );
+      const wrapped = (css: string) =>
+        list(holding(`width:160px;border-radius:8px;${css}`, tide("")));
+      assert.deepStrictEqual(await said(wrapped(SHADOW), wrapped("")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "is seen over a gradient",
     async () => {
       const over = (css: string) =>
