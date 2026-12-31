@@ -8352,7 +8352,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it.each([3, 5])(
-      "has another line told of for the grid in a list of %i whose rows are in boxes with the line above them, the first of them chosen",
+      "has a line in another colour told of for the grid in a list of %i whose rows are in boxes with the line above them, the first of them chosen",
       async (count) => {
         const list = { ...ROWS, cell: chosenIn([0]), count };
         assert.deepStrictEqual(
@@ -8364,7 +8364,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it.each(["top", "right", "bottom", "left"])(
-      "has a chosen cell told of, and no other, where what fills it has its border at the %s alone",
+      "has a chosen cell told of by its border, and no other, where what fills it has that at the %s alone",
       async (side) => {
         const built = filled({
           ...THREE,
@@ -8375,7 +8375,7 @@ describe.skipIf(CHROME === undefined)(
               : name
           ),
         });
-        const told = [`1. *C1* (c1): border none → ${GREY}`];
+        const told = [`1. *C1* (c1): border ${BLUE} → ${GREY}`];
         assert.deepStrictEqual(await said(over(DAY), built), told);
         assert.deepStrictEqual(await said(sided(DAY), built), told);
       },
@@ -8383,7 +8383,7 @@ describe.skipIf(CHROME === undefined)(
     );
 
     it.each(["top", "right", "bottom", "left"])(
-      "has no other cell told of where the chosen one has its border at the %s alone",
+      "has a chosen one's own border that is at the %s alone not told of, and no other cell either",
       async (side) => {
         const built = filled({
           ...THREE,
@@ -8392,9 +8392,128 @@ describe.skipIf(CHROME === undefined)(
         const told = await Promise.all(
           [over(DAY), sided(DAY)].map((design) => said(design, built))
         );
+        assert.deepStrictEqual(told, [[], []]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "does not have a chosen cell's border told of as lost where two boxes that fill it have its sides between them",
+      async () => {
+        const halves = (outer: string, inner: string) =>
+          filled({
+            ...THREE,
+            cell: chosenIn([1], "padding:0"),
+            names: NAMES.map((name, i) =>
+              i === 1
+                ? `<span style="display:block;border:solid #2563eb;border-width:${outer}"><span style="display:block;padding:12px;border:solid #2563eb;border-width:${inner}">${name}</span></span>`
+                : name
+            ),
+          });
+        const builds = [
+          halves("1px 0", "0 1px"),
+          halves("1px 1px 0 0", "0 0 1px 1px"),
+        ];
+        const told = await Promise.all(
+          builds.map((build) => said(over(DAY), build))
+        );
         assert.deepStrictEqual(
-          told.flat().filter((line) => !line.includes("*C1* (c1):")),
+          told.flat().filter((line) => line.includes("*C1* (c1): border")),
           []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const ACCENT = "border-left:2px solid #2563eb";
+    it.each<[string, number, readonly number[], string]>([
+      ["one of two rows", 2, [0], CHOSEN],
+      ["two of three rows", 3, [0, 2], CHOSEN],
+      ["two of three rows, by a line on the left", 3, [0, 1], ACCENT],
+    ])(
+      "has the line in another colour told of, for the grid or its one row, in a list whose rows are in boxes where what is chosen is %s",
+      async (_, count, on, css) => {
+        const list = { ...ROWS, cell: chosenIn(on, css), count };
+        const whole = [`1. *Grid* (grid): border ${GREY} → ${RED}`];
+        assert.deepStrictEqual(
+          await said(inBoxes(list), inBoxes({ ...list, line: "#ef4444" })),
+          whole
+        );
+        const one = inBoxes(list, (i) => (i === 1 ? "#ef4444" : "#d4d4d8"));
+        assert.deepStrictEqual(await said(inBoxes(list), one), [
+          `1. *C1* (c1): border ${GREY} → ${RED}`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line in another colour told of for the grid in a list of two whose chosen row's border is that of what fills it",
+      async () => {
+        const list = { ...ROWS, count: 2 };
+        const build = inBoxes({
+          ...list,
+          cell: chosenIn([0], "padding:0"),
+          line: "#ef4444",
+          names: NAMES.map((name, i) =>
+            i === 0
+              ? `<span style="display:block;padding:12px;border:1px solid #2563eb">${name}</span>`
+              : name
+          ),
+        });
+        assert.deepStrictEqual(
+          await said(inBoxes({ ...list, cell: chosenIn([0]) }), build),
+          [`1. *Grid* (grid): border ${GREY} → ${RED}`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the one of two chosen rows told of that has lost its border, in a list whose rows are in boxes",
+      async () => {
+        const design = inBoxes({ ...ROWS, cell: chosenIn([0, 1]), count: 3 });
+        const build = inBoxes({ ...ROWS, cell: chosenIn([1]), count: 3 });
+        assert.deepStrictEqual(await said(design, build), [
+          `1. *C0* (c0): border ${BLUE} → none`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["none", "", 4, [2, 3]],
+      ["a line", undefined, 6, [2, 3, 4]],
+    ] as const)(
+      "has a lost line above a row that is all chosen told of on the cell that has none left, with %s around the grid",
+      async (_, css, count, on) => {
+        const chosen = chosenIn(on);
+        const lost = (i: number) => `border-bottom-width:0;${chosen(i)}`;
+        assert.deepStrictEqual(
+          await said(
+            sided({ cell: chosen, count }, css),
+            sided({ cell: lost, count }, css)
+          ),
+          [`1. *C1* (c1): border ${GREY} → none`]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line and the chosen row's border told of once each where both are in one other colour",
+      async () => {
+        const red = CHOSEN.replace("#2563eb", "#ef4444");
+        const build = { ...ROWS, cell: chosenIn([0], red), line: "#ef4444" };
+        assert.deepStrictEqual(
+          await said(
+            inBoxes({ ...ROWS, cell: chosenIn([0]), count: 3 }),
+            inBoxes({ ...build, count: 3 })
+          ),
+          [
+            `1. *C0* (c0): border ${BLUE} → ${RED}`,
+            `2. *Grid* (grid): border ${GREY} → ${RED}`,
+          ]
         );
       },
       BROWSER_TIMEOUT
