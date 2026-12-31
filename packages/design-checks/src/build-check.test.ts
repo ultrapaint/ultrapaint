@@ -6845,6 +6845,8 @@ describe.skipIf(CHROME === undefined)(
       readonly columns?: string;
       readonly count?: number;
       readonly css?: string;
+      /** What is in each cell after its text. */
+      readonly inside?: (i: number) => string;
       readonly line?: string;
       /** The text of each cell. */
       readonly names?: readonly string[];
@@ -6869,14 +6871,19 @@ describe.skipIf(CHROME === undefined)(
     };
     /** The cells of a grid, which `drawn` says the lines of. */
     const cellsOf = (
-      { cell = () => "", count = SQUARE.count, names = NAMES }: Grid,
+      {
+        cell = () => "",
+        count = SQUARE.count,
+        inside = () => "",
+        names = NAMES,
+      }: Grid,
       drawn: (i: number) => string = () => ""
     ) =>
       names
         .slice(0, count)
         .map(
           (name, i) =>
-            `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}"><p style="margin:0">${name}</p></div>`
+            `<div data-ed-node="c${i}" style="box-sizing:border-box;padding:12px;background:#ffffff;font:14px/20px sans-serif;${drawn(i)};${cell(i)}"><p style="margin:0">${name}</p>${inside(i)}</div>`
         );
     const gridOf = (
       { columns = SQUARE.columns, css = "", wide = SQUARE.wide }: Grid,
@@ -8115,11 +8122,399 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
-    /** The second cell with a border of its own, as the day that is chosen has, and `css`. */
+    /** The style of each cell of a grid: `css` on those `at` a place, as the days that are chosen have. */
     const chosenIn =
       (at: readonly number[] = [1], css = CHOSEN) =>
       (i: number) =>
         at.includes(i) ? css : "";
+    it.each<[string, Grid]>([
+      ["a grid", THREE],
+      ["the one at a corner", { ...THREE, cell: chosenIn([0]) }],
+      ["the last one", { ...THREE, cell: chosenIn([5]) }],
+      ["two side by side", { ...THREE, cell: chosenIn([1, 2]) }],
+      ["the last of two", { count: 2 }],
+      ["the first of two", { cell: chosenIn([0]), count: 2 }],
+      [
+        "the first of two, one over the other",
+        { across: 1, cell: chosenIn([0]), columns: "1fr", count: 2 },
+      ],
+      [
+        "cells of a set height",
+        { ...THREE, cell: (i) => `height:80px;${chosenIn()(i)}` },
+      ],
+      ["cells that fall on fractions", { ...THREE, wide: 397.5 }],
+      ["a list's rows", ROWS],
+      [
+        "a round one",
+        { ...THREE, cell: chosenIn([1], `${CHOSEN};border-radius:8px`) },
+      ],
+      [
+        "one of another fill",
+        { ...THREE, cell: chosenIn([1], `${CHOSEN};background:#eff6ff`) },
+      ],
+      [
+        "one with a wider border",
+        {
+          ...THREE,
+          cell: chosenIn([4], "border:2px solid #2563eb;position:relative"),
+        },
+      ],
+    ])(
+      "is those cells over a filled box where some have a border of their own: %s",
+      async (_, grid) => {
+        const cell = grid.cell ?? chosenIn();
+        const chosen = { ...grid, cell };
+        const overLine = {
+          ...grid,
+          cell: (i: number) =>
+            cell(i).includes(CHOSEN) ? `${cell(i)};margin:-1px` : cell(i),
+        };
+        assert.deepStrictEqual(
+          await amongAll([over(chosen), filled(chosen)]),
+          []
+        );
+        assert.deepStrictEqual(
+          await amongAll([sided(chosen), filled(chosen)]),
+          []
+        );
+        assert.deepStrictEqual(
+          await bothWays(over(chosen), filled(overLine)),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A list whose rows are each in a box, which has the line above them: `lineOn` that of each. */
+    const inBoxes = (list: Grid, lineOn?: (i: number) => string) => {
+      const { line, wide, width } = { ...SQUARE, ...list };
+      const rows = cellsOf(list)
+        .map(
+          (row, i) =>
+            `<div style="${i ? `border-top:${width}px solid ${lineOn?.(i) ?? line}` : ""}">${row}</div>`
+        )
+        .join("");
+      return `<div data-ed-node="grid" style="box-sizing:border-box;width:${wide}px;border:${width}px solid ${line}">${rows}</div>`;
+    };
+    const DAY = { ...THREE, cell: chosenIn() } satisfies Grid;
+    const BLUE = "1 #2563eb";
+    const GREY = "1 #d4d4d8";
+    const RED = "1 #ef4444";
+    /** A chosen day, and `mistake`, in each design whose borders its build has as a filled box, and back. */
+    const eachOnFill = (mistake: Grid) =>
+      Promise.all(
+        [
+          [over, filled],
+          [sided, filled],
+          [filled, over],
+          [filled, sided],
+        ].map(([design = over, build = over]) =>
+          said(design(DAY), build({ ...DAY, ...mistake }))
+        )
+      );
+    it.each<[string, Grid, readonly string[]]>([
+      [
+        "the chosen one has no border of its own",
+        { cell: () => "" },
+        [`1. *C1* (c1): border ${BLUE} → ${GREY}`],
+      ],
+      [
+        "the chosen one has another colour",
+        { cell: chosenIn([1], CHOSEN.replace("#2563eb", "#ef4444")) },
+        [`1. *C1* (c1): border ${BLUE} → ${RED}`],
+      ],
+      [
+        "the chosen one has a wider border",
+        { cell: chosenIn([1], `${CHOSEN};border-width:2px;padding:11px`) },
+        [`1. *C1* (c1): border ${BLUE} → 2 #2563eb`],
+      ],
+      [
+        "another is chosen",
+        { cell: chosenIn([4]) },
+        [
+          `1. *C1* (c1): border ${BLUE} → ${GREY}`,
+          `2. *C4* (c4): border ${GREY} → ${BLUE}`,
+        ],
+      ],
+      [
+        "one more is chosen",
+        { cell: chosenIn([1, 4]) },
+        [`1. *C4* (c4): border ${GREY} → ${BLUE}`],
+      ],
+      [
+        "the line has another colour",
+        { line: "#ef4444" },
+        [`1. *Grid* (grid): border ${GREY} → ${RED}`],
+      ],
+      [
+        "the line has the chosen one's colour",
+        { cell: () => "", line: "#2563eb" },
+        [`1. *Grid* (grid): border ${GREY} → ${BLUE}`],
+      ],
+      [
+        "another has another fill",
+        { cell: (i) => (i === 3 ? "background:#fef3c7" : chosenIn()(i)) },
+        ["1. *C3* (c3): fill #ffffff → #fef3c7"],
+      ],
+    ])(
+      "has only what is wrong told of over a filled box where one is chosen: %s",
+      async (_, mistake, told) => {
+        assert.deepStrictEqual(await eachOnFill(mistake), [
+          told,
+          told,
+          told,
+          told,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a wider line told of for the grid where one is chosen, and the words that moves",
+      async () => {
+        const wide = "1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8";
+        assert.deepStrictEqual(await eachOnFill({ width: 2 }), [
+          [wide],
+          [wide],
+          // The border of the chosen one lies over the wider line, and its words 2 px further up.
+          [wide, "2. *C1* (c1): inset top 13 → 11"],
+          [wide],
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line told of where the build has none beside the chosen one's",
+      async () => {
+        const none = gridOf(THREE, "", cellsOf(DAY));
+        const cells = "*C0* (c0) and 4 more like it";
+        assert.deepStrictEqual(await said(over(DAY), none), [
+          `1. ${cells} (c2, c3, c4, c5): border 1 #d4d4d8 → none`,
+        ]);
+        assert.deepStrictEqual(await said(filled(DAY), none), [
+          "1. *Grid* (grid): fill #d4d4d8 → none",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([[[0]], [[1]], [[3]], [[1, 2]]])(
+      "is a list whose rows are in boxes with the line above them, over a filled box where some are chosen: %j",
+      async (on) => {
+        const list = { ...ROWS, cell: chosenIn(on), count: 5 };
+        assert.deepStrictEqual(await bothWays(inBoxes(list), filled(list)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      [2, 1],
+      [3, 0],
+      [3, 1],
+      [3, 2],
+      [5, 1],
+    ])(
+      "has nothing told of in a list of %i whose rows are in boxes with the line above them, where the build has it too and row %i is chosen",
+      async (count, on) => {
+        const list = inBoxes({ ...ROWS, cell: chosenIn([on]), count });
+        assert.deepStrictEqual(await said(list, list), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const LIST = { ...ROWS, cell: chosenIn() } satisfies Grid;
+    it.each<[string, string, readonly string[]]>([
+      [
+        "the chosen row's border",
+        inBoxes({
+          ...ROWS,
+          cell: chosenIn([1], CHOSEN.replace("#2563eb", "#ef4444")),
+        }),
+        [`1. *C1* (c1): border ${BLUE} → ${RED}`],
+      ],
+      [
+        "the line of the list",
+        inBoxes({ ...LIST, line: "#ef4444" }),
+        [`1. *Grid* (grid): border ${GREY} → ${RED}`],
+      ],
+      [
+        "the line under the chosen row alone",
+        inBoxes(LIST, (i) => (i === 2 ? "#ef4444" : "#d4d4d8")),
+        [`1. *C2* (c2): border ${GREY} → ${RED}`],
+      ],
+    ])(
+      "has only what is wrong told of in a list whose rows are in boxes with the line above them: %s",
+      async (_, build, told) => {
+        assert.deepStrictEqual(await said(inBoxes(LIST), build), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    /** A grid's cells, the second with a border of `colour` on what `css` lays over it. */
+    const laidOver = (css: string, colour = "#2563eb") => ({
+      ...THREE,
+      cell: (i: number) => (i === 1 ? "position:relative" : ""),
+      inside: (i: number) =>
+        i === 1
+          ? `<span style="position:absolute;border:1px solid ${colour};${css}"></span>`
+          : "",
+    });
+    it.each([
+      ["at its edges", "inset:0"],
+      ["over the line around it", "inset:-1px"],
+    ])(
+      "is those cells over a filled box where what is in the chosen one has its border, %s",
+      async (_, css) => {
+        const built = filled(laidOver(css));
+        assert.deepStrictEqual(await bothWays(over(DAY), built), []);
+        assert.deepStrictEqual(await bothWays(sided(DAY), built), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the border of what is in the chosen cell told of once where it has another colour",
+      async () => {
+        const built = filled(laidOver("inset:0", "#ef4444"));
+        const told = [`1. *C1* (c1): border ${BLUE} → ${RED}`];
+        assert.deepStrictEqual(await said(over(DAY), built), told);
+        assert.deepStrictEqual(await said(sided(DAY), built), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it.each([
+      ["borders", (grid: Grid) => over(grid)],
+      ["a filled box", (grid: Grid) => filled(grid)],
+    ])(
+      "is those cells where one at a corner is chosen and round, and the build shows %s",
+      async (name, build) => {
+        const day = {
+          ...THREE,
+          cell: chosenIn([0], `${CHOSEN};border-radius:8px`),
+        };
+        const design = name === "borders" ? filled(day) : over(day);
+        assert.deepStrictEqual(await said(design, build(day)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is those cells over a filled box where the chosen one is round and has a ring",
+      async () => {
+        const day = {
+          ...THREE,
+          cell: chosenIn([1], `${CHOSEN};border-radius:8px`),
+        };
+        const ring = {
+          ...THREE,
+          cell: chosenIn(
+            [1],
+            "position:relative;border-radius:8px;box-shadow:inset 0 0 0 1px #2563eb"
+          ),
+        };
+        assert.deepStrictEqual(await bothWays(over(day), filled(ring)), []);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has one cell in another colour told of by itself in a grid of four",
+      async () => {
+        const one = {
+          cell: chosenIn([0], "border-color:#ef4444;position:relative"),
+        };
+        assert.deepStrictEqual(await said(over(), over(one)), [
+          `1. *C0* (c0): border ${GREY} → ${RED}`,
+        ]);
+        assert.deepStrictEqual(await said(filled(), over(one)), [
+          `1. *C0* (c0): border ${GREY} → ${RED}`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has both told of where the other of two is chosen",
+      async () => {
+        const two = (at: number): Grid => ({ cell: chosenIn([at]), count: 2 });
+        assert.deepStrictEqual(await said(sided(two(1)), filled(two(0))), [
+          `1. *C0* (c0): border ${GREY} → ${BLUE}`,
+          `2. *C1* (c1): border ${BLUE} → ${GREY}`,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has the line told of for the grid where the first of two is chosen",
+      async () => {
+        const two = { cell: chosenIn([0]), count: 2 } satisfies Grid;
+        const told = [`1. *Grid* (grid): border ${GREY} → ${RED}`];
+        const red = filled({ ...two, line: "#ef4444" });
+        assert.deepStrictEqual(await said(over(two), red), told);
+        assert.deepStrictEqual(await said(sided(two), red), told);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is that grid whether the chosen one's border is inside it or over a line of 2 px, where both show a filled box",
+      async () => {
+        const border = "border:2px solid #2563eb;position:relative";
+        const on = (css: string) =>
+          filled({
+            ...THREE,
+            cell: chosenIn([1], `${border};${css}`),
+            width: 2,
+          });
+        assert.deepStrictEqual(
+          await bothWays(on("padding:10px"), on("margin:-2px")),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a box in the line's colour told of where it is laid over the chosen one",
+      async () => {
+        const on = { ...DAY, css: "position:relative" };
+        const bar =
+          '<div style="position:absolute;left:160px;top:10px;width:40px;height:24px;background:#d4d4d8"></div>';
+        const told = [
+          "1. *Grid* (grid): a box in it, 40×24 at 160, 10, fill #d4d4d8, is not in the design",
+        ];
+        assert.deepStrictEqual(
+          await said(over(on), withMore(filled(on), bar)),
+          told
+        );
+        assert.deepStrictEqual(
+          await said(sided(on), withMore(filled(on), bar)),
+          told
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "has a ring told of on the cell beside the chosen one, where both show a filled box",
+      async () => {
+        const two = (css = ""): Grid => ({
+          cell: (i) => (i ? css : `${CHOSEN};margin:-1px`),
+          count: 2,
+        });
+        assert.deepStrictEqual(
+          await said(
+            filled(two()),
+            filled(two("box-shadow:inset 0 0 0 2px #2563eb"))
+          ),
+          ["1. *C1* (c1): border none → 2 #2563eb"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
 
     it(
       "has a list answered whose rows are boxes with a wide line, the first and the last of them chosen",
@@ -8131,19 +8526,13 @@ describe.skipIf(CHROME === undefined)(
           count: 4,
           width: 2,
         } satisfies Grid;
-        const rows = cellsOf(list)
-          .map(
-            (row, i) =>
-              `<div style="${i ? "border-top:2px solid #d4d4d8" : ""}">${row}</div>`
-          )
-          .join("");
-        const design = `<div data-ed-node="grid" style="box-sizing:border-box;width:400px;border:2px solid #d4d4d8">${rows}</div>`;
-        const before = gridOf(
+        const design = inBoxes(list);
+        const build = gridOf(
           list,
           "padding:2px 0 0 2px",
           cellsOf(list, () => "border:2px solid #d4d4d8;margin:-2px 0 0 -2px")
         );
-        assert.deepStrictEqual(await said(design, before), [
+        assert.deepStrictEqual(await said(design, build), [
           "1. *C0* (c0): border 2 #d4d4d8 → none",
           "2. *C1* (c1) and 1 more like it (c2): border none → 2 #d4d4d8",
           "3. *Grid* (grid): a box in it, 396×48 at 2, 140: border 2 #d4d4d8 → 1 #2563eb",
@@ -8157,6 +8546,8 @@ describe.skipIf(CHROME === undefined)(
 
     const HAS_FILL = "*Grid* (grid): fill none → #d4d4d8";
     const HAS_NONE = "*Grid* (grid): fill #d4d4d8 → none";
+    /** Lays cells out as cards on a panel. */
+    const ON_PANEL = "gap:12px;padding:12px;background:#e4e4e7";
     it.each<[string, string, string, readonly string[]]>([
       [
         "a wider gap",
@@ -8188,15 +8579,85 @@ describe.skipIf(CHROME === undefined)(
         ],
       ],
       [
-        "a line that is not the same between all its cells",
+        "a line that is not the same between any of its cells",
         filled(),
-        over({ cell: (i) => (i === 0 ? "border-color:#ef4444" : "") }),
+        over({
+          cell: (i) =>
+            `border-color:${["#ef4444", "#22c55e", "#2563eb", "#d4d4d8"][i]}`,
+        }),
         [
           "1. *C0* (c0): border none → 1 #ef4444",
           "   - follows from it: *Grid* (grid): gap 1 → -1",
-          "2. *C1* (c1) and 2 more like it (c2, c3): border none → 1 #d4d4d8",
-          `3. ${HAS_NONE}`,
+          "2. *C1* (c1): border none → 1 #22c55e",
+          "3. *C2* (c2): border none → 1 #2563eb",
+          "4. *C3* (c3): border none → 1 #d4d4d8",
+          `5. ${HAS_NONE}`,
         ],
+      ],
+      [
+        "most of its cells with a border of their own",
+        over({ ...THREE, cell: chosenIn([0, 1, 2, 3]) }),
+        filled({ ...THREE, cell: chosenIn([0, 1, 2, 3]) }),
+        [
+          "1. *C4* (c4) and 1 more like it (c5): border 1 #d4d4d8 → none",
+          `2. ${HAS_FILL}`,
+        ],
+      ],
+      [
+        "most of its cells with a ring",
+        over({ ...THREE, cell: chosenIn([0, 1, 2, 3]) }),
+        filled({
+          ...THREE,
+          cell: chosenIn(
+            [0, 1, 2, 3],
+            "position:relative;box-shadow:inset 0 0 0 1px #2563eb"
+          ),
+        }),
+        [
+          "1. *C4* (c4) and 1 more like it (c5): border 1 #d4d4d8 → none",
+          `2. ${HAS_FILL}`,
+        ],
+      ],
+      [
+        "a chosen cell larger than its place",
+        over({ ...THREE, cell: chosenIn() }),
+        filled({ ...THREE, cell: chosenIn([1], `${CHOSEN};margin:-5px`) }),
+        [
+          "1. *C0* (c0): border 1 #d4d4d8 → none",
+          "   - follows from it: *Grid* (grid): inset top 0 → -4",
+          "2. *C2* (c2) and 3 more like it (c3, c4, c5): border 1 #d4d4d8 → none",
+          `3. ${HAS_FILL}`,
+        ],
+      ],
+      [
+        "cards with a border each",
+        gridOf(
+          THREE,
+          ON_PANEL,
+          cellsOf(THREE, () => AROUND)
+        ),
+        gridOf(
+          THREE,
+          ON_PANEL,
+          cellsOf(THREE, () => "border:1px solid #ef4444")
+        ),
+        [
+          "1. *C0* (c0) and 5 more like it (c1, c2, c3, c4, c5): border 1 #d4d4d8 → 1 #ef4444",
+        ],
+      ],
+      [
+        "cards with a border each, one of them chosen",
+        gridOf(
+          THREE,
+          ON_PANEL,
+          cellsOf(THREE, () => AROUND)
+        ),
+        gridOf(
+          DAY,
+          ON_PANEL,
+          cellsOf(DAY, () => AROUND)
+        ),
+        ["1. *C1* (c1): border 1 #d4d4d8 → 1 #2563eb"],
       ],
       [
         "a line that some of its cells have not",
@@ -8211,7 +8672,7 @@ describe.skipIf(CHROME === undefined)(
       ],
       [
         "cards on a panel",
-        gridOf({}, "gap:12px;padding:12px;background:#e4e4e7", cellsOf({})),
+        gridOf({}, ON_PANEL, cellsOf({})),
         gridOf({}, "gap:12px;padding:12px;background:#ccfbf1", cellsOf({})),
         ["1. *Grid* (grid): fill #e4e4e7 → #ccfbf1"],
       ],
