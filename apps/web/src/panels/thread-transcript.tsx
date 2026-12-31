@@ -8,18 +8,12 @@ import type {
   ToolContent,
 } from "@ultrapaint/contracts/threads";
 import {
-  AppWindow,
   Check,
   ChevronRight,
   Circle,
   CircleDashed,
-  FileText,
-  Image as ImageIcon,
-  type LucideIcon,
   MessagesSquare,
-  Palette,
   Square,
-  SquareDashedMousePointer,
   X,
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useMemo, useRef } from "react";
@@ -37,7 +31,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { chipClass } from "../components/chip.tsx";
 import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
@@ -50,7 +43,6 @@ import {
   diffHunks,
   lineDiff,
 } from "../lib/line-diff.ts";
-import { type SentKind, sentAttachment } from "../lib/sent-attachment.ts";
 import { openChat } from "../lib/thread-actions.ts";
 import {
   formatDuration,
@@ -61,12 +53,12 @@ import {
 } from "../lib/thread-work.ts";
 import { terminalKey, useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
-import { useProject } from "../state/project.ts";
 import {
   CopyMessage,
   MessageActions,
   MessageTime,
 } from "./message-actions.tsx";
+import { SentAttachments } from "./sent-attachments.tsx";
 import { QuestionCard } from "./thread-question-card.tsx";
 import { Permission } from "./thread-questions.tsx";
 import {
@@ -572,56 +564,6 @@ const SentBy = ({ from }: { from: ChatSender }) => {
   );
 };
 
-const ATTACHED: Record<SentKind, LucideIcon> = {
-  file: FileText,
-  image: ImageIcon,
-  layer: SquareDashedMousePointer,
-  page: AppWindow,
-  pick: Palette,
-};
-
-/** What a prompt had attached, over its words: a chip each, what it is in full in its tooltip. */
-const SentAttachments = ({ labels }: { labels: readonly string[] }) => {
-  const pages = useProject((s) => s.pages);
-  if (labels.length === 0) {
-    return null;
-  }
-  return (
-    <ul
-      aria-label="Attached"
-      className="flex max-w-full flex-wrap justify-end gap-1 self-end"
-    >
-      {labels.map((label, i) => {
-        const { kind, name } = sentAttachment(label);
-        const Icon = ATTACHED[kind];
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: a sent prompt's labels never change, and two may be alike.
-          <li className="min-w-0" key={`${label}:${i}`}>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span
-                    className={cn(
-                      chipClass,
-                      "border pr-2 text-muted-foreground"
-                    )}
-                  />
-                }
-              >
-                <Icon aria-hidden />
-                <span className="truncate">
-                  {pages.find((p) => p.file === label)?.name ?? name}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
-          </li>
-        );
-      })}
-    </ul>
-  );
-};
-
 /** A question where it was asked: the card to answer it in while it waits, then what came of it. */
 const Question = ({
   item,
@@ -664,9 +606,9 @@ export const Item = ({
       // from, so the person never takes them for their own.
       return (
         <Message align="end" className="pl-8">
-          <MessageContent className="gap-0.5">
+          <MessageContent className="gap-1.5">
             {item.from ? <SentBy from={item.from} /> : null}
-            <SentAttachments labels={item.attachments} />
+            <SentAttachments item={item} threadId={threadId} />
             <Bubble
               align="end"
               className="max-w-full"

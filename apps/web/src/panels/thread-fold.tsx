@@ -23,7 +23,7 @@ export const Fold = ({
   const [open, setOpen] = useState(false);
   return (
     <Collapsible onOpenChange={setOpen} open={open}>
-      <CollapsibleTrigger className="group/fold -ml-1.5 flex h-6 max-w-full items-center gap-1.5 rounded-md px-1.5 text-left font-body text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+      <CollapsibleTrigger className="group/fold -ml-2 flex h-8 max-w-full items-center gap-1.5 rounded-lg px-2 text-left font-body text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         <span className="min-w-0 truncate">{label}</span>
         {trail}
         <ChevronRight className="size-3.5 shrink-0 text-faint-foreground transition-transform duration-150 group-data-open/fold:rotate-90" />

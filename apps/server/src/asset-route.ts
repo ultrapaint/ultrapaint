@@ -6,12 +6,14 @@
  * its icon among them, are at `GET /api/project-image?path=` (ADR 0005), and a file from the web a
  * picture draws, an image or a web font, at `GET /api/remote-file?url=` (ADR 0008, ADR 0008). The
  * faces a design system names, from a package installed in the project or a file of the
- * repository, are at `GET /api/font?source=` (ADR 0013).
+ * repository, are at `GET /api/font?source=` (ADR 0013). A picture sent with a chat's prompt is at
+ * `GET /api/sent-picture?thread=&file=` (ADR 0019).
  */
 import path from "node:path";
 import { FONT_ROUTE } from "@ultrapaint/contracts/font-source";
 import { PROJECT_IMAGE_ROUTE } from "@ultrapaint/contracts/project";
 import { REMOTE_FILE_ROUTE } from "@ultrapaint/contracts/screenshots";
+import { SENT_PICTURE_ROUTE } from "@ultrapaint/contracts/threads";
 import { Effect, FileSystem } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { ServerConfig } from "./config.ts";
@@ -21,6 +23,7 @@ import { FontFaces } from "./services/font-faces.ts";
 import { imageType, ProjectImages } from "./services/project-images.ts";
 import { ProjectPaths } from "./services/project-paths.ts";
 import { RemoteFiles } from "./services/remote-files.ts";
+import { SentPictures } from "./services/threads/sent-pictures.ts";
 
 export const ASSET_ROUTE = "/api/asset";
 
@@ -128,6 +131,37 @@ export const ProjectImageRoute = HttpRouter.use(
           contentType: type,
           headers: FILE_HEADERS,
         });
+      })
+    );
+  })
+);
+
+/**
+ * A picture sent with a prompt of a chat (ADR 0019): `GET /api/sent-picture?thread=&file=`. It is
+ * named by what it holds, so a browser that has it never asks again.
+ */
+export const SentPictureRoute = HttpRouter.use(
+  Effect.fnUntraced(function* (router) {
+    const pictures = yield* SentPictures;
+    yield* router.add(
+      "GET",
+      SENT_PICTURE_ROUTE,
+      Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const asked = new URL(request.url, "http://localhost").searchParams;
+        const found = yield* pictures.file(
+          asked.get("thread") ?? "",
+          asked.get("file") ?? ""
+        );
+        return found
+          ? HttpServerResponse.uint8Array(found.bytes, {
+              contentType: found.type,
+              headers: {
+                ...FILE_HEADERS,
+                "cache-control": "private, max-age=31536000, immutable",
+              },
+            })
+          : notFound;
       })
     );
   })

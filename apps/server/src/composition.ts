@@ -76,6 +76,7 @@ import { AgentSandbox } from "./services/threads/agent-sandbox.ts";
 import { ProjectBriefing } from "./services/threads/briefing.ts";
 import { ChatPreferences } from "./services/threads/chat-preferences.ts";
 import { SlashCommands } from "./services/threads/commands.ts";
+import { SentPictures } from "./services/threads/sent-pictures.ts";
 import { AgentTasks } from "./services/threads/tasks.ts";
 import { ThreadSessions } from "./services/threads/thread-session.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
@@ -216,6 +217,8 @@ export const foundation = (pictureBrowser: PictureBrowserLayer) =>
     Layer.provideMerge(EditorSelection.layer),
     // Each thread's source page, which its session keeps and the tools read (UP-171).
     Layer.provideMerge(SourcePages.layer),
+    // The pictures sent with chats' prompts, which their transcripts show (ADR 0019).
+    Layer.provideMerge(SentPictures.layer),
     Layer.provideMerge(SnapshotStore.layer),
     Layer.provideMerge(Screenshots.layer),
     Layer.provideMerge(pictureBrowser),

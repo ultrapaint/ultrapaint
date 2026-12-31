@@ -43,8 +43,8 @@ would move and never shows a wave stopped in place.
 ## A chat shows a turn as its prompt, one line and the agent's last message
 
 A turn is a prompt of the person's and all that came of it up to their next
-(`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, what it named as chips
-over it; everything of the agent's stands on the chat's own ground, with no card and no avatar on
+(`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, the pictures sent with
+it over it as themselves, each opening large (`PictureViewer`), and what else it named as chips; everything of the agent's stands on the chat's own ground, with no card and no avatar on
 either side. While the agent works, the turn ends in one line: the dots as a mark, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
 the turn is over stands above the answer as "Took 5m · 9 steps · review 88–90", opening to one line per
@@ -61,9 +61,9 @@ room is kept, so nothing moves. They are the same with every step shown. The pag
 **A turn that failed says why and offers the way on** (`TurnFailed`). The agent's error is in view
 when it is short and under Details when it is not, and one button follows from what the turn had
 done (`afterFailure`): **Go on** where the agent had begun, **Try again** where it had done nothing,
-and **Edit and send again** where that prompt had attachments: the transcript only names them, so
-its text goes back to the composer for the person to attach them again. Nothing is sent until the
-person presses (ADR 0002).
+and **Edit and send again** where that prompt had attachments: its text and its pictures go back to
+the composer, where the person attaches the rest again, which the transcript only names. Nothing is
+sent until the person presses (ADR 0002).
 
 **A question stays where it was asked.** Its card stands in the transcript where the agent
 asked, what it did before above and what it does after below, one question at a time, with a row for an answer in the person's own words, Skip, and Send; the composer under it stays
@@ -100,16 +100,23 @@ has neither.
 Rejected: a tray under the composer with both always in view, which said the project's own defaults
 in every chat.
 
-## A chat's row is its title, its state and where it works
+## A chat's row is its title, its state and the words that state turns on
 
-A row is the title (a pen before it while the composer holds an unsent draft), the row's state at
-its right, and below, muted, the node and page it works on, or nothing when it works on none. The state is one word, the most urgent
-first (`rowState`): Your turn, Not responding (ADR 0002), Working or Reviewing with the time since
-the person's last prompt (`summary.since`), Stopped until opened, Done until opened, else the age.
-By state, the chats that ask for the person come first, then those not responding, then those that
-stopped, then the rest by age. Search still finds a chat by the agent's last line.
+A row has two lines (`chat-row.tsx`). The first is the title and, at its right, a mark for the
+chat's state and its age, or while it works the time since the person's last prompt
+(`summary.since`). The mark is the most urgent state (`rowState`): your turn, not responding
+(ADR 0002), working or reviewing, stopped until opened, done until opened; its name is said to a
+screen reader. A chat with none of them has its age alone and a quieter title.
 
-**A settled chat is put aside and comes back when it needs the person.** `Thread.settledAt` is set
+The second line is what the person would open the chat to read: the question, on up to
+three lines; why it stopped; an unsent draft; what the agent does now; else its last line. It is
+empty where it would only say the title again. The page the chat works on stands at its right, with
+the layer in its tooltip, on every row but one that asks: the question has its room. With the pointer or the focus on the row, its actions take the mark's
+place, so no words are covered. By state, the chats that ask for the person come first, then those not responding, then those that
+stopped, then the rest by age. Search finds a chat by the agent's last line, shown or not.
+
+**A settled chat is put aside and comes back when it needs the person.** Its row is its title and
+its age alone. `Thread.settledAt` is set
 by `threads.settle` and cleared by a prompt sent to the chat, a question or permission card, or a
 failed turn; nothing settles a chat on its own. Settling and renaming (`threads.rename`, which sets
 `named` so the agent's suggested titles leave it) keep `updatedAt` (`ThreadStore.update` with `news:
@@ -139,7 +146,7 @@ considered; the per-thread JSON files stay.
 ## A queued prompt is sent now, edited or reordered
 
 A prompt sent while the agent works waits in the thread's `queued` list, docked on the
-composer's top edge: a line each, cut short, with Send now, Edit and Remove, in the order the person
+composer's top edge: a line each, cut short, its first picture and how many more before its words, with Send now, Edit and Remove, in the order the person
 drags them (`threads.moveQueued`); past three it folds to the first two and any being edited. A prompt on its way to the agent reads
 **Sent**, one open in a composer **Editing**. The transcript holds only
 what was sent. The turn's end sends the first, unless the turn was stopped or failed, or a prompt is being edited.
@@ -162,10 +169,19 @@ prompt the person sent: `agent.steer` is listed beside `agent.prompt` in the gua
 
 A file from disk is a picture (any `image/*`) or text (UTF-8 without a NUL, whatever its name says),
 read in the editor (`attach-files`) and sent in the prompt: text as a block naming the file, which
-every agent over ACP takes. Nothing is written to disk. Anything else (a PDF, a document) is refused
+every agent over ACP takes. Anything else (a PDF, a document) is refused
 with what to do instead: put it in the project's folder and name it, where the agent reads it with
 its own tools. Limits: 100 KB a text file (`TEXT_ATTACHMENT_LIMIT`, checked again on the wire), 200
 KB of text and 10 pictures a prompt, 50 MB a picture read.
+
+**A sent picture is kept with its chat.** The transcript names what a prompt carried, and a
+picture's name says nothing of it, so the pictures sent are kept as files in the state directory
+(`sent-pictures/<chat>`, `SentPictures`), and the prompt's item says which attachment each is
+(`pictures`). They are named by what they hold: one sent twice is one file, and the address the
+editor draws it from (`GET /api/sent-picture`) can be cached for good. They stay out of the
+thread's own file, which every editor on the chat reads whole. Deleting the chat deletes them. A
+picture that could not be written holds no prompt back, and one without its file, as in a chat from
+before they were kept, is a chip with its name.
 
 ## What is named in a prompt is a token of its text
 

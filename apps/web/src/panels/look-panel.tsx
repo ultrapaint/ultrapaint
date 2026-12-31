@@ -18,7 +18,7 @@ import {
   TYPEFACES,
 } from "@ultrapaint/design-document/look-dials";
 import { ArrowUp, ImagePlus, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -29,7 +29,7 @@ import {
   useFilePicker,
 } from "../components/file-drop.tsx";
 import { IconButton } from "../components/icon-button.tsx";
-import { ImageThumb } from "../components/image-thumb.tsx";
+import { ImageThumbs } from "../components/image-thumb.tsx";
 import { Segmented } from "../components/segmented.tsx";
 import { OptionSelect } from "../components/ui/select.tsx";
 import { admit, readFiles, tellRefused } from "../lib/attach-files.ts";
@@ -185,6 +185,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
   const [pictures, setPictures] = useState<readonly ImageChip[]>([]);
   useUnsent(text.trim() !== "" || pictures.length > 0);
   const picker = useFilePicker();
+  const words = useRef<HTMLTextAreaElement>(null);
   // Sent with nothing written or shown: what is missing, under the field, until something is.
   const [missing, setMissing] = useState(false);
   const add = async (files: readonly File[]) => {
@@ -219,17 +220,14 @@ const Describe = ({ busy }: { busy: boolean }) => {
         picker={picker}
       >
         {pictures.length > 0 ? (
-          <div className="flex flex-wrap gap-2 px-2 pt-2">
-            {pictures.map((chip) => (
-              <ImageThumb
-                chip={chip}
-                key={chip.id}
-                onRemove={() =>
-                  setPictures((now) => now.filter((p) => p.id !== chip.id))
-                }
-              />
-            ))}
-          </div>
+          <ImageThumbs
+            chips={pictures}
+            className="px-2 pt-3"
+            onEmptied={() => words.current?.focus()}
+            onRemove={(chip) =>
+              setPictures((now) => now.filter((p) => p.id !== chip.id))
+            }
+          />
         ) : null}
         <textarea
           className="field-sizing-content min-h-14 w-full resize-none bg-transparent px-2 py-2 pr-18 font-body-small outline-none placeholder:text-faint-foreground disabled:cursor-not-allowed disabled:opacity-50"
@@ -247,6 +245,7 @@ const Describe = ({ busy }: { busy: boolean }) => {
           }}
           onPasteCapture={takingPictures(add)}
           placeholder="Like example.com, but warmer"
+          ref={words}
           value={text}
         />
         <div className="absolute right-1 bottom-1 flex items-center">

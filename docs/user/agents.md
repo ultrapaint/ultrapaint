@@ -105,18 +105,20 @@ the review. When the agent stops with an error, the chat says why, with **Go on*
 Under a message, with the pointer on it, are when it was sent or received and **Copy**; under an
 answer that changed pages, also **Show on the canvas** and its changes.
 
-**Agents**, on the rail, lists your chats, each with where it works and whether it is working or
-waiting for you; a search and a filter (**All chats**, **Working**, **On this page**) narrow it. With
+**Agents**, on the rail, lists your chats, those waiting for you first. Each says what matters now:
+the question it asks you, why it stopped, what its agent is doing or said last, or the draft you
+left in it; a search and a filter (**All chats**, **Working**, **On this page**) narrow it. With
 the pointer over what is selected on the canvas, the agent's ✦ beside it asks for a change in a new
 chat; **Add to chat**, in its right-click menu, attaches it to the current chat or a new one.
 Shift-click or draw a marquee to select several, and set what they share at once in the right
 panel.
 
-The composer's **Attach** (the paperclip) attaches the selection or the page, a **Screenshot of the page**,
-and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer goes
-with your next message too. What you send while an agent works is queued and goes when its turn
-ends; after a turn that was stopped or failed, the queue waits for **Send now**. The queue stands on
-the composer's top edge: drag a prompt to reorder it, and **Edit** opens its text in the composer.
+The composer's **Attach** (the paperclip) attaches the selection or the page, a **Screenshot of the
+page**, and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer
+goes with your next message too. The pictures you send stay in the chat: press one to see it large.
+What you send while an agent works is queued and goes when its turn ends; after a turn that was
+stopped or failed, the queue waits for **Send now**. The queue stands on the composer's top edge:
+drag a prompt to reorder it, and **Edit** opens its text in the composer.
 
 The menu on the agent's name, beside Send, sets the agent, its model, its permissions, and this
 chat's **Skills** and **Review**. When a chat's skills or review aren't the project's, the composer

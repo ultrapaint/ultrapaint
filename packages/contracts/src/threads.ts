@@ -852,6 +852,18 @@ export type CardEnd = typeof CardEnd.Type;
  */
 const CardSettled = Schema.Struct({ at: Schema.Number, how: CardEnd });
 
+/** `GET /api/sent-picture?thread=&file=`: a picture sent with a prompt (ADR 0019). */
+export const SENT_PICTURE_ROUTE = "/api/sent-picture";
+
+/** A picture sent with a prompt, kept to be shown with it (ADR 0019). */
+export const SentPicture = Schema.Struct({
+  /** Which of the prompt's attachments it is, by its place among them. */
+  attachment: Schema.Number,
+  /** Its file among the chat's pictures, which `SENT_PICTURE_ROUTE` answers with. */
+  file: Schema.String,
+});
+export type SentPicture = typeof SentPicture.Type;
+
 export const ThreadItem = Schema.Union([
   Schema.Struct({
     at: Schema.Number,
@@ -860,6 +872,11 @@ export const ThreadItem = Schema.Union([
     from: Schema.optional(ChatSender),
     id: Schema.String,
     kind: Schema.Literal("user"),
+    /**
+     * The pictures among the attachments that were kept; a prompt sent before pictures were kept
+     * only names them.
+     */
+    pictures: Schema.optional(Schema.Array(SentPicture)),
     /**
      * The prompt carries a review round's findings to the designer, sent by the editor (ADR 0020):
      * the id of that round's item, which shows them, so the transcript doesn't.

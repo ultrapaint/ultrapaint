@@ -1,9 +1,11 @@
 /**
  * What a sent prompt had attached, read back from the label its transcript keeps (ADR 0019): a
  * page's file, a layer with the page it is on, a picture, a file, or a pick from a board of the
- * design system. The chat shows each as a chip with its short name, the label whole in a tooltip.
+ * design system. A picture is kept as its file, which the chat shows (`sentPictureUrl`).
  */
+import { SENT_PICTURE_ROUTE } from "@ultrapaint/contracts/threads";
 import { pageNameOf } from "@ultrapaint/shared/route";
+import { serverAddress } from "../platform.ts";
 
 export type SentKind = "file" | "image" | "layer" | "page" | "pick";
 
@@ -35,3 +37,9 @@ export const sentAttachment = (label: string): SentAttachment => {
     ? { kind: "file", name: baseOf(label) }
     : { kind: "pick", name: label };
 };
+
+/** Where a picture sent with a prompt is drawn from: the editor's server, which kept its file. */
+export const sentPictureUrl = (threadId: string, file: string) =>
+  serverAddress(
+    `${SENT_PICTURE_ROUTE}?${new URLSearchParams({ file, thread: threadId })}`
+  );

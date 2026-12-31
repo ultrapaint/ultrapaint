@@ -94,9 +94,9 @@ export const WorkingRow = ({
       <span className="sr-only" role="status">
         {label}
       </span>
-      <div className="flex h-7 min-w-0 items-center gap-2">
+      <div className="flex h-8 min-w-0 items-center gap-2">
         {children ? (
-          <CollapsibleTrigger className="group/work -ml-1 flex h-7 min-w-0 items-center gap-2 rounded-md px-1 text-left outline-none transition-colors duration-100 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
+          <CollapsibleTrigger className="group/work -ml-2 flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-left outline-none transition-colors duration-100 hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring">
             {line}
             <ChevronRight className="size-3.5 shrink-0 text-faint-foreground transition-transform duration-150 group-data-open/work:rotate-90" />
           </CollapsibleTrigger>

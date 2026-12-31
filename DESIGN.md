@@ -227,9 +227,9 @@ names is `font-body-small` muted, quieter than the names it groups.
 ## Layout
 
 A 4px scale. Controls 32px (24 small, 36 large: `h-control`, `h-control-sm`, `h-control-lg`), a
-list's rows 28px (`h-row`), panel headers 44px. An inspector, what opens from it and every menu are
-`dense`: controls and rows 24px, their text 12px; 8px between an inspector's rows, and around a
-menu's rows and dividers.
+list's rows 28px (`h-row`), a line in a chat 32px, panel headers 44px. An inspector, what opens from
+it and every menu are `dense`: controls and rows 24px, their text 12px; 8px between an inspector's
+rows, and around a menu's rows and dividers.
 At a side panel's narrowest, its controls keep their size: their gaps and padding give first, then a
 label is cut, with the whole of it in its tooltip. An agent's permission card is the exception: its
 answers are read whole before one is picked, so a long one wraps and its button grows.

@@ -536,6 +536,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   read by the web's `attach-files` (`readFiles`, `admit` for a prompt's limits) into an image chip
   or a **text attachment** (`kind: "text"`, at most `TEXT_ATTACHMENT_LIMIT`), which the agent gets
   in the prompt's text; any other file is refused with what to do instead.
+- **Sent picture**: a picture that went with a prompt, kept as a file with its chat
+  (`SentPictures`, ADR 0019) and drawn in the transcript; the prompt's item names it in `pictures`.
 - **A turn's files**: the files the folder's stamps found changed during a turn (ADR 0005), told
   apart by its **witness** (`turn-witness`), which hears who each file was written for
   (`DesignFiles.writes`) and the files the agent's tool calls edit. When nothing else changed files

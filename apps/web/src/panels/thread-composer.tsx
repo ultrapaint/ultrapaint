@@ -50,12 +50,13 @@ import { frameIdOf } from "../canvas/presentation.tsx";
 import { ChipTag } from "../components/chip.tsx";
 import { composerBox } from "../components/composer-style.ts";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
-import { ImageThumb } from "../components/image-thumb.tsx";
+import { ImageThumbs } from "../components/image-thumb.tsx";
 import { WorkDots } from "../components/work-dots.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { holdingQuestionOf, waitsForPerson } from "../lib/answers.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
+import { focusComposer } from "../lib/focus-composer.ts";
 import { facesDeclared } from "../lib/fonts.ts";
 import { chordLabel } from "../lib/keys.ts";
 import { pickByNumber } from "../lib/pick-by-number.ts";
@@ -382,15 +383,12 @@ export const Composer = ({ thread }: { thread: Thread }) => {
             working={running && !waiting && !stopping}
           />
           {images.length > 0 ? (
-            <div className="flex flex-wrap gap-2 px-3 pt-2">
-              {images.map((chip) => (
-                <ImageThumb
-                  chip={chip}
-                  key={chipKey(chip)}
-                  onRemove={() => removeChip(thread.id, chipKey(chip))}
-                />
-              ))}
-            </div>
+            <ImageThumbs
+              chips={images}
+              className="px-3 pt-3"
+              onEmptied={focusComposer}
+              onRemove={(chip) => removeChip(thread.id, chipKey(chip))}
+            />
           ) : null}
           {tags.length > 0 || showShot ? (
             <div className="flex flex-wrap gap-1 px-3 pt-2">

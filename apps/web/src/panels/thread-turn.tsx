@@ -29,7 +29,7 @@ import { formatTook, stopNote } from "../lib/thread-work.ts";
 import { useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
 import { useProject } from "../state/project.ts";
-import { RowStatus } from "./chat-list.tsx";
+import { RowStatus } from "./chat-row.tsx";
 import {
   CopyMessage,
   MessageActions,
@@ -149,7 +149,7 @@ const StartedChats = ({ chats }: { chats: readonly Thread[] }) => {
   return (
     <ul aria-label="Chats this turn started" className="flex flex-col">
       {chats.map((chat) => (
-        <li className="flex min-h-7 items-center gap-2.5" key={chat.id}>
+        <li className="flex min-h-9 items-center gap-2.5" key={chat.id}>
           <span className="min-w-0 flex-1 truncate font-body-medium">
             {chat.title}
           </span>
@@ -222,10 +222,10 @@ const ReviewLine = ({ parts }: { parts: TurnParts }) => {
 
 /** The agent's steps, one line each, its words between them muted. */
 const StepList = ({ parts }: { parts: TurnParts }) => (
-  <ol className="flex flex-col font-body-small">
+  <ol className="flex flex-col font-body">
     {parts.steps.map((step) =>
       step.kind === "tool" ? (
-        <li className="flex min-h-6 items-center gap-2" key={step.id}>
+        <li className="flex min-h-8 items-center gap-2" key={step.id}>
           <span
             aria-hidden
             className={cn(
@@ -242,7 +242,7 @@ const StepList = ({ parts }: { parts: TurnParts }) => (
         </li>
       ) : (
         <li
-          className="select-text py-1 pl-5.5 text-muted-foreground [&_li]:font-body-small [&_p]:my-0 [&_p]:font-body-small"
+          className="select-text py-1.5 pl-5.5 text-muted-foreground [&_p]:my-0"
           key={step.id}
         >
           <Markdown>{step.text}</Markdown>

@@ -47,7 +47,7 @@ import {
   useFilePicker,
 } from "./components/file-drop.tsx";
 import { IconButton } from "./components/icon-button.tsx";
-import { ImageThumb } from "./components/image-thumb.tsx";
+import { ImageThumbs } from "./components/image-thumb.tsx";
 import { Lockup } from "./components/logo.tsx";
 import { OpeningSplash } from "./components/opening-splash.tsx";
 import {
@@ -374,15 +374,12 @@ const StartComposer = ({ onProblem }: { onProblem: (m: string) => void }) => {
         picker={picker}
       >
         {pictures.length > 0 ? (
-          <div className="flex flex-wrap gap-2 px-3 pt-2">
-            {pictures.map((chip) => (
-              <ImageThumb
-                chip={chip}
-                key={chip.id}
-                onRemove={() => detach(chip)}
-              />
-            ))}
-          </div>
+          <ImageThumbs
+            chips={pictures}
+            className="px-3 pt-3"
+            onEmptied={() => promptField.current?.focus()}
+            onRemove={detach}
+          />
         ) : null}
         {texts.length > 0 ? (
           <div className="flex flex-wrap gap-1 px-3 pt-2">

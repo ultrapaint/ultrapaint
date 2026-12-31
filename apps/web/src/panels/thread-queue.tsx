@@ -34,6 +34,11 @@ import {
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import {
+  PictureTile,
+  pictureLabel,
+  usePictureViewer,
+} from "../components/pictures.tsx";
 import { focusComposer } from "../lib/focus-composer.ts";
 import { pastQuestion } from "../lib/thread-actions.ts";
 import { api } from "../state/connection.ts";
@@ -72,26 +77,32 @@ const sendNowTip = (thread: Thread) => {
   return isBusy(thread.status) ? "Send now, into the running turn" : "Send now";
 };
 
+/** The prompt's first picture, small, and how many more: it opens them large. A narrow panel keeps its line for the words. */
 const Thumbs = ({ queued }: { queued: QueuedPrompt }) => {
   const pictures = queued.attachments.flatMap((a) =>
-    a.kind === "image" ? [a] : []
+    a.kind === "image" ? [{ name: a.name, src: a.dataUrl }] : []
   );
+  const { show, viewer } = usePictureViewer(pictures);
   if (pictures.length === 0) {
     return null;
   }
+  const [first] = pictures;
+  const more = pictures.length - 1;
   return (
-    <div className="flex shrink-0 gap-0.5">
-      {pictures.map((p) => (
-        <img
-          alt={p.name}
-          className="size-5 rounded-xs border object-cover"
-          height={20}
-          key={p.name}
-          src={p.dataUrl}
-          width={20}
+    <span className="flex @max-[18rem]:hidden shrink-0 items-center gap-1 pr-1">
+      {first ? (
+        <PictureTile
+          className="size-7 rounded-md"
+          label={pictureLabel(pictures, 0)}
+          onOpen={() => show(0)}
+          picture={first}
         />
-      ))}
-    </div>
+      ) : null}
+      {more > 0 ? (
+        <span className="font-body-small text-muted-foreground">+{more}</span>
+      ) : null}
+      {viewer}
+    </span>
   );
 };
 
@@ -380,7 +391,10 @@ export const QueuedPrompts = ({ thread }: { thread: Thread }) => {
         // Down behind the box, whose rounded corners would leave a gap between the two.
         className="mx-2 -mb-2 flex flex-col rounded-t-lg border p-1 pb-3"
       >
-        <ol className="flex max-h-40 flex-col overflow-y-auto" ref={list}>
+        <ol
+          className="@container flex max-h-54 flex-col overflow-y-auto"
+          ref={list}
+        >
           {shown.map(({ index, q }) => {
             const editingHere = q.id === editedId;
             return (
@@ -388,8 +402,8 @@ export const QueuedPrompts = ({ thread }: { thread: Thread }) => {
               <li
                 aria-label={rowName(q, `${index + 1} of ${queued.length}`)}
                 className={cn(
-                  "flex h-7 shrink-0 items-center gap-1 rounded-sm font-body",
-                  queued.length === 1 && "pl-1.5",
+                  "flex h-9 shrink-0 items-center gap-1 rounded-md font-body",
+                  queued.length === 1 && "pl-2",
                   editingHere && "bg-accent",
                   dragging === q.id && "opacity-50"
                 )}

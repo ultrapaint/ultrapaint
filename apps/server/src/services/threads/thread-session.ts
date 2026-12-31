@@ -86,6 +86,7 @@ import {
   titleOf,
   UNTITLED,
 } from "./prompt-content.ts";
+import { SentPictures } from "./sent-pictures.ts";
 import { ThreadStore } from "./thread-store.ts";
 import {
   mapConfigOptions,
@@ -386,6 +387,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
   const path = yield* Path.Path;
   const opener = yield* makeSessionOpener();
   const content = yield* makePromptContent();
+  const sentPictures = yield* SentPictures;
   // One for every thread: a turn's witness knows whether another thread's turn was open with it.
   const witnesses = makeTurnWitnesses(project);
   const newItemId = makeId("item");
@@ -1010,6 +1012,14 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
       return queued.id;
     });
 
+    /** What the transcript keeps of a prompt's pictures: nothing for a prompt without any. */
+    const picturesOf = Effect.fnUntraced(function* ({
+      attachments,
+    }: Pick<SentPrompt, "attachments">) {
+      const pictures = yield* sentPictures.keep(threadId, attachments);
+      return pictures.length > 0 ? { pictures } : {};
+    });
+
     /** A prompt, under `prompting`; `review` when it carries a review round's findings. */
     const promptNow = Effect.fn("ThreadSession.prompt")(function* (
       input: SentPrompt,
@@ -1048,6 +1058,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         ...(input.from && { from: input.from }),
         id: yield* newItemId,
         kind: "user",
+        ...(yield* picturesOf(input)),
         ...(review !== undefined && { review }),
         text: input.text,
       });
@@ -1193,6 +1204,8 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         yield* steerWaits(queued.id);
         return yield* resumeQueue;
       }
+      // Before it leaves the queue, so that it is always in one of the two places.
+      const pictures = yield* picturesOf(queued);
       // Sent as a turn of its own already: recorded there, not twice.
       if ((yield* taking.withPermit(takeQueued(queued.id))) === null) {
         return;
@@ -1204,6 +1217,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         ...(queued.from && { from: queued.from }),
         id: yield* newItemId,
         kind: "user",
+        ...pictures,
         steer: true,
         text: queued.text,
       });
@@ -1586,6 +1600,7 @@ const makeSessionFactory = Effect.fnUntraced(function* (deps: {
         yield* stopLive;
         // Last: a review stopped just now left its pages waiting for the next round.
         yield* reviews.forget(threadId);
+        yield* sentPictures.forget(threadId);
       }),
       editQueued: (id, edit) => detached(editQueued(id, edit)),
       // Under `prompting`: no prompt takes the session it is about to close.

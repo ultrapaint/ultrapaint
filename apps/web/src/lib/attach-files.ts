@@ -102,7 +102,8 @@ export const sizeLabel = (bytes: number) => {
 /** What a file too large or of another kind is told to become: the agent reads it from the project. */
 const INSTEAD = "Put it in the project’s folder and name it in the prompt.";
 
-const readDataUrl = (blob: Blob) =>
+/** A file or a fetched picture as a data URL. */
+export const readDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
