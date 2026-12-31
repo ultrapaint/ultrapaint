@@ -39,7 +39,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { WorkDots } from "../components/work-dots.tsx";
+import { WorkPaint } from "../components/work-paint.tsx";
 import { tryAgain } from "../lib/ask-variations.ts";
 import { zoomToBoxes } from "../state/camera.ts";
 import { useComponents } from "../state/components.ts";
@@ -467,8 +467,8 @@ const PartChrome = ({
 };
 
 /**
- * A take an agent has not handed in: a placeholder in the agent's colour while it is made, the dots
- * of its work inside (`WorkDots`), or a red
+ * A take an agent has not handed in: a placeholder in the agent's colour while it is made, the paint
+ * of its work across it (`WorkPaint`), or a red
  * box once its turn ended without it, which asks again on a click. What it is is said over it, as
  * a variation's name is, so a small thing's box holds nothing it could spill.
  */
@@ -493,7 +493,7 @@ const TakeBox = ({
       width: box.width,
     }}
   >
-    {round ? null : <WorkDots className="text-agent" moment="work" />}
+    {round ? null : <WorkPaint className="text-agent" moment="work" />}
     <FrameHeader width={box.width}>
       {round ? (
         <>

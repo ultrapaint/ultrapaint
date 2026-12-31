@@ -77,8 +77,12 @@
   --spacing-control-lg: 2.25rem;
   /* A row's height, under a control's: a menu's item, a select's option, a list's row. */
   --spacing-row: 1.75rem;
-  /* The agent at work, as an icon: each of its dots swells in its turn (work-dots.tsx). */
-  --animate-mark-dot: mark-dot 1.4s ease-in-out infinite;
+  /* The agent at work, as an icon: a window passes over its painted squiggle, which moves against
+     it and so stays in place (work-paint.tsx). */
+  --animate-mark-window: mark-window 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95)
+    infinite;
+  --animate-mark-paint: mark-paint 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95)
+    infinite;
   /* A task under way with no known end: a third of the track passes along it. */
   --animate-progress: progress 1.4s var(--ease-move) infinite;
   /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
@@ -110,16 +114,21 @@
     }
   }
 
-  @keyframes mark-dot {
-    0%,
-    60%,
-    to {
-      opacity: 0.3;
-      transform: scale(0.8);
+  @keyframes mark-window {
+    from {
+      transform: translateX(-100%);
     }
-    30% {
-      opacity: 1;
-      transform: scale(1.15);
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes mark-paint {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: translateX(-100%);
     }
   }
 
@@ -363,94 +372,99 @@
 }
 
 /*
- * The dots of an agent's work (`WorkDots`), in the colour of the text around them: a mask of dots
- * that stands still, and behind it light that passes by transforms alone, as `ShimmerText` does.
- * On the canvas they keep their size on screen through `--inv` (camera.ts).
+ * The paint of an agent's work (`WorkPaint`), in the colour of the text around it: the streaks a
+ * brush's bristles leave, a mask that stands still, and behind it paint that passes by transforms
+ * alone. On the canvas they keep their size on screen through `--inv` (camera.ts). Each streak climbs
+ * one tile's height over its width, so it goes on where the next tile starts.
  */
-@utility work-dots {
-  --dot: calc(1px * var(--inv, 1));
+@utility work-paint {
+  --px: calc(1px * var(--inv, 1));
+  /* The front's slant: the brush is held at 15°, as in the mark. */
+  --lean: calc(100cqh * 0.27);
   position: absolute;
   inset: 0;
   container-type: size;
   overflow: hidden;
   pointer-events: none;
-  mask-image: radial-gradient(
-    circle,
-    #000 calc(var(--dot) * 1.2),
-    transparent calc(var(--dot) * 1.8)
-  );
-  mask-position: center;
-  mask-size: calc(var(--dot) * 9) calc(var(--dot) * 9);
+  mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='480' height='128' fill='none' stroke='%23000' stroke-linecap='round'><path stroke='none' fill='%23000' opacity='.28' d='M0 0h480v128H0z'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 3.5 480 -124.5'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 131.5 480 3.5'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 12 480 -116'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 140 480 12'/><path pathLength='100' stroke-width='1.5' opacity='0.45' d='M0 16.75 480 -111.25'/><path pathLength='100' stroke-width='1.5' opacity='0.45' d='M0 144.75 480 16.75'/><path pathLength='100' stroke-width='1.5' opacity='0.15' stroke-dasharray='59 41' stroke-dashoffset='11' d='M0 20.25 480 -107.75'/><path pathLength='100' stroke-width='1.5' opacity='0.15' stroke-dasharray='59 41' stroke-dashoffset='11' d='M0 148.25 480 20.25'/><path pathLength='100' stroke-width='1' opacity='0.45' d='M0 23.5 480 -104.5'/><path pathLength='100' stroke-width='1' opacity='0.45' d='M0 151.5 480 23.5'/><path pathLength='100' stroke-width='1.5' opacity='0.45' stroke-dasharray='71 29' stroke-dashoffset='8' d='M0 26.25 480 -101.75'/><path pathLength='100' stroke-width='1.5' opacity='0.45' stroke-dasharray='71 29' stroke-dashoffset='8' d='M0 154.25 480 26.25'/><path pathLength='100' stroke-width='1' opacity='0.2' d='M0 27.5 480 -100.5'/><path pathLength='100' stroke-width='1' opacity='0.2' d='M0 155.5 480 27.5'/><path pathLength='100' stroke-width='1' opacity='0.3' stroke-dasharray='73 27' stroke-dashoffset='25' d='M0 30.5 480 -97.5'/><path pathLength='100' stroke-width='1' opacity='0.3' stroke-dasharray='73 27' stroke-dashoffset='25' d='M0 158.5 480 30.5'/><path pathLength='100' stroke-width='2' opacity='0.6' stroke-dasharray='55 45' stroke-dashoffset='84' d='M0 34 480 -94'/><path pathLength='100' stroke-width='2' opacity='0.6' stroke-dasharray='55 45' stroke-dashoffset='84' d='M0 162 480 34'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 38.5 480 -89.5'/><path pathLength='100' stroke-width='7' opacity='0.3' d='M0 166.5 480 38.5'/><path pathLength='100' stroke-width='1' opacity='0.6' stroke-dasharray='79 21' stroke-dashoffset='29' d='M0 44.5 480 -83.5'/><path pathLength='100' stroke-width='1' opacity='0.6' stroke-dasharray='79 21' stroke-dashoffset='29' d='M0 172.5 480 44.5'/><path pathLength='100' stroke-width='2' opacity='0.15' stroke-dasharray='79 21' stroke-dashoffset='13' d='M0 48 480 -80'/><path pathLength='100' stroke-width='2' opacity='0.15' stroke-dasharray='79 21' stroke-dashoffset='13' d='M0 176 480 48'/><path pathLength='100' stroke-width='1' opacity='0.3' stroke-dasharray='55 45' stroke-dashoffset='87' d='M0 51 480 -77'/><path pathLength='100' stroke-width='1' opacity='0.3' stroke-dasharray='55 45' stroke-dashoffset='87' d='M0 179 480 51'/><path pathLength='100' stroke-width='2' opacity='0.2' d='M0 52.5 480 -75.5'/><path pathLength='100' stroke-width='2' opacity='0.2' d='M0 180.5 480 52.5'/><path pathLength='100' stroke-width='7' opacity='0.2' d='M0 57 480 -71'/><path pathLength='100' stroke-width='7' opacity='0.2' d='M0 185 480 57'/><path pathLength='100' stroke-width='5' opacity='0.12' d='M0 64.5 480 -63.5'/><path pathLength='100' stroke-width='5' opacity='0.12' d='M0 192.5 480 64.5'/><path pathLength='100' stroke-width='2' opacity='0.3' stroke-dasharray='65 35' stroke-dashoffset='1' d='M0 68.5 480 -59.5'/><path pathLength='100' stroke-width='2' opacity='0.3' stroke-dasharray='65 35' stroke-dashoffset='1' d='M0 196.5 480 68.5'/><path pathLength='100' stroke-width='1' opacity='0.2' stroke-dasharray='58 42' stroke-dashoffset='1' d='M0 71.5 480 -56.5'/><path pathLength='100' stroke-width='1' opacity='0.2' stroke-dasharray='58 42' stroke-dashoffset='1' d='M0 199.5 480 71.5'/><path pathLength='100' stroke-width='7' opacity='0.2' d='M0 75.5 480 -52.5'/><path pathLength='100' stroke-width='7' opacity='0.2' d='M0 203.5 480 75.5'/><path pathLength='100' stroke-width='2' opacity='0.3' d='M0 82 480 -46'/><path pathLength='100' stroke-width='2' opacity='0.3' d='M0 210 480 82'/><path pathLength='100' stroke-width='1.5' opacity='0.3' d='M0 86.75 480 -41.25'/><path pathLength='100' stroke-width='1.5' opacity='0.3' d='M0 214.75 480 86.75'/><path pathLength='100' stroke-width='5' opacity='0.2' d='M0 90 480 -38'/><path pathLength='100' stroke-width='5' opacity='0.2' d='M0 218 480 90'/><path pathLength='100' stroke-width='2' opacity='0.45' stroke-dasharray='55 45' stroke-dashoffset='26' d='M0 93.5 480 -34.5'/><path pathLength='100' stroke-width='2' opacity='0.45' stroke-dasharray='55 45' stroke-dashoffset='26' d='M0 221.5 480 93.5'/><path pathLength='100' stroke-width='5' opacity='0.3' d='M0 97.5 480 -30.5'/><path pathLength='100' stroke-width='5' opacity='0.3' d='M0 225.5 480 97.5'/><path pathLength='100' stroke-width='1' opacity='0.2' stroke-dasharray='63 37' stroke-dashoffset='1' d='M0 100.5 480 -27.5'/><path pathLength='100' stroke-width='1' opacity='0.2' stroke-dasharray='63 37' stroke-dashoffset='1' d='M0 228.5 480 100.5'/><path pathLength='100' stroke-width='3' opacity='0.3' stroke-dasharray='57 43' stroke-dashoffset='11' d='M0 104.5 480 -23.5'/><path pathLength='100' stroke-width='3' opacity='0.3' stroke-dasharray='57 43' stroke-dashoffset='11' d='M0 232.5 480 104.5'/><path pathLength='100' stroke-width='2' opacity='0.15' d='M0 107.5 480 -20.5'/><path pathLength='100' stroke-width='2' opacity='0.15' d='M0 235.5 480 107.5'/><path pathLength='100' stroke-width='7' opacity='0.12' d='M0 113 480 -15'/><path pathLength='100' stroke-width='7' opacity='0.12' d='M0 241 480 113'/><path pathLength='100' stroke-width='1.5' opacity='0.3' stroke-dasharray='59 41' stroke-dashoffset='39' d='M0 118.75 480 -9.25'/><path pathLength='100' stroke-width='1.5' opacity='0.3' stroke-dasharray='59 41' stroke-dashoffset='39' d='M0 246.75 480 118.75'/><path pathLength='100' stroke-width='2' opacity='0.6' stroke-dasharray='78 22' stroke-dashoffset='80' d='M0 121 480 -7'/><path pathLength='100' stroke-width='2' opacity='0.6' stroke-dasharray='78 22' stroke-dashoffset='80' d='M0 249 480 121'/><path pathLength='100' stroke-width='2' opacity='0.6' d='M0 125 480 -3'/><path pathLength='100' stroke-width='2' opacity='0.6' d='M0 253 480 125'/></svg>");
+  mask-size: calc(var(--px) * 480) calc(var(--px) * 128);
 }
 
-/* Two fields of soft light of unlike sizes, crossing: where they meet the dots are brightest, and
-   the pattern does not read as one that repeats. */
-@utility work-dots-wave {
+/* Stroke after stroke, one crossing at a time: wet at its front, drying behind it. It is two strokes
+   wide, so the next enters as the last one leaves. */
+@utility work-stroke {
+  --stroke: calc(max(100cqw, var(--px) * 280) + var(--lean));
   position: absolute;
-  inset: 0 0 0 calc(var(--dot) * -170);
+  inset-block: 0;
+  left: calc(var(--stroke) * -1 - var(--lean) / 2);
+  width: calc(var(--stroke) * 2);
   background:
-    radial-gradient(closest-side, currentcolor, transparent) 0 0 /
-    calc(var(--dot) * 170) calc(var(--dot) * 110);
-  animation: work-dots-wave 3.2s linear infinite;
+    linear-gradient(to right, transparent 15%, currentcolor 97%, transparent) 0
+    0 / 50% 100%;
+  animation: work-stroke 3.2s linear infinite;
 }
 
-@utility work-dots-swell {
+/* One stroke, all the way across: on from the left as a change lands, out of Send as a message goes. */
+@utility work-stroke-land {
   position: absolute;
-  inset: calc(var(--dot) * -140) 0 0 calc(var(--dot) * -230);
-  background:
-    radial-gradient(closest-side, currentcolor, transparent) 0 0 /
-    calc(var(--dot) * 230) calc(var(--dot) * 140);
-  opacity: 0.75;
-  animation: work-dots-swell 5.6s linear infinite;
-}
-
-/* One ring from `--ring-x`, `--ring-y` (the middle, where not set) to past the farthest corner. */
-@utility work-dots-ring {
-  --ring: calc(2.4 * max(100cqw, 100cqh));
-  position: absolute;
-  top: calc(var(--ring-y, 50%) - var(--ring) / 2);
-  left: calc(var(--ring-x, 50%) - var(--ring) / 2);
-  width: var(--ring);
-  height: var(--ring);
-  background: radial-gradient(
-    closest-side,
-    transparent 55%,
-    currentcolor 80%,
+  inset-block: 0;
+  left: calc(-100cqw - var(--lean) * 1.5);
+  width: calc(100cqw + var(--lean));
+  background: linear-gradient(
+    to right,
+    transparent,
+    currentcolor 96%,
     transparent
   );
-  animation: work-dots-ring 1.1s cubic-bezier(0.3, 0.6, 0.5, 1) both;
+  animation: work-stroke-land 1.1s cubic-bezier(0.4, 0.2, 0.4, 1) both;
 }
 
-@utility work-dots-dry {
-  animation: work-dots-dry 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
+@utility work-stroke-send {
+  position: absolute;
+  inset-block: 0;
+  right: calc(-100cqw - var(--lean) * 1.5);
+  width: calc(100cqw + var(--lean));
+  background: linear-gradient(
+    to left,
+    transparent,
+    currentcolor 96%,
+    transparent
+  );
+  animation: work-stroke-send 0.9s cubic-bezier(0.4, 0.2, 0.4, 1) both;
 }
 
-@keyframes work-dots-wave {
-  to {
-    transform: translateX(calc(var(--dot) * 170));
-  }
+@utility work-paint-dry {
+  animation: work-paint-dry 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
 }
 
-@keyframes work-dots-swell {
-  to {
-    transform: translate(calc(var(--dot) * 230), calc(var(--dot) * 140));
-  }
-}
-
-@keyframes work-dots-ring {
+@keyframes work-stroke {
   from {
-    transform: scale(0.02);
-  }
-  60% {
-    opacity: 1;
+    transform: skewX(-15deg);
   }
   to {
-    opacity: 0;
-    transform: scale(1);
+    transform: translateX(50%) skewX(-15deg);
   }
 }
 
-@keyframes work-dots-dry {
+@keyframes work-stroke-land {
+  from {
+    transform: skewX(-15deg);
+  }
+  to {
+    transform: translateX(200%) skewX(-15deg);
+  }
+}
+
+@keyframes work-stroke-send {
+  from {
+    transform: skewX(-15deg);
+  }
+  to {
+    transform: translateX(-200%) skewX(-15deg);
+  }
+}
+
+@keyframes work-paint-dry {
   from {
     opacity: 0.6;
   }

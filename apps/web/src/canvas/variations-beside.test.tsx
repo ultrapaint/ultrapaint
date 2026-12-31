@@ -1044,8 +1044,9 @@ describe("an agent's takes on the thing (ADR 0021)", () => {
 
   const coming = () =>
     document.querySelector<HTMLElement>('[data-take="coming"]');
-  const comingDots = () =>
-    coming()?.querySelector<HTMLElement>("[data-work-dots]")?.dataset.workDots;
+  const comingPaint = () =>
+    coming()?.querySelector<HTMLElement>("[data-work-paint]")?.dataset
+      .workPaint;
   const drawComing = (preferences: Partial<Preferences>) => {
     act(() =>
       usePreferences
@@ -1060,18 +1061,18 @@ describe("an agent's takes on the thing (ADR 0021)", () => {
     ["Calm", { agentsAtWork: "calm" }],
     ["Reduced motion", { motion: "reduced" }],
   ] as const)(
-    "draws one still coming as a dashed outline with still dots under %s",
+    "draws one still coming as a dashed outline with still paint under %s",
     (_, preferences) => {
       drawComing(preferences);
       expect(coming()?.style.outlineStyle).toBe("dashed");
       expect(coming()?.style.outlineColor).toBe("var(--agent)");
-      expect(comingDots()).toBe("still");
+      expect(comingPaint()).toBe("still");
     }
   );
 
-  it("passes a wave through the dots of one still coming under Animated with Full motion", () => {
+  it("lays strokes across one still coming under Animated with Full motion", () => {
     drawComing({ agentsAtWork: "animated", motion: "full" });
-    expect(comingDots()).toBe("work");
+    expect(comingPaint()).toBe("work");
   });
 
   it("draws those that failed as red boxes, whose Try again asks the round's chat for as many again", async () => {

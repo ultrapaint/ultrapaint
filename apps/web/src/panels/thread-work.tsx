@@ -1,6 +1,6 @@
 /**
- * How a chat shows its agent at work (ADR 0019): one line on the chat's own ground, with a mark
- * of dots a wave crosses, what the agent is doing now with a light passing through the words, and for how
+ * How a chat shows its agent at work (ADR 0019): one line on the chat's own ground, with a
+ * squiggle being painted, what the agent is doing now with a light passing through the words, and for how
  * long. The line opens what it did so far. While a question waits for the person the mark gives
  * way to a question's, and nothing moves.
  */
@@ -13,7 +13,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ShimmerText } from "../components/shimmer-text.tsx";
-import { WorkingMark } from "../components/work-dots.tsx";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { formatDuration } from "../lib/thread-work.ts";
 
 const useElapsed = (since: number | undefined) => {

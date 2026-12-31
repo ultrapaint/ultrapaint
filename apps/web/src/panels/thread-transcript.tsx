@@ -35,7 +35,7 @@ import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
 import { ShimmerText } from "../components/shimmer-text.tsx";
-import { WorkingMark } from "../components/work-dots.tsx";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { isRunPlan } from "../lib/design-run.ts";
 import {
   type DiffRow,

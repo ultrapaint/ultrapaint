@@ -4,7 +4,7 @@
  * asked for, in the strip under it.
  */
 import { useEffect, useRef } from "react";
-import { WorkingMark } from "../components/work-dots.tsx";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { type AgentActivity, activityOnPage } from "../lib/agent-activity.ts";
 import { reveal } from "../lib/reveal.ts";
 import { useAgentActivityOf } from "../state/agent-activity.ts";

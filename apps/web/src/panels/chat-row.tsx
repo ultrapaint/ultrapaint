@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
-import { WorkingMark } from "../components/work-dots.tsx";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { type RowState, rowState } from "../lib/thread-view.ts";
 import { lineOf, useAgents } from "../state/agents.ts";
 import { useChatRename } from "../state/chat-rename.ts";
@@ -67,7 +67,7 @@ const ICON = "size-3.5 shrink-0";
 
 /**
  * The mark of a state. Only what needs the person takes a colour: a question the warning, a
- * failure the destructive one. An agent at work is the dots, in the person's accent.
+ * failure the destructive one. An agent at work is the painted squiggle, in the person's accent.
  */
 const StateMark = ({ kind }: { kind: RowState["kind"] }) => {
   switch (kind) {

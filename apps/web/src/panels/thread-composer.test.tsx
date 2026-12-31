@@ -134,26 +134,26 @@ const lastFollowUp = () => {
   return input?.followUp;
 };
 
-describe("the message box's dots (ADR 0019)", () => {
-  const dots = (moment: string) =>
-    container.querySelector(`[data-work-dots="${moment}"]`);
+describe("the message box's paint (ADR 0019)", () => {
+  const paint = (moment: string) =>
+    container.querySelector(`[data-work-paint="${moment}"]`);
 
-  it("move while the agent works, and leave while the person types", () => {
-    expect(dots("work")?.parentElement?.className).toContain("opacity-80");
+  it("moves while the agent works, and leaves while the person types", () => {
+    expect(paint("work")?.parentElement?.className).toContain("opacity-80");
     type("and the footer");
-    expect(dots("work")?.parentElement?.className).toContain("opacity-0");
+    expect(paint("work")?.parentElement?.className).toContain("opacity-0");
   });
 
-  it("are not there at rest, and pass once as a message is sent", async () => {
+  it("is not there at rest, and passes once as a message is sent", async () => {
     show(idle);
-    expect(container.querySelector("[data-work-dots]")).toBeNull();
+    expect(container.querySelector("[data-work-paint]")).toBeNull();
     type("Make the header taller");
     await act(async () => {
       pressWith("Enter");
       await Promise.resolve();
     });
-    expect(dots("send")).not.toBeNull();
-    expect(dots("work")).toBeNull();
+    expect(paint("send")).not.toBeNull();
+    expect(paint("work")).toBeNull();
   });
 });
 

@@ -314,7 +314,7 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
   it wrong. A setting changed from its default has a reset arrow after its name.
 - A chat is text on the panel. A person's message is a filled bubble, without a face; an agent's
   answer has no box. A box with an edge is something the person is asked: a question or a permission.
-  What waits to be sent docks on the composer's top edge. Work in progress is one line, the dots as a mark and a light passing through its
+  What waits to be sent docks on the composer's top edge. Work in progress is one line, the painted squiggle and a light passing through its
   words. The time and the actions of a message show under it on hover or focus.
 - A group's title is `font-heading-xsmall` in the foreground, its note under the title, at most
   28rem wide.
@@ -324,10 +324,11 @@ in, an empty or failed panel, a row's actions and errors, work that takes time) 
 Hover and press change colour in 100–150ms. Menus and popovers enter from 95% scale and transparent
 in 150ms on `--ease-enter`; dialogs in 150–200ms. 
 
-An agent at work is dots in the person's accent, everywhere: a wave through them over what it
-changes on the canvas and in the message box, nine of them as an icon in the chat. Sending a message
-and a change that lands are one ring through the same dots, once. At rest nothing moves, nor under
-the pointer; under Calm or reduced motion the dots stand still.
+An agent at work is paint in the person's accent, laid by the brush of the mark, everywhere: stroke
+after stroke across what it changes on the canvas and across the message box, wet at the front and
+drying behind, and a squiggle painted over and over as its icon. Sending a message and a change that
+lands are one stroke each. At rest nothing moves, nor under the pointer; under Calm or reduced
+motion the paint lies still.
 
 ## Content
 

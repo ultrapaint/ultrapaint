@@ -93,11 +93,11 @@ it again.
 
 ## Chats
 
-While it works, what it changes shows on the canvas: a wave of dots in your accent colour
-passes over the elements, with its name and what it is doing on their edge, and the text it is
-rewriting turns to placeholders until it is done. When it is, one ring runs out through the dots and
-they fade. The same dots move in the message box and beside the chat's name while an agent works.
-**Settings › Appearance › Agents at work** keeps them still.
+While it works, what it changes shows on the canvas: brush strokes in your accent colour
+cross the elements, with its name and what it is doing on their edge, and the text it is
+rewriting turns to placeholders until it is done. When it is, one last stroke crosses and the paint
+dries away. The same paint crosses the message box, and a small painted squiggle stands beside the
+chat's name, while an agent works. **Settings › Appearance › Agents at work** keeps it still.
 
 In the chat, one line at the bottom says what the agent is doing and for how long; press it to see
 the steps so far. Once it is over, **Took 5m · 9 steps · review 88–90** above the answer opens the same steps, then

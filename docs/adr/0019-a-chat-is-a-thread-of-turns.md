@@ -5,24 +5,25 @@ drawn turn by turn, a composer with its queue and attachments, and the marks an 
 leaves on the canvas. The editor draws the chat from its own components, not from the agent's
 output, with every step one click away.
 
-## An agent at work is dots in the person's accent
+## An agent at work is paint in the person's accent
 
 The canvas has one colour per meaning: blue (`--selection`) for a plain element, purple
 (`--component`) for a component, the person's own accent (`--agent`) for an agent, and an orange-red
 (`--measure`) for measuring (ADR 0024). An agent works for the person, so its work has their colour,
-and it is shown one way wherever it shows: a field of dots (`components/work-dots.tsx`).
+and it is shown one way wherever it shows: paint laid by a brush, the one in Ultrapaint's mark and on
+the opening's splash (`components/work-paint.tsx`).
 
 | Moment | What moves |
 | --- | --- |
 | Nothing runs, or the pointer passes | Nothing |
-| A message is sent | One ring of dots, out of Send and through the message box |
-| The agent works | A wave through the dots of the message box and of what it changes on the canvas; the same dots as an icon in the chat, the list of chats and the frame's label |
-| Its change lands | One ring, out past the element's edge, and the dots dry in 1.4s |
+| A message is sent | One stroke, out of Send and across the message box |
+| The agent works | Stroke after stroke across the message box and what it changes on the canvas, wet at the front and drying behind; a squiggle painted from end to end as an icon in the chat, the list of chats and the frame's label |
+| Its change lands | One stroke, on past the element's edge, and the paint dries in 1.4s |
 | It asks, or is stopping | Nothing in the message box; the chat says which |
 
-The message box's dots leave while the person types. `--agent` is the accent held at a middle
+The message box's paint leaves while the person types. `--agent` is the accent held at a middle
 lightness, so that it shows on a white page and on a black one with white words on it; `--working` is the
-accent as it reads on a panel. On the default colours both are near the selection's blue: the dots
+accent as it reads on a panel. On the default colours both are near the selection's blue: the paint
 and the tag with the agent's name tell them apart. An agent's brand colour is never used; every
 agent's mark is drawn in the colour of the text beside it, and the tag names it.
 
@@ -32,20 +33,21 @@ agent's mark is drawn in the colour of the text beside it, and the tag names it.
 (`touchedBy`), and `focus` takes `nodes` and `action` to say what the agent is about to change. The
 canvas outlines those nodes in `--agent` with the agent's name and action on the first one's edge, draws
 text and images announced but not yet changed as skeletons, and says "Changed" for a moment when the
-turn ends, as its dots dry.
+turn ends, as its paint dries.
 
-Whether the dots move is the person's **Agents at work** (`agentsAtWork` in `Preferences`,
-Appearance › Motion): **Animated** (the default) or **Calm**. They move only under Animated with
-motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise they stand still and faint, and
-sending shows nothing. `WorkDots` decides in code, not in the stylesheet, so Calm leaves out what
-would move and never shows a wave stopped in place.
+Whether the paint moves is the person's **Agents at work** (`agentsAtWork` in `Preferences`,
+Appearance › Motion): **Animated** (the default) or **Calm**. It moves only under Animated with
+motion not reduced (`agentSweeps`, `useAgentSweeps`); otherwise it lies still and faint, and
+sending shows nothing. `WorkPaint` decides in code, not in the stylesheet, so Calm leaves out what
+would move and never shows a stroke stopped in place. The bristles' streaks are a mask that stands
+still, and the paint passes behind it by transforms alone (ADR 0008).
 
 ## A chat shows a turn as its prompt, one line and the agent's last message
 
 A turn is a prompt of the person's and all that came of it up to their next
 (`apps/web/src/lib/thread-turns.ts`). The prompt is a bubble at the right, the pictures sent with
 it over it as themselves, each opening large (`PictureViewer`), and what else it named as chips; everything of the agent's stands on the chat's own ground, with no card and no avatar on
-either side. While the agent works, the turn ends in one line: the dots as a mark, what it does now
+either side. While the agent works, the turn ends in one line: the painted squiggle, what it does now
 in words a light passes through, and for how long. The line opens the steps done so far, and once
 the turn is over stands above the answer as "Took 5m · 9 steps · review 88–90", opening to one line per
 tool call in words, then the review's rounds. The time runs from the prompt to the end, the person's
@@ -78,7 +80,7 @@ each in a line, and not write the questions out.
 sentence, the command or the input by itself (`permissionDetail`), then every answer at rest, the
 one that allows it once last and primary. A long command is cut at its foot and opens whole with
 **Show all**, as it is what the person allows. Answered or lapsed, it is one line: what was asked and
-what came of it. While a card holds the turn (`waitsForPerson`) the dots leave the message box, and
+what came of it. While a card holds the turn (`waitsForPerson`) the paint leaves the message box, and
 its placeholder points at the card: it is the person the chat waits for.
 
 Rejected: the open question over the composer, which hid what it was about and held the composer

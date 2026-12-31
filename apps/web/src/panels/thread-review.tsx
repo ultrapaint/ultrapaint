@@ -26,7 +26,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/cn";
-import { WorkingMark } from "../components/work-dots.tsx";
+import { WorkingMark } from "../components/work-paint.tsx";
 import {
   endLine,
   type ReviewItem,

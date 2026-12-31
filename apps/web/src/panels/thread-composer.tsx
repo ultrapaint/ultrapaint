@@ -51,7 +51,7 @@ import { ChipTag } from "../components/chip.tsx";
 import { composerBox } from "../components/composer-style.ts";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
 import { ImageThumbs } from "../components/image-thumb.tsx";
-import { WorkDots } from "../components/work-dots.tsx";
+import { WorkPaint } from "../components/work-paint.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
 import { holdingQuestionOf, waitsForPerson } from "../lib/answers.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
@@ -377,7 +377,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           onFiles={attach}
           picker={picker}
         >
-          <ComposerDots
+          <ComposerPaint
             sends={sends}
             typing={text.trim() !== ""}
             working={running && !waiting && !stopping}
@@ -457,11 +457,11 @@ export const Composer = ({ thread }: { thread: Thread }) => {
 };
 
 /**
- * The agent's dots behind the message box (ADR 0019): a ring out of Send as a message goes, then
- * the wave while the agent works, faint behind the row of controls, whose names are read over it.
- * They leave while the person types, and at rest there are none.
+ * The agent's paint behind the message box (ADR 0019): a stroke out of Send as a message goes, then
+ * stroke after stroke while the agent works, faint behind the row of controls, whose names are read over it.
+ * It leaves while the person types, and at rest there is none.
  */
-const ComposerDots = ({
+const ComposerPaint = ({
   sends,
   typing,
   working,
@@ -480,15 +480,9 @@ const ComposerDots = ({
         working && !typing ? "opacity-80" : "opacity-0"
       )}
     >
-      {working ? <WorkDots moment="work" /> : null}
+      {working ? <WorkPaint moment="work" /> : null}
     </span>
-    {sends > 0 ? (
-      <WorkDots
-        className="[--ring-x:calc(100%-1.5rem)] [--ring-y:calc(100%-1.5rem)]"
-        key={sends}
-        moment="send"
-      />
-    ) : null}
+    {sends > 0 ? <WorkPaint key={sends} moment="send" /> : null}
   </span>
 );
 

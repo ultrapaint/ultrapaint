@@ -1,7 +1,7 @@
 /**
  * An agent's work, on the elements it changes: an outline in the person's accent, whichever agent
- * it is, and the dots of an agent's work inside it (`WorkDots`), a wave while it works and one ring
- * out past the edge as the change lands; and its name and what it is doing on the edge of the
+ * it is, and the paint of an agent's work across it (`WorkPaint`), stroke after stroke while it works
+ * and one on past the edge as the change lands; and its name and what it is doing on the edge of the
  * first of them.
  * The text and pictures it announced and has not changed yet are skeletons, drawn by the preview.
  * This is where an agent's work shows; nothing about it sits at the bottom of the canvas.
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
-import { WorkDots } from "../components/work-dots.tsx";
+import { WorkPaint } from "../components/work-paint.tsx";
 import { type AgentWork, useAgents } from "../state/agents.ts";
 import { openMenuAt } from "../state/context-menu.ts";
 import { rootOfFrame, useDocuments } from "../state/documents.ts";
@@ -32,7 +32,7 @@ import { frameOf } from "./editor-frame.ts";
 /** Enough outlines to see where the work is; past that they only add noise. */
 const MAX_OUTLINES = 12;
 
-/** A landing's dots reach past the element, 36px on screen, so a small change is seen too. */
+/** A landing's paint reaches past the element, 36px on screen, so a small change is seen too. */
 const LANDS = "-inset-[calc(36px*var(--inv))]";
 
 interface FrameWork {
@@ -190,7 +190,7 @@ export const AgentWorkOverlay = ({
                 width: rect.width,
               }}
             >
-              <WorkDots
+              <WorkPaint
                 className={cn("text-agent", work.done && LANDS)}
                 moment={work.done ? "land" : "work"}
               />
