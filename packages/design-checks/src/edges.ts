@@ -47,6 +47,8 @@ interface Line {
   readonly may?: "place" | "shadow";
   /** The box whose border it is, where it is one. */
   readonly of?: Bounds;
+  /** Where in the page's order it is drawn: one that comes later is over the ones before it. */
+  readonly order: number;
   /** From where to where it runs. */
   readonly start: number;
   readonly stop: number;
@@ -82,8 +84,9 @@ type Unread = NonNullable<RecordedElement["unread"]>[number];
 const linesOf = (records: readonly RecordedElement[]) => {
   const across: Line[] = [];
   const down: Line[] = [];
-  const add = (at: SideAround, line: Line) =>
-    (isDown(at) ? down : across).push(line);
+  let order = 0;
+  const add = (at: SideAround, line: Omit<Line, "order">) =>
+    (isDown(at) ? down : across).push({ ...line, order });
   /** A box of one colour, or of one not read, is a line where it is thin. */
   const addThin = (n: Bounds, colour: string | undefined) => {
     const [width, height] = [n.right - n.left, n.bottom - n.top];
@@ -125,11 +128,17 @@ const linesOf = (records: readonly RecordedElement[]) => {
       add(at, { ...line, ...(colour && { colour }), may: "place" });
     }
   };
-  for (const n of records.filter(({ clipped }) => !clipped)) {
+  for (const [k, n] of records.entries()) {
+    if (n.clipped) {
+      continue;
+    }
+    order = k;
     addBorder(n);
     if (n.fill !== undefined && !n.cutOut) {
       addThin(boundsOf(n), n.fill === "gradient" ? undefined : n.fill);
     }
+    // What styles draw in an element is over its border.
+    order = k + 0.5;
     for (const place of n.unread ?? []) {
       addUnread(n, place);
     }
@@ -166,13 +175,17 @@ const widthIn = (lines: readonly Line[], run: readonly number[]) => {
 export interface Edges {
   /**
    * Whether a line in `colour` is where a line `width` px wide inside the edge of `n` is on the side
-   * `at`, all of it, whatever draws it: one of the two is over the other.
+   * `at`, all of it, whatever draws it: one of the two is over the other. With `after`, it is the
+   * one in `colour`, which is drawn after the element at that place of the records.
    */
   readonly isAcross: (
     n: Bounds,
     at: SideAround,
-    colour: string,
-    width: number
+    line: {
+      readonly after?: number;
+      readonly colour: string;
+      readonly width: number;
+    }
   ) => boolean;
   /**
    * Whether something is all along the side `at` of `n` that may draw a line in `colour` there, and
@@ -239,12 +252,13 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
   };
   const isSaid = ({ colour, may }: Line) => !may && colour !== undefined;
   return {
-    isAcross: (n, at, colour, width) => {
+    isAcross: (n, at, { after = -1, colour, width }) => {
       const { from, to } = alongSide(n, at, width);
       return isRun(
         nearTo(n, at, colour).filter(
           (line) =>
             !line.may &&
+            line.order > after &&
             line.from <= from + ROUNDING &&
             line.to >= to - ROUNDING
         ),

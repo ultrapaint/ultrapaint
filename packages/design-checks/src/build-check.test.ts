@@ -23732,6 +23732,16 @@ describe.skipIf(CHROME === undefined)("the sides of a border", () => {
   );
 
   it(
+    "are right where a thin box draws an accent over the border of its box",
+    async () => {
+      const drawn = box(`${LINED};${ACCENT};padding:16px`);
+      const built = `<div data-ed-node="box0" style="position:relative;box-sizing:border-box;width:300px;background:#ffffff;${LINED};padding:16px 16px 16px 19px">${words(0)}<div style="position:absolute;left:-1px;top:-1px;bottom:-1px;width:4px;background:#2563eb"></div></div>`;
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "are listed where the line of a tab lies over that of its bar, in the bar's colour",
     async () => {
       const tabs = (colour: string) =>
