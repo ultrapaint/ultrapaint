@@ -6707,6 +6707,7 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
       const both = (around: string) =>
         said(page(SHADOW, around), page("", around));
       assert.deepStrictEqual(await both(""), []);
+      assert.deepStrictEqual(await both("isolation:isolate"), []);
       assert.deepStrictEqual(await both("position:relative"), LOST);
     },
     BROWSER_TIMEOUT
@@ -6866,6 +6867,49 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
     BROWSER_TIMEOUT
   );
 
+  it(
+    "is held on a card over a photo or under it, whichever box draws the photo's frame",
+    async () => {
+      const line = "box-sizing:border-box;border:1px solid #d4d4d8";
+      const image = (css: string) =>
+        `<img data-ed-node="photo" src="${SAIL}" alt="" style="display:block;${css}">`;
+      const framed = holding(
+        `width:402px;${line}`,
+        image("width:400px;height:240px")
+      );
+      const own = image(`width:402px;height:242px;${line}`);
+      const page = (drawn: string, css: string, level: string) =>
+        holding(
+          "position:relative;width:402px;height:242px",
+          `${drawn}${tide(`position:absolute;left:60px;top:60px;${level};${css}`)}`
+        );
+      const both = async (level: string) =>
+        await Promise.all([
+          said(page(framed, SHADOW, level), page(own, SHADOW, level)),
+          said(page(framed, "", level), page(own, SHADOW, level)),
+        ]);
+      assert.deepStrictEqual(await both(""), [[], GAINED]);
+      assert.deepStrictEqual(await both("z-index:-1"), [[], []]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is only covered for the moment by a bar the page does not move",
+    async () => {
+      const pinnedIn = async (css: string) =>
+        (
+          await recorded(
+            `<!doctype html><body class="ed-host" style="margin:0;${css}"><p style="position:fixed;top:0">Tides</p></body>`,
+            undefined
+          )
+        ).some(({ pinned }) => pinned);
+      assert.isTrue(await pinnedIn(""));
+      assert.isFalse(await pinnedIn("transform:translateZ(0)"));
+    },
+    BROWSER_TIMEOUT
+  );
+
   it.each([
     ["cut away around what scrolls", "width:300px;overflow:auto", ""],
     ["on a card beside what is painted", "display:flex", "margin-left:260px"],
@@ -6962,6 +7006,11 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
       "a filter that fades its box",
       tide("filter:drop-shadow(0 4px 6px #00000033) opacity(0.02)"),
       tide("filter:opacity(0.02)"),
+    ],
+    [
+      "a filter that may draw it in the colour of what is behind",
+      tide(`${SHADOW};filter:brightness(0)`),
+      tide("filter:brightness(0)"),
     ],
     [
       "a filter on a box with no fill",

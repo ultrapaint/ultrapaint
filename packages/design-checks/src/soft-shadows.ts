@@ -53,7 +53,10 @@ export const seenShadowOf = (
 ): SeenShadow | undefined => {
   const under = SIDES_AROUND.map((side) => {
     const behind = behindAt(side);
-    return behind?.startsWith("#") ? behind : UNKNOWN;
+    // What shows through it is not known either.
+    return (
+      seenOver(behind?.startsWith("#") ? behind : UNKNOWN, UNKNOWN) ?? UNKNOWN
+    );
   });
   const over = ({ css, seen }: CastShadow, side: SideAround, on: string) =>
     seenOver(fadedTo(shadowColourOf(css), seen[side] ?? 0), on) ?? on;
