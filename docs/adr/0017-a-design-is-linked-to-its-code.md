@@ -101,11 +101,35 @@ would build from instead of the design.
 from a terminal or a CI job. The editor draws the page (with no editor open, the server's
 browser does, ADR 0008); a second browser of the server's opens the build at the frame's width
 and theme and at each view's (a dark theme reaching it as a dark colour scheme, the one thing a
-build can be asked for), waits for its faces, and records every element it shows (box,
-computed looks, own words, role and label, image, what a picture is drawn from). `design-checks`
-pairs the two lists and compares them (`build-check.ts`); the records are `record.ts`'s, read the
-same way on both sides.
+build can be asked for), waits for its faces, scrolls it through, and records every element it
+shows (box, computed looks, own words, role and label, image, what a picture is drawn from).
+`design-checks` pairs the two lists and compares them (`build-check.ts`); the records are
+`record.ts`'s, read the same way on both sides.
 
+- **Scrolled through.** A page longer than its window is read as it opens and then as a person who
+  has scrolled through it sees it (`scroll.ts`), for the sections that appear and the photos that
+  load only when one comes to them. It goes from the page's top half a window at a time, so that
+  each part is once well inside the window, to the page's end as it was before, or, as a list grows,
+  to where the design ends, waiting up to a second for the list's rows, and never past where its
+  picture stops. Then it is put back exactly where it opened, so a header that shrinks on the way
+  down is read as it stands there and an address that opens part-way down is read from there. The
+  photos seen on the way and the short animations that ran are waited for, and it settles once more.
+  A page that fits in its window, or scrolls inside a box of its own, is read as it opens.
+- **What scrolling brought.** Some of it no design shows: what came to be held in the window and
+  stays (a button back to the top, a dialog for a newsletter), and the rows a list grew by past the
+  design's. So where the design's height is known, as many of a list's last new rows are left out as
+  bring the page's height nearest the design's are taken out, and what came to be held in the window
+  is hidden; an entrance that plays again for it is waited for. Where that build differs from the design it is read once more with all of it shown, and the
+  one nearer the design is kept.
+- **The reading nearer the design.** Scrolling changes some pages for good: a menu closes, a
+  carousel starts. So the build is the reading, as it opened or scrolled through, in which more of
+  the design is found, or, with as much found, the one with fewer differences; scrolled through
+  where they tell as much. The two are never mixed, so a page that needs the scrolling and is
+  changed by it too is told of that change. What the page kept in the browser's `localStorage` while
+  it was scrolled is put back, so a menu it remembers as closed is there the next time. The reading
+  as it opened is pictured in a tab of its own, for its first one has changed by then; where the
+  build does not open again, its first tab is pictured as it stands. A page that cannot be scrolled
+  through is read as it opened.
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button

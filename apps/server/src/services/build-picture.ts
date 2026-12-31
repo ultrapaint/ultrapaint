@@ -1,9 +1,9 @@
 /**
  * The picture of a build the check stands beside its design's (ADR 0017): the build's page from
- * its top to its end, or as far down as a picture goes, as it was laid out when its elements were
- * read, so each number of the check is on the part it is about. The window is not made taller for
- * it, which would lay the page out anew: a `100vh` part would grow, and a bar held at the window's
- * end would move. Where the browser does not draw the whole page, the picture is its window.
+ * its top to its end, or as far down as a picture goes, laid out as its elements were read, so each
+ * number of the check is on the part it is about. The window is not made taller for it, which would
+ * lay the page out anew: a `100vh` part would grow, and a bar held at the window's end would move.
+ * Where the browser does not draw the whole page, the picture is its window.
  */
 import {
   carryBackdropsInBrowser,
@@ -74,12 +74,17 @@ const capture = Effect.fnUntraced(function* (
 
 /** The view a build is read at, and the height of the design's picture its own goes beside. */
 export interface PicturedView {
+  /** Where it is known. A list the build grew as it was scrolled through is read as far as it too. */
   readonly designHeight?: number | undefined;
   readonly height: number;
   readonly width: number;
 }
 
-/** The whole page, down to `TALLEST` or a window past the design's end, whichever is further. */
+/** How far down a view's picture goes: to `TALLEST`, or a window past the design's end if further. */
+export const pictureEnd = (view: PicturedView) =>
+  Math.max(TALLEST, (view.designHeight ?? 0) + view.height);
+
+/** The whole page, down to where its picture ends (`pictureEnd`). */
 const wholePage = Effect.fnUntraced(function* (
   tab: BuildTab,
   view: PicturedView
@@ -102,10 +107,7 @@ const wholePage = Effect.fnUntraced(function* (
   return yield* capture(tab, {
     captureBeyondViewport: true,
     clip: {
-      height: Math.min(
-        page.cssContentSize.height - y,
-        Math.max(TALLEST, (view.designHeight ?? 0) + view.height)
-      ),
+      height: Math.min(page.cssContentSize.height - y, pictureEnd(view)),
       scale: 1,
       width: view.width,
       x,
