@@ -9597,6 +9597,11 @@ const checkSides = (
     between.has(di) && !inJoined.has(di) && !labels.has(di)
       ? (B[pair.get(di) as number] as Node)
       : placeOf(di);
+  /** The build's element whose size the line `f` tells: a part of a layer's drawing has no pair. */
+  const sizeToldBy = (f: Found) =>
+    f.part === undefined || pair.has(f.at)
+      ? sizedAs(f.at)
+      : (B[f.buildAt ?? -1] as Node);
   /** Whether a text is a field its words do not size: its own box, or one that shows none. */
   const isOwnBox = (d: Node) =>
     !worded.has(d.i) && (joined.has(d.i) || d.text === BLANK);
@@ -12954,7 +12959,7 @@ const checkSides = (
    */
   const isMovedBy = (g: Found, b: Node) => {
     if (g.kind === "size") {
-      const [d, mine] = [D[g.at] as Node, sizedAs(g.at)];
+      const [d, mine] = [D[g.at] as Node, sizeToldBy(g)];
       return mine.width >= d.width - NEAR && mine.height >= d.height - NEAR;
     }
     if (g.side === undefined) {
@@ -13138,7 +13143,7 @@ const checkSides = (
         shiftedIn.has(f.at) &&
         (f.at === g.at || under(g.at, f.at))
     );
-    const [d, b] = [D[g.at] as Node, sizedAs(g.at)];
+    const [d, b] = [D[g.at] as Node, sizeToldBy(g)];
     const mores =
       g.kind === "size"
         ? [b.width - d.width, b.height - d.height]
@@ -13167,7 +13172,7 @@ const checkSides = (
     }
     const d = D[f.at] as Node;
     if (f.kind === "size") {
-      const b = sizedAs(f.at);
+      const b = sizeToldBy(f);
       return (
         Math.abs(b.width - d.width) <= Math.abs(by[0]) + NEAR &&
         Math.abs(b.height - d.height) <= Math.abs(by[1]) + NEAR
