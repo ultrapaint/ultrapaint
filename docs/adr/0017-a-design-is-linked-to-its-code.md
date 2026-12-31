@@ -336,15 +336,17 @@ same way on both sides.
   #d4d4d8`, and `border left 4 #2563eb → right 4 #2563eb` for a line that moved. No side is named
   where all of a border is lost or added, or where it is one line and another in the same places,
   whoever draws a side of it. The space and the size that the box gains or loses by those lines are
-  part of that mistake, not a second one. This is said after a line is read as another box's, as
+  part of that mistake, not a second one; a ring outside the box takes neither. This is said after a line is read as another box's, as
   below, and a side is right where:
-  - the other side draws the same line along that edge, as wide, in another way: by a box around it,
-    in it or next to it, or by a thin filled box;
+  - the other side draws the same line along that edge, as wide and as faded, in another way: by a
+    box around it, in it or next to it, or by a thin filled box. A line counts only where it is seen,
+    not under a box in one opaque colour that is drawn after it; one of a table always counts, and so
+    does one laid over the page under a box that is not;
   - it is seen on neither: it is in the colour beside it or behind its box, or a box around it cuts
     it away. Which boxes cut is recorded only of the round ones, so in another a line is taken for
     cut only where it lies outside the box by its own width, and is thin or of a border that the box
     has on a side within it too; a wider one on its own hangs beside its column, as an accent does,
-    and is seen.
+    and is seen, as is any line of a box laid over the page.
 
   What only **may** draw a line there is no reason to say nothing of one that is lost, so it counts
   only where the page that has the line has nothing like it on that edge. It is a shadow or an

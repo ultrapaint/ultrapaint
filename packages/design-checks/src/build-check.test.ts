@@ -23586,6 +23586,101 @@ describe.skipIf(CHROME === undefined)("the sides of a border", () => {
     BROWSER_TIMEOUT
   );
 
+  /** A line 1 px high, laid over the bottom of a box 52 px high at the top of what is around it. */
+  const laidLine = (css = "") =>
+    `<div style="position:absolute;left:0;top:51px;width:300px;height:1px;background:#d4d4d8;${css}"></div>`;
+  /** A box laid at the top of the page, with what is drawn before and after it. */
+  const laid = (css: string, { after = "", around = "", before = "" } = {}) =>
+    `<div style="position:relative;width:400px;height:100px;${around}">${before}${box(`position:absolute;left:0;top:0;height:52px;${css}`)}${after}</div>`;
+  const FAINT = "opacity:0.1";
+  it.each([
+    ["is faint", laid("", { after: laidLine(FAINT) })],
+    [
+      "is in a faint box",
+      laid("", { after: `<div style="${FAINT}">${laidLine()}</div>` }),
+    ],
+    ["the box itself covers", laid("", { before: laidLine() })],
+    [
+      "another box covers",
+      laid("", {
+        after: `${laidLine()}<div style="position:absolute;left:0;top:44px;width:300px;height:20px;background:#ffffff"></div>`,
+      }),
+    ],
+  ])(
+    "are told of where the only line at their place %s",
+    async (_name, built) => {
+      assert.deepStrictEqual(await said(laid(RULE), built), [
+        `1. ${BOX}: border 1 #d4d4d8 → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["over it", laid(RULE), laid("", { after: laidLine() })],
+    [
+      "over it, both of them as faint",
+      laid(RULE, { around: FAINT }),
+      laid("", { after: laidLine(), around: FAINT }),
+    ],
+    [
+      "before it, over a box that is not laid there",
+      box(`${RULE};height:52px`),
+      `<div style="position:relative">${laidLine()}${box("height:52px")}</div>`,
+    ],
+  ])(
+    "are right where a line is laid %s",
+    async (_name, drawn, built) => {
+      assert.deepStrictEqual(await said(drawn, built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are told of on a laid box that stands out of the one around it by its line",
+    async () => {
+      const out = (css: string) =>
+        `<div data-ed-node="stack" style="position:relative;width:340px;height:100px;background:#f4f4f5">${box(`position:absolute;left:-1px;top:10px;${css}`)}</div>`;
+      assert.deepStrictEqual(
+        await said(out(`border-left:${GREY}`), out("padding-left:17px")),
+        [`1. ${BOX}: border 1 #d4d4d8 → none`]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leave the space in a box to be told of where the line is a ring outside it",
+    async () => {
+      const ringed = (wide: number, padding: number) =>
+        `<div style="padding:20px">${box(`box-shadow:0 0 0 ${wide}px #d4d4d8;padding:${padding}px`)}</div>`;
+      assert.deepStrictEqual(await said(ringed(1, 10), ringed(3, 12)), [
+        `1. ${BOX}: border 1 #d4d4d8 → 3 #d4d4d8`,
+        `2. ${BOX}: inset top 10 → 12`,
+        `3. ${BOX}: inset bottom 10 → 12`,
+        `4. ${BOX}: inset left 10 → 12`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "leave the size of a photo to be told of where a side nobody sees is wider",
+    async () => {
+      const framed = (top: string) =>
+        `<div style="background:#ffffff"><img data-ed-node="photo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='60'%3E%3Crect width='100' height='60' fill='teal'/%3E%3C/svg%3E" style="display:block;box-sizing:content-box;width:100px;height:60px;border-right:4px solid #18181b;border-top:${top}"></div>`;
+      assert.deepStrictEqual(
+        await said(framed("1px solid #ffffff"), framed("3px solid #ffffff")),
+        ["1. *photo* (photo): size 104×61 → 104×63"]
+      );
+      assert.deepStrictEqual(
+        await said(framed("1px solid #dc2626"), framed("3px solid #dc2626")),
+        ["1. *photo* (photo): border top 1 #dc2626 → 3 #dc2626"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
   const ROW_LINES = {
     "a border above": (at: number) => (at > 0 ? `border-top:${GREY}` : ""),
     "a border below": (at: number) => (at < 3 ? RULE : ""),

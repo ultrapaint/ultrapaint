@@ -13,6 +13,8 @@ import {
   type SideAround,
 } from "./cells.ts";
 import {
+  fadedTo,
+  isOpaque,
   isSameLine,
   lineColourOf,
   lineWidthOf,
@@ -31,15 +33,19 @@ const AT_END = 4;
 const SEAM = 1.1;
 /** How far off a line's edges a record may have them, as it rounds what falls on a fraction, in px. */
 const ROUNDING = 0.25;
+/** How far a line may stand out of a box that is over it and be hidden by it, in px. */
+const COVERED = 0.05;
 
 /** A line across the page or down it. */
 interface Line {
-  /** Its colour; absent where that is read nowhere. */
+  /** Its colour, as faded as it is drawn; absent where that is read nowhere. */
   readonly colour?: string;
   /** From where to where it is, across its width. */
   readonly from: number;
   /** Whether it is of a cell or a row of a table, which has the line it shares with the next one too. */
   readonly isOfCell?: true;
+  /** How many boxes the layout keeps no room for it is in, itself one: those are over the others. */
+  readonly lifts: number;
   /**
    * What only may draw a line there: a shadow or an outline, which does not say how wide it is nor on
    * which sides, or a place where something is drawn that says no more than where it is.
@@ -83,13 +89,41 @@ const alongSide = (
 
 type Unread = NonNullable<RecordedElement["unread"]>[number];
 
+/** The last of `records` that is in each of them, or itself where it holds none. */
+const endsOf = (records: readonly RecordedElement[]) => {
+  const ends = records.map((_, k) => k);
+  for (let k = records.length - 1; k > 0; k -= 1) {
+    const { parent } = records[k] as RecordedElement;
+    if (parent >= 0) {
+      ends[parent] = Math.max(ends[parent] ?? 0, ends[k] ?? k);
+    }
+  }
+  return ends;
+};
+
 /** What a page draws that may be seen as a line, those across it and those down it. */
-const linesOf = (records: readonly RecordedElement[]) => {
+const linesOf = (
+  records: readonly RecordedElement[],
+  lifts: readonly number[]
+) => {
   const across: Line[] = [];
   const down: Line[] = [];
-  let order = 0;
-  const add = (at: SideAround, line: Omit<Line, "order">) =>
-    (isDown(at) ? down : across).push({ ...line, order });
+  const ends = endsOf(records);
+  /** Where what is added is drawn, over what, and how faded the box is that draws it. */
+  let drawn: Pick<Line, "lifts" | "order"> & { readonly opacity?: number } = {
+    lifts: 0,
+    order: 0,
+  };
+  const add = (at: SideAround, line: Omit<Line, "lifts" | "order">) => {
+    const { lifts: over, opacity, order } = drawn;
+    const colour = fadedTo(line.colour, opacity);
+    (isDown(at) ? down : across).push({
+      ...line,
+      ...(colour !== undefined && { colour }),
+      lifts: over,
+      order,
+    });
+  };
   /** A box of one colour, or of one not read, is a line where it is thin. */
   const addThin = (n: Bounds, colour: string | undefined) => {
     const [width, height] = [n.right - n.left, n.bottom - n.top];
@@ -121,7 +155,8 @@ const linesOf = (records: readonly RecordedElement[]) => {
     const around = boundsOf(place);
     const shape = n.styled?.find(({ by }) => by === place.by);
     const isPlain = !(shape?.border || shape?.edged || shape?.ring);
-    const colour = place.fill ?? (isPlain ? shape?.fill : undefined);
+    const fill = place.fill ?? (isPlain ? shape?.fill : undefined);
+    const colour = fadedTo(fill, shape?.opacity);
     if (Math.min(place.width, place.height) <= THIN) {
       addThin(around, colour);
       return;
@@ -135,19 +170,108 @@ const linesOf = (records: readonly RecordedElement[]) => {
     if (n.clipped) {
       continue;
     }
-    order = k;
+    const { opacity } = n;
+    drawn = { lifts: lifts[k] ?? 0, opacity, order: k };
     addBorder(n);
     if (n.fill !== undefined && !n.cutOut) {
       addThin(boundsOf(n), n.fill === "gradient" ? undefined : n.fill);
     }
-    // What styles draw in an element is over its border.
-    order = k + 0.5;
+    // What styles draw in an element is over its border, and, but for what they draw before it, over
+    // all that it holds. They mostly keep no room for it, which is not recorded: it is taken to have
+    // none.
+    const over = { lifts: (lifts[k] ?? 0) + 1, opacity };
     for (const place of n.unread ?? []) {
+      const last = place.by === "before" ? k : (ends[k] ?? k);
+      drawn = { ...over, order: last + 0.5 };
       addUnread(n, place);
     }
   }
   const byPlace = (a: Line, b: Line) => a.from - b.from;
   return { across: across.sort(byPlace), down: down.sort(byPlace) };
+};
+
+/** What hides the lines under it: the part of a box of one colour that is seen, inside its border. */
+interface Cover extends Bounds {
+  readonly lifts: number;
+  readonly order: number;
+}
+
+/** How many boxes the layout keeps no room for each of `records` is in, itself one. */
+const liftsOf = (records: readonly RecordedElement[]) => {
+  const lifts: number[] = [];
+  for (const { parent, placed } of records) {
+    lifts.push((lifts[parent] ?? 0) + (placed ? 1 : 0));
+  }
+  return lifts;
+};
+
+/**
+ * The boxes that hide what is drawn under them. Which boxes cut what they hold is not recorded, so
+ * each hides no more than what is in all the boxes around it. One of a table is not said to hide a
+ * line: collapsed borders are over the cells.
+ */
+const coversOf = (
+  records: readonly RecordedElement[],
+  lifts: readonly number[]
+): readonly Cover[] => {
+  const covers: Cover[] = [];
+  const shown: Bounds[] = [];
+  for (const [order, n] of records.entries()) {
+    const [top, right, bottom, left] = linesAround(n).map(lineWidthOf);
+    const box = boundsOf(n);
+    const around = shown[n.parent] ?? box;
+    const within = (inside: Bounds): Bounds => ({
+      bottom: Math.min(inside.bottom, around.bottom),
+      left: Math.max(inside.left, around.left),
+      right: Math.min(inside.right, around.right),
+      top: Math.max(inside.top, around.top),
+    });
+    shown.push(within(box));
+    const isSolid = isOpaque(n.fill) && (n.opacity ?? 1) >= 1;
+    if (isSolid && !(n.cutOut || n.clipped || OF_TABLE.has(n.tag))) {
+      const inside = within({
+        bottom: box.bottom - (bottom ?? 0),
+        left: box.left + (left ?? 0),
+        right: box.right - (right ?? 0),
+        top: box.top + (top ?? 0),
+      });
+      covers.push({ ...inside, lifts: lifts[order] ?? 0, order });
+    }
+  }
+  return covers;
+};
+
+/** What is seen of a line, down the page or across it, that `covers` are drawn over. */
+const seenOf = (
+  line: Line,
+  isLineDown: boolean,
+  covers: readonly Cover[]
+): readonly Line[] => {
+  let seen: readonly Line[] = [line];
+  for (let k = covers.length - 1; k >= 0 && seen.length > 0; k -= 1) {
+    const cover = covers[k] as Cover;
+    if (cover.order <= line.order) {
+      break;
+    }
+    const [from, to, start, stop] = isLineDown
+      ? [cover.left, cover.right, cover.top, cover.bottom]
+      : [cover.top, cover.bottom, cover.left, cover.right];
+    if (
+      cover.lifts >= line.lifts &&
+      from <= line.from + COVERED &&
+      to >= line.to - COVERED &&
+      start < line.stop &&
+      stop > line.start
+    ) {
+      seen = seen.flatMap((part) =>
+        [
+          { ...part, stop: Math.min(part.stop, start) },
+          { ...part, start: Math.max(part.start, stop) },
+        ].filter((left) => left.stop > left.start)
+      );
+    }
+  }
+  return seen;
 };
 
 /** Whether `lines` run all along what is from `start` to `stop`, but for its ends. */
@@ -204,8 +328,9 @@ export interface Edges {
   ) => boolean;
   /**
    * How wide a line in `colour` is seen all along the side `at` of `n`, whatever draws it: inside its
-   * edge and beyond it together, or the wider of the two where a cell or a row of a table draws one,
-   * for those whose borders are collapsed each have the one line between them.
+   * edge and beyond it together, without what a box drawn later hides, or the wider of the two where a
+   * cell or a row of a table draws one, for those whose borders are collapsed each have the one line
+   * between them.
    */
   readonly widthAt: (n: Bounds, at: SideAround, colour: string) => number;
 }
@@ -225,7 +350,18 @@ const firstFrom = (lines: readonly Line[], place: number) => {
 };
 
 export const edgesOf = (records: readonly RecordedElement[]): Edges => {
-  const { across, down } = linesOf(records);
+  const lifts = liftsOf(records);
+  const { across, down } = linesOf(records, lifts);
+  const covers = coversOf(records, lifts);
+  const seen = new Map<Line, readonly Line[]>();
+  /** What is seen of `line`, which is of the side `at` of a box: one of a table is never hidden. */
+  const partsOf = (line: Line, at: SideAround) => {
+    const parts =
+      seen.get(line) ??
+      (line.isOfCell ? [line] : seenOf(line, isDown(at), covers));
+    seen.set(line, parts);
+    return parts;
+  };
   const widest = Math.max(
     0,
     ...[...across, ...down].map(({ from, to }) => to - from)
@@ -258,13 +394,15 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
     isAcross: (n, at, { after = -1, colour, width }) => {
       const { from, to } = alongSide(n, at, width);
       return isRun(
-        nearTo(n, at, colour).filter(
-          (line) =>
-            !line.may &&
-            line.order > after &&
-            line.from <= from + ROUNDING &&
-            line.to >= to - ROUNDING
-        ),
+        nearTo(n, at, colour)
+          .filter(
+            (line) =>
+              !line.may &&
+              line.order > after &&
+              line.from <= from + ROUNDING &&
+              line.to >= to - ROUNDING
+          )
+          .flatMap((line) => partsOf(line, at)),
         runOf(n, at)
       );
     },
@@ -281,7 +419,9 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
     widthAt: (n, at, colour) => {
       const edge = sideOf(n, at);
       const run = runOf(n, at);
-      const near = nearTo(n, at, colour).filter(isSaid);
+      const near = nearTo(n, at, colour)
+        .filter(isSaid)
+        .flatMap((line) => partsOf(line, at));
       if (!near.some(({ isOfCell }) => isOfCell)) {
         return widthIn(near, run);
       }
