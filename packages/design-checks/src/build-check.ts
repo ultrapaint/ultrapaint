@@ -1434,19 +1434,25 @@ const latticeOn = (
 
 /**
  * Whether something in the cell `cell` draws a border at its edges, inside it or over the line around
- * it, as the button that fills it or a box laid over it does.
+ * it, as the button that fills it or a box laid over it does: on each side that `other` has one.
  */
-const isLinedWithin = (nodes: readonly Node[], cell: Node): boolean =>
+const isLinedWithin = (
+  nodes: readonly Node[],
+  cell: Node,
+  other: Node
+): boolean =>
   cell.kids.some((k) => {
     const n = nodes[k] as Node;
+    const lines = linesAround(n);
     return (
       (n.border !== undefined &&
+        linesAround(other).every((line, at) => line === "" || lines[at]) &&
         SIDES_AROUND.every(
           (at) =>
             Math.abs(outFrom(boundsOf(cell), at, sideOf(boundsOf(n), at))) <=
             LINE + ROUNDED
         )) ||
-      isLinedWithin(nodes, n)
+      isLinedWithin(nodes, n, other)
     );
   });
 
@@ -6156,13 +6162,16 @@ const checkSides = (
     for (const [i, cell] of filled.cells.entries()) {
       const other = cells[i];
       const isMine = filled.chosen.has(cell);
-      if (!other || isMine === chosen.has(other)) {
+      if (!(other && (isMine || chosen.has(other)))) {
         continue;
       }
       ownLined.add(designFirst(side, [cell, other])[0]);
+      if (isMine && chosen.has(other)) {
+        continue;
+      }
       if (isMine) {
         tellBorder(cell, other, line);
-      } else if (!(cell.border || isLinedWithin(side.nodes, cell))) {
+      } else if (!(cell.border || isLinedWithin(side.nodes, cell, other))) {
         tellBorder(other, cell, mine);
       }
     }
@@ -6775,8 +6784,16 @@ const checkSides = (
    */
   const isCellAlike = (d: Node, b: Node) =>
     (isLinedAlike(d, b) && !isRowOther(d, b)) ||
-    isLinedAlike(d, { ...b, ...borderedBy(linesAlone(B, b)) }) ||
-    isHeldAlike(d, b);
+    isLinedAlike(d, { ...b, ...borderedBy(linesAlone(B, b)) });
+  /**
+   * Whether each cell of a grid has its lines on the same sides in the build. One may have them by
+   * what it holds, as the chosen row does, where the others' are in the same colour and width too.
+   */
+  const isEachAlike = (pairs: readonly (readonly [Node, Node])[]) =>
+    pairs.every((one) => isCellAlike(...one)) ||
+    pairs.every(
+      ([d, b]) => isHeldAlike(d, b) || (isCellAlike(d, b) && hasSameLines(d, b))
+    );
   /** Whether the element `b`, or the words in it, stand for something of the design's outside `box`. */
   const isOfOthers = (b: Node, box: Node) => {
     const [first] = bTexts[b.i] ?? [];
@@ -6801,7 +6818,7 @@ const checkSides = (
     if (
       !all ||
       theirs.has(all) ||
-      (pairs.every(([d, b]) => isCellAlike(d, b)) &&
+      (isEachAlike(pairs) &&
         isBoxedAlike(mine, boxesAround(B, all, [...theirs])))
     ) {
       return;
