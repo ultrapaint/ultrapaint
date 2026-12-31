@@ -1,7 +1,8 @@
 /**
  * The build check's browser (ADR 0017): it opens a running build at a design's width and theme,
- * waits for its faces, and reads every element it shows (`recordInBrowser`) with a picture of it;
- * and it makes the check's pictures (`sideBySideInBrowser`, `comparePicturesInBrowser`).
+ * waits for its faces, and reads every element it shows (`recordInBrowser`) with a picture of it,
+ * as it opens and once scrolled through (`readBuild`); and it makes the check's pictures
+ * (`sideBySideInBrowser`, `comparePicturesInBrowser`).
  *
  * It is the browser the server draws its own pictures with (`findBrowserHere`), started for one
  * check and stopped with it, through the handle that started it, and driven over the DevTools
@@ -21,6 +22,13 @@ import {
   type StyledPicture as Styled,
 } from "@ultrapaint/design-checks/record";
 import {
+  animationsEndInBrowser,
+  keepStorageInBrowser,
+  scrollThroughInBrowser,
+  showBroughtInBrowser,
+  watchBroughtInBrowser,
+} from "@ultrapaint/design-checks/scroll";
+import {
   Context,
   Deferred,
   Duration,
@@ -38,7 +46,18 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../app-log.ts";
 import { ServerConfig } from "../config.ts";
-import { type PicturedView, pictureOfBuild } from "./build-picture.ts";
+import {
+  type PicturedView,
+  pictureEnd,
+  pictureOfBuild,
+} from "./build-picture.ts";
+import {
+  type BuildReading,
+  BuildUnreachable,
+  type Compare,
+  type OpenBuild,
+  readBuild,
+} from "./build-readings.ts";
 import {
   BROWSER_ARGS,
   BrowserUnavailable,
@@ -64,12 +83,6 @@ export const inPageSource = (fn: (...args: never[]) => unknown) =>
 /** The line Chrome writes once its DevTools answer, with their address. */
 const LISTENING = /DevTools listening on (ws:\/\/\S+)/;
 
-/** A build that cannot be read: its address does not answer, or answers with an error. */
-export class BuildUnreachable extends Schema.TaggedError<BuildUnreachable>()(
-  "BuildUnreachable",
-  { message: Schema.String }
-) {}
-
 /**
  * The folder of the state directory where `ultrapaint login` keeps the person's session with the
  * build, a browser profile: every check of the project reads the build signed in with it.
@@ -82,19 +95,13 @@ export interface BuildView extends PicturedView {
   readonly dark: boolean;
 }
 
-/** A build as it showed at a view: every element, and its picture (`pictureOfBuild`). */
-export interface BuildReading {
-  readonly elements: readonly RecordedElement[];
-  readonly png: Uint8Array;
-  /** The address it showed, which a redirect (to a sign-in page) makes another than the one asked. */
-  readonly url: string;
-}
-
 /** One browser, open for one check. */
 export interface CheckBrowser {
+  /** A build, as `compare` finds it nearest its design (`readBuild`). */
   readonly read: (
     url: string,
-    view: BuildView
+    view: BuildView,
+    compare: Compare
   ) => Effect.Effect<BuildReading, BuildUnreachable | BrowserUnavailable>;
   /** A function of `@ultrapaint/design-checks`, run in a blank page on `arg`: its answer. */
   readonly run: <A, P>(
@@ -142,6 +149,7 @@ const EVERY_FIELD = {
 const decodeElements = Schema.decodeUnknownEffect(
   Schema.Array(EVERY_FIELD.element)
 );
+const decodeLeftOut = Schema.decodeUnknownEffect(Schema.NullOr(Schema.Number));
 
 /** Waits for the page's faces, then for its document to stop changing, then for two frames. */
 const SETTLE = `(async () => {
@@ -421,7 +429,7 @@ export class BuildBrowser extends Context.Service<
           )
         );
 
-        const read = Effect.fn("BuildBrowser.read")(function* (
+        const openBuild = Effect.fnUntraced(function* (
           url: string,
           view: BuildView
         ) {
@@ -487,19 +495,10 @@ export class BuildBrowser extends Context.Service<
             });
           }
           yield* evaluate(SETTLE);
-          const elements = yield* evaluate(
-            `Promise.all([${inPageSource(drawingsInBrowser)}(document.body), ${inPageSource(opaqueInBrowser)}(document.body)]).then(([drawings, opaque]) => ${inPageSource(recordInBrowser)}(document.body, { drawings, opaque }))`
-          ).pipe(
-            Effect.flatMap((value) =>
-              decodeElements(value).pipe(
-                Effect.mapError(oddly("the build's elements could not be read"))
-              )
-            )
-          );
+          // Before it is scrolled, which some pages write in their address.
           const shown = yield* evaluate("location.href");
           return {
-            elements,
-            png: yield* pictureOfBuild(
+            picture: pictureOfBuild(
               {
                 run: (fn) =>
                   evaluateIn(send, tab, `${inPageSource(fn)}()`, {
@@ -509,9 +508,39 @@ export class BuildBrowser extends Context.Service<
               },
               view
             ),
+            record: evaluate(
+              `Promise.all([${inPageSource(drawingsInBrowser)}(document.body), ${inPageSource(opaqueInBrowser)}(document.body)]).then(([drawings, opaque]) => ${inPageSource(recordInBrowser)}(document.body, { drawings, opaque }))`
+            ).pipe(
+              Effect.flatMap((value) =>
+                decodeElements(value).pipe(
+                  Effect.mapError(
+                    oddly("the build's elements could not be read")
+                  )
+                )
+              )
+            ),
+            scrollThrough: evaluate(
+              `${inPageSource(scrollThroughInBrowser)}({ animationsEnd: ${inPageSource(animationsEndInBrowser)}, designHeight: ${view.designHeight}, end: ${pictureEnd(view)}, keepStorage: ${inPageSource(keepStorageInBrowser)}, settle: () => ${SETTLE}, watchBrought: ${inPageSource(watchBroughtInBrowser)} })`
+            ).pipe(
+              Effect.flatMap((value) =>
+                decodeLeftOut(value).pipe(
+                  Effect.mapError(
+                    oddly("the build could not be scrolled through")
+                  )
+                )
+              )
+            ),
+            showBrought: (brought) =>
+              evaluate(
+                `(async () => { ${inPageSource(showBroughtInBrowser)}(${brought}); await ${inPageSource(animationsEndInBrowser)}(); })()`
+              ),
             url: Predicate.isString(shown) ? shown : url,
-          } satisfies BuildReading;
-        }, Effect.scoped);
+          } satisfies OpenBuild;
+        });
+        const read = Effect.fn("BuildBrowser.read")(
+          (url: string, view: BuildView, compare: Compare) =>
+            readBuild(openBuild(url, view), compare)
+        );
 
         /** The function's answer, as the page gave it back: the function's own type. */
         const run = Effect.fn("BuildBrowser.run")(function* <A, P>(

@@ -16,11 +16,11 @@ import { EventBus } from "./events.ts";
 import { OpenProject } from "./project.ts";
 import {
   BuildBrowser,
-  type BuildReading,
   type CheckBrowser,
   inPageSource,
   SESSION_PROFILE,
 } from "./services/build-browser.ts";
+import type { BuildReading, Compare } from "./services/build-readings.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { pngSize } from "./services/mcp/build-check.ts";
 import { EditorTools } from "./services/mcp/route.ts";
@@ -99,6 +99,35 @@ const PAGE = `${JSON.stringify({
   version: 1,
 })}\n`;
 
+const QUAYS = ["north", "east", "south", "west"];
+
+const BOATS = Array.from({ length: 20 }, (_, i) => `Boat ${i + 1}`);
+
+const PHOTOS = ["photo-1", "photo-2", "photo-3"];
+
+/** A page longer than its window: a menu over its first section, four sections, boats, and photos. */
+const BERTHS_PAGE = `${JSON.stringify({
+  root: {
+    children: [
+      ...[...QUAYS, ...BOATS, "menu"].map((id) => ({
+        id,
+        role: "paragraph",
+        text: id,
+        type: "text",
+      })),
+      ...PHOTOS.map((id) => ({
+        alt: id,
+        id,
+        src: `/${id}.svg`,
+        type: "image",
+      })),
+    ],
+    id: "root",
+    type: "page",
+  },
+  version: 1,
+})}\n`;
+
 const BODY = `<body style="margin:0;background:#fff;font:16px/1.5 sans-serif">`;
 
 /** The search field's box, its text in the page's own colour. */
@@ -145,15 +174,160 @@ const aPage = (body: string) => `<!doctype html><html>${BODY}${body}</html>`;
 const block = (height: number | string, colour: string, style = "") =>
   `<div style="height:${typeof height === "number" ? `${height}px` : height};background:${colour};${style}"></div>`;
 
+/** How a build of the berths' page is made, where it is not as designed. */
+interface Berths {
+  /** What follows the sections: a script, or an element of the build's own. */
+  readonly after?: string;
+  readonly style?: string;
+}
+
+const MENU =
+  '<div id="menu" style="position:absolute;top:100px;left:16px;background:#fff">Sign out</div>';
+
+/** The berths' page: a menu, then each quay's section, 700 px from one to the next. */
+const berths = ({ after = "", style = "" }: Berths = {}) =>
+  aPage(
+    `<style>section { height: 660px; margin-bottom: 40px; background: #00ff00 } ${style}</style>
+${MENU}
+${QUAYS.map((quay) => `<section id="${quay}">Moor at the ${quay} quay</section>`).join("")}${after}`
+  );
+
+/** The page as the editor draws it: each element named by its node's id. */
+const designed = (page: string) =>
+  page
+    .replace("<style>", '<main data-ed-node="root"><style>')
+    .replace("</html>", "</main></html>")
+    .replaceAll(/ id="/g, ' data-ed-node="');
+
+/** The sections fade in, each once it is well inside the window. */
+const FADING_IN = {
+  after: `<script>const watch = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) { target.classList.toggle("seen", isIntersecting || target.matches(".seen")); } }, { rootMargin: "-100px" }); for (const section of document.querySelectorAll("section")) { watch.observe(section); }</script>`,
+  style:
+    "section { opacity: 0; transform: translateY(24px); transition: opacity .4s, transform .4s } section.seen { opacity: 1; transform: none }",
+};
+
+/** A script run each time the page is scrolled. */
+const ON_SCROLL = (then: string) =>
+  `<script>addEventListener("scroll", () => { ${then} });</script>`;
+
+/** Photos far below the window and each other, further than any browser loads one ahead. */
+const FAR_PHOTOS = (loading: string) =>
+  PHOTOS.map(
+    (id) =>
+      `<img id="${id}" alt="${id}" src="/${id}.svg" loading="${loading}" style="display:block;margin-top:5000px">`
+  ).join("");
+
+/** A list of boats below the sections. */
+const LIST = (count: number) =>
+  `<ul style="margin:0;padding:0;list-style:none">${BOATS.slice(0, count)
+    .map((boat) => `<li id="${boat}" style="height:60px">${boat}</li>`)
+    .join("")}</ul>`;
+
+/** What enters the page rises into its place. */
+const RISING =
+  "@keyframes rise { from { opacity: 0; transform: translateY(24px) } } .new { animation: rise .5s both }";
+
+/** A line under each row but the last. */
+const DIVIDED = "li:not(:last-child) { border-bottom: 1px solid #000000 }";
+
+/** What stands below the list. */
+const FOOTER = '<footer style="height:150px">The harbour office</footer>';
+
+/** The footer, and what makes the list go on: 8 boats more each time the footer is seen. */
+const growing = ({ late = 0, most = Number.MAX_SAFE_INTEGER } = {}) =>
+  // real clock: the page fetches its rows, and a real browser runs its timer.
+  `${FOOTER}<script>const list = document.querySelector("ul"); let boats = list.children.length; const grow = () => { for (let i = 0; i < 8 && boats < ${most}; i += 1) { const row = list.lastElementChild.cloneNode(); boats += 1; row.className = "new"; row.textContent = "Boat " + boats; list.append(row); } }; new IntersectionObserver((all) => { if (all.at(-1).isIntersecting) { setTimeout(grow, ${late}); } }).observe(document.querySelector("footer"));</script>`;
+
 const PAGES: Record<string, string> = {
   // A backdrop that stays in the window while the page scrolls over it.
   "/backdrop": aPage(
     `<style>body { background: linear-gradient(#00ff00, #00ff00) fixed !important }</style>${block(2000, "none")}`
   ),
+  // A bar that is small and away while the page is scrolled down.
+  "/bar-that-hides": berths({
+    ...FADING_IN,
+    after: `<header></header>${FADING_IN.after}${ON_SCROLL("document.body.classList.toggle('down', scrollY > 10);")}`,
+    style: `${FADING_IN.style} header { position: fixed; inset: 0 0 auto; height: 64px; background: #0000ff; transition: transform .3s, height .3s } .down header { height: 40px; transform: translateY(-100%) }`,
+  }),
   // A bar held at each end of the window, over a page longer than it.
   "/bars": aPage(
     `${block(40, "#ff0000", "position:fixed;top:0;left:0;right:0")}${block(40, "#0000ff", "position:fixed;bottom:0;left:0;right:0")}${block(2000, "#00ff00")}`
   ),
+  "/berths": berths(),
+  "/berths-design": designed(berths()),
+  "/berths-east-left-out": berths(FADING_IN).replace(
+    /<section id="east".*?<\/section>/,
+    ""
+  ),
+  "/berths-east-red": berths({
+    ...FADING_IN,
+    style: `${FADING_IN.style} #east { color: #ff0000 }`,
+  }),
+  "/berths-fading-in": berths(FADING_IN),
+  // A button back to the top and a dialog for a newsletter, which come part-way down and stay.
+  "/berths-held": berths({
+    ...FADING_IN,
+    after: `${FADING_IN.after}<a style="display:none;position:fixed;right:24px;bottom:24px;background:#ff0000">Back to top</a><div style="display:none;position:fixed;inset:0;background:#0000ff"><p>Get our newsletter</p></div>${ON_SCROLL("if (scrollY > 600) { document.querySelector('a').style.display = 'block'; document.querySelector('a + div').style.display = 'block'; }")}`,
+  }),
+  // A page that is another one once scrolled.
+  "/berths-left": berths({
+    after: ON_SCROLL("if (scrollY > 600) { location.href = '/login'; }"),
+  }),
+  // A dialog for a newsletter that is put in the page part-way down, among what stands there.
+  "/berths-letter": berths({
+    ...FADING_IN,
+    after: `${FADING_IN.after}${ON_SCROLL("if (scrollY > 600 && !document.querySelector('#letter')) { document.body.insertAdjacentHTML('beforeend', '<div id=letter style=\"position:fixed;inset:0;background:#0000ff\">Get our newsletter<\\/div>'); }")}`,
+  }),
+  // A menu that is closed for good once the page is scrolled.
+  "/berths-menu": berths({
+    after: ON_SCROLL("document.querySelector('#menu')?.remove();"),
+  }),
+  // A menu held in the window, taken away once the page is scrolled and drawn anew at its top, and a
+  // button back to the top, which stays.
+  "/berths-menu-anew": berths({
+    ...FADING_IN,
+    after: `${FADING_IN.after}<a style="display:none;position:fixed;right:24px;bottom:24px;background:#ff0000">Back to top</a>${ON_SCROLL(`const menu = document.querySelector("#menu"); if (scrollY > 10) { menu?.remove(); document.querySelector("a").style.display = "block"; } else if (!menu) { document.querySelector("section").insertAdjacentHTML("beforebegin", ${JSON.stringify(MENU).replaceAll("</", "<\\/")}); }`)}`,
+    style: `${FADING_IN.style} #menu { position: fixed !important }`,
+  }),
+  // A menu that is closed for good once the page is scrolled, also when it is opened again.
+  "/berths-menu-kept": berths({
+    after: `<script>if (localStorage.closed) { document.querySelector("#menu").remove(); }</script>${ON_SCROLL("localStorage.closed = 'yes'; document.querySelector('#menu')?.remove();")}`,
+  }),
+  // The menu comes only part-way down, held in the window and rising into its place.
+  "/berths-menu-later": berths({
+    after: ON_SCROLL(
+      "const menu = document.querySelector('#menu'); if (scrollY > 600) { menu.className = 'new'; }"
+    ),
+    style: `${RISING} #menu { display: none; position: fixed !important } #menu.new { display: block }`,
+  }),
+  "/berths-photos": berths({ after: FAR_PHOTOS("lazy") }),
+  "/berths-photos-design": designed(berths({ after: FAR_PHOTOS("eager") })),
+  "/boats": berths({
+    ...FADING_IN,
+    after: `${LIST(20)}${growing()}${FADING_IN.after}`,
+  }),
+  // The list stands 40 px further down than designed.
+  "/boats-apart": berths({
+    after: `${LIST(8)}${growing({ most: 20 })}`,
+    style: "#west { margin-bottom: 80px }",
+  }),
+  "/boats-design": designed(berths({ after: `${LIST(20)}${FOOTER}` })),
+  "/boats-divided": berths({
+    ...FADING_IN,
+    after: `${LIST(20)}${growing()}${FADING_IN.after}`,
+    style: `${FADING_IN.style} ${DIVIDED}`,
+  }),
+  "/boats-few": berths({ after: `${LIST(2)}${growing()}` }),
+  // Each time, the boats come half a second after they are asked for.
+  "/boats-late": berths({ after: `${LIST(8)}${growing({ late: 500 })}` }),
+  "/boats-rising": berths({
+    after: `${LIST(12)}${growing()}`,
+    style: RISING,
+  }),
+  "/boats-wrong": berths({
+    ...FADING_IN,
+    after: `${LIST(20).replace(">Boat 12", ">Boot 12")}${growing()}${FADING_IN.after}`,
+  }),
   "/broken": build("999px", "State", "#dc2626"),
   // The clean build with a chat box fixed over it.
   "/chat": build("6px", "Status", "#6b7280").replace(
@@ -195,6 +369,14 @@ const PAGES: Record<string, string> = {
   "/scrolled": aPage(
     `${block(40, "#0000ff", "position:fixed;top:0;left:0;right:0")}${block(1000, "#ff0000")}${block(1500, "#00ff00")}<script>scrollTo(0, 1000);</script>`
   ),
+  // A page that keeps for the next time that it was scrolled.
+  "/scrolled-before": berths({
+    after: `<script>if (localStorage.scrolled) { document.write("Scrolled before"); }</script>${ON_SCROLL("localStorage.scrolled = 'yes';")}`,
+  }),
+  // A page that scrolls in a box of its own, its window's height.
+  "/scrolls-inside": berths(FADING_IN)
+    .replace("<div id", '<div style="height:100vh;overflow:auto"><div id')
+    .replace("<script>", "</div><script>"),
   "/short": aPage(block(300, "#00ff00")),
   // The design's page, about as long as a picture of a build goes.
   "/tall-design": DESIGN.replace("</body>", `${block(2700, "#fff")}</body>`),
@@ -218,6 +400,13 @@ const served = Effect.gen(function* () {
         if (request.url === "/moved") {
           response.writeHead(302, { location: "/login" });
           response.end();
+          return;
+        }
+        if (request.url?.startsWith("/photo-")) {
+          response.writeHead(200, { "content-type": "image/svg+xml" });
+          response.end(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="240"><rect width="400" height="240" fill="#0000ff"/></svg>'
+          );
           return;
         }
         const signedIn = (request.headers.cookie ?? "").includes("session=1");
@@ -272,11 +461,13 @@ const aDrawingEditor = (design: string) =>
               drawings.get(size) ??
               (yield* Effect.gen(function* () {
                 const browser = yield* builds.open;
-                return yield* browser.read(design, {
-                  dark: false,
-                  height: request.height,
-                  width: request.width,
-                });
+                // The whole page, however tall.
+                const { height, width } = request;
+                return yield* browser.read(
+                  design,
+                  { dark: false, designHeight: 100_000, height, width },
+                  NO_DESIGN
+                );
               }));
             drawings.set(size, drawn);
             yield* screenshots.deliver({
@@ -291,6 +482,9 @@ const aDrawingEditor = (design: string) =>
     );
   });
 
+/** Holds a build against no design: it is read as it is once scrolled through. */
+const NO_DESIGN: Compare = () => ({ differences: [], paired: 0 });
+
 /** The window the builds are read in. */
 const WINDOW = { dark: false, height: 900, width: 1440 };
 
@@ -298,7 +492,7 @@ const WINDOW = { dark: false, height: 900, width: 1440 };
 const aPictureOf = (url: string) =>
   Effect.gen(function* () {
     const browser = yield* (yield* BuildBrowser).open;
-    const read = yield* browser.read(url, WINDOW);
+    const read = yield* browser.read(url, WINDOW, NO_DESIGN);
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
     const file = `${dir}/build.png`;
@@ -340,10 +534,10 @@ const colourAt = (
     y,
   });
 
-/** A build read in the window: its picture, that picture's height, and the colour at a height of it. */
+/** A build read in the window: its elements, its picture's height, and the colour at a height of it. */
 const pictured = Effect.fnUntraced(function* (url: string) {
   const browser = yield* (yield* BuildBrowser).open;
-  const { elements, png } = yield* browser.read(url, WINDOW);
+  const { elements, png } = yield* browser.read(url, WINDOW, NO_DESIGN);
   return {
     at: (y: number) => colourAt(browser, png, 720, y),
     elements,
@@ -351,13 +545,9 @@ const pictured = Effect.fnUntraced(function* (url: string) {
   };
 });
 
-/** A check of the page against `url`, as an agent asks for it. */
-const check = (url: string) =>
-  callTool(EditorTools, "handoff", {
-    action: "check",
-    target: "orders.page.json",
-    url,
-  });
+/** A check of a page against `url`, as an agent asks for it. */
+const check = (url: string, target = "orders.page.json") =>
+  callTool(EditorTools, "handoff", { action: "check", target, url });
 
 const withAProject = <A, E>(
   body: (
@@ -374,13 +564,17 @@ const withAProject = <A, E>(
     yield* aDrawingEditor(`${origin}${design}`);
     return yield* body(origin);
   }).pipe(
+    // Closed before the project: its browser writes in the project's folder until it stops.
+    Effect.scoped,
     Effect.provide(
       ProjectTest({
-        files: { "designs/orders.page.json": PAGE },
+        files: {
+          "designs/berths.page.json": BERTHS_PAGE,
+          "designs/orders.page.json": PAGE,
+        },
         pictureBrowser: aServersBrowser,
       })
-    ),
-    Effect.scoped
+    )
   );
 
 describe("a function the check's browser runs in a page", () => {
@@ -483,11 +677,11 @@ describe("handoff's check of a build against its design", () => {
   withChrome("keeps the line height the page reads of a text area", (origin) =>
     Effect.gen(function* () {
       const browser = yield* (yield* BuildBrowser).open;
-      const { elements } = yield* browser.read(`${origin}/notes`, {
-        dark: false,
-        height: 900,
-        width: 1440,
-      });
+      const { elements } = yield* browser.read(
+        `${origin}/notes`,
+        WINDOW,
+        NO_DESIGN
+      );
       const notes = elements.find((e) => e.tag === "textarea");
       assert.strictEqual(notes?.words?.line, 20);
     })
@@ -588,11 +782,7 @@ describe("handoff's check of a build against its design", () => {
         yield* Effect.scoped(
           Effect.gen(function* () {
             const browser = yield* (yield* BuildBrowser).open;
-            yield* browser.read(`${origin}/signin`, {
-              dark: false,
-              height: 900,
-              width: 1440,
-            });
+            yield* browser.read(`${origin}/signin`, WINDOW, NO_DESIGN);
           })
         );
         const signedIn = yield* check(`${origin}/private`);
@@ -630,6 +820,282 @@ describe("handoff's check of a build against its design", () => {
   );
 });
 
+describe("the check of a build longer than its window", () => {
+  /** What the check of the berths' page says of a build. */
+  const said = (url: string) =>
+    Effect.map(check(url, "berths.page.json"), ({ text }) => text);
+
+  withChrome(
+    "finds the sections that appear as one scrolls to them, and shows them",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-fading-in`);
+        assert.match(text, NO_DIFFERENCES, text);
+        const shown = yield* pictured(`${origin}/berths-fading-in`);
+        for (const middle of [330, 1030, 1730, 2430]) {
+          assert.strictEqual(yield* shown.at(middle), GREEN);
+        }
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "lists only the section left out of those that appear",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-east-left-out`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, 'Text "Moor at the east quay" is missing');
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "lists only the wrong colour of a section that appears",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-east-red`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, "(east): colour #000000 → #ff0000");
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "finds each photo that loads once one is near it",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-photos`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-photos-design"
+  );
+
+  withChrome("reads a bar as it stands at the top of the page", (origin) =>
+    Effect.gen(function* () {
+      const bar = yield* pictured(`${origin}/bar-that-hides`);
+      const read = bar.elements.find((e) => e.tag === "header");
+      assert.deepInclude(read, { height: 64, y: 0 });
+      assert.strictEqual(yield* bar.at(60), BLUE);
+    })
+  );
+
+  withChrome("reads a page from the place its address opens it at", (origin) =>
+    Effect.gen(function* () {
+      const bar = yield* pictured(`${origin}/bar-that-hides#south`);
+      // Scrolled down there, the bar is small and away: what was under it shows.
+      const read = bar.elements.find((e) => e.tag === "header");
+      assert.strictEqual(read?.height, 40);
+      assert.strictEqual(yield* bar.at(1450), GREEN);
+    })
+  );
+
+  withChrome(
+    "finds the sections above the place a page's address opens it at",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-fading-in#south`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "reads no more of a list that grows without end than the design has",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "follows a list that grows to where the design ends",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-few`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "waits for the rows a list fetches near its end",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-late`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "lists only the wrong row of a list that grows",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-wrong`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, 'Text "Boat 12" → "Boot 12"');
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "lists only the place of a list that grew, not a row of it as missing",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-apart`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.notInclude(text, "missing");
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "reads the rows that rise into a list once they are in their place",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-rising`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "reads the last row it keeps of a list that grew as the list's last",
+    (origin) =>
+      Effect.gen(function* () {
+        const browser = yield* (yield* BuildBrowser).open;
+        const { elements } = yield* browser.read(
+          `${origin}/boats-divided`,
+          // Its sections, 20 rows with the lines between them, and what stands below them.
+          { ...WINDOW, designHeight: 4 * 700 + 20 * 60 + 19 + 150 },
+          NO_DESIGN
+        );
+        const rows = elements.filter((e) => e.tag === "li");
+        assert.strictEqual(rows.at(-2)?.border, "1 #000000");
+        assert.strictEqual(rows.at(-1)?.text, "Boat 20");
+        assert.isUndefined(rows.at(-1)?.border);
+      })
+  );
+
+  withChrome("reads a page that fits in its window as it opens", (origin) =>
+    Effect.gen(function* () {
+      const short = yield* pictured(`${origin}/short`);
+      assert.strictEqual(short.height, WINDOW.height);
+      assert.strictEqual(yield* short.at(150), GREEN);
+    })
+  );
+
+  withChrome(
+    "reads a page that scrolls inside a box of its own as it opens",
+    (origin) =>
+      Effect.gen(function* () {
+        const inside = yield* pictured(`${origin}/scrolls-inside`);
+        assert.strictEqual(inside.height, WINDOW.height);
+        assert.isFalse(
+          inside.elements.some((e) => e.text === "Moor at the west quay")
+        );
+      })
+  );
+
+  withChrome(
+    "lists nothing that only came to be held in the window as one scrolled",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-held`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "lists nothing of a dialog put in the page as one scrolled",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-letter`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "finds a menu that rises into its place as one scrolls",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-menu-later`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "finds a menu that closes for good as one scrolls",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-menu`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "finds a menu that the page keeps closed once one has scrolled",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-menu-kept`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  for (const kept of [false, true]) {
+    withChrome(
+      `reads a page at each view as if it had not been scrolled before, ${kept ? "in the session the person kept" : "in a profile of its own"}`,
+      (origin) =>
+        Effect.gen(function* () {
+          if (kept) {
+            const fs = yield* FileSystem.FileSystem;
+            const stateDir = yield* (yield* Storage).stateDir;
+            yield* fs.makeDirectory(`${stateDir}/${SESSION_PROFILE}`, {
+              recursive: true,
+            });
+          }
+          const browser = yield* (yield* BuildBrowser).open;
+          for (const width of [WINDOW.width, 390]) {
+            const { elements } = yield* browser.read(
+              `${origin}/scrolled-before`,
+              { ...WINDOW, width },
+              NO_DESIGN
+            );
+            assert.isFalse(elements.some((e) => e.text === "Scrolled before"));
+          }
+        })
+    );
+  }
+
+  withChrome(
+    "finds a menu that is drawn anew once one is back at the top",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-menu-anew`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "reads a page that scrolling leaves for another as it opened",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-left`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+});
+
 describe("the check's picture of a build", () => {
   withChrome(
     "goes down to the end of a build longer than the window",
@@ -651,7 +1117,11 @@ describe("the check's picture of a build", () => {
         const [side] = late.pictures ?? [];
         assert(side !== undefined);
         const browser = yield* (yield* BuildBrowser).open;
-        const { elements } = yield* browser.read(`${origin}/late`, WINDOW);
+        const { elements } = yield* browser.read(
+          `${origin}/late`,
+          WINDOW,
+          NO_DESIGN
+        );
         const state = elements.find((e) => e.text === "State");
         assert(state !== undefined && state.y > WINDOW.height);
         // The two pictures 24 px apart, under a header of 32, the whole scaled to its width.

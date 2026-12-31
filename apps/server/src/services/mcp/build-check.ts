@@ -25,6 +25,7 @@ import {
 import { nodeLabel } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
 import { BuildBrowser, type CheckBrowser } from "../build-browser.ts";
+import type { BuildReading } from "../build-readings.ts";
 import { DesignSystemService } from "../design-system.ts";
 import { type View, viewsOf } from "../drawn-views.ts";
 import { PagesService } from "../pages.ts";
@@ -209,21 +210,27 @@ export const makeBuildCheck = Effect.gen(function* () {
     layers: DesignLayers,
     view: View
   ) {
+    const compare = (elements: BuildReading["elements"]) =>
+      checkBuild(design.elements, elements, layers);
     const build = yield* browser
-      .read(url, {
-        // A dark theme reaches the build as the one thing it can be asked for: a dark colour scheme.
-        dark: isDarkTheme(view.drawnIn),
-        designHeight: pngSize(design.png)?.height,
-        height: view.height,
-        width: view.width,
-      })
+      .read(
+        url,
+        {
+          // A dark theme reaches the build as the one thing it can be asked for: a dark colour scheme.
+          dark: isDarkTheme(view.drawnIn),
+          designHeight: pngSize(design.png)?.height,
+          height: view.height,
+          width: view.width,
+        },
+        compare
+      )
       .pipe(
         Effect.catchTags({
           BrowserUnavailable: browserFailure,
           BuildUnreachable: browserFailure,
         })
       );
-    const check = checkBuild(design.elements, build.elements, layers);
+    const check = compare(build.elements);
     const went = sameAddress(build.url, url)
       ? []
       : [
