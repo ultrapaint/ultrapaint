@@ -213,6 +213,7 @@ export const makeBuildCheck = Effect.gen(function* () {
       .read(url, {
         // A dark theme reaches the build as the one thing it can be asked for: a dark colour scheme.
         dark: isDarkTheme(view.drawnIn),
+        designHeight: pngSize(design.png)?.height,
         height: view.height,
         width: view.width,
       })

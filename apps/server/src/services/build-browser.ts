@@ -38,6 +38,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { AppLog } from "../app-log.ts";
 import { ServerConfig } from "../config.ts";
+import { type PicturedView, pictureOfBuild } from "./build-picture.ts";
 import {
   BROWSER_ARGS,
   BrowserUnavailable,
@@ -76,14 +77,12 @@ export class BuildUnreachable extends Schema.TaggedError<BuildUnreachable>()(
 export const SESSION_PROFILE = "build-session";
 
 /** A view a build is read at: the design's frame or one of its views. */
-export interface BuildView {
+export interface BuildView extends PicturedView {
   /** Whether it is drawn in a dark theme, which the build is asked for as a dark colour scheme. */
   readonly dark: boolean;
-  readonly height: number;
-  readonly width: number;
 }
 
-/** A build as it showed at a view: every element, and its picture at that size. */
+/** A build as it showed at a view: every element, and its picture (`pictureOfBuild`). */
 export interface BuildReading {
   readonly elements: readonly RecordedElement[];
   readonly png: Uint8Array;
@@ -264,15 +263,16 @@ const openTab = Effect.fnUntraced(function* (send: Send) {
 const oddly = (what: string) => (error: { readonly message: string }) =>
   new BrowserUnavailable({ message: `${what}: ${error.message}` });
 
-/** An expression evaluated in a tab, awaited: its value, or why it threw. */
+/** An expression evaluated in a tab, as `asked` besides, awaited: its value, or why it threw. */
 const evaluateIn = Effect.fnUntraced(function* (
   send: Send,
   session: string,
-  expression: string
+  expression: string,
+  asked: object = {}
 ) {
   const answer = yield* send(
     "Runtime.evaluate",
-    { awaitPromise: true, expression, returnByValue: true },
+    { awaitPromise: true, expression, returnByValue: true, ...asked },
     session
   );
   const evaluated = yield* decodeEvaluated(answer).pipe(
@@ -496,21 +496,19 @@ export class BuildBrowser extends Context.Service<
               )
             )
           );
-          const shot = yield* send(
-            "Page.captureScreenshot",
-            { format: "png" },
-            tab
-          );
-          const data = fieldOf(shot, "data");
-          if (!Predicate.isString(data)) {
-            return yield* new BrowserUnavailable({
-              message: "the check's browser made no picture of the build",
-            });
-          }
           const shown = yield* evaluate("location.href");
           return {
             elements,
-            png: new Uint8Array(Buffer.from(data, "base64")),
+            png: yield* pictureOfBuild(
+              {
+                run: (fn) =>
+                  evaluateIn(send, tab, `${inPageSource(fn)}()`, {
+                    includeCommandLineAPI: true,
+                  }),
+                send: (method, params) => send(method, params, tab),
+              },
+              view
+            ),
             url: Predicate.isString(shown) ? shown : url,
           } satisfies BuildReading;
         }, Effect.scoped);

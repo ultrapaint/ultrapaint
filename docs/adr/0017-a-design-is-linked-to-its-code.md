@@ -793,10 +793,16 @@ same way on both sides.
   its own when either is wrong and no other row says so. The order lists only the stretch that
   moved and says so, with how many of the children it is. The report gives how many layers were
   found in the build, the share rounded down so that 100% is every layer, and one picture, the
-  design on the left and the build on the right, the differences that have a place numbered on
-  both. The command prints the report, keeps the pictures in files, and exits 1 on any difference,
-  0 on none and 2 when the check could not be made; a server it started stops with it, unless an
-  editor is connected.
+  whole design on the left and the whole build on the right, the differences that have a place
+  numbered on both. The build's page is pictured from its top to its end, laid out as it was read:
+  the window stays at the view's size, so a `100vh` part keeps its height and a bar held in the
+  window is drawn once, where it was read. It stops 3,000 px down, or a window past the design's
+  end where that is further, so that a list without an end has a picture and the design beside it
+  can still be read; a page that scrolls inside a box of its own is shown as the window shows it,
+  and so is one the browser refuses to draw whole or does not in 15 seconds.
+  The command prints the report, keeps the pictures in files, and exits 1 on any difference, 0 on
+  none and 2 when the check could not be made; a server it started stops with it, unless an editor
+  is connected.
 - **An address that does not answer** is an error that says so (and a 401 or 403 says how to log
   in), never an empty report. A build that sends the check to another page (a sign-in page) is
   compared as it showed, and the report says where it went, which counts as a difference.

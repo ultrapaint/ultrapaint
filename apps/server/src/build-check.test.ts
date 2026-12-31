@@ -17,10 +17,12 @@ import { OpenProject } from "./project.ts";
 import {
   BuildBrowser,
   type BuildReading,
+  type CheckBrowser,
   inPageSource,
   SESSION_PROFILE,
 } from "./services/build-browser.ts";
 import { DesignSystemService } from "./services/design-system.ts";
+import { pngSize } from "./services/mcp/build-check.ts";
 import { EditorTools } from "./services/mcp/route.ts";
 import { installedBrowsers } from "./services/picture-browser.ts";
 import { Screenshots } from "./services/screenshots.ts";
@@ -136,7 +138,22 @@ const build = (
   <p style="margin:12px 0 0">${status}</p>
 </main></body></html>`;
 
+/** A page of the check's look, holding `body`. */
+const aPage = (body: string) => `<!doctype html><html>${BODY}${body}</html>`;
+
+/** A block of a page, as tall as asked, in one colour. */
+const block = (height: number | string, colour: string, style = "") =>
+  `<div style="height:${typeof height === "number" ? `${height}px` : height};background:${colour};${style}"></div>`;
+
 const PAGES: Record<string, string> = {
+  // A backdrop that stays in the window while the page scrolls over it.
+  "/backdrop": aPage(
+    `<style>body { background: linear-gradient(#00ff00, #00ff00) fixed !important }</style>${block(2000, "none")}`
+  ),
+  // A bar held at each end of the window, over a page longer than it.
+  "/bars": aPage(
+    `${block(40, "#ff0000", "position:fixed;top:0;left:0;right:0")}${block(40, "#0000ff", "position:fixed;bottom:0;left:0;right:0")}${block(2000, "#00ff00")}`
+  ),
   "/broken": build("999px", "State", "#dc2626"),
   // The clean build with a chat box fixed over it.
   "/chat": build("6px", "Status", "#6b7280").replace(
@@ -145,14 +162,42 @@ const PAGES: Record<string, string> = {
   ),
   "/clean": build("6px", "Status", "#6b7280"),
   "/design": DESIGN,
+  // A list whose end is far down: longer than its picture may be.
+  "/endless": aPage(`${block(2900, "#00ff00")}${block(47_100, "#ff0000")}`),
   // The design's page in a dark colour scheme, and another one in a light.
   "/follows-the-scheme": build(
     "6px",
     "<style>.day { display: none } @media (prefers-color-scheme: light) { .day { display: inline } .night { display: none } }</style><span class=night>Status</span><span class=day>Day</span>",
     "#6b7280"
   ),
+  // The clean build with another text than its status, far below the window.
+  "/late": build("6px", "State", "#6b7280").replace(
+    'margin:12px 0 0"',
+    'margin:1500px 0 0"'
+  ),
+  // A right-to-left page wider than the window, which shows its right end.
+  "/leftward": aPage(
+    `<div style="width:2400px;display:flex">${block(2000, "#0000ff", "width:1440px")}${block(2000, "#00ff00", "width:960px")}</div>`
+  ).replace("<html>", '<html dir="rtl">'),
   "/login": `<!doctype html><html>${BODY}<h1>Sign in</h1></body></html>`,
+  // A page longer than the window, its end in another colour than the rest.
+  "/long": aPage(`${block(1900, "#00ff00")}${block(100, "#ff0000")}`),
   "/notes": `<!doctype html><html>${BODY}<textarea style="height:96px;font:14px/20px sans-serif">Berth 4</textarea></body></html>`,
+  "/redraws": aPage(
+    `${block("100vh", "#00ff00")}${block(1100, "#ff0000")}<script>addEventListener("resize", () => { document.body.style.paddingTop = "500px"; });</script>`
+  ),
+  // A page that draws itself anew when its window changes size.
+  // A page that resizes a frame of its own, which tells it so.
+  "/reframes": aPage(
+    `<p id="said">Waiting</p><iframe id="frame" style="width:200px;height:100px" srcdoc="<script>addEventListener('resize', () => parent.told())</script>"></iframe><script>function told() { said.textContent = "Resized"; } frame.onload = () => { frame.style.width = "300px"; };</script>`
+  ),
+  // A page that opens scrolled to a place of it, under a bar held at the window's top.
+  "/scrolled": aPage(
+    `${block(40, "#0000ff", "position:fixed;top:0;left:0;right:0")}${block(1000, "#ff0000")}${block(1500, "#00ff00")}<script>scrollTo(0, 1000);</script>`
+  ),
+  "/short": aPage(block(300, "#00ff00")),
+  // The design's page, about as long as a picture of a build goes.
+  "/tall-design": DESIGN.replace("</body>", `${block(2700, "#fff")}</body>`),
 };
 
 /** The builds and the design, served on a port of their own. */
@@ -210,10 +255,10 @@ const served = Effect.gen(function* () {
 
 /**
  * The editor's picture page, played by the test: each picture asked is the design served at
- * `origin`, drawn at the size asked, with its elements. It draws with the check's own browser, so
+ * `design`, drawn at the size asked, with its elements. It draws with the check's own browser, so
  * it keeps each drawing: once the person's session is kept, that browser is the check's alone.
  */
-const aDrawingEditor = (origin: string) =>
+const aDrawingEditor = (design: string) =>
   Effect.gen(function* () {
     const screenshots = yield* Screenshots;
     const builds = yield* BuildBrowser;
@@ -227,7 +272,7 @@ const aDrawingEditor = (origin: string) =>
               drawings.get(size) ??
               (yield* Effect.gen(function* () {
                 const browser = yield* builds.open;
-                return yield* browser.read(`${origin}/design`, {
+                return yield* browser.read(design, {
                   dark: false,
                   height: request.height,
                   width: request.width,
@@ -246,21 +291,65 @@ const aDrawingEditor = (origin: string) =>
     );
   });
 
+/** The window the builds are read in. */
+const WINDOW = { dark: false, height: 900, width: 1440 };
+
 /** A picture of the build at `url`, as an agent hands one in, in a file: its path. */
 const aPictureOf = (url: string) =>
   Effect.gen(function* () {
     const browser = yield* (yield* BuildBrowser).open;
-    const read = yield* browser.read(url, {
-      dark: false,
-      height: 900,
-      width: 1440,
-    });
+    const read = yield* browser.read(url, WINDOW);
     const fs = yield* FileSystem.FileSystem;
     const dir = yield* fs.makeTempDirectoryScoped();
     const file = `${dir}/build.png`;
     yield* fs.writeFile(file, read.png);
     return file;
   });
+
+/** The colour of a picture at a place of it, in a browser's page: red, green and blue. */
+const colourAtInBrowser = async (asked: {
+  readonly png: string;
+  readonly x: number;
+  readonly y: number;
+}) => {
+  const image = new Image();
+  image.src = `data:image/png;base64,${asked.png}`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const g = canvas.getContext("2d");
+  g?.drawImage(image, -asked.x, -asked.y);
+  return [...(g?.getImageData(0, 0, 1, 1).data ?? [])].slice(0, 3).join(",");
+};
+const RED = "255,0,0";
+const GREEN = "0,255,0";
+const BLUE = "0,0,255";
+/** What a difference is boxed in on the check's picture. */
+const MARKED = "225,29,72";
+
+const colourAt = (
+  browser: CheckBrowser,
+  png: Uint8Array,
+  x: number,
+  y: number
+) =>
+  browser.run(colourAtInBrowser, {
+    png: Buffer.from(png).toString("base64"),
+    x,
+    y,
+  });
+
+/** A build read in the window: its picture, that picture's height, and the colour at a height of it. */
+const pictured = Effect.fnUntraced(function* (url: string) {
+  const browser = yield* (yield* BuildBrowser).open;
+  const { elements, png } = yield* browser.read(url, WINDOW);
+  return {
+    at: (y: number) => colourAt(browser, png, 720, y),
+    elements,
+    height: pngSize(png)?.height,
+  };
+});
 
 /** A check of the page against `url`, as an agent asks for it. */
 const check = (url: string) =>
@@ -277,11 +366,12 @@ const withAProject = <A, E>(
     A,
     E,
     Layer.Success<ReturnType<typeof ProjectTest>> | Scope.Scope
-  >
+  >,
+  design: string
 ) =>
   Effect.gen(function* () {
     const origin = yield* served;
-    yield* aDrawingEditor(origin);
+    yield* aDrawingEditor(`${origin}${design}`);
     return yield* body(origin);
   }).pipe(
     Effect.provide(
@@ -362,7 +452,8 @@ const withChrome = <E>(
     void,
     E,
     Layer.Success<ReturnType<typeof ProjectTest>> | Scope.Scope
-  >
+  >,
+  design = "/design"
 ) =>
   // real clock: a real browser reads the builds and draws their pictures.
   it.live.skipIf(process.platform !== "linux")(
@@ -375,7 +466,7 @@ const withChrome = <E>(
               "no Chrome or Chromium is installed here, and the test downloads none"
             )
           )
-        : withAProject(body),
+        : withAProject(body, design),
     SLOW_TEST_TIMEOUT_MS
   );
 
@@ -536,5 +627,137 @@ describe("handoff's check of a build against its design", () => {
           moved.text
         );
       })
+  );
+});
+
+describe("the check's picture of a build", () => {
+  withChrome(
+    "goes down to the end of a build longer than the window",
+    (origin) =>
+      Effect.gen(function* () {
+        const long = yield* pictured(`${origin}/long`);
+        assert.strictEqual(long.height, 2000);
+        assert.strictEqual(yield* long.at(1890), GREEN);
+        assert.strictEqual(yield* long.at(1950), RED);
+      })
+  );
+
+  withChrome(
+    "stands whole beside the design, a difference far below the window numbered on its part",
+    (origin) =>
+      Effect.gen(function* () {
+        const late = yield* check(`${origin}/late`);
+        assert.include(late.text, 'Text "State" is not in the design');
+        const [side] = late.pictures ?? [];
+        assert(side !== undefined);
+        const browser = yield* (yield* BuildBrowser).open;
+        const { elements } = yield* browser.read(`${origin}/late`, WINDOW);
+        const state = elements.find((e) => e.text === "State");
+        assert(state !== undefined && state.y > WINDOW.height);
+        // The two pictures 24 px apart, under a header of 32, the whole scaled to its width.
+        const scale = (pngSize(side)?.width ?? 0) / (2 * WINDOW.width + 24);
+        const middle = Math.round(
+          (WINDOW.width + 24 + state.x + state.width / 2) * scale
+        );
+        const under = Math.round((32 + state.y + state.height + 1) * scale);
+        assert.strictEqual(
+          yield* colourAt(browser, side, middle, under),
+          MARKED
+        );
+      })
+  );
+
+  withChrome("is the window of a build that fits in it", (origin) =>
+    Effect.gen(function* () {
+      const short = yield* pictured(`${origin}/short`);
+      assert.strictEqual(short.height, WINDOW.height);
+      assert.strictEqual(yield* short.at(299), GREEN);
+      assert.strictEqual(yield* short.at(301), "255,255,255");
+    })
+  );
+
+  withChrome(
+    "draws a bar held at an end of the window once, where the check read it",
+    (origin) =>
+      Effect.gen(function* () {
+        const bars = yield* pictured(`${origin}/bars`);
+        assert.strictEqual(bars.height, 2000);
+        assert.strictEqual(yield* bars.at(20), RED);
+        assert.strictEqual(yield* bars.at(880), BLUE);
+        assert.strictEqual(yield* bars.at(980), GREEN);
+        assert.strictEqual(yield* bars.at(1980), GREEN);
+      })
+  );
+
+  withChrome(
+    "shows the layout the check read, on a page that draws itself anew at another size",
+    (origin) =>
+      Effect.gen(function* () {
+        const redraws = yield* pictured(`${origin}/redraws`);
+        assert.strictEqual(redraws.height, 2000);
+        assert.strictEqual(yield* redraws.at(5), GREEN);
+        assert.strictEqual(yield* redraws.at(895), GREEN);
+        assert.strictEqual(yield* redraws.at(905), RED);
+      })
+  );
+
+  withChrome(
+    "is taken after a page was told of every size it has, a frame's too",
+    (origin) =>
+      Effect.gen(function* () {
+        const { elements } = yield* pictured(`${origin}/reframes`);
+        assert(elements.some((e) => e.text === "Resized"));
+      })
+  );
+
+  withChrome("stops at a set height on a build that goes on and on", (origin) =>
+    Effect.gen(function* () {
+      const endless = yield* pictured(`${origin}/endless`);
+      assert.strictEqual(endless.height, 3000);
+      assert.strictEqual(yield* endless.at(2950), RED);
+    })
+  );
+
+  withChrome(
+    "reaches a window past the end of a longer design",
+    (origin) =>
+      Effect.gen(function* () {
+        const endless = yield* check(`${origin}/endless`);
+        const [side] = endless.pictures ?? [];
+        assert(side !== undefined);
+        const { height = 0, width = 0 } = pngSize(side) ?? {};
+        // The two pictures 24 px apart, under a header of 32: the design's is over 2,700 px tall.
+        const drawn = (height * (2 * WINDOW.width + 24)) / width - 32;
+        assert.isAbove(drawn, 2700 + WINDOW.height);
+      }),
+    "/tall-design"
+  );
+
+  withChrome("begins at the top of a page that opens scrolled", (origin) =>
+    Effect.gen(function* () {
+      const scrolled = yield* pictured(`${origin}/scrolled`);
+      assert.strictEqual(scrolled.height, 2500);
+      assert.strictEqual(yield* scrolled.at(500), RED);
+      // The bar, where it was held as the check read it.
+      assert.strictEqual(yield* scrolled.at(1020), BLUE);
+      assert.strictEqual(yield* scrolled.at(1050), GREEN);
+    })
+  );
+
+  withChrome(
+    "shows the end a right-to-left page wider than the window opens at",
+    (origin) =>
+      Effect.gen(function* () {
+        const leftward = yield* pictured(`${origin}/leftward`);
+        assert.strictEqual(leftward.height, 2000);
+        assert.strictEqual(yield* leftward.at(1500), BLUE);
+      })
+  );
+
+  withChrome("carries a backdrop held in the window to the end", (origin) =>
+    Effect.gen(function* () {
+      const backdrop = yield* pictured(`${origin}/backdrop`);
+      assert.strictEqual(yield* backdrop.at(1950), GREEN);
+    })
   );
 });
