@@ -8,6 +8,7 @@
 import {
   carryBackdropsInBrowser,
   keepSteadyInBrowser,
+  returnBackdropsInBrowser,
 } from "@ultrapaint/design-checks/pictures";
 import { Duration, Effect, Schema } from "effect";
 import { BrowserUnavailable } from "./picture-browser.ts";
@@ -121,6 +122,11 @@ export const pictureOfBuild = (tab: BuildTab, view: PicturedView) =>
   wholePage(tab, view).pipe(
     Effect.timeout(DRAW),
     // Refused, late or answered oddly, the whole page is not worth the check: the window is still
-    // a picture, and a browser that is gone fails that one too.
-    Effect.catch(() => capture(tab))
+    // a picture, with its backdrops where the page has them, and a browser that is gone fails that
+    // one too.
+    Effect.catch(() =>
+      tab
+        .run(returnBackdropsInBrowser)
+        .pipe(Effect.ignore, Effect.andThen(capture(tab)))
+    )
   );
