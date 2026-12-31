@@ -164,6 +164,7 @@ export const RecordedElement = Schema.Struct({
     })
   ),
   cutOut: Schema.optional(Schema.Literal(true)),
+  cuts: Schema.optional(Schema.Literal(true)),
   depth: Schema.Number,
   drawn: Schema.optional(
     Schema.Struct({
@@ -185,10 +186,14 @@ export const RecordedElement = Schema.Struct({
   id: Schema.optional(Schema.String),
   ink: Schema.optional(Schema.String),
   label: Schema.optional(Schema.String),
+  level: Schema.optional(
+    Schema.Union([Schema.Number, Schema.Literals(["auto", "top"])])
+  ),
   lines: Schema.optional(Schema.Array(Schema.String)),
   opacity: Schema.optional(Schema.Number),
   parent: Schema.Number,
   picture: Schema.optional(Schema.Literal(true)),
+  pinned: Schema.optional(Schema.Literal(true)),
   placed: Schema.optional(Schema.Literal(true)),
   radius: Schema.Number,
   reached: Schema.optional(Schema.Literals(["both", "bottom", "right"])),
@@ -201,8 +206,7 @@ export const RecordedElement = Schema.Struct({
       cast: Schema.Array(
         Schema.Struct({ css: Schema.String, seen: Schema.Array(Schema.Number) })
       ),
-      raised: Schema.optional(Schema.Literal(true)),
-      unsure: Schema.optional(Schema.Literal(true)),
+      unsure: Schema.optional(Schema.Literals(["held", "own"])),
     })
   ),
   spare: Schema.optional(Schema.Number),

@@ -6271,6 +6271,50 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   );
 
   it(
+    "is the design's in a column of boxes that have it together, where one of them has a box beside it",
+    async () => {
+      const page = (outer: string, inner: string) =>
+        holding(
+          "position:relative;width:520px",
+          `${joined("column", outer, inner)}<div style="position:absolute;left:360px;top:44px;width:120px;height:44px;${WHITE};${SHADOW}"></div>`
+        );
+      assert.deepStrictEqual(
+        await said(page("", SHADOW), page(SHADOW, "")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([4, 6])(
+    "is the design's where %i boxes that touch in rows of two have it one by one, or together",
+    async (count) => {
+      const cells = (outer: string, inner: string) =>
+        `<div data-ed-node="group" style="display:grid;grid-template-columns:140px 140px;width:280px;${outer}">${[
+          "Tides",
+          "Berths",
+          "Locks",
+          "Ferries",
+          "Buoys",
+          "Piers",
+        ]
+          .slice(0, count)
+          .map(
+            (word) =>
+              `<div style="padding:12px;${WHITE};${inner}"><p style="margin:0;font:14px/20px sans-serif">${word}</p></div>`
+          )
+          .join("")}</div>`;
+      const [together, apart] = [cells(SHADOW, ""), cells("", SHADOW)];
+      assert.deepStrictEqual(await said(together, apart), []);
+      assert.deepStrictEqual(await said(apart, together), []);
+      assert.deepStrictEqual(await said(together, cells("", "")), [
+        `1. *Group* (group): shadow ${SOFT} → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
     "is the design's where a box the build has more draws it around boxes that touch",
     async () => {
       const held = (inner: string, around: string) =>
@@ -6326,20 +6370,514 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   );
 
   it(
-    "is told of where what follows covers it on one side alone",
+    "is that of a card in a section whose own styles draw one elsewhere",
     async () => {
-      const header = (css: string) =>
-        `<div style="width:360px"><div data-ed-node="card" style="margin:0 -24px;padding:12px;${WHITE};box-shadow:0 2px 8px #00000033;${css}">${HINT}</div><div style="margin:0 -24px;height:80px;background:#f4f4f5"></div></div>`;
-      const raised = header("position:relative;z-index:1");
-      const [above, below] = [raised, header("")].map((html) =>
-        // Only its foot is seen: the page ends at its top and at its sides.
-        holding("width:360px;overflow:hidden", html)
+      const section = (css: string) =>
+        `<style>.lit::after{content:"";display:block;height:8px;margin-top:40px;box-shadow:0 2px 6px #00000033}</style>${holding("padding:40px;width:320px", tide(css)).replace("<div", '<div class="lit"')}`;
+      assert.deepStrictEqual(await said(section(SHADOW), section("")), LOST);
+      assert.deepStrictEqual(await said(section(""), section(SHADOW)), GAINED);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /**
+   * A header whose shadow shows at its foot alone, over what follows it: styled `css`, in a box
+   * styled `around`.
+   */
+  const header = (css: string, around = "") =>
+    holding(
+      "width:360px;overflow:hidden",
+      `${holding(around, `<div data-ed-node="card" style="padding:12px;${WHITE};${css}">${HINT}</div>`)}<div style="height:80px;background:#f4f4f5"></div>`
+    );
+
+  it.each([
+    ["placed", "position:relative", ""],
+    ["placed at a level", "position:relative;z-index:1", ""],
+    ["placed at level 0", "position:relative;z-index:0", ""],
+    ["moved", "transform:translateY(0)", ""],
+    ["in a box that sticks", "", "position:sticky;top:0;z-index:50"],
+    ["in a box at a level", "", "position:relative;z-index:10"],
+    ["in a placed box", "", "position:relative"],
+    ["in a moved box", "", "transform:translateY(0)"],
+  ])(
+    "is seen over what follows on a box that is %s",
+    async (_, css, around) => {
+      const [drawn, plain, covered] = [
+        header(`${SHADOW};${css}`, around),
+        header(css, around),
+        header(SHADOW),
+      ];
+      const own = header(`${SHADOW};position:sticky;top:0;z-index:50`);
+      assert.deepStrictEqual(await said(own, drawn), []);
+      assert.deepStrictEqual(await said(drawn, own), []);
+      assert.deepStrictEqual(await said(drawn, plain), LOST);
+      assert.deepStrictEqual(await said(drawn, covered), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none under what follows, where neither is placed or both are",
+    async () => {
+      const [plain, both] = ["", "position:relative"].map(
+        (css) =>
+          (own = "") =>
+            header(`${own};${css}`).replace("height:80px", `height:80px;${css}`)
+      ) as [(own?: string) => string, (own?: string) => string];
+      assert.deepStrictEqual(await said(plain(SHADOW), plain()), []);
+      assert.deepStrictEqual(await said(both(SHADOW), both()), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen on a menu laid over the page by the box around it",
+    async () => {
+      const menu = (css: string, panel = "") =>
+        holding(
+          "position:relative;width:360px;height:160px",
+          `${holding(`position:absolute;left:24px;top:24px;z-index:50;${panel}`, tide(css))}<div style="height:160px;background:#f4f4f5"></div>`
+        );
+      assert.deepStrictEqual(
+        await said(menu(SHADOW), menu("", `border-radius:8px;${SHADOW}`)),
+        []
+      );
+      assert.deepStrictEqual(await said(menu(SHADOW), menu("")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen on a card the browser puts on top of the page",
+    async () => {
+      const onTop = (css: string) =>
+        holding(
+          "width:360px;height:160px",
+          `${tide(`position:absolute;inset:24px auto auto 24px;margin:0;border:none;${css}`).replace("<div", "<div popover")}<div style="position:relative;z-index:9;height:160px;background:#f4f4f5"></div><script>document.querySelector('[popover]').showPopover()</script>`
+        );
+      assert.deepStrictEqual(await said(onTop(SHADOW), onTop("")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen over what comes later and is painted below the page's order",
+    async () => {
+      const over = (css: string) =>
+        header(css)
+          .replace("overflow:hidden", "overflow:hidden;isolation:isolate")
+          .replace("height:80px", "height:80px;position:relative;z-index:-1");
+      assert.deepStrictEqual(await said(over(SHADOW), over("")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none where several boxes side by side cover it",
+    async () => {
+      const shell = (css: string, gap = "0") => {
+        const column = `<div style="flex:1;background:#f4f4f5"></div>`;
+        return header(css).replace(
+          '<div style="height:80px;background:#f4f4f5"></div>',
+          `<div style="display:flex;gap:${gap};height:80px">${column}${column}</div>`
+        );
+      };
+      assert.deepStrictEqual(await said(shell(SHADOW), shell("")), []);
+      assert.deepStrictEqual(
+        await said(shell(SHADOW, "40px"), shell("", "40px")),
+        LOST
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is held to the colour it falls on, not to that under its box",
+    async () => {
+      const hung = (css: string, behind: string, beneath: string) =>
+        holding(
+          `position:relative;width:360px;height:200px;background:${beneath}`,
+          `<div style="height:100px;background:${behind}"></div>${tide(`position:absolute;left:24px;top:60px;${css}`)}`
+        );
+      const lost = (behind: string, beneath: string) =>
+        said(hung(SHADOW, behind, beneath), hung("", behind, beneath));
+      assert.deepStrictEqual(await lost("#050505", "#ffffff"), LOST);
+      assert.deepStrictEqual(await lost("#050505", "#050505"), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["later", true],
+    ["earlier", false],
+  ])(
+    "falls on what is painted under its box and comes %s in the page",
+    async (_, isFirst) => {
+      const main = '<div style="height:160px;background:#050505"></div>';
+      const page = (css: string) => {
+        const menu = tide(
+          `position:absolute;left:24px;top:24px;z-index:10;${css}`
+        );
+        return holding(
+          "position:relative;width:360px;height:160px",
+          isFirst ? menu + main : main + menu
+        );
+      };
+      assert.deepStrictEqual(await said(page(SHADOW), page("")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is not known on what the other side has in a box with a blur",
+    async () => {
+      const held = (css: string, own: string) =>
+        holding(`padding:24px;width:320px;${css}`, tide(own));
+      assert.deepStrictEqual(
+        await said(held("", SHADOW), held("filter:blur(1px)", "")),
+        []
+      );
+      assert.deepStrictEqual(await said(held("", SHADOW), held("", "")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen through what is drawn faint over it",
+    async () => {
+      const veiled = (css: string, opacity: number) =>
+        header(css).replace(
+          "background:#f4f4f5",
+          `position:relative;opacity:${opacity};background:#ffffff`
+        );
+      const saidAt = (opacity: number) =>
+        said(veiled(SHADOW, opacity), veiled("", opacity));
+      assert.deepStrictEqual(await saidAt(0.1), LOST);
+      assert.deepStrictEqual(await saidAt(0.99), []);
+      const faded = (css: string) =>
+        holding(
+          "opacity:0.5",
+          header(css).replace("background:#f4f4f5", "background:#ffffff")
+        );
+      assert.deepStrictEqual(await said(faded(SHADOW), faded("")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is held to what a faded box under it is seen as",
+    async () => {
+      const dialog = (css: string, backdrop: string) =>
+        holding(
+          "position:relative;width:360px;height:200px",
+          `<div style="position:absolute;inset:0;${backdrop}"></div>${tide(`position:absolute;left:100px;top:60px;${css}`)}`
+        );
+      const [faded, mixed] = [
+        "background:#000000;opacity:0.5",
+        "background:#00000080",
+      ] as const;
+      assert.deepStrictEqual(
+        await said(dialog(SHADOW, faded), dialog("", faded)),
+        LOST
+      );
+      assert.deepStrictEqual(
+        await said(dialog(SHADOW, mixed), dialog(SHADOW, faded)),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none beside a tall box where several boxes one under the other cover it",
+    async () => {
+      const split = (css: string, last: string) => {
+        const pane = (background: string) =>
+          `<div style="height:64px;background:${background}"></div>`;
+        return holding(
+          "display:flex;width:360px;margin-top:60px;overflow:hidden",
+          `${tide(`flex:none;border-radius:0;height:128px;${css}`)}<div style="flex:1;position:relative">${pane("#f4f4f5")}${pane(last)}</div>`
+        );
+      };
+      const both = (last: string) => said(split(SHADOW, last), split("", last));
+      assert.deepStrictEqual(await both("#f4f4f5"), []);
+      assert.deepStrictEqual(await both("none"), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen over what follows on a box that a box of no size places",
+    async () => {
+      const [drawn, plain] = [SHADOW, ""].map((css) =>
+        header(css, "position:absolute;z-index:10;width:0;height:0")
+          .replace("padding:12px", "width:120px;padding:12px")
+          .replace("height:80px", "position:relative;height:80px")
       ) as [string, string];
-      assert.deepStrictEqual(await said(above, below), [
-        "1. *Card* (card): shadow 0 2px 8px #00000033 → none",
+      assert.deepStrictEqual(await said(drawn, plain), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen over a box whose higher level is one in a box cut to a shape",
+    async () => {
+      const cut = (css: string, around: string) =>
+        header(`position:relative;z-index:1;${css}`).replace(
+          '<div style="height:80px',
+          `<div style="${around}"><div style="position:relative;z-index:20;height:80px`
+        );
+      const both = (around: string) =>
+        said(`${cut(SHADOW, around)}</div>`, `${cut("", around)}</div>`);
+      assert.deepStrictEqual(await both("clip-path:inset(0)"), LOST);
+      assert.deepStrictEqual(await both(""), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a ring", "box-shadow:0 0 0 4px #d4d4d8", ",0 0 2px #000000"],
+    ["an outline", "outline:4px solid #d4d4d8", ";box-shadow:0 0 2px #000000"],
+  ])(
+    "is none under %s wider than it reaches",
+    async (_, ring, small) => {
+      assert.deepStrictEqual(
+        await said(tide(`${ring}${small}`), tide(ring)),
+        []
+      );
+      const large = small.replace("0 0 2px", "0 0 24px");
+      assert.deepStrictEqual(await said(tide(`${ring}${large}`), tide(ring)), [
+        "1. *Card* (card): shadow 0 0 24px #000000 → none",
       ]);
-      assert.deepStrictEqual(await said(below, below), []);
-      assert.deepStrictEqual(await said(above, above), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A card styled `css` beside a strip of photos as wide as it shows, in a track styled `track`. */
+  const gallery = (track: string, css: string, count = 3) =>
+    holding(
+      "display:flex;gap:24px;align-items:center;width:640px",
+      `<div style="width:360px;overflow:hidden"><div style="display:flex;${track}">${`<img src="${SAIL}" alt="" style="flex:none;width:360px;height:200px">`.repeat(count)}</div></div>${tide(css)}`
+    );
+
+  it.each([
+    ["moved", "transform:translate3d(0,0,0)"],
+    ["placed", "position:relative"],
+    ["placed out of the flow", "position:absolute;left:0;top:0"],
+  ])(
+    "is not covered by photos cut away beside it, in a track that is %s",
+    async (_, css) => {
+      const track = css.replace("position:absolute", "position:relative");
+      const slides = (own: string) =>
+        css === track
+          ? gallery(track, own)
+          : gallery(css, own).replace(
+              "overflow:hidden",
+              "position:relative;height:200px;$&"
+            );
+      assert.deepStrictEqual(
+        await said(gallery("", SHADOW, 1), slides(SHADOW)),
+        []
+      );
+      assert.deepStrictEqual(await said(slides(SHADOW), slides("")), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "does not fall on a photo that is cut away beside it",
+    async () => {
+      const faint = "box-shadow:0 1px 2px #0000000a";
+      assert.deepStrictEqual(
+        await said(gallery("", faint, 1), gallery("", faint)),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is covered by a menu that the box it is written in does not cut",
+    async () => {
+      const page = (css: string, around: string) =>
+        holding(
+          "position:relative;width:360px;height:200px",
+          `${tide(`position:absolute;left:100px;top:80px;${css}`)}<div style="width:60px;height:40px;overflow:hidden;${around}"><div style="position:absolute;z-index:1;left:0;top:0;width:360px;height:200px;background:#f4f4f5"></div></div>`
+        );
+      const both = (around: string) =>
+        said(page(SHADOW, around), page("", around));
+      assert.deepStrictEqual(await both(""), []);
+      assert.deepStrictEqual(await both("position:relative"), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is covered by a box with round corners where these are away from it",
+    async () => {
+      const under = (css: string, at: number) =>
+        holding(
+          "position:relative;width:360px;height:200px",
+          `${tide(`position:absolute;left:${at}px;top:${at}px;${css}`)}<div style="position:absolute;inset:0;border-radius:40px;background:#f4f4f5"></div>`
+        );
+      const saidAt = (at: number) => said(under(SHADOW, at), under("", at));
+      assert.deepStrictEqual(await saidAt(60), []);
+      assert.deepStrictEqual(await saidAt(14), []);
+      assert.deepStrictEqual(await saidAt(2), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is covered alike by a photo round at some corners and by one that its box rounds there",
+    async () => {
+      const drawn = `position:static;width:360px;border-radius:0;${SHADOW}`;
+      const under = (css: string, cut: string) =>
+        holding(
+          "width:360px;overflow:hidden",
+          `${tide(css)}<div style="overflow:hidden;${cut}"><img src="${SAIL}" alt="" style="display:block;width:360px;height:200px"></div>`
+        );
+      const none = drawn.replace(SHADOW, "");
+      const lost = (cut: string) => said(under(drawn, cut), under(none, cut));
+      assert.deepStrictEqual(await lost("border-radius:0 0 40px 40px"), []);
+      assert.deepStrictEqual(await lost("border-radius:40px"), LOST);
+      const itself = under(drawn, "").replace(
+        "display:block",
+        "border-radius:40px;$&"
+      );
+      assert.deepStrictEqual(
+        await said(itself, under(drawn, "border-radius:40px")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is seen on a box that cuts off the photo in it",
+    async () => {
+      const cropped = (css: string, cut: string) =>
+        tide(
+          `padding:0;height:120px;${cut};${css}`,
+          `${HINT}<img src="${SAIL}" alt="" style="display:block;width:240px;height:200px;margin:-40px">`
+        );
+      const lost = (cut: string) =>
+        said(cropped(SHADOW, cut), cropped("", cut));
+      assert.deepStrictEqual(await lost("overflow:hidden"), LOST);
+      assert.deepStrictEqual(await lost("contain:paint"), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["under", "column", "height:100px;width:200px;overflow-y:auto"],
+    ["beside", "row", "height:200px;width:100px;overflow-x:auto"],
+  ])(
+    "of a card one scrolls to is not covered by what lies %s its list",
+    async (_, way, list) => {
+      const page = (css: string, foot: string) =>
+        holding(
+          `display:flex;flex-direction:${way};width:600px`,
+          `<div style="flex:none;box-sizing:border-box;padding:16px;${list}"><div style="display:flex;flex-direction:${way};width:max-content"><div style="flex:none;width:160px;height:160px"></div>${tide(css)}</div></div><div style="flex:none;width:300px;height:300px;${foot}"></div>`
+        );
+      assert.deepStrictEqual(
+        await said(page(SHADOW, ""), page(SHADOW, WHITE)),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(page(SHADOW, WHITE), page("", WHITE)),
+        LOST
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a bar fixed in the window", "position:fixed"],
+    ["one that sticks to its end", "position:sticky;bottom:0"],
+  ])(
+    "is only covered for the moment by %s",
+    async (_, pinned) => {
+      const page = (css: string, bar: string) =>
+        holding(
+          "position:relative;width:360px;height:140px",
+          `${tide(`left:40px;top:40px;${css}`)}<div style="${bar};margin-top:-52px;width:360px;height:140px;background:#f4f4f5"></div>`
+        );
+      const laid = "position:absolute";
+      assert.deepStrictEqual(
+        await said(page(SHADOW, pinned), page("", pinned)),
+        LOST
+      );
+      // Laid over the page in the design as the build has it over the window.
+      assert.deepStrictEqual(
+        await said(page(SHADOW, laid), page(SHADOW, pinned)),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(page(SHADOW, pinned), page(SHADOW, laid)),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is there where it reaches past a ring, however little of it is left",
+    async () => {
+      const line = `${WHITE};box-sizing:border-box;border:1px solid #d4d4d8;box-shadow:0 1px 2px #0000000d`;
+      const ringed =
+        "width:158px;margin:1px;border-radius:7px;box-shadow:0 0 0 1px #d4d4d8,0 1px 2px #0000000d";
+      assert.deepStrictEqual(await said(tide(line), tide(ringed)), []);
+      assert.deepStrictEqual(await said(tide(ringed), tide(line)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "falls on what is placed below the content of a box at a level of its own",
+    async () => {
+      const section = (css: string, level: string) =>
+        holding(
+          `position:relative;width:360px;height:160px;background:#ffffff;${level}`,
+          `<div style="position:absolute;inset:0;z-index:-1;background:#050505"></div>${tide(`position:absolute;left:24px;top:24px;${css}`)}`
+        );
+      const lost = (level: string) =>
+        said(section(SHADOW, level), section("", level));
+      assert.deepStrictEqual(await lost("isolation:isolate"), []);
+      assert.deepStrictEqual(await lost(""), LOST);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is right around a photo whose frame is its own border on one side",
+    async () => {
+      const line = "border:6px solid #d4d4d8";
+      const image = (css: string) =>
+        `<img data-ed-node="photo" src="${SAIL}" alt="" style="display:block;box-sizing:border-box;${css}">`;
+      const framed = holding(
+        `width:200px;${line};${SHADOW}`,
+        image("width:200px;height:120px")
+      );
+      const own = image(`width:212px;height:132px;${line};${SHADOW}`);
+      assert.deepStrictEqual(await said(framed, own), []);
+      assert.deepStrictEqual(await said(own, framed), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["cut away around what scrolls", "width:300px;overflow:auto", ""],
+    ["on a card beside what is painted", "display:flex", "margin-left:260px"],
+  ])(
+    "is none where it is %s",
+    async (_, inside, css) => {
+      const cut = (own: string) =>
+        holding(
+          "width:160px;height:52px;contain:paint",
+          `<div style="height:52px;${inside}">${tide(`flex:none;${css};${own}`)}</div>`
+        );
+      assert.deepStrictEqual(await said(cut(SHADOW), cut("")), []);
     },
     BROWSER_TIMEOUT
   );
@@ -6357,18 +6895,20 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
     BROWSER_TIMEOUT
   );
 
+  /** Tabs of which the one `chosen` has a shadow. */
+  const tabs = (chosen: number) =>
+    control(
+      ["Day", "Week"]
+        .map(
+          (word, at) =>
+            `<span style="flex:none;padding:4px 12px;border-radius:6px;font:14px/20px sans-serif;${WHITE};${at === chosen ? SHADOW : ""}">${word}</span>`
+        )
+        .join("")
+    );
+
   it(
-    "is a state on one of the parts of a component, but not where the build has it on none",
+    "is a state on one of the parts of a component",
     async () => {
-      const tabs = (chosen: number) =>
-        control(
-          ["Day", "Week"]
-            .map(
-              (word, at) =>
-                `<span style="flex:none;padding:4px 12px;border-radius:6px;font:14px/20px sans-serif;${WHITE};${at === chosen ? SHADOW : ""}">${word}</span>`
-            )
-            .join("")
-        );
       assert.deepStrictEqual(await said(tabs(0), tabs(1)), []);
       const plans = (chosen: number) =>
         `<div data-ed-node="group" style="display:flex;gap:24px">${[
@@ -6383,6 +6923,13 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
           )
           .join("")}</div>`;
       assert.deepStrictEqual(await said(plans(0), plans(1)), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on a part of a component where the other side has it on none",
+    async () => {
       const lost = await said(tabs(0), tabs(-1));
       assert.lengthOf(lost, 1);
       assert.include(lost[0], `shadow ${SOFT} → none`);
@@ -6408,18 +6955,22 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
     [
       "the page's focus",
       `${tide(SHADOW).replace("<div", "<div tabindex=0")}<script>document.querySelector('[tabindex]').focus()</script>`,
+      tide(""),
     ],
-    ["a shape", tide(`${SHADOW};clip-path:inset(-20px)`)],
+    ["a shape", tide(`${SHADOW};clip-path:inset(-20px)`), tide("")],
+    [
+      "a filter that fades its box",
+      tide("filter:drop-shadow(0 4px 6px #00000033) opacity(0.02)"),
+      tide("filter:opacity(0.02)"),
+    ],
     [
       "a filter on a box with no fill",
       tide("background:none;filter:drop-shadow(0 4px 6px #00000033)"),
+      tide("background:none"),
     ],
   ])(
     "is not known, and so not told of, on %s",
-    async (_, unread) => {
-      const plain = unread.includes("background:none")
-        ? tide("background:none")
-        : tide("");
+    async (_, unread, plain) => {
       assert.deepStrictEqual(await said(unread, plain), []);
       assert.deepStrictEqual(await said(plain, unread), []);
     },
@@ -6430,21 +6981,22 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
     [
       "a border in place of a shadow no further out",
       "box-shadow:0 1px 2px #0000001a",
-      `${LINED};padding:15px`,
+      tide(`${LINED};padding:15px`),
+      "1. *Card* (card): border none → 1 #d4d4d8",
     ],
-    ["a box laid under the card", "box-shadow:6px 6px 0 #18181b", "under"],
-  ])(
-    "is the line the build draws there: %s",
-    async (_, css, built) => {
-      const under = holding(
+    [
+      "a box laid under the card",
+      "box-shadow:6px 6px 0 #18181b",
+      holding(
         "position:relative;width:160px",
         `${holding("position:absolute;inset:0;transform:translate(6px,6px);border-radius:8px;background:#18181b", "")}${tide("")}`
-      );
-      const lines = await said(
-        tide(css),
-        built === "under" ? under : tide(built)
-      );
-      assert.isFalse(lines.some((line) => line.includes("shadow")));
+      ),
+      "1. *Card* (card): a box in it, 160×52 at 6, 6, fill #18181b, is not in the design",
+    ],
+  ])(
+    "is the line the build draws there: %s",
+    async (_, css, built, told) => {
+      assert.deepStrictEqual(await said(tide(css), built), [told]);
     },
     BROWSER_TIMEOUT
   );
@@ -6468,11 +7020,13 @@ describe.skipIf(CHROME === undefined)("a soft shadow", () => {
               `<div style="padding:8px;${WHITE};${cell}"><p style="margin:0;font:14px/20px sans-serif">${word}</p></div>`
           )
           .join("")}</div>`;
-      const lines = await said(
-        grid("background:#d4d4d8", ""),
-        grid("", `box-shadow:${shadows}`)
+      assert.deepStrictEqual(
+        await said(
+          grid("background:#d4d4d8", ""),
+          grid("", `box-shadow:${shadows}`)
+        ),
+        ["1. *Group* (group): fill #d4d4d8 → none"]
       );
-      assert.isFalse(lines.some((line) => line.includes("shadow")));
     },
     BROWSER_TIMEOUT
   );

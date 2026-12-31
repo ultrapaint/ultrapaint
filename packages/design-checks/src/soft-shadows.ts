@@ -1,6 +1,6 @@
 /**
- * The soft shadows around a box, as they are seen (ADR 0017): which one shows most over what the
- * box lies on, and whether any does. Pure: `record.ts` says how much of each is seen on each side.
+ * The soft shadows around a box, as they are seen (ADR 0017): which one shows most over what it
+ * falls on, and whether any does. Pure: `record.ts` says how much of each is seen on each side.
  */
 
 import { SIDES_AROUND, type SideAround } from "./cells.ts";
@@ -43,37 +43,49 @@ export interface SeenShadow {
 }
 
 /**
- * The soft shadows of a box drawn at `opacity`, as they are seen over the colour `behind` it, where
- * that is one. Undefined where none is told from what is behind.
+ * The soft shadows of a box drawn at `opacity`, as they are seen over the colour `behindAt` each of
+ * its sides, where that is one. Undefined where none is told from what is behind.
  */
 export const seenShadowOf = (
   { cast }: BoxShadow,
-  behind: string | undefined,
+  behindAt: (side: SideAround) => string | undefined,
   opacity = 1
 ): SeenShadow | undefined => {
-  const under = behind?.startsWith("#") ? behind : UNKNOWN;
+  const under = SIDES_AROUND.map((side) => {
+    const behind = behindAt(side);
+    return behind?.startsWith("#") ? behind : UNKNOWN;
+  });
   const over = ({ css, seen }: CastShadow, side: SideAround, on: string) =>
-    seenOver(fadedTo(shadowColourOf(css), (seen[side] ?? 0) * opacity), on) ??
-    on;
+    seenOver(fadedTo(shadowColourOf(css), seen[side] ?? 0), on) ?? on;
+  /** What is seen at `side` of `drawn` there, which is as faint as the box. */
+  const fainter = (drawn: string, side: SideAround) =>
+    seenOver(fadedTo(drawn, opacity), under[side] as string) ?? drawn;
   const sides = SIDES_AROUND.filter(
     (side) =>
       !sameColour(
-        cast.reduceRight((on, shadow) => over(shadow, side, on), under),
-        under
+        fainter(
+          cast.reduceRight(
+            (on, shadow) => over(shadow, side, on),
+            under[side] as string
+          ),
+          side
+        ),
+        under[side]
       )
   );
   if (sides.length === 0) {
     return;
   }
-  const from = channels(under);
   /** How far from what is behind the box a shadow by itself is, on the side it shows most. */
   const strengthOf = (shadow: CastShadow) =>
     Math.max(
-      ...SIDES_AROUND.flatMap((side) =>
-        channels(over(shadow, side, under)).map((v, k) =>
+      ...sides.flatMap((side) => {
+        const on = under[side] as string;
+        const from = channels(on);
+        return channels(fainter(over(shadow, side, on), side)).map((v, k) =>
           Math.abs(v - (from[k] ?? 0))
-        )
-      )
+        );
+      })
     );
   const strengths = cast.map(strengthOf);
   const most = strengths.indexOf(Math.max(...strengths));

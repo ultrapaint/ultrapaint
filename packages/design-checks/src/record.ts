@@ -68,9 +68,8 @@ export interface StyledPicture extends Partial<RecordedPlace> {
 /** The soft shadows around a box. */
 export interface BoxShadow {
   readonly cast: readonly CastShadow[];
-  /** Whether its styles lay it over what follows it in the page. */
-  readonly raised?: true;
-  readonly unsure?: true;
+  /** Whose looks are not known: its `own` alone, or those of all that is `held` in it. */
+  readonly unsure?: "held" | "own";
 }
 /** One of them: how it is written, and how much of it is seen on each side from the top around. */
 export interface CastShadow {
@@ -115,6 +114,11 @@ export interface RecordedElement {
    * not that.
    */
   readonly cutOut?: true;
+  /**
+   * Whether it hides what stands out of it of what it holds: one that scrolls does too, and one it
+   * holds that is placed by what is around it is not hidden by it.
+   */
+  readonly cuts?: true;
   readonly depth: number;
   /**
    * Where an image or an inline `<svg>` is drawn: inside its padding and its clear border, which are
@@ -148,6 +152,12 @@ export interface RecordedElement {
   /** What a reader is told it is: its `aria-label`. */
   readonly label?: string;
   /**
+   * Where it is painted, where that is not in the order of the page: the `z-index` that all it
+   * holds is painted at with it, 0 without one; `auto` for one that is placed and leaves what it
+   * holds a level of its own; `top` for an open dialog or popover, over all of the page.
+   */
+  readonly level?: number | "auto" | "top";
+  /**
    * Its border on each side from the top around, `""` on one that has none; absent when all four
    * are `border`, or none is drawn.
    */
@@ -161,6 +171,12 @@ export interface RecordedElement {
    * before or after it, a tree of its own, or a control the browser draws, as a checkbox.
    */
   readonly picture?: true;
+  /**
+   * Whether it stays where it is in the window while the page moves under it, so that what it lies
+   * over is a matter of the moment: an open dialog or popover, one `fixed` to the window, or one
+   * that sticks to the end of what scrolls.
+   */
+  readonly pinned?: true;
   /** Whether the layout around it keeps no room for it: it is `fixed` or `absolute`. */
   readonly placed?: true;
   /** Its corners' radius, the largest; 999 when the corners are fully round. */
@@ -199,8 +215,9 @@ export interface RecordedElement {
    * The soft shadows around it, which are neither a ring nor a line at its edge: each `cast` as
    * `0 4px 12px #00000033`, the uppermost first, with how much of its colour is seen just outside
    * the box at its top, right, bottom and left, once its blur has thinned it and what is around the
-   * box has cut it. `unsure` says that something soft is drawn there whose looks are not read. The
-   * outermost element always has it, so one read before shadows were is known by its absence.
+   * box has cut it. `unsure` says that something soft is drawn there whose looks are not read: by
+   * a filter, around all that is `held` in it, or on its `own` box. The outermost element always has
+   * it, so one read before shadows were is known by its absence.
    */
   readonly shadow?: BoxShadow;
   /**
@@ -1749,22 +1766,22 @@ export const recordInBrowser = (
     );
   };
 
-  // Whether what it holds is drawn within it, however far behind: over its fill, not under it.
-  const isolates = (el: Element) => {
-    const style = getComputedStyle(el);
-    const isItem = ["flex", "grid"].some((of) =>
+  // Whether its `z-index` counts: it is placed, or a flex or grid container lays it out.
+  const isLevelled = (el: Element, style: CSSStyleDeclaration) =>
+    style.position !== "static" ||
+    ["flex", "grid"].some((of) =>
       getComputedStyle(el.parentElement ?? el).display.endsWith(of)
     );
-    return (
-      el === document.documentElement ||
-      holdsPlaced(style) ||
-      style.isolation === "isolate" ||
-      Number(style.opacity) < 1 ||
-      style.mixBlendMode !== "normal" ||
-      ["fixed", "sticky"].includes(style.position) ||
-      (style.zIndex !== "auto" && (style.position !== "static" || isItem))
-    );
-  };
+
+  // Whether what it holds is drawn within it, however far behind: over its fill, not under it.
+  const isolates = (el: Element, style = getComputedStyle(el)) =>
+    el === document.documentElement ||
+    holdsPlaced(style) ||
+    style.isolation === "isolate" ||
+    Number(style.opacity) < 1 ||
+    style.mixBlendMode !== "normal" ||
+    ["fixed", "sticky"].includes(style.position) ||
+    (style.zIndex !== "auto" && isLevelled(el, style));
 
   // Whether what styles draw on one side of an element, `zIndex` high, is under all it holds that is
   // seen. Below 0, it is under all that is not placed.
@@ -3547,6 +3564,20 @@ export const recordInBrowser = (
     };
   };
 
+  // Whether an element hides what stands out of it on every side.
+  const cutsOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rect: DOMRect
+  ): Pick<RecordedElement, "cuts"> => {
+    const holder =
+      el.childElementCount > 0 ? holderOf(el, style, rect) : undefined;
+    return (holder && holder.left > ALL.left && holder.top > ALL.top) ||
+      (el.childElementCount > 0 && isPaintContained(style))
+      ? { cuts: true }
+      : {};
+  };
+
   // Whether what an element holds may run back from where it starts, so that it scrolls that way.
   const isBackward = ({ flexFlow, writingMode }: CSSStyleDeclaration) =>
     flexFlow.includes("reverse") || writingMode !== "horizontal-tb";
@@ -3671,7 +3702,7 @@ export const recordInBrowser = (
       ));
 
   // Where an element paints what it holds: in the box that `holder` is of it, and over all it
-  // scrolls to where it scrolls.
+  // scrolls to where it scrolls, but for what is cut from that box by what is around it.
   const paintedIn = (
     el: Element,
     style: CSSStyleDeclaration,
@@ -3691,11 +3722,20 @@ export const recordInBrowser = (
     return {
       ...cut,
       ...(across &&
-        (isBack ? { left, right } : { left: start, right: start + wide })),
+        (isBack
+          ? { left, right }
+          : {
+              left: start + cut.left - holder.left,
+              right: start + wide + cut.right - holder.right,
+            })),
       ...(down &&
         (isBack
           ? { bottom, top: above }
-          : { bottom: top + el.scrollHeight * scale, top })),
+          : {
+              bottom:
+                top + el.scrollHeight * scale + cut.bottom - holder.bottom,
+              top: top + cut.top - holder.top,
+            })),
     };
   };
 
@@ -4266,6 +4306,8 @@ export const recordInBrowser = (
 
   /** A shadow around a box, and how far its edge fades: the deviation of its blur. */
   interface Cast extends Shadow {
+    /** How far out a ring over it reaches, which hides it on a side where it reaches no further. */
+    readonly ringed: number;
     readonly soft: number;
     /** How much of it there is: less for one that styles draw fainter than the box. */
     readonly strength: number;
@@ -4286,13 +4328,18 @@ export const recordInBrowser = (
 
   // How much of a shadow's colour is seen beside a box on each side from the top around: half a pixel
   // from its edge, or in the middle of what stands out there, where what is around the box leaves
-  // room for it.
+  // room for it and a ring does not hide it.
   const seenAround = (
-    { soft, spread, strength, x, y }: Cast,
+    { ringed, soft, spread, strength, x, y }: Cast,
     rect: DOMRect,
     around: Around
   ) => {
     const painted = around.area ?? around;
+    const isAway =
+      rect.left - painted.right >= scale ||
+      painted.left - rect.right >= scale ||
+      rect.top - painted.bottom >= scale ||
+      painted.top - rect.bottom >= scale;
     const wide = rect.width / scale;
     const high = rect.height / scale;
     const fade = Math.max(soft, 0.01);
@@ -4310,7 +4357,13 @@ export const recordInBrowser = (
         [wide, -x, middle(high, y), rect.left - painted.left],
       ] as const
     ).map(([long, out, along, room]) => {
-      if (room < scale || wide + 2 * spread <= 0 || high + 2 * spread <= 0) {
+      if (
+        isAway ||
+        room < scale ||
+        (ringed > 0 && out + spread + 2 * soft <= ringed) ||
+        wide + 2 * spread <= 0 ||
+        high + 2 * spread <= 0
+      ) {
         return 0;
       }
       const far = out + spread;
@@ -4327,7 +4380,8 @@ export const recordInBrowser = (
 
   // The shadows a style draws around its box, those of its filter under the box's own. A filter's
   // follow what is drawn, which is the box where it has a fill as strong as `filled`; its blur fades
-  // twice as far.
+  // twice as far. A ring nothing is seen through hides what is under it of those listed after it, and
+  // an outline of all of them.
   const castsIn = (
     style: CSSStyleDeclaration,
     filled: number,
@@ -4335,22 +4389,43 @@ export const recordInBrowser = (
   ): readonly Cast[] => {
     const own = style.boxShadow === "none" ? [] : shadowsIn(style);
     const dropped = style.filter === "none" ? [] : droppedIn(style);
+    const outline = own.length > 0 ? outlineRing(style) : undefined;
+    const isSolid = (colour: string | undefined) => colour?.length === 7;
+    const outlined =
+      outline?.side === "outside" && isSolid(outline.colour)
+        ? outline.width
+        : 0;
+    const ringedAt = (place: number) =>
+      Math.max(
+        outlined,
+        ...own
+          .slice(0, place)
+          .filter(
+            ({ blur, colour, isInset, x, y }) =>
+              blur === 0 && x === 0 && y === 0 && !isInset && isSolid(colour)
+          )
+          .map(({ spread }) => spread)
+      );
     return [
-      ...own.map((shadow) => ({
+      ...own.map((shadow, place) => ({
         ...shadow,
+        ringed: ringedAt(place),
         soft: shadow.blur / 2,
         strength: faded,
       })),
       ...dropped.map((shadow) => ({
         ...shadow,
+        ringed: 0,
         soft: shadow.blur,
         strength: faded * filled,
       })),
     ].filter(isCast);
   };
 
-  const isBlurred = ({ filter }: CSSStyleDeclaration) =>
+  // Whether a filter may change what is drawn, so that its shadows are not read.
+  const isAltered = ({ filter }: CSSStyleDeclaration) =>
     filter.includes("url(") ||
+    filter.includes("opacity(") ||
     filter.replaceAll("blur(0px)", "").includes("blur(");
   const strengthOf = (fill: string | undefined) =>
     fill === undefined ? 0 : alphaOf(fill) / 255;
@@ -4373,12 +4448,12 @@ export const recordInBrowser = (
     }
     const filled = strengthOf(colourOf(style.backgroundColor));
     const casts = castsIn(style, filled || 1, Number(style.opacity));
-    if (casts.length === 0 && !isBlurred(style)) {
+    if (casts.length === 0 && !isAltered(style)) {
       return [];
     }
     const beside = boxBeside(el, style);
     const isDropped = filled === 0 && style.filter !== "none";
-    if (!beside?.isAsPlaced || isDropped || isBlurred(style)) {
+    if (!beside?.isAsPlaced || isDropped || isAltered(style)) {
       return;
     }
     const { height, width, x, y } = beside.place;
@@ -4391,17 +4466,10 @@ export const recordInBrowser = (
     return isAsLarge ? casts : undefined;
   };
 
-  // Whether styles lay a box over what follows it in the page.
-  const isRaised = ({ position, zIndex }: CSSStyleDeclaration) => {
-    const level = zIndex === "auto" ? 0 : Number(zIndex);
-    return position === "relative"
-      ? level > 0
-      : position !== "static" && level >= 0;
-  };
-
   // The shadows of an element's box and of those its styles draw that fill it, each with what is
-  // around it, and whether something soft is drawn there that is not read: by a filter, around what
-  // is not known to be a box, or by a box that is elsewhere.
+  // around it, and what soft is drawn there that is not read: by a filter that changes all it holds,
+  // or that is around what is not known to be a box, or by a box of its own whose looks or place are
+  // not read.
   const castsOf = (
     el: Element,
     style: CSSStyleDeclaration,
@@ -4416,6 +4484,10 @@ export const recordInBrowser = (
     const beside = (["::before", "::after"] as const).map((side) =>
       castsBeside(el, side, box)
     );
+    const isFiltered =
+      style.filter !== "none" &&
+      (isAltered(style) || (filled === 0 && droppedIn(style).length > 0));
+    const isElsewhere = beside.includes(undefined);
     return {
       casts: [
         ...castsIn(style, filled).map((cast) => ({ around, cast })),
@@ -4423,10 +4495,7 @@ export const recordInBrowser = (
           .flatMap((casts) => casts ?? [])
           .map((cast) => ({ around: inside.placed, cast })),
       ],
-      isUnread:
-        beside.includes(undefined) ||
-        (style.filter !== "none" &&
-          (isBlurred(style) || (filled === 0 && droppedIn(style).length > 0))),
+      unread: isFiltered ? ("held" as const) : isElsewhere && ("own" as const),
     };
   };
 
@@ -4446,21 +4515,21 @@ export const recordInBrowser = (
       return none;
     }
     const box = placeOf(rect);
-    const { casts, isUnread } = castsOf(el, style, box, fill, around, inside);
-    const isUnsure =
-      isUnread || (casts.length > 0 && (shaped.has(el) || isFocused(el)));
+    const { casts, unread } = castsOf(el, style, box, fill, around, inside);
+    const unsure =
+      unread ||
+      (casts.length > 0 &&
+        (shaped.has(el) || isFocused(el)) &&
+        ("own" as const));
     const cast = casts
       .map((one) => ({
         css: castAs(one.cast),
         seen: seenAround(one.cast, rect, one.around),
       }))
       .filter(({ seen }) => seen.some((share) => share > 0));
-    if (cast.length === 0 && !isUnsure) {
-      return none;
-    }
-    const raised = isRaised(style) ? { raised: true as const } : {};
-    const unsure = isUnsure ? { unsure: true as const } : {};
-    return { shadow: { cast, ...raised, ...unsure } };
+    return cast.length === 0 && !unsure
+      ? none
+      : { shadow: { cast, ...(unsure && { unsure }) } };
   };
 
   const recordOf = (
@@ -4489,6 +4558,7 @@ export const recordInBrowser = (
       ...(id ? { id } : {}),
       depth,
       ...layoutOf(style),
+      ...cutsOf(el, style, rect),
       parent,
       tag,
       ...box,
@@ -4525,6 +4595,69 @@ export const recordInBrowser = (
         : clipsIn(el, style, rect, around, clips);
     return { around, shown, within: isFolded(el, style) ? FOLDED : shown };
   };
+  // Where an element's own styles have it painted.
+  const ownLevelOf = (
+    el: Element,
+    style: CSSStyleDeclaration
+  ): RecordedElement["level"] => {
+    if (style.display === "contents") {
+      return;
+    }
+    if (isOnTop(el)) {
+      return "top";
+    }
+    const shapedBy = [style.clipPath, style.maskImage];
+    if (shapedBy.some((by) => by !== "none") || isolates(el, style)) {
+      const level = Number(style.zIndex) || 0;
+      return level !== 0 && isLevelled(el, style) ? level : 0;
+    }
+    return style.position === "static" ? undefined : "auto";
+  };
+  // Whether an element stays in the window while the page moves under it. What is around it may
+  // place what is `fixed`, which then moves with that.
+  const isPinned = (el: Element, style: CSSStyleDeclaration) => {
+    if (isOnTop(el)) {
+      return true;
+    }
+    if (style.position !== "fixed") {
+      return style.position === "sticky" && style.bottom !== "auto";
+    }
+    let at = el.parentElement;
+    while (at && at !== root && !holdsPlaced(getComputedStyle(at))) {
+      at = at.parentElement;
+    }
+    return !at || at === root;
+  };
+  // Where an element is painted in the `holder` it is recorded in, by its own styles and those of
+  // what is between the two, which has no size and so no record.
+  const levelOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    holder: Element | undefined
+  ): Pick<RecordedElement, "level" | "pinned"> => {
+    if (el === root) {
+      return {};
+    }
+    let level = ownLevelOf(el, style);
+    let pinned = isPinned(el, style);
+    let at = el.parentElement;
+    while (at && at !== holder && at !== root) {
+      const its = getComputedStyle(at);
+      const around = ownLevelOf(at, its);
+      pinned ||= isPinned(at, its);
+      const isKept =
+        level === "top" ||
+        around === undefined ||
+        (around === "auto" && level !== undefined);
+      level = isKept ? level : around;
+      at = at.parentElement;
+    }
+    return {
+      ...(level !== undefined && { level }),
+      ...(pinned && { pinned }),
+    };
+  };
+
   const records: RecordedElement[] = [];
 
   // An element being read, with all that holds it, the outermost first.
@@ -4850,6 +4983,7 @@ export const recordInBrowser = (
     if ((rect.width > 0 || rect.height > 0) && style.display !== "contents") {
       const wording = wordingOf(el, style, around, within);
       const isUnseen = wording.unseen === "surely";
+      const level = levelOf(el, style, holders.at(-1)?.el);
       const read = (hidden: Hidden): RecordedElement => ({
         ...recordOf(
           el,
@@ -4863,6 +4997,7 @@ export const recordInBrowser = (
           isUnseen,
           hidden
         ),
+        ...level,
         ...wording,
         ...endsOf(el, tag, style, rect, wording.words),
         ...seenIn(rect, around, opacity),
