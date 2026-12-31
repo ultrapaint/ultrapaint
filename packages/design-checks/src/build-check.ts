@@ -6546,6 +6546,32 @@ const checkSides = (
     }
   };
   /**
+   * Has the grid's line that the rows of the cells `d` and `b` both have on the same sides be told of
+   * by the grid alone, where only one row is read as drawn at its cell's place: a wider line has the
+   * other end too far from its own. `lines` are those of the two grids.
+   */
+  const leaveLineOfRows = (
+    [d, b]: readonly [Node, Node],
+    lines: readonly [string, string]
+  ) => {
+    for (const rows of withRowsOfBoth(d, b).slice(1)) {
+      const [mine, theirs] = rows;
+      const isOfGrid = rows.every((n, k) =>
+        linesAround(n).every(
+          (line) => !line || isSameLine(line, lines[k] ?? "")
+        )
+      );
+      if (
+        isOfGrid &&
+        isLinedAlike(mine, theirs) &&
+        sameBox(mine, d) !== sameBox(theirs, b)
+      ) {
+        Object.assign(mine, NO_LINE);
+        Object.assign(theirs, NO_LINE);
+      }
+    }
+  };
+  /**
    * Has the cell `b` be lined as `d` is, but for a line of its own that either has, and one at the end
    * of a last row with fewer cells that only one of them has, where `isAll` of the cells are there.
    */
@@ -6555,6 +6581,9 @@ const checkSides = (
     isAll: boolean
   ) => {
     const [isMine, isTheirs] = [drawn.chosen.has(d), built.chosen.has(b)];
+    if (isMine === isTheirs) {
+      leaveLineOfRows([d, b], [drawn.line, built.line]);
+    }
     if (!(isMine || isTheirs)) {
       Object.assign(b, { border: d.border, lines: d.lines, ring: d.ring });
       const [mine, theirs] = [openOf(drawn, d), openOf(built, b)];

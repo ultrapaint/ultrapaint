@@ -8500,6 +8500,22 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it.each([
+      ["the first", 0, "border-top:1px solid #2563eb"],
+      ["the last", 2, "border-bottom:1px solid #2563eb"],
+      ["the last", 2, "border-left:1px solid #2563eb"],
+    ] as const)(
+      "has a wider line told of once, for the grid, in a list whose rows are in boxes and %s of them, row %i, is chosen by %s",
+      async (_, row, css) => {
+        const list = { ...ROWS, cell: chosenIn([row], css) };
+        assert.deepStrictEqual(
+          await said(inBoxes(list), inBoxes({ ...list, width: 2 })),
+          ["1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8"]
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
     it(
       "has the line and the chosen row's border told of once each where both are in one other colour",
       async () => {
