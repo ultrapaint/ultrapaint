@@ -23692,8 +23692,107 @@ describe.skipIf(CHROME === undefined)("the sides of a border", () => {
       const drawnOver = (colour: string) =>
         `<style>.berth{position:relative}.berth::after{content:"";position:absolute;inset:auto 0 0;height:1px;background:${colour}}</style><div class="berth" style="width:300px">${box("padding-bottom:17px")}</div>`;
       assert.deepStrictEqual(await said(box(RULE), drawnOver("#d4d4d8")), []);
-      const [line] = await said(box(RULE), drawnOver("#dc2626"));
-      assert.strictEqual(line, `1. ${BOX}: border 1 #d4d4d8 → none`);
+      assert.deepStrictEqual(await said(box(RULE), drawnOver("#dc2626")), [
+        `1. ${BOX}: border 1 #d4d4d8 → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a gradient", "background:linear-gradient(#ffffff,#eef2ff)"],
+    [
+      "dots",
+      "background:radial-gradient(#d4d4d8 1px,transparent 1px) 0 0/16px 16px #ffffff",
+    ],
+    ["a shadow in its colour on another side", "box-shadow:0 -1px 0 #d4d4d8"],
+  ])(
+    "are listed where the box has %s too, in both",
+    async (_name, css) => {
+      const drawn = (own: string) => box(`${css};${own}`);
+      const told = await Promise.all(
+        [LINED, RULE].map((own) => said(drawn(own), drawn("")))
+      );
+      const lost = [`1. ${BOX}: border 1 #d4d4d8 → none`];
+      assert.deepStrictEqual(told, [lost, lost]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are listed under a veil that styles lay over the box",
+    async () => {
+      const veiled = (css: string) =>
+        `<style>.berth{position:relative;width:300px}.berth::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.03)}</style><div class="berth">${box(css)}</div>`;
+      assert.deepStrictEqual(await said(veiled(RULE), veiled("")), [
+        `1. ${BOX}: border 1 #d4d4d8 → none`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are listed where the line of a tab lies over that of its bar, in the bar's colour",
+    async () => {
+      const tabs = (colour: string) =>
+        `<div data-ed-node="bar" style="display:flex;width:300px;background:#ffffff;${RULE}">${[0, 1, 2].map((at) => `<div data-ed-node="box${at}" style="padding:8px 12px;margin-bottom:-1px;${at === 1 ? `border-bottom:1px solid ${colour}` : ""}">${words(at)}</div>`).join("")}</div>`;
+      assert.deepStrictEqual(await said(tabs("#2563eb"), tabs("#d4d4d8")), [
+        "1. *box1* (box1): border 1 #2563eb → 1 #d4d4d8",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are each listed where two boxes that touch have a line side by side",
+    async () => {
+      const touching = (under: string, over: string) =>
+        `<div data-ed-node="stack">${box(under, 0)}${box(over, 1)}</div>`;
+      const both = touching(RULE, `border-top:${GREY}`);
+      const first = touching(RULE, "");
+      assert.deepStrictEqual(await said(both, first), [
+        "1. *box1* (box1): border 1 #d4d4d8 → none",
+      ]);
+      assert.deepStrictEqual(await said(first, both), [
+        "1. *box1* (box1): border none → 1 #d4d4d8",
+      ]);
+      assert.deepStrictEqual(
+        await said(first, touching("", `border-top:${GREY}`)),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["lost", "", "border 4 #2563eb → none"],
+    [
+      "in another colour",
+      "margin-left:-4px;border-left:4px solid #dc2626",
+      "border 4 #2563eb → 4 #dc2626",
+    ],
+  ])(
+    "are listed on an accent that hangs beside its column: %s",
+    async (_name, built, line) => {
+      const items = (css: string) =>
+        `<div style="width:300px">${box(css)}${box("", 1)}</div>`;
+      const [told] = await said(
+        items(`width:auto;margin-left:-4px;${ACCENT}`),
+        items(`width:auto;${built}`)
+      );
+      assert.strictEqual(told, `1. ${BOX}: ${line}`);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "are one line with their space on a box in another that has a border too",
+    async () => {
+      const inner = (css: string) =>
+        `<div data-ed-node="outer" style="width:340px;background:#ffffff;${LINED}">${box(`width:auto;${css}`)}</div>`;
+      assert.deepStrictEqual(await said(inner(`border:${BLUE}`), inner("")), [
+        `1. ${BOX}: border 4 #2563eb → none`,
+      ]);
     },
     BROWSER_TIMEOUT
   );

@@ -58,10 +58,19 @@ import {
   cellsOf,
   insideOf,
   linesAround,
+  SIDE_NAMES,
   SIDES_AROUND,
   type SideAround,
 } from "./cells.ts";
-import { channels, isOpaque, sameBorder, sameColour } from "./colours.ts";
+import {
+  channels,
+  isOpaque,
+  isSameLine,
+  lineColourOf,
+  lineWidthOf,
+  sameBorder,
+  sameColour,
+} from "./colours.ts";
 import { type Edges, edgesOf, toldBySide } from "./edges.ts";
 import {
   isOtherPicture,
@@ -168,6 +177,8 @@ export interface BuildCheck {
 
 /** How far two lengths may be apart and still be one, in CSS pixels. */
 const NEAR = 1.5;
+/** The width up to which a line that hangs out of its box is taken for hidden by it, in px. */
+const HAIRLINE = 1.5;
 /** How far apart a browser may draw two edges that are one, in CSS pixels. */
 const ROUNDED = 0.75;
 /**
@@ -201,9 +212,6 @@ interface Node extends ReadElement {
   readonly kids: number[];
   text: string;
 }
-
-/** The colour of a border, `#d4d4d8` of `1 #d4d4d8`. */
-const lineColourOf = (border: string | undefined) => border?.split(" ")[1];
 
 /** The looks of one whose ring is its border: that line is then no other one at its edge. */
 const ringedAs = (n: RecordedElement): Pick<Node, "border" | "edged"> => {
@@ -246,10 +254,6 @@ interface DrawnLine extends SeenLine {
   readonly beside: string | undefined;
   readonly n: Node;
 }
-
-/** How wide a border is, `1 #d4d4d8`, 0 where there is none. */
-const lineWidthOf = (border: string | undefined) =>
-  Number.parseFloat(border ?? "0");
 
 /** Whether two borders are one line, as they are written or as they are seen. */
 const sameLine = (a: SeenLine, b: SeenLine) =>
@@ -508,7 +512,7 @@ const oncePerNode = <A>(of: (n: Node) => A) => {
   };
 };
 
-/** The sides a row and a column end at, as `SIDES` has them. */
+/** The sides a row and a column end at, as `SIDE_NAMES` has them. */
 const END_SIDES = { 1: "right", 2: "bottom" } as const;
 type End = keyof typeof END_SIDES;
 
@@ -1152,19 +1156,11 @@ interface Rounded extends Pick<Latticed, "boxes" | "cells" | "lattice"> {}
 const lineAs = (width: number, colour: string | undefined) =>
   width > 0 && colour ? `${Math.round(width * 10) / 10} ${colour}` : "";
 
-/** How wide a line as it is written is: 0 for `""`. */
-const widthOfLine = (line: string | undefined) =>
-  lineWidthOf(line || undefined);
-
 /** How wide the widest line is that either side has in a lattice or around it. */
 const widestOf = (sides: readonly Pick<Latticed, "around" | "line">[]) =>
   Math.max(
-    ...sides.flatMap(({ around, line }) => [line, ...around]).map(widthOfLine)
+    ...sides.flatMap(({ around, line }) => [line, ...around]).map(lineWidthOf)
   );
-
-/** Whether two lines as they are written are one, or neither is there. */
-const isSameLine = (a: string, b: string) =>
-  sameBorder(a || undefined, b || undefined);
 
 /** How far `a` and `b` lie over each other, the way they do so least. */
 const sharedBy = (a: CheckBox, b: CheckBox) =>
@@ -1333,7 +1329,7 @@ const placesOnFill = (
     if (!chosen.has(cell)) {
       return own;
     }
-    const widths = linesAround(cell).map(widthOfLine);
+    const widths = linesAround(cell).map(lineWidthOf);
     const over = SIDES_AROUND.map((at) =>
       edges[at]
         ?.map((edge) => -outFrom(own, at, edge))
@@ -1409,7 +1405,7 @@ const latticeOn = (
         const by = outFrom(places[i] as Bounds, at, sideOf(boundsOf(cell), at));
         const most = Math.max(
           lattice.width,
-          widthOfLine(linesAround(cell)[at])
+          lineWidthOf(linesAround(cell)[at])
         );
         return by <= most + ROUNDED;
       })
@@ -1512,7 +1508,7 @@ const lineOfFill = ({ box, lattice }: Filled, at: SideAround) => {
   if (room > 0 && own && !sameColour(lineColourOf(own), box.fill)) {
     return;
   }
-  return room > 0 ? lineAs(room + widthOfLine(own), box.fill) : own;
+  return room > 0 ? lineAs(room + lineWidthOf(own), box.fill) : own;
 };
 
 /** The nearest that holds both `a` and `b`. */
@@ -1555,7 +1551,7 @@ const linesOut = (
   let edge: number | undefined;
   for (let k: Node | undefined = n; k && k !== until; k = nodes[k.parent]) {
     const line = linesAround(k)[at] ?? "";
-    const own = widthOfLine(line);
+    const own = lineWidthOf(line);
     const inside = sideOf(boundsOf(placeInside(k)), at);
     const over = edge === undefined ? 0 : (edge - inside) * outwards(at);
     if (over < -NEAR || over > own + NEAR) {
@@ -2082,7 +2078,7 @@ const linedGrid = (
     !line ||
     seams.some(
       (seam) =>
-        widthOfLine(seam.line) >
+        lineWidthOf(seam.line) >
         Math.max(...seam.by.map((n) => lineWidthOf(n.border))) + 0.5
     ) ||
     !cells.every((cell, i) =>
@@ -2358,7 +2354,7 @@ const boxAt = (u: Span): CheckBox => ({
   y: u.top,
 });
 
-/** The space `n` leaves around what covers `u`, by side as `SIDES` has them. */
+/** The space `n` leaves around what covers `u`, by side as `SIDE_NAMES` has them. */
 const insetsOf = (n: CheckBox, u: Span) => [
   u.top - n.y,
   n.x + n.width - u.right,
@@ -2396,7 +2392,6 @@ const placeAround = (d: Node, b: Node, mine: Span, theirs: Span): Node => ({
 });
 
 /** The side names, in the order insets are kept. */
-const SIDES = ["top", "right", "bottom", "left"] as const;
 
 /** A way across the page: where a box starts and how long it is there, and the side it starts at. */
 const HORIZONTAL = { len: "width", pos: "x", start: 3 } as const;
@@ -5683,7 +5678,7 @@ const checkSides = (
   /** How far the line of each cell is its own on each side: half of one it shares with another. */
   const sharesOf = ({ around, cells, lattice, line, open }: Latticed) => {
     const shares = cells.map(() =>
-      SIDES_AROUND.map(() => widthOfLine(line) / 2)
+      SIDES_AROUND.map(() => lineWidthOf(line) / 2)
     );
     for (const { at, first, isLined, second } of lattice.seams) {
       if (!isLined) {
@@ -5693,11 +5688,11 @@ const checkSides = (
     }
     for (const at of SIDES_AROUND) {
       for (const i of lattice.atSide[at] ?? []) {
-        (shares[i] as number[])[at] = widthOfLine(around[at]);
+        (shares[i] as number[])[at] = lineWidthOf(around[at]);
       }
     }
     for (const [k, { at, cell }] of lattice.open.entries()) {
-      (shares[cell] as number[])[at] = widthOfLine(open?.[k]);
+      (shares[cell] as number[])[at] = lineWidthOf(open?.[k]);
     }
     return shares;
   };
@@ -5882,7 +5877,7 @@ const checkSides = (
     const built = middlesOf(build, unlike);
     const isCell = new Set([...design.cells, ...build.cells]);
     const apartIn = (a: string, b: string) =>
-      Math.abs(widthOfLine(a) - widthOfLine(b));
+      Math.abs(lineWidthOf(a) - lineWidthOf(b));
     const most =
       apartIn(design.line, build.line) * (design.cells.length + 1) +
       Math.max(...around.map((lines) => apartIn(...lines)));
@@ -6340,7 +6335,7 @@ const checkSides = (
     const isAsWide = (one: string | undefined, other: string | undefined) =>
       one !== undefined &&
       other !== undefined &&
-      Math.abs(widthOfLine(one) - widthOfLine(other)) <= ROUNDED;
+      Math.abs(lineWidthOf(one) - lineWidthOf(other)) <= ROUNDED;
     if (
       d.hasPadding === b.hasPadding ||
       !(d.outer && b.outer) ||
@@ -6422,7 +6417,7 @@ const checkSides = (
     );
     const ends = ([1, 2] as const).find((k) => k % 2 !== at % 2) as SideAround;
     const edge = sideOf(box, at);
-    const far = widthOfLine(line) + NEAR;
+    const far = lineWidthOf(line) + NEAR;
     return nodes.some((n) => {
       if (n.border === undefined || boxes.includes(n) || drawers.has(n)) {
         return false;
@@ -8399,7 +8394,9 @@ const checkSides = (
   };
   /**
    * Whether what is around `n` cuts away its line on the side `at`: the line lies just outside a box
-   * that `n` is in, by its own width, which is how a line is hidden. A box further out is seen there.
+   * that `n` is in, by its own width, which is how a line is hidden. Which boxes cut is not recorded
+   * but for the round ones (`rounds`), so in another only a thin line is taken for hidden: a wider
+   * one hangs beside its column, as an accent does. A box further out is seen there.
    */
   const isSideCut = (nodes: readonly Node[], n: Node, at: SideAround) => {
     const width = linesInside(n)[at] ?? 0;
@@ -8411,6 +8408,7 @@ const checkSides = (
         const out = outFrom(boundsOf(around), at, edge);
         return (
           isOver(n, around) &&
+          (around.rounds === true || width <= HAIRLINE) &&
           out >= Math.max(width, 0.5) - 0.25 &&
           out <= width + ROUNDED
         );
@@ -8425,7 +8423,7 @@ const checkSides = (
     const { beside, n } = drawn;
     const behind = colourAt(drawnUnder(nodes, n), n);
     return linesAround(n).map((line, k) => {
-      const seen = seenOver(lineColourOf(line || undefined), beside ?? "");
+      const seen = seenOver(lineColourOf(line), beside ?? "");
       return line === "" ||
         sameColour(seen, beside) ||
         sameColour(seen, behind) ||
@@ -8436,12 +8434,16 @@ const checkSides = (
   };
   /**
    * The sides on which two boxes are apart: a side that is not seen is none, and one whose line the
-   * other page draws there in another way is alike, as is one that such a line lies over. A shadow
-   * draws a line on a side or two, not all around.
+   * other page draws there in another way is alike. What only may draw it there counts where the
+   * page that has the line has nothing like it. A shadow draws a line on a side or two, or on the
+   * sides a border leaves. Where the widest lines of the two are alike (`isWidestAlike`), so counts
+   * what is drawn over the whole box and does not say its colour, and a side is alike too where the
+   * one line lies over the other: else they differ in what is seen first, and that is told of.
    */
   const sidesApart = (
     lines: readonly (readonly string[])[],
-    [d, b]: readonly [Node, Node]
+    [d, b]: readonly [Node, Node],
+    isWidestAlike: boolean
   ) => {
     const { build, design } = drawnEdges();
     const apartOf = (sides: readonly SideAround[], withShadows: boolean) =>
@@ -8450,39 +8452,50 @@ const checkSides = (
         if (isSameLine(mine, theirs)) {
           return false;
         }
-        const [ownColour, itsColour] = [mine, theirs].map(
-          (line) => lineColourOf(line || undefined) ?? ""
-        ) as [string, string];
-        const [own, its] = [mine, theirs].map((line) =>
-          lineWidthOf(line || "0")
-        ) as [number, number];
-        /** Whether the lines in the colour of one page's are as wide there on the other `side`. */
-        const isWideOn = (width: number, colour: string, side: 0 | 1) => {
-          const [there, here] = [d, b].map((n, k) =>
-            (k === 0 ? design : build).widthAt(
-              boundsOf(n),
-              at,
-              colour,
-              withShadows
-            )
+        const own = { drawn: design, line: mine, n: boundsOf(d) };
+        const other = { drawn: build, line: theirs, n: boundsOf(b) };
+        /** Whether the line of `one` is drawn on the page of `two` as well, as wide. */
+        const isDrawnBy = (one: typeof own, two: typeof own) => {
+          const width = lineWidthOf(one.line);
+          const colour = lineColourOf(one.line) ?? "";
+          const [here, there] = [one, two].map(({ drawn, n }) =>
+            drawn.widthAt(n, at, colour)
           ) as [number, number];
-          const [ofOne, ofOther] = side === 1 ? [there, here] : [here, there];
-          const least = Number.isFinite(ofOne) ? Math.max(width, ofOne) : width;
-          return width === 0 || ofOther >= least - 0.5;
+          const [isHere, isThere] = [one, two].map(({ drawn, n }) =>
+            drawn.mayBeAt(n, at, colour, {
+              withPlaces: isWidestAlike,
+              withShadows,
+            })
+          );
+          return (
+            width === 0 ||
+            there >= Math.max(width, here) - 0.5 ||
+            (isThere && !isHere)
+          );
         };
-        const isMineDrawn = isWideOn(own, ownColour, 1);
-        const isTheirsDrawn = isWideOn(its, itsColour, 0);
+        const isMineDrawn = isDrawnBy(own, other);
+        const isTheirsDrawn = isDrawnBy(other, own);
+        /** Whether the line of `one` is on the other page where that one's own `two` is. */
+        const liesOver = (one: typeof own, two: typeof own) =>
+          two.drawn.isAcross(
+            two.n,
+            at,
+            lineColourOf(one.line) ?? "",
+            lineWidthOf(two.line)
+          );
         const isOneOver =
-          own > 0 &&
-          its > 0 &&
-          !sameColour(ownColour, itsColour) &&
-          ((isMineDrawn && build.isAcross(boundsOf(b), at, ownColour, its)) ||
-            (isTheirsDrawn &&
-              design.isAcross(boundsOf(d), at, itsColour, own)));
+          isWidestAlike &&
+          mine !== "" &&
+          theirs !== "" &&
+          !sameColour(lineColourOf(mine), lineColourOf(theirs)) &&
+          ((isMineDrawn && liesOver(own, other)) ||
+            (isTheirsDrawn && liesOver(other, own)));
         return !((isMineDrawn && isTheirsDrawn) || isOneOver);
       });
     const differing = apartOf(SIDES_AROUND, false);
-    return differing.length > 2 ? differing : apartOf(differing, true);
+    const isShadowed =
+      differing.length <= 2 || lines.every((of) => of.some(Boolean));
+    return isShadowed ? apartOf(differing, true) : differing;
   };
   /**
    * Whether the border `line` all around a box is nowhere on the other side, where what is drawn in
@@ -8505,7 +8518,8 @@ const checkSides = (
     return (
       sidesApart(
         both.map((of) => linesAround(of)),
-        both
+        both,
+        sameBorder(both[0].border, both[1].border)
       ).length > 0
     );
   };
@@ -8522,6 +8536,15 @@ const checkSides = (
       isSameLine(line, theirs[at] ?? "")
     );
   };
+  /** How much wider the build's lines are than the design's, on each side. */
+  const takesOf = (mine: readonly string[], theirs: readonly string[]) =>
+    SIDES_AROUND.map((at) => lineWidthOf(theirs[at]) - lineWidthOf(mine[at]));
+  /** What a line says of two borders as they are, whichever sides they are on. */
+  const wholeBorders = (m?: DrawnLine, t?: DrawnLine) => ({
+    build: t?.border ?? "none",
+    design: m?.border ?? "none",
+    takes: takesOf(m ? linesAround(m.n) : [], t ? linesAround(t.n) : []),
+  });
   /**
    * What a line says of two borders side by side (`toldBySide`), or nothing where they are alike. A
    * border around a whole box that the other page's box has nowhere is told of as it is, whoever
@@ -8531,31 +8554,38 @@ const checkSides = (
     [m, t]: readonly [DrawnLine | undefined, DrawnLine | undefined],
     [d, b]: readonly [Node, Node]
   ) => {
-    const whole = { build: t?.border ?? "none", design: m?.border ?? "none" };
     if (isLinedAnew(m) || isLinedAnew(t)) {
-      return sameBorder(m?.border, t?.border) ? undefined : whole;
+      return sameBorder(m?.border, t?.border)
+        ? undefined
+        : { ...wholeBorders(m, t), takes: [] };
     }
     if (isSameOnEach(m, t)) {
       return;
     }
     const lines = [seenSidesOf(D, m), seenSidesOf(B, t)] as const;
-    const sides = sidesApart(lines, [m?.n ?? d, t?.n ?? b]);
-    if (sides.length === 0) {
-      return isLostInLine(m, t) || isLostInLine(t, m) ? whole : undefined;
-    }
-    const [mine, theirs] = lines.map((of) =>
-      of.map((line) => lineWidthOf(line || "0"))
-    ) as [number[], number[]];
-    const takes = SIDES_AROUND.map((at) =>
-      sides.includes(at) ? (theirs[at] ?? 0) - (mine[at] ?? 0) : 0
+    const sides = sidesApart(
+      lines,
+      [m?.n ?? d, t?.n ?? b],
+      sameBorder(m?.border, t?.border)
     );
-    return { ...toldBySide(lines, sides), takes };
+    if (sides.length === 0) {
+      return isLostInLine(m, t) || isLostInLine(t, m)
+        ? wholeBorders(m, t)
+        : undefined;
+    }
+    return {
+      ...toldBySide(lines, sides),
+      takes: takesOf(...lines).map((by, at) =>
+        sides.includes(at as SideAround) ? by : 0
+      ),
+    };
   };
   /**
    * The lines that differ between a stack of the design's and one of the build's, as a line tells
-   * them: the outermost of each, or, where one side draws several, all of them as they line up.
-   * Nothing differs where the two show the same colours as wide, whatever boxes draw them. A field's
-   * own is compared apart. Two borders are held one to the other side by side.
+   * them: the outermost of each, or, where one side draws several, all of them as they line up. Two
+   * borders are held one to the other side by side. Where the two show the same colours as wide,
+   * whatever boxes draw them, only those that line up as one differ, by a side of theirs. A field's
+   * own is compared apart.
    */
   const linesApart = (
     stack: readonly Node[],
@@ -8573,19 +8603,17 @@ const checkSides = (
     /** Whether one of several lines goes all around, and the other side has fewer of them. */
     const isOneFewer = (line?: DrawnLine, other?: DrawnLine) =>
       !(isOne || other) && linesAround((line as DrawnLine).n).every(Boolean);
-    return beside.flatMap(([a, b]) => {
-      if (!isAlike && (isOneFewer(a, b) || isOneFewer(b, a))) {
-        const [design, build] = [a, b].map((line) => line?.border ?? "none");
-        const drawn = [a?.n, b?.n] as const;
-        return [{ build, design, drawn, takes: undefined }];
+    const toldOf = (a?: DrawnLine, b?: DrawnLine) => {
+      if (isAlike && !sameBorder(a?.border, b?.border)) {
+        return;
       }
-      const told =
-        isAlike && !sameBorder(a?.border, b?.border)
-          ? undefined
-          : bordersApart([a, b], [stack[0] as Node, built[0] as Node]);
-      return told
-        ? [{ takes: undefined, ...told, drawn: [a?.n, b?.n] as const }]
-        : [];
+      return !isAlike && (isOneFewer(a, b) || isOneFewer(b, a))
+        ? wholeBorders(a, b)
+        : bordersApart([a, b], [stack[0] as Node, built[0] as Node]);
+    };
+    return beside.flatMap(([a, b]) => {
+      const told = toldOf(a, b);
+      return told ? [{ ...told, drawn: [a?.n, b?.n] as const }] : [];
     });
   };
   const readAsOne = (built: readonly Node[]) => {
@@ -10860,7 +10888,7 @@ const checkSides = (
       kind: "inset",
       side,
       ...more,
-      what: `inset ${SIDES[side]}`,
+      what: `inset ${SIDE_NAMES[side]}`,
     });
   };
   /**
@@ -13324,7 +13352,7 @@ const checkSides = (
       kind: "inset",
       ofGroup: d.i,
       side,
-      what: `inset ${SIDES[side]}`,
+      what: `inset ${SIDE_NAMES[side]}`,
     });
   };
   /**
@@ -14021,8 +14049,15 @@ const checkSides = (
     }
   };
   linkKnockOns();
+  /** Takes `f` out of what is told: what followed from it follows from `cause`. */
+  const takeOut = (f: Found, cause: Found | undefined) => {
+    for (const g of found.filter((other) => other.cause === f)) {
+      g.cause = cause;
+    }
+    found.splice(found.indexOf(f), 1);
+  };
   /** Whether the size or the space `f` is off by what the border `line` is wider by, and no more. */
-  const isTakenBy = (f: Found, { takes = [] }: Found) => {
+  const isTakenByBorder = (f: Found, { takes = [] }: Found) => {
     const [top = 0, right = 0, bottom = 0, left = 0] = takes;
     if (f.kind === "size") {
       const [d, b] = [D[f.at] as Node, sizeToldBy(f)];
@@ -14040,14 +14075,11 @@ const checkSides = (
    * differs: that is one mistake with the border, and what follows from it follows from that.
    */
   const dropTaken = () => {
-    for (const line of found.filter((f) => f.takes !== undefined)) {
+    for (const line of found.filter((f) => f.takes?.some(Boolean))) {
       for (const f of found.filter(
-        (g) => g.at === line.at && isTakenBy(g, line)
+        (g) => g.at === line.at && isTakenByBorder(g, line)
       )) {
-        for (const g of found.filter((other) => other.cause === f)) {
-          g.cause = line;
-        }
-        found.splice(found.indexOf(f), 1);
+        takeOut(f, line);
       }
     }
   };
@@ -14079,10 +14111,7 @@ const checkSides = (
               rootOf(g) === rootOf(f)))
       );
       if (isTold) {
-        for (const g of found.filter((other) => other.cause === f)) {
-          g.cause = f.cause;
-        }
-        found.splice(found.indexOf(f), 1);
+        takeOut(f, f.cause);
       }
     }
   };
