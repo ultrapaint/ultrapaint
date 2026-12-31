@@ -33,3 +33,15 @@ export const sameBorder = (a: string | undefined, b: string | undefined) => {
   const [wb = "", cb] = b.split(" ");
   return Math.abs(Number(wa) - Number(wb)) <= 0.5 && sameColour(ca, cb);
 };
+
+/** How wide a border is, `1 #d4d4d8`: 0 where there is none, `undefined` or `""`. */
+export const lineWidthOf = (border: string | undefined) =>
+  Number.parseFloat(border || "0");
+
+/** The colour of a border, `#d4d4d8` of `1 #d4d4d8`. */
+export const lineColourOf = (border: string | undefined) =>
+  border?.split(" ")[1];
+
+/** Whether two lines as they are written are one, or neither is there: `""` is none. */
+export const isSameLine = (a: string, b: string) =>
+  sameBorder(a || undefined, b || undefined);

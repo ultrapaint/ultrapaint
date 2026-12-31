@@ -311,7 +311,8 @@ same way on both sides.
   design's around the same texts is that one's, unless it is drawn as the farther one alone is. Of
   several lines at one place, a box filling another with a line on each, each is held to the one on
   its own box, or to the one most like it where one side has fewer, and two places that show the
-  same colours as wide are the same, whichever boxes draw them. The edge a text draws itself may be
+  same colours as wide are the same, whichever boxes draw them, but for a side that a line has on
+  one page alone. The edge a text draws itself may be
   on a wrapper of the build's, larger or smaller by the width of its line or its padding. An empty
   field shows its placeholder, so its words take the placeholder's looks, not the field's own. A
   page with no fill leaves its background to the application, so that is not compared. A line drawn
@@ -333,20 +334,29 @@ same way on both sides.
   Two borders are held to each other **side by side**, and the sides that differ are one difference,
   on the box, which names them: `border bottom 1 #d4d4d8 → none`, `border top, right none → 1
   #d4d4d8`, and `border left 4 #2563eb → right 4 #2563eb` for a line that moved. No side is named
-  where all of a border is lost, or is another on every side it has, whoever draws a side of it. The
-  space and the size that the box gains or loses by those lines are part of that mistake, not a
-  second one. This is said after a line is read as another box's, as below, and a side is right
-  where:
+  where a border has one line and all of it is lost, added or another in the same places, whoever
+  draws a side of it. The space and the size that the box gains or loses by those lines are part of
+  that mistake, not a second one. This is said after a line is read as another box's, as below, and
+  a side is right where:
   - the other side draws the same line along that edge, as wide, in another way: by a box around it,
-    in it or next to it, or by a thin filled box. A shadow counts where a side or two differ, for
-    which sides it is on is not recorded, and one that is a line all around is read as a ring;
+    in it or next to it, or by a thin filled box;
   - it is seen on neither: it is in the colour beside it or behind its box, or a box around it cuts
-    it away, as one that is moved out of that box by its own width.
+    it away. Which boxes cut is recorded only of the round ones, so in another a line is taken for
+    cut only where it is thin and lies outside the box by its own width; a wider one hangs beside its
+    column, as an accent does, and is seen.
 
-  A box's line counts together with that of a box around it which lies along it, so one of the two
-  that is lost is told of. Of what is drawn inside an edge and beyond it the wider counts, for the
-  cells of a table with collapsed borders each have the one line between them: of two lines side by
-  side between two boxes that touch, one that is lost is not told of.
+  What only **may** draw a line there is no reason to say nothing of one that is lost, so it counts
+  only where the page that has the line has nothing like it on that edge. It is a shadow or an
+  outline, for which sides it is on is not recorded, and only where a side or two differ or both
+  boxes have a border, for one that is a line all around is read as a ring. Where the widest lines of
+  the two boxes are alike it is also what is drawn over a whole box and says no colour, as a gradient
+  or a veil; and there, of two lines in two colours, one over the other, either may be the box's.
+
+  A box's line counts together with that of a box around it, in it or next to it which lies along it,
+  so one of the two that is lost is told of. The cells of a table are held to the wider of the two,
+  for those with collapsed borders each have the one line between them: of two lines side by side
+  between two such cells, one that is lost is not told of. Of a field, the border of its box is held
+  side by side, and one of its own inside that by its widest line.
 
   A line may also be drawn as two filled boxes, a grey circle with a white one in it 1 px smaller on
   each side. A **rim** is all that is seen of a filled box around the filled box in it: as wide on

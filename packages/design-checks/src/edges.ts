@@ -8,10 +8,16 @@ import {
   type Bounds,
   boundsOf,
   linesAround,
+  SIDE_NAMES,
   SIDES_AROUND,
   type SideAround,
 } from "./cells.ts";
-import { sameBorder, sameColour } from "./colours.ts";
+import {
+  isSameLine,
+  lineColourOf,
+  lineWidthOf,
+  sameColour,
+} from "./colours.ts";
 import { outwards, sideOf } from "./lattice.ts";
 import type { RecordedElement } from "./record.ts";
 
@@ -23,8 +29,8 @@ const THIN = 4;
 const AT_END = 4;
 /** The space between two lines that are seen as one, in px. */
 const SEAM = 1.1;
-
-const SIDE_NAMES = ["top", "right", "bottom", "left"] as const;
+/** How far off a line's edges a record may have them, as it rounds what falls on a fraction, in px. */
+const ROUNDING = 0.25;
 
 /** A line across the page or down it. */
 interface Line {
@@ -32,10 +38,13 @@ interface Line {
   readonly colour?: string;
   /** From where to where it is, across its width. */
   readonly from: number;
-  /** Whether it is of a shadow or an outline: how wide it is, and on which sides, is not said. */
-  readonly isShadow?: true;
-  /** Whether how wide it is is not said. */
-  readonly isUnsized?: true;
+  /** Whether it is of a cell of a table, which has the line it shares with the next one too. */
+  readonly isOfCell?: true;
+  /**
+   * What only may draw a line there: a shadow or an outline, which does not say how wide it is nor on
+   * which sides, or a place where something is drawn that says no more than where it is.
+   */
+  readonly may?: "place" | "shadow";
   /** The box whose border it is, where it is one. */
   readonly of?: Bounds;
   /** From where to where it runs. */
@@ -67,9 +76,6 @@ const alongSide = (
   };
 };
 
-const widthOf = (line: string) => Number.parseFloat(line) || 0;
-const colourOf = (line: string) => line.split(" ")[1] ?? "";
-
 type Unread = NonNullable<RecordedElement["unread"]>[number];
 
 /** What a page draws that may be seen as a line, those across it and those down it. */
@@ -91,14 +97,16 @@ const linesOf = (records: readonly RecordedElement[]) => {
   const addBorder = (n: RecordedElement) => {
     const box = boundsOf(n);
     const lines = linesAround(n);
+    const isOfCell = n.tag === "td" || n.tag === "th";
     for (const at of SIDES_AROUND) {
       const own = lines[at] ?? "";
       if (own) {
-        const line = alongSide(box, at, widthOf(own));
-        add(at, { ...line, colour: colourOf(own), of: box });
+        const line = alongSide(box, at, lineWidthOf(own));
+        const colour = lineColourOf(own) ?? "";
+        add(at, { ...line, colour, of: box, ...(isOfCell && { isOfCell }) });
       }
       for (const colour of n.edged ?? []) {
-        add(at, { ...alongSide(box, at, 0), colour, isShadow: true });
+        add(at, { ...alongSide(box, at, 0), colour, may: "shadow" });
       }
     }
   };
@@ -114,7 +122,7 @@ const linesOf = (records: readonly RecordedElement[]) => {
     }
     for (const at of SIDES_AROUND) {
       const line = alongSide(around, at, 0);
-      add(at, { ...line, ...(colour && { colour }), isUnsized: true });
+      add(at, { ...line, ...(colour && { colour }), may: "place" });
     }
   };
   for (const n of records.filter(({ clipped }) => !clipped)) {
@@ -167,18 +175,23 @@ export interface Edges {
     width: number
   ) => boolean;
   /**
-   * How wide a line in `colour` is seen all along the side `at` of `n`, whatever draws it: inside
-   * its edge, with that of a box around it, or beyond it, the wider, for the cells of a table whose
-   * borders are collapsed each have the one line between them. Without end where something draws
-   * there that does not say how wide it is; shadows and outlines, which do not say either on which
-   * sides they are, count where `withShadows`.
+   * Whether something is all along the side `at` of `n` that may draw a line in `colour` there, and
+   * does not say that it does: how wide it is, on which sides or in what colour. Shadows and outlines
+   * count where `withShadows`, and what is as large as a box and says no colour, as a gradient or a
+   * veil over it, where `withPlaces`.
    */
-  readonly widthAt: (
+  readonly mayBeAt: (
     n: Bounds,
     at: SideAround,
     colour: string,
-    withShadows: boolean
-  ) => number;
+    counted: { readonly withPlaces: boolean; readonly withShadows: boolean }
+  ) => boolean;
+  /**
+   * How wide a line in `colour` is seen all along the side `at` of `n`, whatever draws it: inside its
+   * edge and beyond it together, or the wider of the two where a cell of a table draws one, for those
+   * whose borders are collapsed each have the one line between them.
+   */
+  readonly widthAt: (n: Bounds, at: SideAround, colour: string) => number;
 }
 
 /** The first of `lines`, by where they are, that is at `place` or after it. */
@@ -224,29 +237,36 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
     }
     return near;
   };
-  const isSized = (line: Line) => !(line.isShadow || line.isUnsized);
+  const isSaid = ({ colour, may }: Line) => !may && colour !== undefined;
   return {
     isAcross: (n, at, colour, width) => {
       const { from, to } = alongSide(n, at, width);
       return isRun(
         nearTo(n, at, colour).filter(
           (line) =>
-            isSized(line) && line.from <= from + 0.25 && line.to >= to - 0.25
+            !line.may &&
+            line.from <= from + ROUNDING &&
+            line.to >= to - ROUNDING
         ),
         runOf(n, at)
       );
     },
-    widthAt: (n, at, colour, withShadows) => {
+    mayBeAt: (n, at, colour, { withPlaces, withShadows }) =>
+      isRun(
+        nearTo(n, at, colour).filter((line) => {
+          if (line.may === "shadow") {
+            return withShadows;
+          }
+          return line.may ? withPlaces || line.colour : !line.colour;
+        }),
+        runOf(n, at)
+      ),
+    widthAt: (n, at, colour) => {
       const edge = sideOf(n, at);
       const run = runOf(n, at);
-      const near = nearTo(n, at, colour).filter(
-        (line) => withShadows || !line.isShadow
-      );
-      const unsized = near.filter(
-        (line) => !isSized(line) || line.colour === undefined
-      );
-      if (isRun(unsized, run)) {
-        return Number.POSITIVE_INFINITY;
+      const near = nearTo(n, at, colour).filter(isSaid);
+      if (!near.some(({ isOfCell }) => isOfCell)) {
+        return widthIn(near, run);
       }
       const isBeyond = ({ from, to }: Line) =>
         outwards(at) * ((from + to) / 2 - edge) > 0;
@@ -256,11 +276,10 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
         of.top <= n.top &&
         of.right >= n.right &&
         of.bottom >= n.bottom;
-      const sized = near.filter(isSized);
       return Math.max(
-        widthIn(sized.filter(isBeyond), run),
+        widthIn(near.filter(isBeyond), run),
         widthIn(
-          sized.filter((line) => !isBeyond(line) || isAround(line)),
+          near.filter((line) => !isBeyond(line) || isAround(line)),
           run
         )
       );
@@ -269,12 +288,10 @@ export const edgesOf = (records: readonly RecordedElement[]): Edges => {
 };
 
 /** Two borders, the design's and the build's, as a line tells them. */
-export interface ToldBorders {
+interface ToldBorders {
   readonly build: string;
   readonly design: string;
 }
-
-const isSame = (a = "", b = "") => sameBorder(a || undefined, b || undefined);
 
 /** The sides `apart` of a border that have one line, by that line. */
 const groupsOf = (
@@ -284,7 +301,7 @@ const groupsOf = (
   const groups: { line: string; sides: SideAround[] }[] = [];
   for (const at of apart) {
     const line = lines[at] ?? "";
-    const alike = groups.find((group) => isSame(group.line, line));
+    const alike = groups.find((group) => isSameLine(group.line, line));
     if (alike) {
       alike.sides.push(at);
     } else {
@@ -297,9 +314,10 @@ const groupsOf = (
   }));
 };
 
-/** The widest of `lines`, or `none`. */
-const widestOf = (lines: readonly string[]) =>
-  lines.reduce((a, b) => (widthOf(b) > widthOf(a) ? b : a), "") || "none";
+/** The widest of `lines` as a line tells it, or `none`. */
+const toldWidest = (lines: readonly string[]) =>
+  lines.reduce((a, b) => (lineWidthOf(b) > lineWidthOf(a) ? b : a), "") ||
+  "none";
 
 /**
  * Whether two borders that differ on the sides `apart` are told of as they are, without their sides:
@@ -321,7 +339,7 @@ const isWhole = (
   const lined = SIDES_AROUND.filter((at) => mine[at]);
   return (
     SIDES_AROUND.every((at) => !mine[at] === !theirs[at]) &&
-    lined.every((at) => !isSame(mine[at], theirs[at])) &&
+    lined.every((at) => !isSameLine(mine[at] ?? "", theirs[at] ?? "")) &&
     borders.every((lines) => groupsOf(lines, lined).length === 1)
   );
 };
@@ -338,7 +356,7 @@ export const toldBySide = (
 ): ToldBorders => {
   const [mine, theirs] = borders;
   if (isWhole(borders, apart)) {
-    return { build: widestOf(theirs), design: widestOf(mine) };
+    return { build: toldWidest(theirs), design: toldWidest(mine) };
   }
   const [design, build] = [groupsOf(mine, apart), groupsOf(theirs, apart)];
   const said = (groups: typeof design) =>

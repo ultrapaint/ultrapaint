@@ -32,6 +32,8 @@ const SQUARE = 0.5;
 /** The sides, in the order a record has their lines. */
 export const SIDES_AROUND = [0, 1, 2, 3] as const;
 export type SideAround = (typeof SIDES_AROUND)[number];
+/** What each side is called. */
+export const SIDE_NAMES = ["top", "right", "bottom", "left"] as const;
 
 /** The border of `n` on each side from the top around, `""` on one that has none. */
 export const linesAround = (n: RecordedElement): readonly string[] =>
