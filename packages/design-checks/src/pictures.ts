@@ -1,8 +1,9 @@
 /**
- * The build check's pictures (ADR 0017), made inside a browser page: the design and the build
- * side by side with the differences numbered on both, and, given only a picture of the build, the
- * places where the two pictures differ. Like `record.ts`, each function is sent to the page as its
- * source: plain DOM code that reaches nothing outside itself, takes JSON and gives JSON back.
+ * The build check's pictures (ADR 0017), made inside a browser page: the build's page made ready
+ * for a picture of all of it, the design and the build side by side with the differences numbered
+ * on both, and, given only a picture of the build, the places where the two pictures differ. Like
+ * `record.ts`, each function is sent to the page as its source: plain DOM code that reaches nothing
+ * outside itself, takes JSON and gives JSON back.
  */
 
 /** A box in CSS pixels from the page's top left corner. */
@@ -112,6 +113,57 @@ export const sideBySideInBrowser = async (
     }
   }
   return canvas.toDataURL("image/png");
+};
+
+/** A target's listeners, which Chrome tells only a script run as one typed in its console. */
+declare const getEventListeners: (target: EventTarget) => {
+  readonly resize?: readonly {
+    readonly listener: EventListener;
+    readonly useCapture: boolean;
+  }[];
+};
+
+/**
+ * Keeps the page as it is laid out while the browser draws past its window, which tells the page
+ * that the window changed size, though it did not: a page that lays itself out anew on that would
+ * not be the one that was read. So the page listens for it no more, and nothing is read of it after
+ * its picture. A listener added here to stop the event would be called after the page's own.
+ */
+export const keepSteadyInBrowser = () => {
+  for (const target of [window, window.visualViewport]) {
+    if (!target) {
+      continue;
+    }
+    target.onresize = null;
+    for (const { listener, useCapture } of getEventListeners(target).resize ??
+      []) {
+      target.removeEventListener("resize", listener, useCapture);
+    }
+  }
+};
+
+/**
+ * Carries the page's backdrops past its window: one held in the window (an element's background
+ * attached `fixed`) is drawn in the window's part of a picture of the whole page and nowhere else,
+ * so one whose box goes further is laid over that box instead.
+ */
+export const carryBackdropsInBrowser = () => {
+  for (const el of document.querySelectorAll<HTMLElement>("*")) {
+    const attached = getComputedStyle(el).backgroundAttachment;
+    if (!attached.includes("fixed")) {
+      continue;
+    }
+    const { bottom, top } = el.getBoundingClientRect();
+    // The root's and the body's are the page's own, however tall their boxes are.
+    const isPage = el === document.body || el === document.documentElement;
+    if (isPage || top < 0 || bottom > window.innerHeight) {
+      el.style.setProperty(
+        "background-attachment",
+        attached.replaceAll("fixed", "scroll"),
+        "important"
+      );
+    }
+  }
 };
 
 export interface PicturesCompared {
