@@ -345,15 +345,34 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   its border, in the design as in the build, and one in another colour or width is one `border` line
   with both values. Of several rings it is the thinnest that no other covers. One outside its box,
   held to a line that is drawn in the other side's box, counts to the size, the place and the
-  corners of its own, as far as that line is wide. A ring is no border, and nothing is said of it,
-  where:
-  - it is a mark beside one: its element has a border, or a box at the same place has and the other
-    side has no line for it;
+  corners of its own, as far as that line is wide. A ring is not read as a border, where:
+  - it is a second line beside one: its element has a border, or a box at the same place has and the
+    other side has no line for it. It is then a **halo**, compared by itself, as below;
   - it says where the page's focus is, in its element or in the field its element frames;
   - it is not seen: its holder clips it away, or it is in the colour beside it;
   - the other side draws the same line another way: as an edge that is no border (`edged`), or
     around the box that stands for its element;
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
+
+  A ring beside a border, as the one around the card that is chosen, is a second line of the box:
+  its **halo**. The border is compared as any other, and the halo apart from it: one that a side
+  lacks, or has in another colour or width, is one `ring` line with both values, `ring 2 #2563eb →
+  none`, on the box. It is the same whoever draws it: a shadow, an outline or a border, on its
+  element, on a box at its place or on what styles draw there. Widths that differ by half a pixel
+  are one. Nothing is said of a halo where:
+  - its box is a field's on either side, for there it says where the focus is: a field, a button that
+    opens a list, a toggle with no words of its own, the box that frames a field (up to 32 px taller,
+    or 96 px where it holds no words but those of buttons), and a place for a digit that a field lies
+    over. A card that holds the input it is chosen by, out of sight, is no field: its halo is compared;
+  - the page's focus is in its element, or in an input out of sight that it holds;
+  - it is not seen: cut away by what is around it, in the colour behind it, or a see-through hairline
+    of 1 px that hardly shows;
+  - the border has its colour, and the other side has one line as wide as the two, or the reverse: they
+    are seen as one line;
+  - it is a gap: a wider ring is around it, which it sets off from the box. Neither is compared;
+  - a border line says it already, as of a cell whose lines are the filled box between the cells, whose
+    ring is read as its border;
+  - either page was recorded before halos were.
 
   Two borders are held to each other **side by side**, and the sides that differ are one difference,
   on the box, which names them: `border bottom 1 #d4d4d8 → none`, `border top, right none → 1
@@ -415,13 +434,14 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   line, or have it where their borders, their rows' and those of the boxes around them lie. It is read
   alike whichever of these have the borders: each cell, drawn over the next; the grid all around and a
   cell where it has a neighbour; the grid on two sides and each cell on the other two; a row above
-  the next; or a box around the grid. A ring on a cell, as on the day that is
-  chosen, is the cell's own, and what is laid over the cells, as an event across two days or a badge
-  on a plan, is none of them. Where the other side draws the line by borders, on the cells, on their
-  rows or on the box around them, the two are read as one: the line is the border of the box, so
-  another colour or width is told once, on the box, and the fill of the box is what the other side's
-  grid has. A build with no line at all is told of it once too, on whatever the design draws the line
-  with. What has the colour of the line and is laid over a cell is no line: it is seen, and compared.
+  the next; or a box around the grid. A ring on a cell, as on the day that is chosen, is the cell's
+  own, compared as one beside a border is, and what is laid over the cells, as an event across two
+  days or a badge on a plan, is none of them. Where the other side draws the line by borders, on the
+  cells, on their rows or on the box around them, the two are read as one: the line is the border of
+  the box, so another colour or width is told once, on the box, and the fill of the box is what the
+  other side's grid has. A build with no line at all is told of it once too, on whatever the design
+  draws the line with. What has the colour of the line and is laid over a cell is no line: it is
+  seen, and compared.
 
   Where both sides draw the line by borders and other boxes have them, a line in another colour or
   width is likewise told once, on the box around the cells, which may draw none of it, as one that

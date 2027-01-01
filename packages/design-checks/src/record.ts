@@ -77,6 +77,13 @@ export interface CastShadow {
   readonly seen: readonly number[];
 }
 
+/** A ring beside a border, with its `line` and its `side` where it is read (`RecordedElement.halo`). */
+export interface Halo {
+  readonly line?: string;
+  readonly side?: "inside" | "outside";
+  readonly unsure?: true;
+}
+
 /**
  * One element the page shows: its box in CSS pixels from the root's top left corner (from the page's
  * in a build, whose body stands for its page), what it looks like, its own words, and what it is to
@@ -140,6 +147,13 @@ export interface RecordedElement {
   readonly fontWeight: number;
   /** What a picture is drawn from; absent when nothing tells. */
   readonly glyph?: Glyph;
+  /**
+   * The ring beside its border, a second line around the box, as the one around the card that is
+   * chosen: what `ring` is on one that has no border. `unsure` says that what is drawn there is not
+   * read: where the page's focus is, under a field that is not seen, out of sight, cut to a shape or
+   * behind a picture. The outermost element always has it, so one read before these were is known by its absence.
+   */
+  readonly halo?: Halo;
   readonly height: number;
   /** The design's layer it draws, read from the id attribute asked for; absent in a build. */
   readonly id?: string;
@@ -1950,6 +1964,25 @@ export const recordInBrowser = (
         }
       : { place };
   };
+  // The ring that styles draw all around an element with one that shows nothing else.
+  const ringedBeside = (el: Element, box: RecordedPlace) =>
+    (["::before", "::after"] as const).flatMap((side) => {
+      const style = getComputedStyle(el, side);
+      if (style.boxShadow === "none" && style.outlineStyle === "none") {
+        return [];
+      }
+      const place =
+        isShownBeside(style) &&
+        !drawnBeside(el, side) &&
+        boxBeside(el, style)?.place;
+      const isAround =
+        place &&
+        Math.abs(place.width - box.width) <= 12 &&
+        Math.abs(place.height - box.height) <= 12;
+      return isAround
+        ? (thinnestOf(shadowsOf(style, place).rings)?.colour ?? [])
+        : [];
+    });
 
   // What a style lists, one for each image: a comma in brackets or in an address divides nothing.
   const listOf = (css: string) => {
@@ -2934,8 +2967,20 @@ export const recordInBrowser = (
     return focused !== null && (frame ?? 0) - (field ?? 0) <= 32;
   };
 
-  // The ring that looks like the border of an element that has none: of several, the thinnest that
-  // no other covers, as a ring around that one is a field's focus. Not one that `around` clips off
+  // Of several rings, the thinnest that no other covers: one around it is a field's focus.
+  const thinnestOf = (rings: readonly EdgeRing[]): EdgeRing | undefined =>
+    rings
+      .filter(
+        ({ side, width }, k) =>
+          !rings.slice(0, k).some((o) => o.side === side && o.width >= width)
+      )
+      .sort((a, b) => a.width - b.width)[0];
+  const ringAs = ({ colour, side, width }: EdgeRing) => ({
+    line: `${round(width)} ${colour}`,
+    side,
+  });
+
+  // The ring that looks like the border of an element that has none. Not one that `around` clips off
   // where the element itself is seen, nor one that says where the page's focus is.
   const ringOf = (
     el: Element,
@@ -2944,12 +2989,7 @@ export const recordInBrowser = (
     rect: DOMRect,
     around: Around
   ): RecordedElement["ring"] => {
-    const [ring] = rings
-      .filter(
-        ({ side, width }, k) =>
-          !rings.slice(0, k).some((o) => o.side === side && o.width >= width)
-      )
-      .sort((a, b) => a.width - b.width);
+    const ring = thinnestOf(rings);
     if (!ring || borderOf(style) !== undefined || isFocused(el)) {
       return;
     }
@@ -2962,9 +3002,90 @@ export const recordInBrowser = (
         (right <= shown.right + 0.5 && right + out > shown.right + 0.5) ||
         (bottom <= shown.bottom + 0.5 && bottom + out > shown.bottom + 0.5)
     );
-    return isCutOff
-      ? undefined
-      : { line: `${round(ring.width)} ${ring.colour}`, side: ring.side };
+    return isCutOff ? undefined : ringAs(ring);
+  };
+
+  // Whether the page's focus is in a control of an element that is not seen, as the one a card that
+  // is chosen by it holds.
+  const isFocusedUnseen = (el: Element) => {
+    const focused = el.matches(":focus-within")
+      ? el.ownerDocument.activeElement
+      : null;
+    return (
+      focused !== null && focused.getBoundingClientRect().height / scale <= 1
+    );
+  };
+
+  // The fields a person writes in that are laid over other boxes, themselves not seen, as the one
+  // over the places for the digits of a code.
+  const unseenFields = (() => {
+    let places: readonly DOMRect[] | undefined;
+    return (page: Document) => {
+      places ??= [...page.querySelectorAll("input, textarea")]
+        .filter((el) => isWritten(el) && getComputedStyle(el).opacity === "0")
+        .map((el) => el.getBoundingClientRect());
+      return places;
+    };
+  })();
+  const isUnderField = (el: Element, rect: DOMRect) =>
+    unseenFields(el.ownerDocument).some(
+      (field) =>
+        field.left <= rect.left + 2 * scale &&
+        field.right >= rect.right - 2 * scale &&
+        Math.abs(field.top - rect.top) <= 2 * scale &&
+        Math.abs(field.bottom - rect.bottom) <= 2 * scale
+    );
+
+  // The ring beside an element's border. None where what is around it cuts it off on every side.
+  const haloOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    rings: readonly EdgeRing[],
+    rect: DOMRect,
+    parent: number,
+    around: Around
+  ): Pick<RecordedElement, "halo"> => {
+    const none = parent === -1 ? { halo: {} } : {};
+    if (borderOf(style) === undefined || isPage(el)) {
+      return none;
+    }
+    const isDigit = isUnderField(el, rect);
+    const ring = thinnestOf(rings);
+    if (!ring) {
+      return isDigit ? { halo: { unsure: true } } : none;
+    }
+    const painted = around.area ?? around;
+    const room = [
+      rect.top - painted.top,
+      painted.right - rect.right,
+      painted.bottom - rect.bottom,
+      rect.left - painted.left,
+    ];
+    const isAway =
+      rect.left >= painted.right ||
+      rect.right <= painted.left ||
+      rect.top >= painted.bottom ||
+      rect.bottom <= painted.top;
+    if (
+      !isAway &&
+      ring.side === "outside" &&
+      room.every((left) => left < scale / 2)
+    ) {
+      return none;
+    }
+    // One in another ring is the gap that sets that one off, whose colour is that of no line.
+    const isGap = rings.some(
+      (o) =>
+        o.side === ring.side && o.width > ring.width && o.colour.length === 7
+    );
+    const unsure =
+      isAway ||
+      isGap ||
+      isDigit ||
+      shaped.has(el) ||
+      isFocused(el) ||
+      isFocusedUnseen(el);
+    return { halo: { ...ringAs(ring), ...(unsure && { unsure }) } };
   };
 
   // Whether an element's fill stops short of its box, whose size is then not what is seen of it.
@@ -3219,8 +3340,9 @@ export const recordInBrowser = (
     around: Around,
     inside: Clips,
     isUnseen: boolean,
-    hidden: Hidden
-  ): Pick<RecordedElement, "edged" | "ring" | "styled" | "unread"> => {
+    hidden: Hidden,
+    parent: number
+  ): Pick<RecordedElement, "edged" | "halo" | "ring" | "styled" | "unread"> => {
     const styled = styledIn(el, style, inside, isUnseen);
     const beside = (["before", "after"] as const).map((by) => {
       const { line, place } = besideOf(el, `::${by}`, box);
@@ -3229,7 +3351,8 @@ export const recordInBrowser = (
     });
     const { isFilled, lines, rings } = shadowsOf(style, box, hidden);
     const { images = style.backgroundImage } = hidden;
-    const ring = ringOf(el, style, rings, el.getBoundingClientRect(), around);
+    const rect = el.getBoundingClientRect();
+    const ring = ringOf(el, style, rings, rect, around);
     const isTinted =
       style.filter !== "none" && (tag === "img" || showsImage(el, style));
     const isAllOver =
@@ -3251,11 +3374,14 @@ export const recordInBrowser = (
       x: round(x),
       y: round(y),
     }));
-    const edged = [...lines, ...beside.map(({ line }) => line)].filter(
-      (line) => line !== undefined
-    );
+    const edged = [
+      ...lines,
+      ...beside.map(({ line }) => line),
+      ...(borderOf(style) === undefined ? [] : ringedBeside(el, box)),
+    ].filter((line) => line !== undefined);
     return {
       ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
+      ...haloOf(el, style, rings, rect, parent, around),
       ...(ring ? { ring } : {}),
       ...(styled.length > 0 ? { styled } : {}),
       ...(places.length > 0 ? { unread: places } : {}),
@@ -4583,7 +4709,17 @@ export const recordInBrowser = (
       ...pictureOf(el, tag, picture),
       ...(!cutOut && seenCornersOf(el, tag, style, rect, around)),
       ...shadowOf(el, style, rect, looks.fill, parent, around, inside),
-      ...unreadOf(el, tag, style, box, around, inside, isUnseen, hidden),
+      ...unreadOf(
+        el,
+        tag,
+        style,
+        box,
+        around,
+        inside,
+        isUnseen,
+        hidden,
+        parent
+      ),
       ...meaningOf(el, tag),
     };
   };
@@ -4898,8 +5034,13 @@ export const recordInBrowser = (
       ...(record.fill === undefined || above ? [] : (["fill"] as const)),
       ...(isOwn || record.ring?.side !== "inside" ? [] : (["ring"] as const)),
     ];
-    if (behind.length > 0) {
-      records[at] = { ...record, behind };
+    const hasHalo = !isOwn && record.halo?.side === "inside";
+    if (behind.length > 0 || hasHalo) {
+      records[at] = {
+        ...record,
+        ...(behind.length > 0 ? { behind } : {}),
+        ...(hasHalo ? { halo: { ...record.halo, unsure: true } } : {}),
+      };
     }
   };
 

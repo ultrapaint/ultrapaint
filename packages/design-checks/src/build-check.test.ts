@@ -6263,6 +6263,275 @@ describe.skipIf(CHROME === undefined)("a border drawn as a ring", () => {
   );
 });
 
+describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
+  const BLUE = "box-shadow:0 0 0 2px #2563eb";
+  const RED = "box-shadow:0 0 0 2px #dc2626";
+  const words = (text: string) =>
+    `<span style="font:14px/20px sans-serif">${text}</span>`;
+  const BORDERED =
+    "box-sizing:border-box;border:1px solid #d4d4d8;background:#ffffff";
+  const PADDED = `${BORDERED};width:160px;padding:16px`;
+  const PLANS = ["Dock", "Quay", "Pier"];
+  /** The layer of the plan `k`. */
+  const id = (k: number) => `data-ed-node="plan${k}"`;
+  const plan = (k: number, css = "") =>
+    `<div ${id(k)} style="${PADDED};${css}">${words(PLANS[k] ?? "")}</div>`;
+  const inRow = (cards: readonly string[]) =>
+    `<div data-ed-node="group" style="display:flex;gap:16px">${cards.join("")}</div>`;
+  /** Three plans, the one numbered `chosen` drawn with `css`. */
+  const plans = (chosen: number, css = BLUE) =>
+    inRow(PLANS.map((_, k) => plan(k, k === chosen ? css : "")));
+  const NONE = plans(-1);
+  /** The plan chosen, in a box of its own drawn with `css`. */
+  const inBox = (css: string) => `<div style="${css}">${plan(1)}</div>`;
+  const CARDS: DesignLayers = Object.fromEntries(
+    PLANS.map((name, k) => [
+      `plan${k}`,
+      { name, type: "column", width: 160 } as const,
+    ])
+  );
+  const said = async (drawn: string, built: string) =>
+    (await against(drawn, unnamed(built), CARDS)).slice(1);
+
+  it.each([
+    ["lost", plans(1), NONE, ["Quay* (plan1): ring 2 #2563eb → none"]],
+    [
+      "in another colour",
+      plans(1),
+      plans(1, RED),
+      ["Quay* (plan1): ring 2 #2563eb → 2 #dc2626"],
+    ],
+    ["added", NONE, plans(1), ["Quay* (plan1): ring none → 2 #2563eb"]],
+    [
+      "much wider",
+      plans(1),
+      plans(1, "box-shadow:0 0 0 6px #2563eb"),
+      ["Quay* (plan1): ring 2 #2563eb → 6 #2563eb"],
+    ],
+    [
+      "on another card",
+      plans(1),
+      plans(2),
+      [
+        "Quay* (plan1): ring 2 #2563eb → none",
+        "Pier* (plan2): ring none → 2 #2563eb",
+      ],
+    ],
+    [
+      "in the colour of the border, which has the ring's",
+      plans(1),
+      plans(1, "border-color:#2563eb;box-shadow:0 0 0 2px #d4d4d8"),
+      ["Quay* (plan1): ring 2 #2563eb → 2 #d4d4d8"],
+    ],
+    [
+      "lost with the border",
+      plans(1),
+      plans(1, "border-color:transparent"),
+      [
+        "Quay* (plan1): border 1 #d4d4d8 → none",
+        "Quay* (plan1): ring 2 #2563eb → none",
+      ],
+    ],
+    [
+      "much wider, where a box around the card draws it",
+      inRow([plan(0), inBox(BLUE), plan(2)]),
+      inRow([plan(0), inBox("box-shadow:0 0 0 6px #2563eb"), plan(2)]),
+      ["Quay* (plan1): border 2 #2563eb → 6 #2563eb"],
+    ],
+    [
+      "much wider, as the border of a box around the card",
+      plans(1),
+      inRow([plan(0), inBox("margin:-6px;border:6px solid #2563eb"), plan(2)]),
+      [
+        "Group* (group): a box in it, 172×66 at 170, -6, border 6 #2563eb, is not in the design",
+      ],
+    ],
+  ])(
+    "is told of on the card, once: %s",
+    async (_, drawn, built, lines) => {
+      assert.deepStrictEqual(
+        await said(drawn, built),
+        lines.map((line, k) => `${k + 1}. *${line}`)
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** The plans with the chosen one in a box drawn as `css` says. */
+  const wrapped = (css: string) =>
+    inRow([plan(0), bare(plan(1), css), plan(2)]);
+  /** The plans with the chosen one drawn as `css` says by what its styles lay over it. */
+  const styled = (css: string) =>
+    `<style>.chosen { position:relative } .chosen::after { content:""; position:absolute; ${css} }</style>${inRow(
+      [plan(0), plan(1).replace("<div", '<div class="chosen"'), plan(2)]
+    )}`;
+
+  it.each([
+    ["an outline", plans(1, "outline:2px solid #2563eb")],
+    [
+      "a shadow among others that draw nothing",
+      plans(1, "box-shadow:0 0 #0000,0 0 0 2px #2563eb,0 0 #0000"),
+    ],
+    ["a ring around it", wrapped(BLUE)],
+    ["a border around it", wrapped("border:2px solid #2563eb;margin:-2px")],
+    [
+      "a border its styles lay over it",
+      styled("inset:-3px;border:2px solid #2563eb"),
+    ],
+    ["a ring its styles lay over it", styled(`inset:-1px;${BLUE}`)],
+  ])(
+    "is the same however the build draws it: %s",
+    async (_, built) => {
+      assert.deepStrictEqual(await said(plans(1), built), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is one border with the border of its colour, and a thicker one of that is no second mistake",
+    async () => {
+      const both = plans(
+        1,
+        "border-color:#2563eb;box-shadow:inset 0 0 0 1px #2563eb"
+      );
+      const thick = (wide: number) =>
+        plans(1, `border:${wide}px solid #2563eb;padding:${17 - wide}px`);
+      assert.deepStrictEqual(await said(both, thick(2)), []);
+      assert.deepStrictEqual(await said(thick(2), both), []);
+      assert.deepStrictEqual(await said(plans(1), thick(3)), [
+        "1. *Quay* (plan1): border 1 #d4d4d8 → 3 #2563eb",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** The cards of a choice, each around an input that is not seen. */
+  const choice = (chosen: number, css = BLUE, attributes = "") =>
+    inRow(
+      PLANS.map(
+        (name, k) =>
+          `<label ${id(k)} style="display:block;position:relative;${PADDED};${k === chosen ? css : ""}"><input type="radio" ${k === chosen ? attributes : ""} style="position:absolute;width:1px;height:1px;margin:0;opacity:0">${words(name)}</label>`
+      )
+    );
+
+  it(
+    "is told of on a card that holds a choice's unseen input",
+    async () => {
+      assert.deepStrictEqual(await said(plans(1), choice(1)), []);
+      assert.deepStrictEqual(await said(plans(1), choice(-1)), [
+        "1. *Quay* (plan1): ring 2 #2563eb → none",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A box 160 px wide, drawn with `css`, around a field. */
+  const framed = (css: string) =>
+    `<div ${id(0)} style="${BORDERED};width:160px;padding:7px 11px;${css}">${emptyField("display:block;box-sizing:border-box;width:136px;height:20px", FIELD)}</div>`;
+  const bordered = (tag: string, attributes: string, inside = "") =>
+    `<${tag} ${id(0)} ${attributes} style="display:block;margin:0;${BORDERED};width:160px;height:36px;%">${inside}</${tag}>`;
+  const withRing = (html: string, css: string) => html.replace("%", css);
+  const TICK = `<input ${id(0)} type="checkbox" style="appearance:none;margin:0;${BORDERED};width:16px;height:16px;%">`;
+  const DIGITS = `<div data-ed-node="group" style="position:relative;display:flex;gap:8px"><div ${id(0)} style="${BORDERED};width:40px;height:48px;padding:13px;%">${words("4")}</div><div ${id(1)} style="${BORDERED};width:40px;height:48px;padding:13px">${words("7")}</div><input style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0"></div>`;
+
+  it.each([
+    ["a text area", bordered("textarea", "", "North pier")],
+    ["a select", bordered("select", "", "<option>North pier</option>")],
+    [
+      "a button that opens a list",
+      bordered("button", 'role="combobox"', "North pier"),
+    ],
+    ["a checkbox", TICK],
+    ["the box around a field", framed("%")],
+    ["a digit of a code one types", DIGITS],
+  ])(
+    "says nothing on a field: %s",
+    async (_, field) => {
+      const [focused, rest] = [withRing(field, BLUE), withRing(field, "")];
+      assert.deepStrictEqual(await said(focused, rest), []);
+      assert.deepStrictEqual(await said(rest, focused), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "a button",
+      plan(1),
+      `<button id="focused" ${id(1)} style="display:block;text-align:left;margin:0;${PADDED};${BLUE}">${words("Quay")}</button>`,
+    ],
+    ["the input a card hides", NONE, choice(1, BLUE, 'id="focused"')],
+  ])(
+    "says nothing where it shows the page's focus: %s",
+    async (_, rest, focused) => {
+      const script =
+        '<script>document.querySelector("#focused").focus()</script>';
+      assert.deepStrictEqual(await said(rest, focused + script), []);
+      assert.deepStrictEqual(await said(rest, focused), [
+        "1. *Quay* (plan1): ring none → 2 #2563eb",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  const WHITE = "box-shadow:0 0 0 2px #ffffff";
+  /** A box of the card's own size that cuts away what stands out of it. */
+  const cut = (css: string) =>
+    bare(plan(0, css), "width:160px;overflow:hidden");
+
+  it.each([
+    ["in the colour behind it", plan(0, WHITE), plan(0)],
+    ["cut away by the box around it", cut(BLUE), cut("")],
+    [
+      "a hairline hardly seen",
+      plan(0, "box-shadow:0 0 0 1px #0000000d"),
+      plan(0),
+    ],
+  ])(
+    "says nothing of one that is not seen: %s",
+    async (_, mine, theirs) => {
+      assert.deepStrictEqual(await said(mine, theirs), []);
+      assert.deepStrictEqual(await said(theirs, mine), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** Days whose lines are the box between them, or their own borders. */
+  const days = (isFilled: boolean, css = "") =>
+    `<div data-ed-node="group" style="display:grid;width:max-content;${
+      isFilled
+        ? "grid-template-columns:repeat(3,48px);gap:1px;padding:1px;background:#d4d4d8"
+        : "grid-template-columns:repeat(3,49px);border:solid #d4d4d8;border-width:1px 0 0 1px"
+    }">${PLANS.map(
+      (name, k) =>
+        `<div ${id(k)} style="box-sizing:border-box;height:${isFilled ? 40 : 41}px;background:#ffffff;${isFilled ? "" : "border:solid #d4d4d8;border-width:0 1px 1px 0;"}${k === 1 ? `position:relative;z-index:1;${css}` : ""}">${words(name)}</div>`
+    ).join("")}</div>`;
+
+  it.each([
+    ["a filled box", "a filled box", true, true],
+    ["a filled box", "borders", true, false],
+    ["borders", "a filled box", false, true],
+    ["borders", "borders", false, false],
+  ])(
+    "is that of a cell, whose lines %s draws in the design and %s in the build",
+    async (_, __, mine, theirs) => {
+      assert.deepStrictEqual(
+        await said(days(mine, BLUE), days(theirs, BLUE)),
+        []
+      );
+      const what = mine ? "border" : "ring";
+      assert.deepStrictEqual(await said(days(mine, BLUE), days(theirs)), [
+        `1. *Quay* (plan1): ${what} 2 #2563eb → none`,
+      ]);
+      const both = mine || theirs ? "border" : "ring";
+      assert.deepStrictEqual(await said(days(mine, BLUE), days(theirs, RED)), [
+        `1. *Quay* (plan1): ${both} 2 #2563eb → 2 #dc2626`,
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a soft shadow", () => {
   const SOFT = "0 4px 12px #00000033";
   const SHADOW = `box-shadow:${SOFT}`;
