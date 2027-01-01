@@ -736,7 +736,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   gap sets off from its box, with a border or none (`setOffIn`): the offset of an outline, or a ring
   in the colour behind it, which is not compared. A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other
-  side has one there (`readRims`). A **soft shadow** is one around a box with a blur, or with an
+  side has one there, and as that of the outer box where both sides draw the two (`readRims`). A **soft shadow** is one around a box with a blur, or with an
   offset and no blur, that is no ring and no line on a side (`record.ts`'s `shadowOf` records how
   much of it is seen on each side, `soft-shadows.ts` whether it shows; an element's `level`, which
   its `levelOf` records where that is not in the order of the page, says what is painted over it;

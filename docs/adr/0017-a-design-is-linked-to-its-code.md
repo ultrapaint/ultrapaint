@@ -448,9 +448,17 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   dot in a thick ring may be either. The inner may be in the outer or laid over it, and either may
   be what styles draw before or after an element: an empty box of one colour, seen whole as it is
   laid out, under what the element holds. It is no rim where:
-  - both sides draw two boxes: each is held to its own;
   - the room around the inner is more than a line has, as around a dot, a thumb or a mark;
   - the inner is laid over something the outer holds, as words it would hide.
+
+  Where both sides draw two boxes, the line between them is compared as well, as the `border` of the
+  outer box: one in another colour or width, one that is lost and one that only the build has are each
+  told once, there. The inner box keeps its pair, its fill and its place, and what differs in these is
+  told on it. Its place is then taken without the line, which alone moves it and what it holds. The
+  outer box of a side without the line draws nothing, has the inner's fill or is covered by it. Two
+  that hold no words, as a radio's mark, are each held to its own box and told of by their fills and
+  sizes, unless they are a layer that is compared as one box, which would not tell of the line. So
+  are two of which one is part of another rim, as of three boxes in one another.
 
   Cells may share their lines the same two ways: as borders, or as filled cells over a filled box
   that shows between them. A **lattice** is a grid of cells, of any size and in any wrappers, that
