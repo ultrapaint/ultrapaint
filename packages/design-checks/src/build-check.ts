@@ -7641,7 +7641,11 @@ const checkSides = (
       if (n.border !== undefined) {
         return n.fill === undefined && sameBorder(n.border, around.line);
       }
-      return sameColour(n.fill, colour) || sameColour(n.fill, around.gap);
+      return (
+        sameColour(n.fill, around.gap) ||
+        (sameColour(n.fill, colour) &&
+          Math.abs(filledRimOf(n, from) - width) <= 0.5)
+      );
     };
     /** Whether `o`, of `to`, shows the box `n` at `place` too, as what it stands for does not. */
     const isBoxAt = (n: Node, place: CheckBox, o: Node) => {
@@ -8101,6 +8105,33 @@ const checkSides = (
     return at;
   };
   /**
+   * How wide the fill of `n` is seen around what covers the rest of it, with the lines around that:
+   * as wide as can be where nothing within reach covers it.
+   */
+  const filledRimOf = (n: Node, side: Side) => {
+    const isOther = (colour: string | undefined) =>
+      colour !== undefined && !sameColour(colour, n.fill);
+    const rims = placedOn(side)(n, 2 * SET_OFF).flatMap((o) => {
+      const off = evenlyOff(n, o);
+      const isOn = drawnFrom(o) > drawnFrom(n) && off > 0;
+      if (!(isOn && (isPicture(o) || isOther(o.fill)))) {
+        return [];
+      }
+      const { halo, ring } = recordsOf(side)[o.i] ?? {};
+      const lines = [
+        ...[ring, halo].map((at) => ({
+          line: at?.side === "outside" ? at.line : undefined,
+          off: 0,
+        })),
+        ...(halo?.around ?? []),
+      ].filter(({ line }) => isOther(lineColourOf(line)));
+      return [
+        off - Math.max(0, ...lines.map((at) => at.off + lineWidthOf(at.line))),
+      ];
+    });
+    return Math.min(...rims);
+  };
+  /**
    * Whether `theirs` draws the ring `one` around `host` by another box, as far from it as a gap sets
    * one off: by its border, its ring, its fill around what it holds, or what is before or after an
    * element. A line both pages have there is another. Where `isApart`, one that touches `host` is
@@ -8133,7 +8164,9 @@ const checkSides = (
     const reach = width + Math.max(one.off, SET_OFF) + NEAR;
     return placedOn(theirs)(host, reach).some((n) => {
       const off = evenlyOff(n, host);
-      const isFilled = off >= width - 0.5 && sameColour(n.fill, colour);
+      const isFilled =
+        sameColour(n.fill, colour) &&
+        Math.abs(filledRimOf(n, theirs) - width) <= 0.5;
       const r = records[n.i];
       if (off < 1 || !(isFilled || isRingOf(n, r))) {
         return false;
@@ -11676,15 +11709,20 @@ const checkSides = (
         ? ("alike" as const)
         : rings.find((o) => others.shadowOf(o.n) !== undefined);
     };
-    /** Whether `box` is around `b` as the ring of `one` is: by its gap, and that or its own border. */
-    const isAround = (box: Node, b: Node, one: Ringed) =>
-      isAtEdges(
-        box,
-        b,
-        Math.max(lineWidthOf(one.line), lineWidthOf(box.border)) +
-          one.off +
-          NEAR
-      );
+    /**
+     * Whether `box` is around `b` as the ring of `one` is: by its gap, and that or its own border; or
+     * as far off as a gap may be, by its fill in the ring's colour.
+     */
+    const isAround = (box: Node, b: Node, one: Ringed) => {
+      const width = Math.max(lineWidthOf(one.line), lineWidthOf(box.border));
+      if (isAtEdges(box, b, width + one.off + NEAR)) {
+        return true;
+      }
+      const rim = sameColour(box.fill, one.colour)
+        ? filledRimOf(box, inBuild)
+        : Number.POSITIVE_INFINITY;
+      return Number.isFinite(rim) && isAtEdges(box, b, rim + SET_OFF + NEAR);
+    };
     /**
      * Whether a line says already that the ring of `one` is not the same between `d` and `b`: as a
      * border, as a cell's or that of a wrapper is, or as a box around it that the build adds in its
