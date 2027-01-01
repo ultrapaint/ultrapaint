@@ -77,11 +77,21 @@ export interface CastShadow {
   readonly seen: readonly number[];
 }
 
-/** A ring beside a border, with its `line` and its `side` where it is read (`RecordedElement.halo`). */
+/**
+ * A second ring around a box, with its `line` and its `side` where it is beside a border
+ * (`RecordedElement.halo`), and the lines further out from the edge, the nearest first.
+ */
 export interface Halo {
+  readonly around?: readonly LineAround[];
   readonly line?: string;
   readonly side?: "inside" | "outside";
   readonly unsure?: true;
+}
+
+/** A line around a box that does not touch it, `2 #2563eb`, and how far `off` it starts. */
+export interface LineAround {
+  readonly line: string;
+  readonly off: number;
 }
 
 /**
@@ -149,10 +159,12 @@ export interface RecordedElement {
   readonly glyph?: Glyph;
   /**
    * The ring beside its border, a second line around the box, as the one around the card that is
-   * chosen: what `ring` is on one that has no border. `unsure` says that what is drawn there is not
-   * read, or says no choice: where the page's focus is, under a field that is not seen, on what opens a
-   * popup, in a wider ring it sets off, out of sight, cut to a shape or behind a picture. The outermost
-   * element always has it, so one read before these were is known by its absence.
+   * chosen: what `ring` is on one that has no border. With a border or none, the lines its shadows and
+   * its outline draw `around` it that do not touch it: a ring that a gap sets off, and a gap that is
+   * itself drawn as one. `unsure` says that what is drawn there is not read, or says no choice: where
+   * the page's focus is, under a field that is not seen, on what opens a popup, out of sight, cut to a
+   * shape or behind a picture. The outermost element always has it, so one read before these were is
+   * known by its absence.
    */
   readonly halo?: Halo;
   readonly height: number;
@@ -1918,6 +1930,11 @@ export const recordInBrowser = (
     };
   };
 
+  // Whether what is before or after an element is at its box, or no more than `by` larger or smaller.
+  const isAroundBy = (by: number, place: RecordedPlace, box: RecordedPlace) =>
+    Math.abs(place.width - box.width) <= by &&
+    Math.abs(place.height - box.height) <= by;
+
   // The ring that a style draws all around an element with one that shows nothing else.
   const ringedBeside = (
     el: Element,
@@ -1928,30 +1945,42 @@ export const recordInBrowser = (
       return;
     }
     const place = boxBeside(el, style)?.place;
-    const isAround =
-      place &&
-      Math.abs(place.width - box.width) <= 12 &&
-      Math.abs(place.height - box.height) <= 12;
-    return isAround
-      ? thinnestOf(shadowsOf(style, place).rings)?.colour
-      : undefined;
+    const isAround = place && isAroundBy(20, place, box);
+    const [ring] = isAround
+      ? [
+          ...linesAround(style),
+          thinnestOf(shadowsOf(style, place).rings) ?? [],
+        ].flat()
+      : [];
+    return (
+      ring && {
+        colour: ring.colour,
+        isOff: "from" in ring || (place?.width ?? 0) - box.width >= 2,
+      }
+    );
   };
 
   // Where styles draw something before or after an element: where they place it, else somewhere in
-  // the element. One that is an edge alone, all around the element, is a line at its edge.
+  // the element. One that is an edge alone, all around the element, is a line at its edge: what rings
+  // one with no border that way, off its box, is only known to.
   const besideOf = (
     el: Element,
     side: "::after" | "::before",
     box: RecordedPlace
-  ): { readonly line?: string; readonly place?: UnreadPlace } => {
+  ): {
+    readonly isRinged?: boolean;
+    readonly line?: string;
+    readonly place?: UnreadPlace;
+  } => {
     const style = getComputedStyle(el, side);
     if (!isShownBeside(style)) {
       return {};
     }
     if (!drawnBeside(el, side, style)) {
+      const ring = ringedBeside(el, style, box);
       return borderOf(getComputedStyle(el)) === undefined
-        ? {}
-        : { line: ringedBeside(el, style, box) };
+        ? { isRinged: ring?.isOff }
+        : { line: ring?.colour };
     }
     const placed = boxBeside(el, style);
     if (!placed) {
@@ -1960,16 +1989,14 @@ export const recordInBrowser = (
     const { isAsPlaced, place } = placed;
     const line = borderOf(style)?.split(" ")[1];
     const isEmpty = style.content.replace(/["\s\u200B]/g, "") === "";
-    const isAround =
-      Math.abs(place.width - box.width) <= 12 &&
-      Math.abs(place.height - box.height) <= 12;
-    if (isEmpty && isAround && line !== undefined && !isPainted(style)) {
+    const isLine = isEmpty && line !== undefined && !isPainted(style);
+    if (isLine && isAroundBy(20, place, box)) {
       return { line };
     }
     const fill = colourOf(style.backgroundColor);
     const isBox =
       isEmpty &&
-      isAround &&
+      isAroundBy(12, place, box) &&
       isAsPlaced &&
       fill !== undefined &&
       line === undefined &&
@@ -2984,6 +3011,49 @@ export const recordInBrowser = (
           !rings.slice(0, k).some((o) => o.side === side && o.width >= width)
       )
       .sort((a, b) => a.width - b.width)[0];
+  // The lines that shadows and an outline draw around an element without touching it, the nearest
+  // first: of each, what no other covers, and one of two that touch in one colour.
+  const linesAround = (style: CSSStyleDeclaration) => {
+    const width = Number.parseFloat(style.outlineWidth) || 0;
+    const from = Number.parseFloat(style.outlineOffset) || 0;
+    const colour = colourOf(style.outlineColor);
+    const isOutlined =
+      !["auto", "none"].includes(style.outlineStyle) &&
+      width > 0 &&
+      from > -0.25 &&
+      colour !== undefined;
+    if (!isOutlined && style.boxShadow === "none") {
+      return [];
+    }
+    const outline = isOutlined ? { colour, from, to: from + width } : undefined;
+    let reach = 0;
+    const shadows = shadowsIn(style).flatMap((shadow) => {
+      const { blur, isInset, spread, x, y } = shadow;
+      if (isInset || blur !== 0 || x !== 0 || y !== 0 || spread <= reach) {
+        return [];
+      }
+      const line = { colour: shadow.colour, from: reach, to: spread };
+      reach = spread;
+      return outline
+        ? [
+            { ...line, to: Math.min(spread, outline.from) },
+            { ...line, from: Math.max(line.from, outline.to) },
+          ]
+        : [line];
+    });
+    const lines: { colour: string; from: number; to: number }[] = [];
+    for (const line of [...shadows, ...(outline ? [outline] : [])].sort(
+      (a, b) => a.from - b.from
+    )) {
+      const last = lines.at(-1);
+      if (last?.colour === line.colour && line.from - last.to <= 0.25) {
+        last.to = Math.max(last.to, line.to);
+      } else if (line.to - line.from > 0.25) {
+        lines.push({ ...line });
+      }
+    }
+    return lines.filter((line) => line.from > 0.25);
+  };
   const ringAs = ({ colour, side, width }: EdgeRing) => ({
     line: `${round(width)} ${colour}`,
     side,
@@ -3063,22 +3133,23 @@ export const recordInBrowser = (
   const EDITED = '[contenteditable]:not([contenteditable="false"])';
   const fillOf = (el: Element) =>
     colourOf(getComputedStyle(el).backgroundColor);
-  // The box that looks like the field for `el`, which is one and draws none itself: the nearest with
-  // a border all around, whatever else it holds. That of an opener holds nothing by it.
+  // The boxes that look like the field for `el`, which is one: its own, and where that has no border
+  // the nearest with a line all around, whatever else it holds. That of an opener holds nothing by it.
   const fieldBoxOf = (el: Element): readonly Element[] => {
-    const { border } = bordersOf(getComputedStyle(el));
-    if (border !== undefined) {
+    const style = getComputedStyle(el);
+    if (bordersOf(style).border !== undefined) {
       return [el];
     }
+    const isLined = (its: CSSStyleDeclaration) =>
+      bordersOf(its).lines.every((line) => line !== "") ||
+      linesAround(its).length > 0;
     let frame = el.parentElement;
-    while (
-      frame &&
-      !bordersOf(getComputedStyle(frame)).lines.every((line) => line !== "")
-    ) {
+    while (frame && !isLined(getComputedStyle(frame))) {
       frame = frame.parentElement;
     }
+    const own = fillOf(el) || linesAround(style).length > 0 ? [el] : [];
     if (!frame) {
-      return [];
+      return own;
     }
     let behind: Element | null = frame;
     while (behind && fillOf(behind) === undefined) {
@@ -3088,7 +3159,7 @@ export const recordInBrowser = (
       fillOf(el)
     );
     const isAlone = frame.textContent?.trim() === el.textContent?.trim();
-    return isFilled || (el.matches(OPENER) && !isAlone) ? [] : [frame];
+    return isFilled || (el.matches(OPENER) && !isAlone) ? own : [...own, frame];
   };
   // What looks like a field and is none by its own tag.
   const fieldLike = (() => {
@@ -3107,7 +3178,44 @@ export const recordInBrowser = (
     };
   })();
 
-  // The ring beside an element's border. None where what is around it cuts it off on every side.
+  // How much of what is around the box `rect` is in `painted`, on the side that has most, and whether
+  // the box is outside it.
+  const roomAround = (rect: DOMRect, painted: Shown) => ({
+    isAway:
+      rect.left >= painted.right ||
+      rect.right <= painted.left ||
+      rect.top >= painted.bottom ||
+      rect.bottom <= painted.top,
+    room: Math.max(
+      rect.top - painted.top,
+      painted.right - rect.right,
+      painted.bottom - rect.bottom,
+      rect.left - painted.left
+    ),
+  });
+
+  const haloAs = (
+    ring: EdgeRing | undefined,
+    lines: ReturnType<typeof linesAround>,
+    unsure: boolean
+  ): Halo => {
+    const around = lines.map(({ colour, from, to }) => ({
+      line: `${round(to - from)} ${colour}`,
+      off: round(from),
+    }));
+    return {
+      ...(ring && ringAs(ring)),
+      ...(around.length > 0 && { around }),
+      ...(unsure && { unsure }),
+    };
+  };
+
+  // Whether what is around an element is not the choice of it: cut to a shape, or the page's focus.
+  const saysNoChoice = (el: Element) =>
+    shaped.has(el) || isFocused(el) || isFocusedFor(el);
+
+  // The ring beside an element's border, and the lines around it that do not touch it. None where
+  // what is around the element cuts them off on every side.
   const haloOf = (
     el: Element,
     style: CSSStyleDeclaration,
@@ -3116,47 +3224,26 @@ export const recordInBrowser = (
     parent: number,
     around: Around
   ): Pick<RecordedElement, "halo"> => {
-    const none = parent === -1 ? { halo: {} } : {};
-    if (borderOf(style) === undefined || isPage(el)) {
+    const none = parent === -1 ? { halo: { around: [] } } : {};
+    const isBordered = borderOf(style) !== undefined;
+    const lines = linesAround(style);
+    const isDrawn = isBordered || lines.length > 0 || fillOf(el) !== undefined;
+    if (!isDrawn || isPage(el)) {
       return none;
     }
     const isForField = isUnderField(rect) || fieldLike().has(el);
-    const ring = thinnestOf(rings);
-    if (!ring) {
-      return isForField ? { halo: { unsure: true } } : none;
+    const beside = isBordered ? thinnestOf(rings) : undefined;
+    const { isAway, room } = roomAround(rect, around.area ?? around);
+    const isLeft = (from: number) => isAway || room >= (from + 0.5) * scale;
+    const ring = beside?.side === "inside" || isLeft(0) ? beside : undefined;
+    const left = lines.filter(({ from }) => isLeft(from));
+    if (ring || left.length > 0) {
+      const unsure = isAway || isForField || saysNoChoice(el);
+      return { halo: haloAs(ring, left, unsure) };
     }
-    const painted = around.area ?? around;
-    const room = [
-      rect.top - painted.top,
-      painted.right - rect.right,
-      painted.bottom - rect.bottom,
-      rect.left - painted.left,
-    ];
-    const isAway =
-      rect.left >= painted.right ||
-      rect.right <= painted.left ||
-      rect.top >= painted.bottom ||
-      rect.bottom <= painted.top;
-    if (
-      !isAway &&
-      ring.side === "outside" &&
-      room.every((left) => left < scale / 2)
-    ) {
-      return none;
-    }
-    // One in another ring is the gap that sets that one off, whose colour is that of no line.
-    const isGap = rings.some(
-      (o) =>
-        o.side === ring.side && o.width > ring.width && o.colour.length === 7
-    );
-    const unsure =
-      isAway ||
-      isGap ||
-      isForField ||
-      shaped.has(el) ||
-      isFocused(el) ||
-      isFocusedFor(el);
-    return { halo: { ...ringAs(ring), ...(unsure && { unsure }) } };
+    return isForField && !beside && lines.length === 0
+      ? { halo: { unsure: true } }
+      : none;
   };
 
   // Whether an element's fill stops short of its box, whose size is then not what is seen of it.
@@ -3416,9 +3503,13 @@ export const recordInBrowser = (
   ): Pick<RecordedElement, "edged" | "halo" | "ring" | "styled" | "unread"> => {
     const styled = styledIn(el, style, inside, isUnseen);
     const beside = (["before", "after"] as const).map((by) => {
-      const { line, place } = besideOf(el, `::${by}`, box);
+      const { isRinged, line, place } = besideOf(el, `::${by}`, box);
       const isRead = styled.some((picture) => picture.by === by);
-      return { line, place: place && isRead ? { ...place, by } : place };
+      return {
+        isRinged,
+        line,
+        place: place && isRead ? { ...place, by } : place,
+      };
     });
     const { isFilled, lines, rings } = shadowsOf(style, box, hidden);
     const { images = style.backgroundImage } = hidden;
@@ -3448,9 +3539,11 @@ export const recordInBrowser = (
     const edged = [...lines, ...beside.map(({ line }) => line)].filter(
       (line) => line !== undefined
     );
+    const { halo } = haloOf(el, style, rings, rect, parent, around);
+    const isRinged = beside.some((its) => its.isRinged);
     return {
       ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
-      ...haloOf(el, style, rings, rect, parent, around),
+      ...(isRinged ? { halo: { ...halo, unsure: true } } : halo && { halo }),
       ...(ring ? { ring } : {}),
       ...(styled.length > 0 ? { styled } : {}),
       ...(places.length > 0 ? { unread: places } : {}),

@@ -94,7 +94,7 @@ import {
   sideOf,
 } from "./lattice.ts";
 import { linesIn, numbersIn, onOneLine } from "./lines.ts";
-import type { BoxShadow, RecordedElement } from "./record.ts";
+import type { BoxShadow, LineAround, RecordedElement } from "./record.ts";
 import { seenRecordsOf } from "./seen.ts";
 import {
   isSharp,
@@ -259,6 +259,15 @@ const unring = (n: Node) =>
     ring: undefined,
   });
 
+/**
+ * A ring that a gap sets off from its box, and the colour seen in that: `isOnGap` where the gap is
+ * itself drawn as a ring.
+ */
+interface SetOff extends LineAround {
+  readonly gap: string | undefined;
+  readonly isOnGap: boolean;
+}
+
 /** What one side draws at a place, the outermost first. */
 interface Drawn {
   readonly side: Side;
@@ -403,6 +412,14 @@ const isAtEdges = (a: CheckBox, b: CheckBox, off: number) =>
   Math.abs(a.y - b.y) <= off &&
   Math.abs(a.x + a.width - b.x - b.width) <= off &&
   Math.abs(a.y + a.height - b.y - b.height) <= off;
+
+/** `box` with each of its edges `by` further out. */
+const outBy = ({ height, width, x, y }: CheckBox, by = 0): CheckBox => ({
+  height: height + 2 * by,
+  width: width + 2 * by,
+  x: x - by,
+  y: y - by,
+});
 
 /** The box `a`, no longer than `b`. */
 const cutTo = (a: CheckBox, b: CheckBox): CheckBox => ({
@@ -2693,18 +2710,20 @@ interface PairedCheck extends BuildCheck {
   readonly pair: ReadonlyMap<number, number>;
 }
 
-/** An element with something soft around the `box` it was recorded with. */
+/** An element with something around the `box` it was recorded with, or `off` from it. */
 interface Shadowed {
   readonly box: CheckBox;
   readonly n: Node;
+  readonly off?: number;
   readonly shadow: BoxShadow;
 }
 
-/** An element with a ring beside a border, its own or that of a box at its place. */
+/** An element with a ring beside a border, its own or that of a box at its place, or off its box. */
 interface Ringed extends Shadowed {
   readonly colour: string;
   /** The ring as a line names it, `2 #2563eb`. */
   readonly line: string;
+  readonly off: number;
   /** How wide the line seen there is: the ring, with a border in its colour. */
   readonly total: number;
 }
@@ -2713,9 +2732,22 @@ interface Ringed extends Shadowed {
 const FRAME = 32;
 /** How far from what is behind it a see-through hairline is where it is hardly seen. */
 const FAINT = 32;
+const WHITE = "#ffffff";
+/** Whether a colour is hardly seen beside the one `behind` it. */
+const isHardlySeen = (seen: string | undefined, behind: string | undefined) =>
+  seen !== undefined &&
+  behind !== undefined &&
+  channels(seen).every(
+    (v, k) => Math.abs(v - (channels(behind)[k] ?? 0)) < FAINT
+  );
 /** What is a field whatever its tag: one that shows its value, and one that is on or off. */
 const FIELDS = new Set(["combobox", "searchbox", "spinbutton", "textbox"]);
 const TOGGLES = new Set(["checkbox", "radio", "switch"]);
+/** What is pressed, by its tag or its role, and how tall one that is no card may be. */
+const PRESSED = new Set(["a", "button", "link", "menuitem", "summary", "tab"]);
+const PRESSED_TALL = 56;
+/** How far from a box, in px, the one drawn around it for its ring may be. */
+const SET_OFF = 8;
 
 /** Finds which of `all` have each edge within `off` of a box's, without reading them all for each. */
 const atEdgesOf = <T extends CheckBox>(all: readonly T[]) => {
@@ -5592,6 +5624,22 @@ const checkSides = (
       ? box
       : undefined;
   };
+  /** Whether both pages say what is around a box that does not touch it: an earlier one does not. */
+  const isAroundRead = [compared.design, compared.build].every((records) =>
+    records.some((r) => r.halo?.around)
+  );
+  /** Whether the other side has the rim as a ring that a gap sets off from its `box`. */
+  const isSetOffFrom = (rim: Rim, side: Side, box: Node) => {
+    const records = side === inDesign ? compared.build : compared.design;
+    return (
+      isAroundRead &&
+      records[box.i]?.halo?.around?.some(
+        ({ line }) =>
+          sameColour(lineColourOf(line), rim.outer.fill) &&
+          Math.abs(lineWidthOf(line) - rim.width) <= 0.5
+      ) === true
+    );
+  };
   /**
    * The box of the other side that a rim is held to: the one box that stands for the two that draw
    * it, with a line of its own all around, or as large with the fill inside the rim and no line. None
@@ -5599,7 +5647,12 @@ const checkSides = (
    */
   const boxOfRim = (rim: Rim, side: Side, drawnAsTwo: ReadonlySet<Node>) => {
     const box = oneBoxAt(rim, side);
-    if (!(box && draws(box)) || isPicture(box) || drawnAsTwo.has(box)) {
+    if (
+      !(box && draws(box)) ||
+      isPicture(box) ||
+      drawnAsTwo.has(box) ||
+      isSetOffFrom(rim, side, box)
+    ) {
       return;
     }
     const isLined =
@@ -7577,6 +7630,23 @@ const checkSides = (
         places.some((place) => isFilledAs(n.fill, colourAt(showing, place)))
       );
     };
+    /** Whether the box `n` at `place` draws the ring `around` the box `o`, or the gap in that. */
+    const isRingAt = (n: Node, place: CheckBox, o: Node, around: SetOff) => {
+      const off = evenlyOff(place, o);
+      const width = lineWidthOf(around.line);
+      if (off < 1 || off > width + Math.max(around.off, SET_OFF) + NEAR) {
+        return false;
+      }
+      const colour = lineColourOf(around.line);
+      if (n.border !== undefined) {
+        return (
+          n.fill === undefined &&
+          sameColour(lineColourOf(n.border), colour) &&
+          Math.abs(lineWidthOf(n.border) - width) <= 0.5
+        );
+      }
+      return sameColour(n.fill, colour) || sameColour(n.fill, around.gap);
+    };
     /** Whether `o`, of `to`, shows the box `n` at `place` too, as what it stands for does not. */
     const isBoxAt = (n: Node, place: CheckBox, o: Node) => {
       const showsIt = (e: Node) =>
@@ -7603,6 +7673,13 @@ const checkSides = (
         const { bottom, left, right, top } = insideOf(o);
         const [height, width] = [bottom - top, right - left];
         return sameBox({ height, width, x: left, y: top }, place);
+      }
+      const around = setOffs.get(o);
+      if (around && isRingAt(n, place, o, around)) {
+        return !standsForOne(
+          o,
+          (its) => setOffs.get(its)?.line === around.line
+        );
       }
       // A line may be drawn by the edge of what it is along.
       return (
@@ -7909,6 +7986,166 @@ const checkSides = (
     });
     return stack.slice(last + 1);
   };
+  /**
+   * What the line `css` is, drawn around `n` where `inner` and `outer` are behind it: a `gap` in the
+   * colour behind it, a `line` of its own, or a `faint` one, near the colour behind it. Over a
+   * picture, whose colours are not known, a gap has that of the box, of the page or white. One may
+   * cover the line of a lattice, with what is beside that behind the rest of it.
+   */
+  const lineSeenAs = (
+    css: string | undefined,
+    { inner, n, outer }: { inner?: string; n: Node; outer?: string },
+    page: string
+  ) => {
+    const colour = fadedTo(css, n.opacity);
+    if (sameColour(colour, outer)) {
+      return "gap";
+    }
+    if (!inner?.startsWith("#")) {
+      const isPlain = [n.fill, page, WHITE].some((o) => sameColour(colour, o));
+      return isPlain ? "gap" : "line";
+    }
+    const seen = seenOver(colour, inner);
+    if (sameColour(seen, inner)) {
+      return "gap";
+    }
+    return isHardlySeen(seen, inner) ? "faint" : "line";
+  };
+  /**
+   * The ring of each element that a gap sets off from it. A gap is drawn by an outline's offset, or
+   * as a ring in the colour behind it, or near that. What is seen there by itself is a ring of its
+   * own, and is the one compared: but for one read as the border of its box, which may have another
+   * around it.
+   */
+  const setOffIn = (
+    nodes: readonly Node[],
+    records: readonly ReadElement[]
+  ) => {
+    const ringed = isAroundRead
+      ? records.flatMap(({ halo, ring }, i) =>
+          halo?.around?.length && !(halo.line && halo.side === "inside")
+            ? [{ around: halo.around, halo, n: nodes[i] as Node, ring }]
+            : []
+        )
+      : [];
+    const across = acrossOf(ringed.length > 0 ? nodes : []);
+    const page = nodes[0]?.fill ?? WHITE;
+    const ownOf = ({ around, halo, n, ring }: (typeof ringed)[number]) => {
+      const next =
+        halo.line ?? (ring?.side === "outside" ? ring.line : undefined);
+      const reach = lineWidthOf(next);
+      const behindAt = (off: number) => {
+        const strip = { ...boxOf(n), height: 1, y: n.y - off - 1 };
+        return colourAt(
+          across(strip).filter((o) => drawnFrom(o) < drawnFrom(n)),
+          strip
+        );
+      };
+      const lines = [...(next ? [{ line: next, off: 0 }] : []), ...around].map(
+        ({ line, off }) => {
+          const outer = behindAt(off + lineWidthOf(line) - 1);
+          const behind = { inner: behindAt(off), n, outer };
+          return {
+            line,
+            off,
+            seen: lineSeenAs(lineColourOf(line), behind, page),
+          };
+        }
+      );
+      const first =
+        lines.find(({ seen }) => seen === "line") ??
+        lines.find(({ seen }) => seen === "faint");
+      const isBorder = first?.off === 0 && !halo.line;
+      const own = isBorder
+        ? lines.find(({ off, seen }) => seen === "line" && off > reach + 0.25)
+        : first;
+      if (!own || own.off === 0) {
+        return;
+      }
+      const isOnGap = !isBorder && reach > 0 && own.off <= reach + 0.25;
+      const gap = isOnGap ? lineColourOf(next) : behindAt(0);
+      return { gap, isOnGap, line: own.line, off: own.off };
+    };
+    return ringed.flatMap((one): [Node, SetOff][] => {
+      const own = ownOf(one);
+      return own ? [[one.n, own]] : [];
+    });
+  };
+  const setOffs = new Map([
+    ...setOffIn(D, compared.design),
+    ...setOffIn(B, compared.build),
+  ]);
+  /** How far `outer` reaches from `box`, where that is as far on each side. */
+  const evenlyOff = (outer: CheckBox, box: CheckBox) => {
+    const by = [
+      box.x - outer.x,
+      box.y - outer.y,
+      outer.x + outer.width - box.x - box.width,
+      outer.y + outer.height - box.y - box.height,
+    ];
+    const least = Math.min(...by);
+    return Math.max(...by) - least <= NEAR ? least : 0;
+  };
+  /** The elements of each side by their edges, which few pages have a ring to look for with. */
+  const byEdges = new Map<Side, ReturnType<typeof atEdgesOf<Node>>>();
+  const placedOn = (side: Side) => {
+    const at = byEdges.get(side) ?? atEdgesOf(side.nodes);
+    byEdges.set(side, at);
+    return at;
+  };
+  /**
+   * Whether `theirs` draws the ring `one` around `host` by another box, as far from it as a gap sets
+   * one off: by its border, its ring, its fill around what it holds, or what is before or after an
+   * element. A line both pages have there is another. Where `isApart`, one that touches `host` is
+   * none: that is its border.
+   */
+  const isDrawnAround = (
+    one: { readonly line: string; readonly n: Node; readonly off: number },
+    host: Node,
+    theirs: Side,
+    isApart = false
+  ) => {
+    const width = lineWidthOf(one.line);
+    const colour = lineColourOf(one.line);
+    const isOne = (line: string | undefined) =>
+      sameColour(lineColourOf(line), colour) &&
+      Math.abs(lineWidthOf(line) - width) <= 0.5;
+    const [mine, records, others] =
+      theirs === inBuild
+        ? [inDesign, compared.build, compared.design]
+        : [inBuild, compared.design, compared.build];
+    const ringsOf = (n: Node, r: ReadElement | undefined) => [
+      r?.ring?.line,
+      r?.halo?.line,
+      setOffs.get(n)?.line,
+    ];
+    // How wide a line at its edge is, is known but of that before or after it.
+    const isRingOf = (n: Node, r: ReadElement | undefined) => {
+      const known = [r?.border, ...ringsOf(n, r)];
+      return known.some((line) => sameColour(lineColourOf(line), colour))
+        ? known.some(isOne)
+        : r?.edged?.some((edge) => sameColour(edge, colour)) === true;
+    };
+    const reach = width + Math.max(one.off, SET_OFF) + NEAR;
+    return placedOn(theirs)(host, reach).some((n) => {
+      const off = evenlyOff(n, host);
+      const isFilled = off >= width - 0.5 && sameColour(n.fill, colour);
+      const r = records[n.i];
+      if (off < 1 || !(isFilled || isRingOf(n, r))) {
+        return false;
+      }
+      if (isApart && off < width + 1 && !ringsOf(n, r).some(isOne)) {
+        return false;
+      }
+      const its = mine.nodes[theirs.matched.get(n.i) ?? -1];
+      return !(
+        its &&
+        its !== one.n &&
+        (isRingOf(its, others[its.i]) ||
+          (isFilled && sameColour(its.fill, n.fill)))
+      );
+    });
+  };
   /** The lines drawn at a place on one side, the outermost first. */
   const drawnLinesOf = ({ side: { nodes }, stack }: Drawn): DrawnLine[] =>
     stack
@@ -8043,7 +8280,7 @@ const checkSides = (
   };
   /**
    * Whether the ring `mine`, which no line at its place on the other side is like, is no border at
-   * all: it is in the colour beside it; it lies around a box that has its border, as a field's
+   * all: it is in the colour beside it, or is the gap that sets another off; it lies around a box that has its border, as a field's
    * focus does, with no line on the other side for it; or the other side, without a border there, draws an edge that is read as none, draws
    * the line around the box it leaves for it, or draws nothing where this one is as faint as the
    * edge of a shadow.
@@ -8057,6 +8294,7 @@ const checkSides = (
     const isBeside = lineUp(own, theirs).some(([m, t]) => m === mine && t);
     if (
       isUnseenLine(mine) ||
+      setOffs.get(mine.n)?.isOnGap ||
       (!isBeside && own.some(({ n }) => n !== mine.n && n.border !== undefined))
     ) {
       return true;
@@ -8248,7 +8486,41 @@ const checkSides = (
       }
     }
   };
+  /**
+   * The rings that touch a box, where the other side sets that of its own off or draws it by a box
+   * around it: no borders either. One that the other side has on the box itself is its border.
+   */
+  const besideGap = new Set<Node>();
+  const isOwnLine = (n: Node, line: string) =>
+    sameColour(lineColourOf(n.border), lineColourOf(line)) &&
+    Math.abs(lineWidthOf(n.border) - lineWidthOf(line)) <= 0.5;
+  const takeTouching = () => {
+    const isOff = (n: Node, host: Node, line: string, side: Side) =>
+      !isOwnLine(host, line) &&
+      isDrawnAround({ line, n, off: 0 }, host, otherThan(side), true);
+    const drawnOff = [inDesign, inBuild].flatMap((side) =>
+      side.nodes.filter((n) => {
+        const host = n.ring?.side === "outside" ? partnerOf(n) : undefined;
+        return host && n.ring && isOff(n, host, n.ring.line, side);
+      })
+    );
+    const setOffThere = [...setOffs].flatMap(([n, { isOnGap }]) => {
+      const its = partnerOf(n);
+      const isTouching =
+        its?.ring?.side === "outside" &&
+        !setOffs.has(its) &&
+        !isOwnLine(n, its.ring.line);
+      return isTouching && (isOnGap || n.ring === undefined) ? [its] : [];
+    });
+    for (const n of [...drawnOff, ...setOffThere]) {
+      unring(n);
+      besideGap.add(n);
+    }
+  };
   settleBehind();
+  if (isAroundRead) {
+    takeTouching();
+  }
   readRings();
 
   /**
@@ -10689,14 +10961,17 @@ const checkSides = (
       );
     /** The colour `css` of `one` as it is seen above it: on `host`, where that is given. */
     const seenColourOf = (css: string, one: Shadowed, host?: Node) => {
-      const at = host ? { ...one, box: boxOf(host), n: host } : one;
+      const at = host ? { ...one, box: outBy(host, one.off), n: host } : one;
       const behind = behindIn(host ? acrossTheirs : acrossMine, at)(0);
       return seenOver(fadedTo(css, at.n.opacity ?? 1), behind ?? "");
     };
     /** Whether the shadow of `one` would be seen around `host`. */
     const isSeenOn = (one: Shadowed, host: Node) =>
-      seenThrough(acrossTheirs, { ...one, box: boxOf(host), n: host }, 1) !==
-      undefined;
+      seenThrough(
+        acrossTheirs,
+        { ...one, box: outBy(host, one.off), n: host },
+        1
+      ) !== undefined;
     return {
       hostOf,
       isAtPlaceOf,
@@ -11172,8 +11447,8 @@ const checkSides = (
   compareShadows();
 
   /**
-   * The rings beside a border, a second line around a box, as the one around the card that is chosen:
-   * one that the other side lacks, or has in another colour or width, is told once, by both. Nothing
+   * The rings beside a border, or that a gap sets off from their box, as the one around the card that
+   * is chosen: one that the other side lacks, or has in another colour or width, is told once, by both. Nothing
    * is said of a field's, nor of that of the box that frames one: it says where the focus is.
    */
   const compareRings = () => {
@@ -11183,7 +11458,14 @@ const checkSides = (
     }
     const isDrawn = (r: ReadElement) =>
       Boolean(
-        r.border ?? r.ring ?? r.halo?.line ?? r.edged ?? r.fill ?? r.unread
+        r.border ??
+          r.ring ??
+          r.halo?.line ??
+          r.halo?.around ??
+          r.halo?.unsure ??
+          r.edged ??
+          r.fill ??
+          r.unread
       );
     const drawnIn = (side: Side) =>
       atEdgesOf(
@@ -11194,21 +11476,31 @@ const checkSides = (
     const atDesign = drawnIn(inDesign);
     const atBuild = drawnIn(inBuild);
     const edgesOn = (side: Side) => (side === inDesign ? atDesign : atBuild);
-    /** The ring of `n`, as `r` has it: beside a border, its own or that of a box at its place. */
+    /**
+     * The ring of `n`, as `r` has it: set off from its box, or beside a border, its own or that of a
+     * box at its place.
+     */
     const ringBeside = (side: Side, n: Node, r: ReadElement) => {
       const { halo, ring } = r;
+      const setOff = setOffs.get(n);
+      if (setOff) {
+        return { ...setOff, side: "outside", unsure: halo?.unsure === true };
+      }
       if (halo?.line) {
-        const { line, side: at, unsure = false } = halo;
-        return { line, side: at, unsure };
+        const { line, side: at } = halo;
+        // One with another around it was not read while the other page does not say of those.
+        const unsure = halo.unsure ?? !(isAroundRead || !halo.around);
+        return { line, off: 0, side: at, unsure };
       }
       const isBeside =
         ring &&
         (ringedCells.has(n) ||
+          besideGap.has(n) ||
           edgesOn(side)(r, lineWidthOf(ring.line) + NEAR).some(
             (o) => o.r !== r && o.r.border !== undefined
           ));
       return isBeside
-        ? { ...ring, unsure: r.behind?.includes("ring") === true }
+        ? { ...ring, off: 0, unsure: r.behind?.includes("ring") === true }
         : undefined;
     };
     const ringedAt = (side: Side, n: Node, r: ReadElement): Ringed[] => {
@@ -11219,19 +11511,15 @@ const checkSides = (
       }
       const own = lineWidthOf(r.border);
       const width = lineWidthOf(ring.line);
-      const by = ring.side === "inside" ? width + own : 0;
-      const isOneLine = sameColour(lineColourOf(r.border), colour);
+      const { off } = ring;
+      const isOneLine = off === 0 && sameColour(lineColourOf(r.border), colour);
       return [
         {
-          box: {
-            height: r.height - 2 * by,
-            width: r.width - 2 * by,
-            x: r.x + by,
-            y: r.y + by,
-          },
+          box: outBy(r, ring.side === "inside" ? -width - own : off),
           colour,
           line: ring.line,
           n,
+          off,
           shadow: {
             cast: [{ css: `0 0 0 ${width}px ${colour}`, seen: [1, 1, 1, 1] }],
             ...(ring.unsure && { unsure: "own" as const }),
@@ -11279,6 +11567,13 @@ const checkSides = (
             (!isToggle(field) || isWordless(side, n)))
         );
       });
+    /** Whether `n` is a control, on which a ring that a gap sets off is how the focus is drawn. */
+    const isPressed = (n: Node) =>
+      n.role === "tab" ||
+      (n.height <= PRESSED_TALL && PRESSED.has(n.role ?? n.tag));
+    const isOnPressed = (one: Ringed, host: Node, there?: Ringed) =>
+      (one.off > 0 || (there?.off ?? 0) > 0) &&
+      (isPressed(one.n) || isPressed(host));
     /** Whether `d` is as small as a toggle, and is a part of a component that says no role. */
     const isToggleSized = (d: Node) =>
       d.height <= FRAME && dTexts[d.i]?.size === 0 && layerAt(d) === undefined;
@@ -11319,7 +11614,9 @@ const checkSides = (
         near.some(({ n, r }) => {
           const its = others.ownOf.get(n.i);
           const isRing = (colour: string) =>
-            sameColour(colour, lineColourOf(r.halo?.line ?? r.ring?.line));
+            [r.halo?.line ?? r.ring?.line, its?.line].some((of) =>
+              sameColour(colour, lineColourOf(of))
+            );
           const line = r.border ?? (its ? undefined : r.ring?.line);
           const isBorder =
             isOfColour(lineColourOf(line), n) &&
@@ -11346,6 +11643,7 @@ const checkSides = (
       );
       return isAlike ||
         isToldAsBorder ||
+        isDrawnAround(one, host, theirs) ||
         near.some(({ r }) => r.halo?.unsure) ||
         rings.some((o) => o.shadow.unsure)
         ? ("alike" as const)
@@ -11356,7 +11654,9 @@ const checkSides = (
       isAtEdges(
         box,
         b,
-        Math.max(lineWidthOf(one.line), lineWidthOf(box.border)) + NEAR
+        Math.max(lineWidthOf(one.line), lineWidthOf(box.border)) +
+          one.off +
+          NEAR
       );
     /**
      * Whether a line says already that the ring of `one` is not the same between `d` and `b`: as a
@@ -11409,11 +11709,7 @@ const checkSides = (
       return (
         lineWidthOf(one.line) <= 1 &&
         (channels(one.colour)[3] ?? 255) * (one.n.opacity ?? 1) < 255 &&
-        seen !== undefined &&
-        behind !== undefined &&
-        channels(seen).every(
-          (v, k) => Math.abs(v - (channels(behind)[k] ?? 0)) < FAINT
-        )
+        isHardlySeen(seen, behind)
       );
     };
     const compare = (mine: Side, held: Rings, others: Rings) => {
@@ -11449,7 +11745,7 @@ const checkSides = (
         if (isWhole || one.shadow.unsure || n.clipped || isForField(mine, n)) {
           return;
         }
-        const host = held.hostOf(n, one.box);
+        const host = held.hostOf(n, one.off > 0 ? boxOf(n) : one.box);
         return host && isComparedOn(one, host) ? host : undefined;
       };
       /** Whether the element held to that of `one` has the same ring, as most of a right build do. */
@@ -11460,7 +11756,7 @@ const checkSides = (
       for (const one of held.own) {
         const host = isSame(one) ? undefined : comparedAt(one);
         const there = host && thereOf(one, host, theirs, held, others);
-        if (!host || there === "alike") {
+        if (!host || there === "alike" || isOnPressed(one, host, there)) {
           continue;
         }
         const [d, b] = designFirst(mine, [one.n, host]);

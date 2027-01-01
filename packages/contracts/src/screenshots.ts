@@ -184,6 +184,9 @@ export const RecordedElement = Schema.Struct({
   glyph: Schema.optional(Glyph),
   halo: Schema.optional(
     Schema.Struct({
+      around: Schema.optional(
+        Schema.Array(Schema.Struct({ line: Schema.String, off: Schema.Number }))
+      ),
       line: Schema.optional(Schema.String),
       side: Schema.optional(Schema.Literals(["inside", "outside"])),
       unsure: Schema.optional(Schema.Literal(true)),
