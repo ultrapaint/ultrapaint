@@ -329,6 +329,10 @@ const MOVING: Record<string, TripsBuild> = {
       "@keyframes pulse { 50% { transform: scale(1.1); background: #fde68a } } .card { animation: pulse 1.3s infinite }",
   },
   "a spinner": { style: SPINNING },
+  "a spinner drawn as the border of what its styles draw before it": {
+    icon: '<div class="ring"></div>',
+    style: `.ring::before { content: ""; display: block; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid #2563eb; border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite }`,
+  },
   "a spinner its drawing draws from nothing": {
     icon: icon().replace(
       "</svg>",
@@ -395,6 +399,150 @@ const MOVING_APART: Record<string, TripsBuild> = {
     icon: '<div style="width:24px;height:24px;background:#2563eb;animation:shrink 1.1s infinite"><span hidden>Live</span></div>',
     style:
       "@keyframes shrink { 0% { transform: scale(.5) } } .box { overflow: hidden }",
+  },
+};
+
+/** A page with a ring that turns while it loads, and a card. */
+const LOADING_PAGE = `${JSON.stringify({
+  root: {
+    children: [
+      { children: [], height: 24, id: "ring", type: "row", width: 24 },
+      {
+        children: [
+          { id: "berth", role: "paragraph", text: "Berth 4", type: "text" },
+        ],
+        height: 56,
+        id: "card",
+        type: "row",
+        width: 240,
+      },
+    ],
+    gap: 16,
+    id: "root",
+    type: "page",
+  },
+  version: 1,
+})}\n`;
+
+/** The loading page, whose ring and card `style` draws. */
+const loadingPage = (style: string) =>
+  aPage(
+    `<style>@keyframes spin { to { transform: rotate(360deg) } } *, ::before, ::after { box-sizing: border-box } .ring { width: 24px; height: 24px; margin-bottom: 16px } .card { width: 240px; height: 56px; padding: 16px } ${style}</style><div id="ring" class="ring"></div><div id="card" class="card"><span id="berth">Berth 4</span></div>`
+  );
+
+const ROUND = "border: 3px solid #2563eb; border-radius: 999px";
+/** As large as the element it is drawn before, and laid over it. */
+const IN_FLOW = 'content: ""; display: block; width: 24px; height: 24px';
+const OVER = 'content: ""; position: absolute; inset: 0';
+/** A ring that is open on one side, and one whose one side is darker. */
+const OPEN = `${ROUND}; border-top-color: transparent`;
+const DARKER = `${ROUND}; border-top-color: #1e3a8a`;
+/** A card with a line around it, and a dot its styles draw in it. */
+const LINED = "border: 1px solid #d4d4d8; border-radius: 8px";
+const DOT =
+  '.card { position: relative } .card::before { content: ""; position: absolute; top: 24px; right: 16px; width: 8px; height: 8px; border: 2px solid #16a34a; border-radius: 999px }';
+/** A card that is filled, whose line its styles draw after it, and a tick in the ring. */
+const FILLED = ".card { background: #f4f4f5; border-radius: 8px }";
+const TICK =
+  '.ring::after { content: ""; position: absolute; top: 4px; left: 8px; width: 6px; height: 11px; border: solid #2563eb; border-width: 0 2px 2px 0; transform: rotate(45deg) }';
+
+/** A card all under its words, which are on a sheet of their own. */
+const FRONT =
+  ".card { position: relative; padding: 0 } .card span { position: relative; display: block; height: 56px; background: #f4f4f5 }";
+
+/** Each design of the loading page by its name, and the builds that draw the same another way. */
+const DRAWN_ALIKE: Record<
+  string,
+  { readonly design: string; readonly builds: Record<string, string> }
+> = {
+  "a card with no line, one shown under the pointer": {
+    builds: {
+      "cut to a circle": `${FILLED} .card { position: relative } .card::before { ${OVER}; ${LINED}; clip-path: circle(0) }`,
+      "cut to a shape": `${FILLED} .card { position: relative } .card::before { ${OVER}; ${LINED}; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%) }`,
+      "cut to nothing": `${FILLED} .card { position: relative } .card::after { ${OVER}; ${LINED}; clip-path: inset(0 100% 0 0) }`,
+      "cut within it": `${FILLED} .card { position: relative } .card::before { ${OVER}; ${LINED}; clip-path: inset(10px) }`,
+    },
+    design: FILLED,
+  },
+  "a card's line": {
+    builds: {
+      after: `${FILLED} .card { position: relative } .card::after { ${OVER}; ${LINED} }`,
+      "after, turning": `${FILLED} .card { position: relative } .card::after { ${OVER}; ${LINED}; animation: spin 1s linear infinite }`,
+      before: `${FILLED} .card { position: relative } .card::before { ${OVER}; ${LINED}; pointer-events: none }`,
+    },
+    design: `${FILLED} .card { ${LINED} }`,
+  },
+  "a card's line, rounder than what cuts it": {
+    builds: {
+      "before it": `.card { position: relative; overflow: hidden; border-radius: 4px } .card::before { ${OVER}; ${LINED} }`,
+    },
+    design: `.card { ${LINED} }`,
+  },
+  "a checkbox's line, a tick in it": {
+    builds: {
+      "before it, the tick after": `.ring { position: relative } .ring::before { ${OVER}; border: 2px solid #2563eb; border-radius: 4px } ${TICK}`,
+    },
+    design: `.ring { position: relative; border: 2px solid #2563eb; border-radius: 4px } ${TICK.replace("top: 4px; left: 8px", "top: 2px; left: 6px")}`,
+  },
+  "a divider": {
+    builds: {
+      "before it": `.ring { height: 1px; position: relative } .ring::before { ${OVER}; border-top: 1px solid #d4d4d8 }`,
+    },
+    design: ".ring { height: 1px; border-top: 1px solid #d4d4d8 }",
+  },
+  "a front that hides a line": {
+    builds: {
+      "before it": `${FRONT} .card::before { ${OVER}; ${LINED} }`,
+    },
+    design: FRONT,
+  },
+  "a loader that is open on one side": {
+    builds: {
+      "before it": `.ring::before { ${IN_FLOW}; ${OPEN}; animation: spin 1s linear infinite }`,
+      "before it, as its edge alone": `.ring { position: relative } .ring::before { ${OVER}; ${OPEN} }`,
+    },
+    design: `.ring { ${OPEN} }`,
+  },
+  "a loader with a darker side": {
+    builds: {
+      "before and after it": `.ring { position: relative } .ring::before { ${OVER}; ${ROUND} } .ring::after { ${OVER}; ${ROUND}; border-color: #1e3a8a transparent transparent }`,
+      "before it": `.ring::before { ${IN_FLOW}; ${DARKER} }`,
+    },
+    design: `.ring { ${DARKER} }`,
+  },
+  "a ring": {
+    builds: {
+      "after it, over it": `.ring { position: relative } .ring::after { ${OVER}; ${ROUND} }`,
+      "before it": `.ring::before { ${IN_FLOW}; ${ROUND} }`,
+      "before it, in an element of no size of its own": `.ring { width: auto; height: auto; display: inline-block; vertical-align: top } .ring::before { ${IN_FLOW}; ${ROUND} }`,
+      "before it, over it": `.ring { position: relative } .ring::before { ${OVER}; ${ROUND} }`,
+      "before it, turning": `.ring::before { ${IN_FLOW}; ${ROUND}; animation: spin 1s linear infinite }`,
+    },
+    design: `.ring { ${ROUND} }`,
+  },
+};
+
+/** Builds of the page, each with one mistake, the design they are `of`, and what is said of it. */
+const DRAWN_WRONG = {
+  "a divider in another colour": {
+    of: "a divider",
+    said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
+    style: `.ring { height: 1px; position: relative } .ring::before { ${OVER}; border-top: 1px solid #dc2626 }`,
+  },
+  "a ring in another colour": {
+    of: "a ring",
+    said: "(ring): border 3 #2563eb → 3 #dc2626",
+    style: `.ring::before { ${IN_FLOW}; ${ROUND}; border-color: #dc2626 }`,
+  },
+  "a ring in another width": {
+    of: "a ring",
+    said: "(ring): border 3 #2563eb → 1 #2563eb",
+    style: `.ring { position: relative } .ring::after { ${OVER}; ${ROUND}; border-width: 1px }`,
+  },
+  "a ring with square corners": {
+    of: "a ring",
+    said: "(ring): radius 999 → 0",
+    style: `.ring { position: relative } .ring::before { ${OVER}; ${ROUND}; border-radius: 0 }`,
   },
 };
 
@@ -513,6 +661,22 @@ const PAGES: Record<string, string> = {
     "<style>.day { display: none } @media (prefers-color-scheme: light) { .day { display: inline } .night { display: none } }</style><span class=night>Status</span><span class=day>Day</span>",
     "#6b7280"
   ),
+  ...Object.fromEntries(
+    Object.entries(DRAWN_ALIKE).flatMap(([name, { builds, design }]) => [
+      [`${pathOf(name)}-design`, designed(loadingPage(design))],
+      ...Object.entries(builds).map(([by, style]) => [
+        pathOf(`${name} ${by}`),
+        loadingPage(style),
+      ]),
+    ])
+  ),
+  ...Object.fromEntries(
+    Object.entries(DRAWN_WRONG).map(([name, { style }]) => [
+      pathOf(name),
+      loadingPage(style),
+    ])
+  ),
+  "/card-with-a-dot-alone": loadingPage(`.ring { ${ROUND} } ${DOT}`),
   // The clean build with another text than its status, far below the window.
   "/late": build("6px", "State", "#6b7280").replace(
     'margin:12px 0 0"',
@@ -522,6 +686,15 @@ const PAGES: Record<string, string> = {
   "/leftward": aPage(
     `<div style="width:2400px;display:flex">${block(2000, "#0000ff", "width:1440px")}${block(2000, "#00ff00", "width:960px")}</div>`
   ).replace("<html>", '<html dir="rtl">'),
+  "/lined-card-design": designed(
+    loadingPage(`.ring { ${ROUND} } .card { ${LINED} }`)
+  ),
+  "/lined-card-with-a-dot": loadingPage(
+    `.ring { ${ROUND} } .card { ${LINED} } ${DOT}`
+  ),
+  "/lined-card-with-a-dot-wrong": loadingPage(
+    `.ring { ${ROUND} } .card { ${LINED}; border-color: #dc2626 } ${DOT}`
+  ),
   "/login": `<!doctype html><html>${BODY}<h1>Sign in</h1></body></html>`,
   // A page longer than the window, its end in another colour than the rest.
   "/long": aPage(`${block(1900, "#00ff00")}${block(100, "#ff0000")}`),
@@ -764,6 +937,7 @@ const withAProject = <A, E>(
       ProjectTest({
         files: {
           "designs/berths.page.json": BERTHS_PAGE,
+          "designs/loading.page.json": LOADING_PAGE,
           "designs/orders.page.json": PAGE,
           "designs/trips.page.json": TRIPS_PAGE,
         },
@@ -1385,6 +1559,70 @@ describe("the check of a build that moves", () => {
         assert.match(text, NO_DIFFERENCES, text);
       }),
     "/trips-design"
+  );
+});
+
+describe("the check of a border that styles draw before or after an element", () => {
+  /** What the check of the loading page says of a build. */
+  const said = (url: string) =>
+    Effect.map(check(url, "loading.page.json"), ({ text }) => text);
+
+  for (const [name, { builds }] of Object.entries(DRAWN_ALIKE)) {
+    withChrome(
+      `finds no difference in ${name} drawn so`,
+      (origin) =>
+        Effect.gen(function* () {
+          for (const by of Object.keys(builds)) {
+            const text = yield* said(`${origin}${pathOf(`${name} ${by}`)}`);
+            assert.match(text, NO_DIFFERENCES, `${by}: ${text}`);
+          }
+        }),
+      `${pathOf(name)}-design`
+    );
+  }
+
+  for (const [name, { of, said: line }] of Object.entries(DRAWN_WRONG)) {
+    withChrome(
+      `lists once ${name}`,
+      (origin) =>
+        Effect.gen(function* () {
+          const text = yield* said(`${origin}${pathOf(name)}`);
+          assert.match(text, ONE_DIFFERENCE, text);
+          assert.include(text, line);
+        }),
+      `${pathOf(of)}-design`
+    );
+  }
+
+  withChrome(
+    "says nothing of a mark drawn in a card that has its own border",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/lined-card-with-a-dot`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/lined-card-design"
+  );
+
+  withChrome(
+    "compares a card's own border where a mark is drawn in it",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/lined-card-with-a-dot-wrong`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, "(card): border 1 #d4d4d8 → 1 #dc2626");
+      }),
+    "/lined-card-design"
+  );
+
+  withChrome(
+    "takes the border of a mark drawn in a card for none of the card's",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/card-with-a-dot-alone`);
+        assert.include(text, "(card): border 1 #d4d4d8 → none");
+      }),
+    "/lined-card-design"
   );
 });
 

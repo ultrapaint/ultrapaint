@@ -384,6 +384,21 @@ picture is drawn from).
     around the box that stands for its element;
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
 
+  A border that an element's **styles draw before or after** what it shows is its border too, where
+  the element shows no line of its own and the box that draws it is at its edge, within 1.5 px on
+  every side: a spinner, or a card whose line fades on hover. So is the line that a shadow or an
+  outline of that box draws along its edge, where the box has no border and is not faded. The border
+  is read as faded as the box is. Its corners are the element's: where the element has corners of its
+  own and hides what stands out of them, or a fill that shows them, its own count too. Where the
+  boxes before and after both draw a border, each side is that of the upper box that has a line
+  there, as of a spinner in two colours. An element that shows nothing else is read as one with that
+  border of its own, and as a picture only where the other side has one in its place. Read as what
+  they are, drawn there, and not as its border are a frame set further in, a filled box that the
+  element's own fill is seen around, a box painted in the one colour of its border, one that is
+  scaled, cut off at the edge, cut by its `clip-path` so that none of its line is left, or hidden
+  behind the element or under what it holds, and a line that moves without end over an element that
+  shows more than it, unless all it does is turn.
+
   A ring beside a border, as the one around the card that is chosen, is a second line of the box:
   its **halo**. So is a ring that a **gap** sets off from its box, whether the box has a border or
   not. The border is compared as any other, and the halo apart from it: one that a side
@@ -754,9 +769,9 @@ picture is drawn from).
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else, and a control the browser draws; one that stands in another's place is there, whatever it is
-  drawn from, and is told of as said above. An element that shows words or holds others may draw a
-  picture beside them in its own styles: before or after them, or as a background that has a place
+  else and that is not its border, and a control the browser draws; one that stands in another's
+  place is there, whatever it is drawn from, and is told of as said above. An element that shows
+  words or holds others may draw a picture beside them in its own styles: before or after them, or as a background that has a place
   of its own in it, as a select's chevron. Such a picture stands for an icon or an image that the
   build has nothing else for, in the element that stands for the box around that icon or for the
   words beside it, or in one right around that, and is compared as one in an element of its own is.
@@ -774,7 +789,7 @@ picture is drawn from).
   one around both, as a button does a box that holds it and its dot, through as many boxes as it
   fills. It is the likest one by size and fill where several are drawn there, and is compared as an
   element of its own is; one that covers all that the element shows stands for none. Nothing is said
-  of a shape the design does not have, as a fill under the pointer or a ring around the element. A
+  of a shape the design does not have, as a fill under the pointer or a frame set in from its edge. A
   background behind the words, as a photo is, stands for no icon, and an icon lost where the styles
   draw no picture, but a fill, a line or a gradient, is missing. So is a shape lost where the styles
   draw a gradient or a fill all over the element. What styles draw in the row, or in the line of the
