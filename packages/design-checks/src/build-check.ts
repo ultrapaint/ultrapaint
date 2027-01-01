@@ -7076,6 +7076,10 @@ const checkSides = (
    * far in them what they hold is, whatever place the design's line leaves them.
    */
   const cellsAsBuilt = new Map<Node, CheckBox>();
+  /** Where the build's box `b` is around what it holds: a cell of such a lattice in its own place. */
+  const asBuilt = (b: Node): CheckBox => cellsAsBuilt.get(b) ?? b;
+  /** The rows filled in the line's colour whose line is told as that of the grid they are in. */
+  const toldWithGrid = new Set<Node>();
   /**
    * Reads the line of a lattice as the border of its box on both sides, where each draws it as that
    * filled box and it is wider on one: it is then told once, and not as the places of the cells.
@@ -7114,6 +7118,10 @@ const checkSides = (
       // Where the line around is alike, the one between tells of the width, and a border is one line.
       const lines = isAroundAsWide ? around.map(() => line) : around;
       Object.assign(boxes[0] as Node, borderedBy(lines), { fill: undefined });
+    }
+    for (const row of [...drawn.wrappers, ...built.wrappers]) {
+      Object.assign(row, { fill: undefined });
+      toldWithGrid.add(row);
     }
   };
   /**
@@ -7817,6 +7825,9 @@ const checkSides = (
   const readLattices = () => {
     const built = new Set(latticesOf(inBuild));
     for (const one of latticesOf(inDesign)) {
+      if (toldWithGrid.has(one.box)) {
+        continue;
+      }
       const cell = B[pair.get(one.cells[0]?.i ?? -1) ?? -1];
       const other = [...built].find((o) => cell && o.cells.includes(cell));
       if (other) {
@@ -7827,7 +7838,9 @@ const checkSides = (
       }
     }
     for (const one of built) {
-      joinLattice(one, inBuild);
+      if (!toldWithGrid.has(one.box)) {
+        joinLattice(one, inBuild);
+      }
     }
     readLined();
   };
@@ -12962,7 +12975,7 @@ const checkSides = (
     const isOutgrown = () =>
       Boolean(d.spare) &&
       ofDesign.isLastIn(d, 2, held) &&
-      (insetsOf(b, span(kids.map(placeOf)))[2] as number) >
+      (insetsOf(asBuilt(b), span(kids.map(placeOf)))[2] as number) >
         (insetsOf(d, span(kids.map(designPlaceOf)))[2] as number) + NEAR;
     const isHeldAt = (side: End) =>
       free.has(side) &&
@@ -13104,7 +13117,7 @@ const checkSides = (
       ? seenPlacesOf(k)
       : placesOf(k);
     const spaces = insetsOf(mine, span([drawn]));
-    const built = insetsOf(theirs, span([made]));
+    const built = insetsOf(asBuilt(theirs), span([made]));
     const movedOn = (edge: number) =>
       (built[edge] as number) - (spaces[edge] as number);
     // Words set at the right are held there, but in a row that has the room left after them.
@@ -13222,6 +13235,12 @@ const checkSides = (
     mine: designPlaceOf(di),
     theirs: placeOf(di),
   });
+  /** Where the box `di` is around what it holds: a cell of a grid in its own place in the build. */
+  const boxPlacesOf = (di: number): Places => {
+    const { mine, theirs } = placesOf(di);
+    const b = B[pair.get(di) as number] as Node;
+    return { mine, theirs: cellsAsBuilt.get(b) ?? theirs };
+  };
   /** `d` and the boxes around it, up to the nearest one that is seen. */
   const seenAroundOf = (d: Node): readonly number[] => {
     const around = [d.i, ...holdersOf(d)].filter((k) => !leftOut.has(k));
@@ -13248,12 +13267,12 @@ const checkSides = (
    */
   const isSpacedAlike = (d: Node, kids: readonly number[], side: number) => {
     const drawn = drawnPlacesOf(kids);
-    const own = placesOf(d.i);
+    const own = boxPlacesOf(d.i);
     const isAtEnd = freeSides(layers[d.id ?? ""]).has(side);
     const spaceIn = (box: CheckBox, inside: CheckBox) =>
       insetsOf(box, span([inside]))[side] as number;
     return seenAroundOf(d).some((k) => {
-      const box = placesOf(k);
+      const box = boxPlacesOf(k);
       const off =
         spaceIn(box.mine, drawn.mine) - spaceIn(box.theirs, drawn.theirs);
       // How far `d` runs out under the box, where that scrolls.
@@ -13283,7 +13302,7 @@ const checkSides = (
     const i = line.indexOf(k);
     const [ahead, behind] = [line[i - 1], line[i + 1]];
     const spaceIn = (side: keyof Places) => {
-      const row = placesOf(d.i)[side];
+      const row = boxPlacesOf(d.i)[side];
       const x =
         ahead === undefined
           ? row.x
@@ -13317,7 +13336,7 @@ const checkSides = (
     }
     const mayBeCentred = isCentred(n) || held.includes(MIDDLE);
     return seenAroundOf(d).some((around) => {
-      const box = placesOf(around);
+      const box = boxPlacesOf(around);
       const isAsWide = Math.abs(box.theirs.width - box.mine.width) <= NEAR;
       const points = [
         set,
@@ -13533,7 +13552,7 @@ const checkSides = (
   const compareInsets = (d: Node, b: Node, kids: number[], laid: Laid) => {
     const du = span(kids.map(designPlaceOf));
     const dIn = insetsOf(d, du);
-    const bIn = insetsOf(cellsAsBuilt.get(b) ?? b, span(kids.map(placeOf)));
+    const bIn = insetsOf(asBuilt(b), span(kids.map(placeOf)));
     const free = freeByLines(freeOf(d, kids, du, dIn), d, laid);
     // A box that centres what it holds leaves the space over and under it free, but a field places
     // its words itself: an input in the middle of its padding, a textarea under it. Padding that
@@ -13579,10 +13598,10 @@ const checkSides = (
     const startsOf = (
       lines: Laid["build"],
       of: (k: number) => CheckBox,
-      at: Node,
+      at: CheckBox,
       edge = side
     ) => lines.map((line) => insetsOf(at, span(line.map(of)))[edge] as number);
-    const built = startsOf(laid.build, placeOf, b);
+    const built = startsOf(laid.build, placeOf, asBuilt(b));
     const drawn = startsOf(laid.design, designPlaceOf, d);
     const isLevelAt = (spaces: readonly number[]) =>
       Math.max(...spaces) - Math.min(...spaces) <= NEAR;
@@ -13608,7 +13627,7 @@ const checkSides = (
     const words = wordsOf(n);
     const mine = insetsOf(d, span([words]));
     const its = seenWordsOf(n, B[pair.get(k) as number] as Node);
-    const theirs = insetsOf(cellsAsBuilt.get(b) ?? b, span([its]));
+    const theirs = insetsOf(asBuilt(b), span([its]));
     const free = freeOfStack(d, [k]);
     // Words its box cuts short end out of it, wherever their last line is.
     const isEndHeld =
@@ -14562,9 +14581,9 @@ const checkSides = (
   };
   /** How far what is in the box `d` at `kids` has moved from each of its sides. */
   const insetsMoved = (d: number, kids: readonly number[]) => {
-    const [mine, theirs] = [designPlaceOf, placeOf].map((of) =>
-      insetsOf(of(d), span(kids.map(of)))
-    ) as [number[], number[]];
+    const box = boxPlacesOf(d);
+    const mine = insetsOf(box.mine, span(kids.map(designPlaceOf)));
+    const theirs = insetsOf(box.theirs, span(kids.map(placeOf)));
     return theirs.map((inset, side) => inset - (mine[side] as number));
   };
   /** What the groups left out in the box `d` are compared with: all of it, in the box. */
@@ -14784,9 +14803,9 @@ const checkSides = (
     // build may draw a box of another width around the words of a text.
     const isLoose = way === HORIZONTAL && (isText || faceIn(kids) >= 1);
     const offs = [
-      ...(isText ? [] : [movedIn(placesOf(d.i), all, way, points)]),
+      ...(isText ? [] : [movedIn(boxPlacesOf(d.i), all, way, points)]),
       ...seenAroundOf(d).map((k) =>
-        movedIn(placesOf(k), seen, way, isLoose ? ANYWHERE : points)
+        movedIn(boxPlacesOf(k), seen, way, isLoose ? ANYWHERE : points)
       ),
     ];
     return offAmong(offs);
@@ -15022,7 +15041,7 @@ const checkSides = (
     const offAt = (thing: Places, point: number) =>
       offAmong(
         seenAroundOf(d).map((around) =>
-          movedIn(placesOf(around), thing, HORIZONTAL, [point])
+          movedIn(boxPlacesOf(around), thing, HORIZONTAL, [point])
         )
       );
     // Words first in a row that is set at its start are held to that start, those set at the right
@@ -15287,7 +15306,7 @@ const checkSides = (
     way: Way
   ): readonly Shift[] => {
     const { len, pos } = way;
-    const box = placesOf(leftOut.has(d.i) ? (holdersOf(d)[0] ?? d.i) : d.i);
+    const box = boxPlacesOf(leftOut.has(d.i) ? (holdersOf(d)[0] ?? d.i) : d.i);
     const isAlike = Math.abs(growthOf(box.mine, box.theirs, len)) <= NEAR;
     // How large a group that draws nothing is shows nowhere: with no line of its size, what it holds
     // is held to its start, or to its place in the boxes around it.
@@ -15295,7 +15314,7 @@ const checkSides = (
     const outer = isHeldAtStart
       ? seenAroundOf(d)
           .filter((k) => k !== d.i)
-          .map(placesOf)
+          .map(boxPlacesOf)
       : [];
     const goneFrom = (thing: Places, point: number, from: number) =>
       thing.theirs[pos] +
@@ -15634,7 +15653,7 @@ const checkSides = (
       if (Math.abs((dIn[side] as number) - (all[side] as number)) > NEAR) {
         return;
       }
-      const bIn = insetsOf(b, span(rest.map(placeOf)));
+      const bIn = insetsOf(asBuilt(b), span(rest.map(placeOf)));
       if (isFreeToo || !freeOf(d, rest, du, dIn).has(side)) {
         const at = [dIn[side] as number, bIn[side] as number] as const;
         compareInset(d, b, rest, side, spacesOf(d, b, side, at), laid);
@@ -15872,7 +15891,7 @@ const checkSides = (
     }
     const [mine, theirs] = [
       insetsOf(d, span(laid.design.flat().map(designPlaceOf))),
-      insetsOf(b, span(laid.build.flat().map(placeOf))),
+      insetsOf(asBuilt(b), span(laid.build.flat().map(placeOf))),
     ];
     const space = [mine[2] as number, theirs[2] as number] as const;
     if (Math.abs(space[0] - space[1]) > NEAR) {
@@ -15883,7 +15902,7 @@ const checkSides = (
     const end = heldAt(d, HORIZONTAL)[0] === END || laid.isFromRight ? 3 : 1;
     listInset(d.i, b.i, end, [
       insetsOf(d, span(line.map(designPlaceOf)))[end] as number,
-      insetsOf(b, span(built.map(placeOf)))[end] as number,
+      insetsOf(asBuilt(b), span(built.map(placeOf)))[end] as number,
     ]);
   };
   const compareBreaks = () => {

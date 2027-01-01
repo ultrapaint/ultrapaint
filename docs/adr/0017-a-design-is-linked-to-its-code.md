@@ -479,7 +479,9 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   seen, and compared.
 
   Where both sides draw the line by a filled box, one in another colour is told as the fill of that
-  box, and one in another width once as its `border`, and not by the places of the cells.
+  box, and one in another width once as its `border`, and not by the places of the cells or by the
+  fill of their rows, which may have the line's colour too. What a cell holds is held to the sides the
+  cell has in the build, so room of another size in it is told of beside that line.
 
   Where both sides draw the line by borders and other boxes have them, a line in another colour or
   width is likewise told once, on the box around the cells, which may draw none of it, as one that

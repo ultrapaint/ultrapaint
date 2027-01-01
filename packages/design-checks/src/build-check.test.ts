@@ -9933,6 +9933,109 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    /** A grid over a filled box, two cells in each row, which `isRowFilled` has in the line's colour. */
+    const rowed = (grid: Grid, isRowFilled: boolean) => {
+      const { line, width } = { ...SQUARE, ...grid };
+      const apart = `display:flex;gap:${width}px`;
+      const rowFill = isRowFilled ? `;background:${line}` : "";
+      const cells = cellsOf(grid, () => "flex:1 1 0");
+      const rows = [0, 1].map(
+        (at) =>
+          `<div data-ed-node="row${at}" style="${apart}${rowFill}">${cells.slice(at * 2, at * 2 + 2).join("")}</div>`
+      );
+      return gridOf(
+        grid,
+        `${apart};flex-direction:column;padding:${width}px;background:${line}`,
+        rows
+      );
+    };
+    it.each([
+      ["the design and the build fill", true, true],
+      ["only the design fills", true, false],
+      ["only the build fills", false, true],
+    ])(
+      "has a wider line told of once, for the grid, where its rows are in boxes that %s",
+      async (_, isDrawn, isBuilt) => {
+        const toldOf = (other: Grid) =>
+          said(rowed({}, isDrawn), rowed(other, isBuilt));
+        assert.deepStrictEqual(await toldOf({ width: 2 }), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8",
+        ]);
+        assert.deepStrictEqual(await toldOf({ line: "#dc2626", width: 2 }), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #dc2626",
+        ]);
+        const cell = (i: number) => (i === 1 ? "padding-left:16px" : "");
+        assert.deepStrictEqual(await toldOf({ cell, width: 2 }), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8",
+          "2. *C1* (c1): inset left 12 → 16",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it("is a grid whose rows are in filled boxes", async () => {
+      const grid = rowed({}, true);
+      assert.deepStrictEqual(await said(grid, grid), []);
+    });
+
+    /** A sign of its own in the second cell, over its text. */
+    const signed = (cell: string, sign = ""): Grid => ({
+      cell: (i) => (i === 1 ? cell : ""),
+      names: NAMES.with(
+        1,
+        `<span data-ed-node="c4" style="display:inline-block;width:40px;height:20px;background:#2563eb;${sign}"></span>`
+      ),
+    });
+    it.each<[string, Grid, Grid, string[]]>([
+      [
+        "2 px less at the left of a cell",
+        {},
+        { cell: (i) => (i === 1 ? "padding-left:10px" : "") },
+        ["inset left 12 → 10"],
+      ],
+      [
+        "2 px more over a cell",
+        {},
+        { cell: (i) => (i === 1 ? "padding-top:14px" : "") },
+        ["inset top 12 → 14"],
+      ],
+      [
+        "2 px more at the right of a sign set there",
+        signed("text-align:right"),
+        signed("text-align:right;padding-right:14px"),
+        ["inset right 12 → 14", "inset left 148 → 146"],
+      ],
+      [
+        "a sign 2 px off the middle of a cell",
+        signed("text-align:center"),
+        signed("text-align:center", "position:relative;left:2px"),
+        ["inset right 80 → 78", "inset left 80 → 82"],
+      ],
+    ])(
+      "has the room in a cell told of beside a wider line, by the room the build gives it: %s",
+      async (_, drawn, built, room) => {
+        const grid = {
+          columns: "200px 200px",
+          css: "width:max-content",
+          width: 1,
+        };
+        const toldOf = async (width: number) =>
+          (
+            await said(
+              filled({ ...grid, ...drawn }),
+              filled({ ...grid, ...built, width })
+            )
+          ).map((line) => line.slice(line.indexOf("*")));
+        const told = room.map((line) => `*C1* (c1): ${line}`);
+        assert.deepStrictEqual(await toldOf(1), told);
+        assert.deepStrictEqual(await toldOf(2), [
+          "*Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8",
+          ...told,
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     const ROUND = "border-radius:12px;overflow:hidden";
     const BETWEEN = "gap:1px;background:#d4d4d8";
     const AROUND = "border:1px solid #d4d4d8";
