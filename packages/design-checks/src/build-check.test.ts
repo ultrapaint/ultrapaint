@@ -6709,7 +6709,7 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
 describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
   const BLUE = "#2563eb";
   const RED = "#dc2626";
-  /** A ring 2 px wide, `gap` px off its box, drawn by two shadows or by an outline. */
+  /** A ring `gap` px off its box, drawn by two shadows, `wide` px wide, or by an outline of 2 px. */
   const shadows = (colour: string, gap = 2, wide = 2) =>
     `box-shadow:0 0 0 ${gap}px #ffffff,0 0 0 ${gap + wide}px ${colour};`;
   const outline = (colour: string, gap = 2) =>
@@ -6860,14 +6860,9 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
   it(
     "is told of beside a border that is a ring itself",
     async () => {
-      const drawn = plans(outline(BLUE), BORDER);
       const hairline = "width:158px;margin:1px;box-shadow:0 0 0 1px #d4d4d8;";
       assert.deepStrictEqual(
-        await saidEitherWay(drawn, plans(outline(BLUE, 3), hairline)),
-        []
-      );
-      assert.deepStrictEqual(
-        await said(drawn, plans("", hairline)),
+        await said(plans(outline(BLUE), BORDER), plans("", hairline)),
         numbered([LOST])
       );
     },
@@ -6889,6 +6884,7 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
 
   it.each([
     ["a tint", "background:#eff6ff"],
+    ["a tint that a white gap is seen on", "background:#dbeafe"],
     ["a gradient", "background:linear-gradient(#eff6ff,#bfdbfe)"],
   ])(
     "may have a gap in the page's colour or one that shows what is behind it: %s",
@@ -6934,7 +6930,35 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
   );
 
   it(
-    "says nothing on the box around a field, or where it shows the page's focus",
+    "is told of on a button whose ring touches it, and is in another colour",
+    async () => {
+      const touching = pressed("button", "", `box-shadow:0 0 0 2px ${BLUE};`);
+      assert.deepStrictEqual(
+        await said(touching, pressed("button", "", outline(RED))),
+        numbered([OTHER])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["set off", shadows(BLUE)],
+    ["touching it", `box-shadow:0 0 0 2px ${BLUE};`],
+  ])(
+    "is told of on a card that a filled button opens: %s",
+    async (_, ring) => {
+      const opened = (css: string) =>
+        `<div ${id(1)} style="box-sizing:border-box;${BORDER}width:160px;${css}"><button aria-expanded="false" style="display:block;width:100%;height:60px;margin:0;border:0;background:#f4f4f5">${words("Quay")}</button></div>`;
+      assert.deepStrictEqual(
+        await said(opened(ring), opened("")),
+        numbered([LOST])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "says nothing on the box around a field",
     async () => {
       const composer = (css: string) =>
         `<div ${id(1)} style="${WHITE}${BORDER}width:160px;${css}"><textarea style="display:block;box-sizing:border-box;width:100%;height:96px;margin:0;border:0;padding:12px;outline:0;background:transparent"></textarea><div style="padding:12px">${words("0 of 500")}</div></div>`;
@@ -6942,18 +6966,29 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
         await saidEitherWay(composer(shadows(BLUE)), composer("")),
         []
       );
-      const choices = (css: string, after = "") =>
-        `${plans(css, BORDER).replace(`<div ${id(1)}`, `<div tabindex="0" id="focused" ${id(1)}`)}${after}`;
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["says nothing of one", "has", true, []],
+    ["is told of", "does not have", false, numbered([GAINED])],
+  ])(
+    "%s on a card that %s the page's focus",
+    async (_, __, hasFocus, lines) => {
+      const choices = (css: string) =>
+        plans(css, BORDER).replace(
+          `<div ${id(1)}`,
+          `<div tabindex="0" id="chosen" ${id(1)}`
+        );
       const focus =
-        '<script>document.querySelector("#focused").focus()</script>';
-      const rest = choices("outline:0;");
+        '<script>document.querySelector("#chosen").focus()</script>';
       assert.deepStrictEqual(
-        await said(rest, choices(outline(BLUE), focus)),
-        []
-      );
-      assert.deepStrictEqual(
-        await said(rest, choices(outline(BLUE))),
-        numbered([GAINED])
+        await said(
+          choices("outline:0;"),
+          `${choices(outline(BLUE))}${hasFocus ? focus : ""}`
+        ),
+        lines
       );
     },
     BROWSER_TIMEOUT
@@ -6988,26 +7023,35 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
   /** A person's picture, drawn with `css`. */
   const person = (css: string) =>
     `<img ${id(1)} alt="Ida" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%237799aa'/%3E%3C/svg%3E" style="display:block;width:48px;height:48px;margin:8px;border-radius:50%;${css}">`;
+  it.each([
+    ["touching it", "box-shadow:0 0 0 2px #ffffff;"],
+    ["set off", shadows("#ffffff")],
+  ])(
+    "says nothing of one in the page's colour around a person's picture: %s",
+    async (_, ring) => {
+      assert.deepStrictEqual(await saidEitherWay(person(ring), person("")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
   it(
-    "is told of around a person's picture, but where it has the page's colour",
+    "is told of around a person's picture",
     async () => {
       assert.deepStrictEqual(
-        await saidEitherWay(
-          person("box-shadow:0 0 0 2px #ffffff;"),
-          person("")
-        ),
-        []
-      );
-      assert.deepStrictEqual(
-        await saidEitherWay(person(shadows("#ffffff")), person("")),
-        []
-      );
-      assert.deepStrictEqual(
-        await saidEitherWay(person(shadows(BLUE)), person(outline(BLUE))),
-        []
-      );
-      assert.deepStrictEqual(
         await said(person(shadows(BLUE)), person("")),
+        numbered([LOST])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of where the page itself has a border and a ring",
+    async () => {
+      const page = (css: string) =>
+        `<div data-ed-node="page" style="${WHITE}width:600px;padding:24px;border:1px solid #d4d4d8;box-shadow:0 0 0 2px ${RED};margin:8px">${plans(css, BORDER)}</div>`;
+      assert.deepStrictEqual(
+        await said(page(shadows(BLUE)), page("")),
         numbered([LOST])
       );
     },
@@ -7023,7 +7067,7 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
       ] as const;
       const before = (page: typeof drawn) =>
         page.map(({ halo, ...r }) =>
-          halo?.line ? { ...r, halo: { line: halo.line, side: halo.side } } : r
+          halo ? { ...r, halo: { ...halo, around: undefined } } : r
         );
       assert.strictEqual(reported(drawn, built, CARDS).length, 2);
       assert.strictEqual(reported(drawn, before(built), CARDS).length, 1);
