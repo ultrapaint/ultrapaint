@@ -9152,6 +9152,355 @@ describe.skipIf(CHROME === undefined)(
       );
     });
 
+    describe("on both sides", () => {
+      /** A box, as wide as its line, and the one it holds, which is as large as the other leaves it. */
+      interface Two {
+        readonly corner?: number;
+        /** What the outer box has of its own. */
+        readonly css?: string;
+        readonly fill?: string;
+        readonly line?: string;
+        readonly width?: number;
+        /** What is laid in the inner box. */
+        readonly words?: string;
+      }
+      type Nesting = (look?: Two) => string;
+      const NAMED = (name: string) =>
+        `<p data-ed-node="hint" style="margin:0;font:14px/20px sans-serif">${name}</p>`;
+      const WHOLE = {
+        corner: 8,
+        css: "width:240px",
+        fill: "#ffffff",
+        line: "#a1a1aa",
+        width: 1,
+        words: NAMED("Berth log"),
+      } satisfies Two;
+      const OUTER = 'data-ed-node="box"';
+      const WITHIN = 'data-ed-node="group"';
+      const two = (
+        look: Two | undefined,
+        around: (width: number) => string,
+        between: (inner: string) => string = (inner) => inner
+      ) => {
+        const { corner, css, fill, line, width, words } = { ...WHOLE, ...look };
+        const inner = `<div ${WITHIN} style="box-sizing:border-box;padding:${12 - width}px;border-radius:${inward(corner, width)}px;background:${fill}">${words}</div>`;
+        return `<section ${OUTER} style="box-sizing:border-box;border-radius:${corner}px;background:${line};${around(width)};${css}">${between(inner)}</section>`;
+      };
+      const padding: Nesting = (look) => two(look, (w) => `padding:${w}px`);
+      const grid: Nesting = (look) =>
+        two(look, (w) => `display:grid;padding:${w}px`);
+      const deep: Nesting = (look) =>
+        two(
+          look,
+          (w) => `padding:${w}px`,
+          (inner) => `<div>${inner}</div>`
+        );
+      /** The inner box is laid in the outer one, under the words that the outer holds. */
+      const laid: Nesting = (look) => {
+        const { corner, css, fill, line, width, words } = { ...WHOLE, ...look };
+        return `<section ${OUTER} style="box-sizing:border-box;position:relative;padding:12px;border-radius:${corner}px;background:${line};${css}"><div ${WITHIN} style="position:absolute;inset:${width}px;border-radius:${inward(corner, width)}px;background:${fill}"></div><div style="position:relative">${words}</div></section>`;
+      };
+      const heldTo = async (drawn: string, built: string) =>
+        (await against(drawn, unnamed(built))).slice(1);
+      const RED = "#dc2626";
+      const FIELD_IN: Two = {
+        words: emptyField(
+          "display:block;box-sizing:border-box;width:100%;height:20px;border:0;padding:0;background:none"
+        ),
+      };
+
+      it.each<[string, Two]>([
+        ["a card", { corner: 0 }],
+        ["a card with round corners", { corner: 12 }],
+        ["a button", { css: "width:max-content" }],
+        ["a field", FIELD_IN],
+        [
+          "a field whose box states its size",
+          { ...FIELD_IN, css: "width:240px;height:44px" },
+        ],
+      ])(
+        "is one line, told of once: %s",
+        async (_, look) => {
+          const drawn = await recordedWith(padding(look));
+          const toldOf = async (other: Two) =>
+            reported(
+              drawn,
+              await recordedWith(unnamed(padding({ ...look, ...other })))
+            ).slice(1);
+          const IS_FILLED = "1. *Group* (group): fill #ffffff → #fef2f2";
+          assert.deepStrictEqual(await toldOf({}), []);
+          assert.deepStrictEqual(await toldOf({ line: RED }), [
+            "1. *Box* (box): border 1 #a1a1aa → 1 #dc2626",
+          ]);
+          assert.deepStrictEqual(await toldOf({ width: 2 }), [
+            "1. *Box* (box): border 1 #a1a1aa → 2 #a1a1aa",
+          ]);
+          assert.deepStrictEqual(await toldOf({ line: RED, width: 3 }), [
+            "1. *Box* (box): border 1 #a1a1aa → 3 #dc2626",
+          ]);
+          assert.deepStrictEqual(await toldOf({ line: "#ffffff" }), [
+            "1. *Box* (box): border 1 #a1a1aa → none",
+          ]);
+          assert.deepStrictEqual(await toldOf({ fill: "#fef2f2" }), [
+            IS_FILLED,
+          ]);
+          assert.deepStrictEqual(await toldOf({ fill: "#fef2f2", line: RED }), [
+            IS_FILLED,
+            "2. *Box* (box): border 1 #a1a1aa → 1 #dc2626",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each<[string, Nesting]>([
+        ["held by a padding", padding],
+        ["held by a grid", grid],
+        ["held in another box", deep],
+        ["laid under the words", laid],
+      ])(
+        "is that line however the build lays the inner box: %s",
+        async (_, built) => {
+          for (const drawn of [padding, laid]) {
+            // biome-ignore lint/performance/noAwaitInLoops: one page is drawn at a time
+            assert.deepStrictEqual(await heldTo(drawn(), built()), []);
+            assert.deepStrictEqual(
+              await heldTo(drawn(), built({ line: RED })),
+              ["1. *Box* (box): border 1 #a1a1aa → 1 #dc2626"]
+            );
+            assert.deepStrictEqual(await heldTo(drawn(), built({ width: 2 })), [
+              "1. *Box* (box): border 1 #a1a1aa → 2 #a1a1aa",
+            ]);
+          }
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the line of a field too, whose inner box the build lays under it",
+        async () => {
+          const drawn = padding(FIELD_IN);
+          assert.deepStrictEqual(await heldTo(drawn, laid(FIELD_IN)), []);
+          assert.deepStrictEqual(
+            await heldTo(drawn, laid({ ...FIELD_IN, line: RED })),
+            ["1. *Box* (box): border 1 #a1a1aa → 1 #dc2626"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each([1, 3])(
+        "is the line of a field too, whose styles draw its inner box: %s px",
+        async (wide) => {
+          /** A box that the page has no room around, its styles drawing the inner one. */
+          const byStyles = (colour?: string) => {
+            const { corner, css, fill, line, words } = {
+              ...WHOLE,
+              ...FIELD_IN,
+            };
+            return `<div data-ed-node="page"><style>.berth{position:relative;isolation:isolate}.berth::before{content:"";position:absolute;z-index:-1;inset:${wide}px;border-radius:${inward(corner, wide)}px;background:${fill}}</style><section class="berth" ${OUTER} style="box-sizing:border-box;padding:12px;border-radius:${corner}px;background:${colour ?? line};${css}">${words}</section></div>`;
+          };
+          const drawn = `<div data-ed-node="page">${padding({ ...FIELD_IN, width: wide })}</div>`;
+          assert.deepStrictEqual(await heldTo(drawn, byStyles()), []);
+          assert.deepStrictEqual(await heldTo(drawn, byStyles(RED)), [
+            `1. *Box* (box): border ${wide} #a1a1aa → ${wide} #dc2626`,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is the line around a field that has the fill, which the build lays under it",
+        async () => {
+          const { corner, css, line } = WHOLE;
+          const field = (fill: string) =>
+            `<input data-ed-node="search" placeholder="Berth" style="position:relative;display:block;box-sizing:border-box;width:100%;border:0;border-radius:7px;padding:8px 12px;font:14px/20px sans-serif;background:${fill}">`;
+          const around = (colour: string, inside: string) =>
+            `<section ${OUTER} style="box-sizing:border-box;position:relative;padding:1px;border-radius:${corner}px;background:${colour};${css}">${inside}</section>`;
+          const under =
+            '<div style="position:absolute;inset:1px;border-radius:7px;background:#ffffff"></div>';
+          const drawn = around(line, field("#ffffff"));
+          assert.deepStrictEqual(
+            await heldTo(drawn, around(line, under + field("none"))),
+            []
+          );
+          assert.deepStrictEqual(
+            await heldTo(drawn, around(RED, under + field("none"))),
+            ["1. *Box* (box): border 1 #a1a1aa → 1 #dc2626"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is told of where the build lays the inner box in one that draws nothing",
+        async () => {
+          assert.deepStrictEqual(
+            await heldTo(padding(), laid({ line: "none" })),
+            ["1. *Box* (box): border 1 #a1a1aa → none"]
+          );
+          assert.deepStrictEqual(await heldTo(padding(), laid({ width: 0 })), [
+            "1. *Box* (box): border 1 #a1a1aa → none",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is no line of its own in the two sheets that a side lays under the words",
+        async () => {
+          /** The words in a box that draws nothing, over two boxes that hold neither them nor each other. */
+          const sheets = (width: number) => {
+            const { corner, css, fill, line, words } = WHOLE;
+            const sheet = (inset: number, colour: string) =>
+              `<i style="position:absolute;inset:${inset}px;border-radius:${inward(corner, inset)}px;background:${colour}"></i>`;
+            return `<section ${OUTER} style="box-sizing:border-box;position:relative;padding:12px;border-radius:${corner}px;${css}">${sheet(0, line)}${sheet(width, fill)}${words.replace("margin:0", "position:relative;margin:0")}</section>`;
+          };
+          const page = (inside: string) =>
+            `<div data-ed-node="page" style="display:flex;padding:8px">${inside}</div>`;
+          assert.deepStrictEqual(
+            await heldTo(page(sheets(3)), page(padding({ width: 3 }))),
+            []
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is told of in a panel that holds the one card",
+        async () => {
+          const held = (look?: Two) =>
+            `<div data-ed-node="page" style="width:max-content;padding:8px;background:#f4f4f5">${padding(look)}</div>`;
+          assert.deepStrictEqual(await heldTo(held(), held()), []);
+          assert.deepStrictEqual(await heldTo(held(), held({ line: RED })), [
+            "1. *Box* (box): border 1 #a1a1aa → 1 #dc2626",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it.each<[string, string]>([
+        ["has the fill of the one in it", "#ffffff"],
+        ["draws nothing", "none"],
+      ])(
+        "is told of where the outer box of one side %s",
+        async (_, line) => {
+          assert.deepStrictEqual(await heldTo(padding(), padding({ line })), [
+            "1. *Box* (box): border 1 #a1a1aa → none",
+          ]);
+          assert.deepStrictEqual(await heldTo(padding({ line }), padding()), [
+            "1. *Box* (box): border none → 1 #a1a1aa",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is told of on the one card of several that has another",
+        async () => {
+          const row = (...looks: readonly Two[]) =>
+            `<div data-ed-node="page" style="display:flex;gap:16px">${looks
+              .map((look, at) =>
+                padding({ ...look, words: NAMED(`Berth ${at + 1}`) })
+                  .replace(OUTER, `data-ed-node="c${at}"`)
+                  .replace(WITHIN, `data-ed-node="i${at}"`)
+                  .replace('data-ed-node="hint"', "")
+              )
+              .join("")}</div>`;
+          const layers: DesignLayers = {
+            ...Object.fromEntries(
+              [0, 1, 2].flatMap((at) => [
+                [`c${at}`, { name: `C${at}`, type: "column" }],
+                [`i${at}`, { name: `I${at}`, type: "column" }],
+              ])
+            ),
+            page: { name: "Page", type: "row" },
+          };
+          const drawn = row({}, {}, {});
+          const toldOf = async (look: Two) =>
+            (await against(drawn, unnamed(row({}, look, {})), layers)).slice(1);
+          assert.deepStrictEqual(await toldOf({}), []);
+          assert.deepStrictEqual(await toldOf({ line: RED }), [
+            "1. *C1* (c1): border 1 #a1a1aa → 1 #dc2626",
+          ]);
+          assert.deepStrictEqual(await toldOf({ width: 2 }), [
+            "1. *C1* (c1): border 1 #a1a1aa → 2 #a1a1aa",
+          ]);
+          assert.deepStrictEqual(await toldOf({ line: "#ffffff" }), [
+            "1. *C1* (c1): border 1 #a1a1aa → none",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is told of once on a part of a component",
+        async () => {
+          const key = (look: Two = {}) =>
+            control(
+              unnamed(
+                padding({
+                  css: "width:80px;height:24px",
+                  ...look,
+                  words:
+                    '<p style="margin:-10px 0;font:12px/20px sans-serif">Moor</p>',
+                })
+              )
+            );
+          const PART = "1. *Control* (control): a box in it, 80×24 at 0, 0:";
+          assert.deepStrictEqual(await partsOf(key(), key()), []);
+          assert.deepStrictEqual(await partsOf(key(), key({ line: RED })), [
+            `${PART} border 1 #a1a1aa → 1 #dc2626`,
+          ]);
+          assert.deepStrictEqual(await partsOf(key(), key({ width: 2 })), [
+            `${PART} border 1 #a1a1aa → 2 #a1a1aa`,
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "has the line of a mark with no words in it told of once",
+        async () => {
+          const part = (look: Look = {}) => control(doubled(look));
+          const IN = "*Control* (control): a box in it, ";
+          assert.deepStrictEqual(await partsOf(part(), part()), []);
+          assert.deepStrictEqual(await partsOf(part(), part({ line: RED })), [
+            `1. ${IN}16×16 at 0, 4: fill #a1a1aa → #dc2626`,
+          ]);
+          assert.deepStrictEqual(await partsOf(part(), part({ width: 2 })), [
+            `1. ${IN}14×14 at 1, 5: size 14×14 → 12×12`,
+          ]);
+          const layer = (look: Look = {}) =>
+            control(doubled(look, { id: AS_ICON }));
+          assert.deepStrictEqual(await partsOf(layer(), layer()), []);
+          assert.deepStrictEqual(await partsOf(layer(), layer({ line: RED })), [
+            "1. *Icon* (icon): border 1 #a1a1aa → 1 #dc2626",
+          ]);
+          assert.deepStrictEqual(await partsOf(layer(), layer({ width: 2 })), [
+            "1. *Icon* (icon): border 1 #a1a1aa → 2 #a1a1aa",
+          ]);
+        },
+        BROWSER_TIMEOUT
+      );
+
+      it(
+        "is no line where the outer box is a panel around a card",
+        async () => {
+          const panel = (fill: string, room = 8) =>
+            padding({ line: fill, width: room });
+          assert.deepStrictEqual(
+            await heldTo(panel("#f4f4f5"), panel("#f4f4f5")),
+            []
+          );
+          assert.deepStrictEqual(
+            await heldTo(panel("#f4f4f5"), panel("#fee2e2")),
+            ["1. *Box* (box): fill #f4f4f5 → #fee2e2"]
+          );
+        },
+        BROWSER_TIMEOUT
+      );
+    });
+
     describe("is no border", () => {
       const filled = (inside: string, id = "") =>
         square(
