@@ -3041,7 +3041,7 @@ export const recordInBrowser = (
   const unseenFields = (() => {
     let places: readonly DOMRect[] | undefined;
     return () => {
-      places ??= [...document.querySelectorAll("input, textarea")]
+      places ??= [...root.querySelectorAll("input, textarea")]
         .filter((el) => isWritten(el) && getComputedStyle(el).opacity === "0")
         .map((el) => el.getBoundingClientRect());
       return places;
@@ -3095,7 +3095,7 @@ export const recordInBrowser = (
     let all: ReadonlySet<Element> | undefined;
     return () => {
       all ??= new Set(
-        [...document.querySelectorAll(`input, textarea, ${EDITED}, ${OPENER}`)]
+        [...root.querySelectorAll(`input, textarea, ${EDITED}, ${OPENER}`)]
           .filter(
             (el) =>
               (!(el instanceof HTMLInputElement) || isWritten(el)) &&
