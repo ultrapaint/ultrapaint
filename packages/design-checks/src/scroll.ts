@@ -18,12 +18,14 @@ export interface ScrollThrough {
   readonly settle: () => Promise<void>;
   /** `watchBroughtInBrowser`. */
   readonly watchBrought: (designHeight?: number) => () => number;
+  /** `watchHiddenAgainInBrowser`. */
+  readonly watchHiddenAgain: () => () => void;
 }
 
 /**
- * Goes down the page and back to where it stood, waits for what that began, and leaves out what
- * a design seldom shows of it (`watchBroughtInBrowser`): it says how many elements that is, or null
- * for a page that fits in its window, which has nowhere to go and is left as it is.
+ * Goes down the page and back to where it stood, waits for what that began, and leaves out what a
+ * design seldom shows of what scrolling brought (`watchBroughtInBrowser`): it says how many elements
+ * that is, or null for a page that fits in its window, which has nowhere to go and is left as it is.
  *
  * It goes half a window at a time, so that each part of the page is once well inside the window:
  * many pages show a part only there.
@@ -35,6 +37,7 @@ export const scrollThroughInBrowser = async ({
   keepStorage,
   settle,
   watchBrought,
+  watchHiddenAgain,
 }: ScrollThrough): Promise<number | null> => {
   // Each in milliseconds: the whole way down;
   const mostScrolling = 10_000;
@@ -52,6 +55,7 @@ export const scrollThroughInBrowser = async ({
   }
   const putStorageBack = keepStorage();
   const leaveOutBrought = watchBrought(designHeight);
+  const stopWatching = watchHiddenAgain();
   const heightAtOpening = root.scrollHeight;
   const designEnd = Math.min(designHeight ?? 0, end);
   // To where the page ended, or further as a list grows, down to where the design ends.
@@ -131,6 +135,7 @@ export const scrollThroughInBrowser = async ({
   ]);
   await settle();
   await animationsHeld();
+  stopWatching();
   const leftOut = leaveOutBrought();
   if (leftOut > 0) {
     await drawn();
@@ -179,6 +184,8 @@ interface Brought {
 /** The page's window, where `watchBroughtInBrowser` keeps what it left out, in order. */
 interface BroughtWindow {
   broughtByScrolling?: readonly Brought[];
+  /** Leaves out what scrolling brought, and says how many elements that is. */
+  leaveOutBrought?: () => number;
 }
 
 /**
@@ -283,7 +290,7 @@ export const watchBroughtInBrowser = (designHeight?: number) => {
     return taken.slice(0, out);
   };
 
-  return () => {
+  const leaveOutBrought = () => {
     const held = [...heldInWindow()]
       .filter(
         ([el, place]) => !(heldAtOpening.has(el) || placesAtOpening.has(place))
@@ -304,7 +311,13 @@ export const watchBroughtInBrowser = (designHeight?: number) => {
     (window as BroughtWindow).broughtByScrolling = brought;
     return brought.length;
   };
+  (window as BroughtWindow).leaveOutBrought = leaveOutBrought;
+  return leaveOutBrought;
 };
+
+/** Leaves out once more what `watchBroughtInBrowser` does, in a page that changed since. */
+export const leaveOutBroughtInBrowser = () =>
+  (window as BroughtWindow).leaveOutBrought?.() ?? 0;
 
 /** Shows what `watchBroughtInBrowser` left out, or leaves it out again. */
 export const showBroughtInBrowser = (shown: boolean) => {

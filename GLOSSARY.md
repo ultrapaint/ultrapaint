@@ -715,10 +715,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   `build-check.ts` over the elements `record.ts` reads on both sides, the build read by the
   server's `BuildBrowser`. A **reading** is those elements as the build shows them at one moment: as
   it opens, and once **scrolled through**, taken down its page and back to where it opened; the
-  one nearer the design is the build's (`build-readings.ts`). Before each, and before its picture, the
-  build is **held**: what moves in it stands at its end, as in a **still frame** (`still.ts`, which
-  has the frame's rules too). What scrolling **brought** that a design seldom shows, a bar held in
-  the window or a list's last new rows, is left out of the second (`scroll.ts`). The check reports each **difference** by the design's layer and id with the two
+  one nearer the design is the build's (`build-readings.ts`). Where an element **hides again** as it
+  leaves the window, there is a third, with it shown (`hidden-again.ts`). Before each, and before its
+  picture, the build is **held**: what moves in it stands at its end, as in a **still frame**
+  (`still.ts`, which has the frame's rules too). What scrolling **brought** that a design seldom
+  shows, a bar held in the window or a list's last new rows, is left out of the last two
+  (`scroll.ts`). The check reports each **difference** by the design's layer and id with the two
   values, its **knock-ons** listed under the mistake they follow from, an order by the **stretch**
   of children that moved, and a side-by-side picture, the differences numbered on both. A thing's
   **place** is where in its box the layout holds it, its start, middle or end, as it is seen
