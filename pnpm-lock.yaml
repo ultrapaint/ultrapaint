@@ -567,6 +567,9 @@ importers:
       '@ultrapaint/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@ultrapaint/design-checks':
+        specifier: workspace:*
+        version: link:../design-checks
       '@ultrapaint/design-document':
         specifier: workspace:*
         version: link:../design-document

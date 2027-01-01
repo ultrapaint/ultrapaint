@@ -4,10 +4,10 @@
  * the page as its source: plain DOM code that reaches nothing outside itself.
  */
 
-/** How far the page is scrolled through, and the functions of this module it does that with. */
+/** How far the page is scrolled through, and the functions it does that with. */
 export interface ScrollThrough {
-  /** `animationsEndInBrowser`. */
-  readonly animationsEnd: () => Promise<void>;
+  /** `animationsHeldInBrowser`. */
+  readonly animationsHeld: () => Promise<void>;
   /** How tall the design is, where it is known: a list the build grew is read as far as that. */
   readonly designHeight?: number | undefined;
   /** How far down it goes, in CSS pixels from the page's top, where the page goes further. */
@@ -29,7 +29,7 @@ export interface ScrollThrough {
  * many pages show a part only there.
  */
 export const scrollThroughInBrowser = async ({
-  animationsEnd,
+  animationsHeld,
   designHeight,
   end,
   keepStorage,
@@ -130,35 +130,15 @@ export const scrollThroughInBrowser = async ({
     wait(mostLoading),
   ]);
   await settle();
-  await animationsEnd();
+  await animationsHeld();
   const leftOut = leaveOutBrought();
+  if (leftOut > 0) {
+    await drawn();
+  }
   // A row taken out and put back enters the page again.
-  await animationsEnd();
+  await animationsHeld();
   putStorageBack();
   return leftOut;
-};
-
-/** Waits for the animations that run and end soon. */
-export const animationsEndInBrowser = async () => {
-  /** In milliseconds. */
-  const mostAnimating = 2000;
-  const ending = document.getAnimations().filter((animation) => {
-    const { endTime } = animation.effect?.getComputedTiming() ?? {};
-    // One that never ends, that goes with the scrolling or that is long is read as it stands.
-    return (
-      animation.playState === "running" &&
-      animation.timeline === document.timeline &&
-      Number(endTime) - Number(animation.currentTime) <= mostAnimating
-    );
-  });
-  await Promise.race([
-    Promise.allSettled(ending.map(({ finished }) => finished)),
-    new Promise((resolve) => setTimeout(resolve, mostAnimating)),
-  ]);
-  // The page shows how they ended only in its next frame.
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-  );
 };
 
 /**

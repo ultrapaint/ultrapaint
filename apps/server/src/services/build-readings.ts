@@ -49,7 +49,7 @@ type Nearness = Pick<BuildCheck, "differences" | "paired">;
 export type Compare = (elements: BuildReading["elements"]) => Nearness;
 
 /** How long a build has to be scrolled through and read: more than the page gives itself for it. */
-const SCROLL = Duration.seconds(30);
+const SCROLL = Duration.seconds(40);
 
 /** How long a build has to be pictured, once it was scrolled through. */
 const PICTURE = Duration.seconds(30);

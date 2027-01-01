@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ultrapaint/contracts": "workspace:*",
+    "@ultrapaint/design-checks": "workspace:*",
     "@ultrapaint/design-document": "workspace:*",
     "@zumer/snapdom": "3.8.3"
   },

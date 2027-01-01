@@ -711,9 +711,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   `build-check.ts` over the elements `record.ts` reads on both sides, the build read by the
   server's `BuildBrowser`. A **reading** is those elements as the build shows them at one moment: as
   it opens, and once **scrolled through**, taken down its page and back to where it opened; the
-  one nearer the design is the build's (`build-readings.ts`). What scrolling **brought** that a
-  design seldom shows, a bar held in the window or a list's last new rows, is left out of the second
-  (`scroll.ts`). The check reports each **difference** by the design's layer and id with the two
+  one nearer the design is the build's (`build-readings.ts`). Before each, and before its picture, the
+  build is **held**: what moves in it stands at its end, as in a **still frame** (`still.ts`, which
+  has the frame's rules too). What scrolling **brought** that a design seldom shows, a bar held in
+  the window or a list's last new rows, is left out of the second (`scroll.ts`). The check reports each **difference** by the design's layer and id with the two
   values, its **knock-ons** listed under the mistake they follow from, an order by the **stretch**
   of children that moved, and a side-by-side picture, the differences numbered on both. A thing's
   **place** is where in its box the layout holds it, its start, middle or end, as it is seen
@@ -1142,7 +1143,8 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Still frame**: a frame whose animations finish at once, whose transitions are cut and which is
   cut to its box, not scrolling (`FrameShown.still`, the host's `data-ed-still`, ADR 0008): what a
   picture is taken of, and a frame of the page canvas (a page's, a variation's beside it) while it
-  is a picture, out of interact mode. A skeleton's shimmer moves even so.
+  is a picture, out of interact mode. A skeleton's shimmer moves even so. A build that is checked
+  against its design is **held** where a still frame would stand, by other means (**Build check**).
 - **Page error**: what went wrong drawing a frame's page (preview-core's `PageError`): a part
   threw. The editor frame keeps its latest, whoever listens and on screen or parked, until the
   frame draws again.
