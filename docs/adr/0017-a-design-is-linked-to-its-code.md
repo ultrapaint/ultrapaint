@@ -363,7 +363,9 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   lacks, or has in another colour or width, is one `ring` line with both values, `ring 2 #2563eb →
   none`, on the box. It is the same whoever draws it: a shadow, an outline or a border, on its
   element, on a box at its place or around it as a gap would set the ring off, or on what styles draw
-  there. Widths that differ by half a pixel are one.
+  there. Widths that differ by half a pixel are one. A box filled in the ring's colour draws it too,
+  as wide as its fill is seen around what covers the rest of it; where that is another width, the line
+  is that of a box the build adds.
 
   A gap is the offset of an outline, or a ring in the colour behind it. Over a picture, whose colours
   are not known, it is one in the colour of the box, of the page or white. The width told is that of

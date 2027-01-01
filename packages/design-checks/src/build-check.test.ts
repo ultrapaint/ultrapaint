@@ -6842,16 +6842,40 @@ describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
     );
   });
 
-  it(
-    "is the same as a fill around the card, and around the gap",
-    async () => {
-      const built = plans("", BORDER).replace(
-        plan(1, BORDER),
-        `<div style="background:${BLUE};padding:2px;margin:-4px"><div style="background:#ffffff;padding:2px">${plan(1, BORDER)}</div></div>`
-      );
+  /** The second card in a fill `wide` px wider than the gap, which a fill or its own ring draws. */
+  const filled = (wide: number, isOwnGap = false) => {
+    const chosen = plan(
+      1,
+      BORDER + (isOwnGap ? "outline:2px solid #ffffff" : "")
+    );
+    const inside = isOwnGap
+      ? chosen
+      : `<div style="background:#ffffff;padding:2px">${chosen}</div>`;
+    return plans("", BORDER).replace(
+      plan(1, BORDER),
+      `<div style="background:${BLUE};padding:${isOwnGap ? wide + 2 : wide}px;margin:-${wide + 2}px">${inside}</div>`
+    );
+  };
+  const isAdded = (at: string) =>
+    numbered([
+      `Group* (group): a box in it, ${at}, fill #2563eb, is not in the design`,
+    ]);
+  it.each([
+    ["as wide", filled(2), []],
+    ["as wide, around a gap that is a ring", filled(2, true), []],
+    ["narrower", filled(1), isAdded("166×60 at 173, -3")],
+    ["wider", filled(6), isAdded("176×70 at 168, -8")],
+    [
+      "wider, around a gap that is a ring",
+      filled(6, true),
+      isAdded("176×70 at 168, -8"),
+    ],
+  ])(
+    "is the same as a fill around the card and the gap that is seen as wide: %s",
+    async (_, built, lines) => {
       assert.deepStrictEqual(
         await said(plans(shadows(BLUE), BORDER), built),
-        []
+        lines
       );
     },
     BROWSER_TIMEOUT
