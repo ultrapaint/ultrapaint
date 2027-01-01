@@ -40,6 +40,8 @@ const LINE_NUMBER = /^\d+\. /;
 const OPENING = /^<\w+/;
 /** A drawn page's frame size, as its HTML sets it. */
 const FRAME_SIZE = /width:(\d+)px;height:(\d+)px/;
+/** A field of several lines, whole. */
+const TEXTAREA = /<textarea[^>]*><\/textarea>/;
 
 const CHROME = [
   "/usr/bin/google-chrome",
@@ -6401,6 +6403,17 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       assert.deepStrictEqual(await said(plans(1), thick(3)), [
         "1. *Quay* (plan1): border 1 #d4d4d8 → 3 #2563eb",
       ]);
+      // One side as thick as the two is no border around the card.
+      const under = plans(
+        1,
+        "border:0;border-bottom:2px solid #2563eb;padding:17px 17px 15px"
+      );
+      assert.deepStrictEqual(await said(both, under), [
+        "1. *Quay* (plan1): border top, right, left 1 #2563eb → none",
+      ]);
+      assert.deepStrictEqual(await said(under, both), [
+        "1. *Quay* (plan1): border top, right, left none → 1 #2563eb",
+      ]);
     },
     BROWSER_TIMEOUT
   );
@@ -6562,6 +6575,31 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
     BROWSER_TIMEOUT
   );
 
+  it(
+    "says nothing on a field in a frame of the editor's that the build draws with no field in it",
+    async () => {
+      // As a frame has it: in a shadow root.
+      const design = await recorded(
+        `<body style="margin:0"><div class="ed-host"><template shadowrootmode="open"><div data-ed-node="root">${withRing(COMPOSER, BLUE)}</div></template></div></body>`,
+        undefined
+      );
+      const build = await recordedWith(
+        unnamed(
+          withRing(COMPOSER, "").replace(
+            TEXTAREA,
+            '<div style="height:96px"></div>'
+          )
+        )
+      );
+      const lines = reported(design, build, CARDS);
+      assert.deepStrictEqual(
+        lines.filter((line) => line.includes(": ring")),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
   it.each([
     [
       "a button",
@@ -6634,6 +6672,11 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       "a hairline hardly seen",
       plan(0, "box-shadow:0 0 0 1px #0000000d"),
       plan(0),
+    ],
+    [
+      "a hairline on a card hardly seen",
+      plan(0, "opacity:0.05;box-shadow:0 0 0 1px #000000"),
+      plan(0, "opacity:0.05"),
     ],
   ])(
     "says nothing of one that is not seen: %s",

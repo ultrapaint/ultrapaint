@@ -9047,8 +9047,8 @@ const checkSides = (
       );
     };
     /**
-     * Whether one side draws as one border what is a border and a ring in its colour on the other. Not
-     * where the borders are more than a pixel apart, which moves what the box holds.
+     * Whether one side draws as one border what is a border and a ring in its colour on the other, all
+     * around both. Not where the borders are more than a pixel apart, which moves what the box holds.
      */
     const isOneWithRing = (a?: DrawnLine, b?: DrawnLine) => {
       const off = Math.abs(lineWidthOf(a?.border) - lineWidthOf(b?.border));
@@ -9058,6 +9058,7 @@ const checkSides = (
         off > 0.5 &&
         off <= 1 &&
         sameColour(a.line, b.line) &&
+        [a, b].every(({ n }) => linesAround(n).every(Boolean)) &&
         Math.abs(
           widthWith(a, compared.design) - widthWith(b, compared.build)
         ) <= 0.5
@@ -11407,7 +11408,7 @@ const checkSides = (
       const behind = held.seenColourOf("#00000000", one);
       return (
         lineWidthOf(one.line) <= 1 &&
-        channels(one.colour)[3] !== 255 &&
+        (channels(one.colour)[3] ?? 255) * (one.n.opacity ?? 1) < 255 &&
         seen !== undefined &&
         behind !== undefined &&
         channels(seen).every(
