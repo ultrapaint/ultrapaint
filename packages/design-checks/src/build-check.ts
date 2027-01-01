@@ -11423,6 +11423,24 @@ const checkSides = (
       others: ReturnType<typeof shadowsOf<Ringed>>
     ) => {
       const theirs = otherThan(mine);
+      const isComparedOn = (one: Ringed, host: Node) => {
+        const { n } = one;
+        const other = mine.nodes[theirs.matched.get(host.i) ?? -1];
+        const [d, b] = designFirst(mine, [n, host]);
+        return !(
+          host.clipped ||
+          isForField(theirs, host) ||
+          isPage(d.i) ||
+          isToggleSized(d) ||
+          isPageSized(b) ||
+          // What has moved to its place is the box of another.
+          (other && other !== n && !sameBox(other, n)) ||
+          isToldOf(one, d, b) ||
+          held.shadowOf(n) === undefined ||
+          !held.isSeenOn(one, host) ||
+          isFaint(one, held)
+        );
+      };
       /** The box `theirs` has for `one`, where that is a ring seen there and one that is compared. */
       const comparedAt = (one: Ringed) => {
         const { n } = one;
@@ -11432,20 +11450,7 @@ const checkSides = (
           return;
         }
         const host = held.hostOf(n, one.box);
-        const other = mine.nodes[theirs.matched.get(host?.i ?? -1) ?? -1];
-        const [d, b] = designFirst(mine, [n, host]);
-        return host &&
-          !(host.clipped || isForField(theirs, host)) &&
-          !(d && (isPage(d.i) || isToggleSized(d))) &&
-          !(b && isPageSized(b)) &&
-          // What has moved to its place is the box of another.
-          !(other && other !== n && !sameBox(other, n)) &&
-          !isToldOf(one, d, b) &&
-          held.shadowOf(n) !== undefined &&
-          held.isSeenOn(one, host) &&
-          !isFaint(one, held)
-          ? host
-          : undefined;
+        return host && isComparedOn(one, host) ? host : undefined;
       };
       /** Whether the element held to that of `one` has the same ring, as most of a right build do. */
       const isSame = (one: Ringed) => {
@@ -11453,26 +11458,20 @@ const checkSides = (
         return other?.line === one.line;
       };
       for (const one of held.own) {
-        if (isSame(one)) {
-          continue;
-        }
-        const host = comparedAt(one);
+        const host = isSame(one) ? undefined : comparedAt(one);
         const there = host && thereOf(one, host, theirs, held, others);
         if (!host || there === "alike" || there === "unsure") {
           continue;
         }
-        const line = there?.line ?? "none";
-        if (
-          there &&
-          isToldOfBoth(one, there, designFirst(mine, [one.n, host])[0])
-        ) {
+        const [d, b] = designFirst(mine, [one.n, host]);
+        if (there && isToldOfBoth(one, there, d)) {
           continue;
         }
-        if (mine === inDesign) {
-          tell(one.n, host, { build: line, design: one.line });
-        } else {
-          tell(host, one.n, { build: one.line, design: line });
-        }
+        const [design, build] = designFirst(mine, [
+          one.line,
+          there?.line ?? "none",
+        ]);
+        tell(d, b, { build, design });
       }
     };
     compare(inDesign, lost, added);
