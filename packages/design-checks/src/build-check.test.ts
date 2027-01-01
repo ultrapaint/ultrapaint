@@ -807,8 +807,11 @@ describe.skipIf(CHROME === undefined)("what is drawn and read nowhere", () => {
       "b: 10×8 at 45, 16",
     ],
     [
-      "a frame its styles draw around it",
-      styled("position:absolute;inset:0;border:1px solid #18181b"),
+      "a frame its styles draw inside its own border",
+      styled(
+        "position:absolute;inset:0;border:1px solid #18181b",
+        "border:1px solid #e4e4e7"
+      ),
       "b: #18181b",
     ],
     [
@@ -864,6 +867,28 @@ describe.skipIf(CHROME === undefined)("what is drawn and read nowhere", () => {
     "is recorded of nothing else: %s",
     async (_, html) => {
       assert.deepStrictEqual(await marksOf(html), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is no frame at the edge of an element with no line of its own: it is its border",
+    async () => {
+      const page = await recorded(
+        `<body class="ed-host">${styled("position:absolute;inset:0;border:1px solid #18181b")}</body>`,
+        undefined
+      );
+      assert.deepInclude(
+        page.find(({ tag }) => tag === "b"),
+        { border: "1 #18181b", radius: 0 }
+      );
+      assert.deepStrictEqual(
+        page.flatMap(({ edged, unread }) => [
+          ...(edged ?? []),
+          ...(unread ?? []),
+        ]),
+        []
+      );
     },
     BROWSER_TIMEOUT
   );

@@ -24,7 +24,10 @@ export interface RecordedPlace {
  * large as its element, over it or seen behind it, has that `fill` and its corners.
  */
 export interface UnreadPlace extends RecordedPlace {
-  /** The box before or after what the element shows that draws it, where `styled` says what that is. */
+  /**
+   * The box before or after what the element shows that draws it, where `styled` says what that is,
+   * or the element's border does, where the line it draws at the edge is all the element shows.
+   */
   readonly by?: "after" | "before";
   readonly corners?: readonly number[];
   readonly fill?: string;
@@ -108,7 +111,11 @@ export interface RecordedElement {
    * it.
    */
   readonly behind?: readonly ("fill" | "ring")[];
-  /** Its border, `1 #d4d4d8`, the widest side's; absent when it has none. */
+  /**
+   * Its border, `1 #d4d4d8`, the widest side's; absent when it has none. Where it has no line of its
+   * own, the one its styles draw at its edge before or after what it shows, whose corners are its
+   * `corners` and `radius` then.
+   */
   readonly border?: string;
   /**
    * Whether none of its box is seen: what is around it hides what stands out of it (a slide beside
@@ -284,7 +291,8 @@ export interface RecordedElement {
   /**
    * Where something is drawn, in it or beside it, that is read nowhere here: what the browser
    * draws of a control (a select's arrow, a slider's thumb), the bar it scrolls with, a list's
-   * marker, what styles draw before or after it, a gradient over its fill, a tree of its own.
+   * marker, what styles draw before or after it, a gradient over its fill, a tree of its own. All
+   * of its box where its `border` is drawn there and is all it shows.
    */
   readonly unread?: readonly UnreadPlace[];
   /**
@@ -444,13 +452,13 @@ export const recordInBrowser = (
     });
 
   // Its border on each side from the top around, and the widest of them.
-  const bordersOf = (style: CSSStyleDeclaration) => {
+  const bordersOf = (style: CSSStyleDeclaration, opacity = 1) => {
     let widest = 0;
     let border: string | undefined;
     const lines = SIDES.map((side) => {
       const width = Number.parseFloat(style[`border${side}Width`]) || 0;
       const drawn = style[`border${side}Style`] !== "none";
-      const seen = colourOf(style[`border${side}Color`]);
+      const seen = colourOf(style[`border${side}Color`], opacity);
       if (!drawn || seen === undefined || width <= 0) {
         return "";
       }
@@ -1208,6 +1216,26 @@ export const recordInBrowser = (
     readonly lines?: true;
   }
 
+  // How its border is recorded, and the sides of it where they differ.
+  const borderAs = ({
+    border,
+    lines,
+  }: {
+    readonly border?: string | undefined;
+    readonly lines: readonly string[];
+  }) => ({
+    ...(border === undefined ? {} : { border }),
+    ...(lines.some((line) => line !== lines[0]) && { lines }),
+  });
+  // How round it is recorded to be, and its corners where they differ.
+  const cornersAs = (corners: readonly number[]) => {
+    const radius = Math.max(...corners);
+    return {
+      ...(corners.some((corner) => corner !== radius) && { corners }),
+      radius,
+    };
+  };
+
   // How it looks: its fill, border, corners and the face of its words. The paper a frame lays a
   // page with no fill on is the editor's: such a page has none, its background the application's.
   const looksOf = (
@@ -1216,7 +1244,8 @@ export const recordInBrowser = (
     wordsStyle: CSSStyleDeclaration,
     width: number,
     height: number,
-    hidden: Hidden
+    hidden: Hidden,
+    edge: EdgeBeside | undefined
   ) => {
     const backdrop = backdropOf(el, style);
     const { images = backdrop.backgroundImage } = hidden;
@@ -1229,15 +1258,12 @@ export const recordInBrowser = (
       images.includes("gradient") && background === undefined
         ? "gradient"
         : background;
-    const { border, lines } = bordersOf(style);
-    const corners = asSeen(el, cornersOf(style, width, height));
-    const radius = Math.max(...corners);
+    const radii = cornersOf(style, width, height);
     return {
       ...(fill === undefined ? {} : { fill }),
-      ...(border === undefined ? {} : { border }),
-      ...(lines.some((line) => line !== lines[0]) && { lines }),
-      ...(corners.some((corner) => corner !== radius) && { corners }),
-      ...(radius > 0 &&
+      ...borderAs(edge ?? bordersOf(style)),
+      ...cornersAs(asSeen(el, edge?.cornersWith(radii, fill) ?? radii)),
+      ...(Math.max(...radii) > 0 &&
         style.overflowX !== "visible" && { rounds: true as const }),
       // An element's own opacity fades all of it, and is `opacity`; a placeholder's, its words alone.
       color:
@@ -1251,7 +1277,6 @@ export const recordInBrowser = (
         .toLowerCase(),
       fontSize: Number.parseFloat(wordsStyle.fontSize) || 0,
       fontWeight: Number.parseFloat(wordsStyle.fontWeight) || 400,
-      radius,
     };
   };
 
@@ -1627,18 +1652,32 @@ export const recordInBrowser = (
     style.visibility === "visible" &&
     Number(style.opacity) !== 0;
 
-  const drawnBeside = (
-    el: Element,
-    side: "::after" | "::before",
-    style = getComputedStyle(el, side)
-  ) => {
-    if (!isShownBeside(style)) {
-      return false;
+  // What they write there, if more than a space.
+  const writtenBeside = ({ content }: CSSStyleDeclaration) =>
+    content.replace(/["\s\u200B]/g, "");
+
+  // The styles of that box, undefined where none can be seen. They are asked for of an element many
+  // times, and most have none.
+  const besides = {
+    "::after": new Map<Element, CSSStyleDeclaration | undefined>(),
+    "::before": new Map<Element, CSSStyleDeclaration | undefined>(),
+  };
+  const shownBeside = (el: Element, side: "::after" | "::before") => {
+    const known = besides[side];
+    if (!known.has(el)) {
+      const style = getComputedStyle(el, side);
+      known.set(el, isShownBeside(style) ? style : undefined);
     }
+    return known.get(el);
+  };
+
+  const drawnBeside = (el: Element, side: "::after" | "::before") => {
+    const style = shownBeside(el, side);
     return (
-      style.content.replace(/["\s\u200B]/g, "") !== "" ||
-      isPainted(style) ||
-      borderOf(style) !== undefined
+      style !== undefined &&
+      (writtenBeside(style) !== "" ||
+        isPainted(style) ||
+        borderOf(style) !== undefined)
     );
   };
 
@@ -1662,7 +1701,14 @@ export const recordInBrowser = (
         "url("
       ));
 
-  const isPicture = (el: Element, tag: string, style: CSSStyleDeclaration) => {
+  // Whether it is read as a picture. A line that its styles draw at its `edge`, and that is all it
+  // shows, is none.
+  const isPicture = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    edge: EdgeBeside | undefined
+  ) => {
     const isControl =
       el instanceof HTMLInputElement && !wordedTypes.includes(el.type);
     if (
@@ -1677,8 +1723,11 @@ export const recordInBrowser = (
       (isControl || !isField(el)) &&
       showsNothingInside(el) &&
       (el.shadowRoot !== null ||
-        drawnBeside(el, "::before") ||
-        drawnBeside(el, "::after"))
+        (["before", "after"] as const).some(
+          (by) =>
+            drawnBeside(el, `::${by}`) &&
+            !(edge?.isRule && edge.by.includes(by))
+        ))
     );
   };
 
@@ -1975,11 +2024,11 @@ export const recordInBrowser = (
     readonly line?: string;
     readonly place?: UnreadPlace;
   } => {
-    const style = getComputedStyle(el, side);
-    if (!isShownBeside(style)) {
+    const style = shownBeside(el, side);
+    if (!style) {
       return {};
     }
-    if (!drawnBeside(el, side, style)) {
+    if (!drawnBeside(el, side)) {
       const ring = ringedBeside(el, style, box);
       return borderOf(getComputedStyle(el)) === undefined
         ? { isRingedOff: ring?.isOff }
@@ -1991,7 +2040,7 @@ export const recordInBrowser = (
     }
     const { isAsPlaced, place } = placed;
     const line = borderOf(style)?.split(" ")[1];
-    const isEmpty = style.content.replace(/["\s\u200B]/g, "") === "";
+    const isEmpty = writtenBeside(style) === "";
     const isLine = isEmpty && line !== undefined && !isPainted(style);
     if (isLine && isAroundBy(RING_REACH, place, box)) {
       return { line };
@@ -2596,11 +2645,13 @@ export const recordInBrowser = (
 
   // The one image the styles of a box beside the words draw, where they write nothing there.
   const imageBeside = (el: Element, by: "after" | "before") => {
-    const own = getComputedStyle(el, `::${by}`);
+    const own = shownBeside(el, `::${by}`);
+    if (!own) {
+      return;
+    }
     const [image] = imagesIn(own);
     const isWords =
-      !own.content.startsWith("url(") &&
-      own.content.replace(/["\s\u200B]/g, "") !== "";
+      !own.content.startsWith("url(") && writtenBeside(own) !== "";
     return image && !isWords && drawnBeside(el, `::${by}`)
       ? { image, own }
       : undefined;
@@ -3332,9 +3383,9 @@ export const recordInBrowser = (
     if (DRAWS_NONE.includes(el.tagName.toLowerCase()) || el.shadowRoot) {
       return;
     }
-    const own = getComputedStyle(el, `::${by}`);
-    return isShownBeside(own) &&
-      own.content.replace(/["\s\u200B]/g, "") === "" &&
+    const own = shownBeside(el, `::${by}`);
+    return own &&
+      writtenBeside(own) === "" &&
       [own.backgroundImage, own.clipPath, own.maskImage].every(
         (value) => value === "none"
       ) &&
@@ -3491,6 +3542,453 @@ export const recordInBrowser = (
     };
   };
 
+  // Whether a shadow or an outline of its own draws a line around an element.
+  const hasLineAround = (style: CSSStyleDeclaration) =>
+    (style.boxShadow !== "none" || style.outlineStyle !== "none") &&
+    (linesAround(style).length > 0 ||
+      shadowsOf(style, { ...outerOf(style), x: 0, y: 0 }).rings.length > 0);
+
+  // The border on each side of an element that styles draw before or after what it shows, at the
+  // element's edge: it is seen as the element's own.
+  interface EdgeBeside {
+    readonly border: string;
+    readonly by: readonly ("after" | "before")[];
+    // The corners seen of an element that has its `own`, and its `fill` in them.
+    readonly cornersWith: (
+      own: readonly number[],
+      fill: string | undefined
+    ) => readonly number[];
+    // Whether the element is no thicker than a line, and that border all its styles draw there.
+    readonly isRule: boolean;
+    readonly lines: readonly string[];
+  }
+  // How far from an element's edge that of the box that draws it may be.
+  const AT_EDGE = 1.5;
+  // Up to how thick a box is a line, as a divider is.
+  const RULE = 4;
+  // Whether a box that styles draw never comes to rest, as a line that goes out from a picture over
+  // and over does.
+  const isEndless = (style: CSSStyleDeclaration) =>
+    style.animationName !== "none" &&
+    style.animationIterationCount.includes("infinite");
+  // The border that the box `style` is of shows, and how far out of the box it is: a line that a
+  // shadow or an outline draws along its edge is one where it has no other.
+  const lineOfBox = (style: CSSStyleDeclaration) => {
+    const its = bordersOf(style, Number(style.opacity));
+    if (
+      its.border !== undefined ||
+      (style.boxShadow === "none" && style.outlineStyle === "none")
+    ) {
+      return its.border === undefined ? undefined : { ...its, out: 0 };
+    }
+    const { rings } = shadowsOf(style, { ...outerOf(style), x: 0, y: 0 });
+    const ring = thinnestOf(rings);
+    if (!ring || Number(style.opacity) !== 1 || linesAround(style).length > 0) {
+      return;
+    }
+    const { line } = ringAs(ring);
+    return {
+      border: line,
+      lines: SIDES.map(() => line),
+      out: ring.side === "outside" ? ring.width : 0,
+    };
+  };
+  // Whether a box that styles draw behind what an element shows is not seen there.
+  const isLostBehind = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    by: "after" | "before",
+    own: CSSStyleDeclaration
+  ) =>
+    Number(own.zIndex) < 0 &&
+    !isolates(el) &&
+    (isPainted(style) || !isSeenBeside(el, `::${by}`, -1, false));
+  // How far out of the element's edge a line that is `out` of the box `own` is of, by its `size`, is
+  // on each side: undefined where it is not at that edge on every side, or is cut off there.
+  const outOfEdge = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    by: "after" | "before",
+    own: CSSStyleDeclaration,
+    size: { readonly height: number; readonly width: number },
+    out: number
+  ) => {
+    const box = outerOf(style);
+    const { a, b, c, d } = turnIn(own);
+    const isScaled = [Math.hypot(a, b), Math.hypot(c, d)].some(
+      (times) => Math.abs(times - 1) > 0.01
+    );
+    const isAsLarge = [size.width - box.width, size.height - box.height].every(
+      (more) => Math.abs(more + 2 * out) <= 2 * AT_EDGE
+    );
+    if (isScaled || !isAsLarge) {
+      return;
+    }
+    const middle = {
+      height: 0,
+      width: 0,
+      x: size.width / 2,
+      y: size.height / 2,
+    };
+    const moved = movedTo(own, size, middle);
+    const part = { x: moved.x - middle.x, y: moved.y - middle.y };
+    const laid = laidAlone(el, own, by, size);
+    const at =
+      placedAt(el, own, part) ??
+      (laid && { around: el, x: laid.x + part.x, y: laid.y + part.y });
+    if (at?.around !== el) {
+      return;
+    }
+    const over = [
+      -at.y,
+      at.x + size.width - box.width,
+      at.y + size.height - box.height,
+      -at.x,
+    ].map((far) => far + out);
+    const isCutOff =
+      style.overflowX !== "visible" && over.some((far) => far > 0.5);
+    // The fill of an element seen around a box with one of its own sets that box in from the edge.
+    const inwards = isPainted(style) && isPainted(own) ? 0.5 : AT_EDGE;
+    return !isCutOff && over.every((far) => far <= AT_EDGE && -far <= inwards)
+      ? over
+      : undefined;
+  };
+  // Whether nothing is seen through an element, where it is: a picture, or a box of one full colour.
+  const hidesAll = (el: Element, style: CSSStyleDeclaration) =>
+    el instanceof HTMLVideoElement ||
+    el instanceof HTMLImageElement ||
+    style.backgroundImage.includes("url(") ||
+    colourOf(style.backgroundColor)?.length === 7;
+  // Whether something the element holds lies over all of the box that styles draw `by` it, which is
+  // `over` the element's edge by so much on each side: nothing of that box is seen.
+  const isLostUnder = (
+    el: Element,
+    by: "after" | "before",
+    own: CSSStyleDeclaration,
+    over: readonly number[]
+  ) => {
+    const zIndex = Number(own.zIndex) || 0;
+    const isPlaced = own.position !== "static" || holdsPlaced(own);
+    const rect = el.getBoundingClientRect();
+    const [top = 0, right = 0, bottom = 0, left = 0] = over;
+    const isOver = (held: Element, style: CSSStyleDeclaration) => {
+      if (style.position === "static" && !isolates(held, style)) {
+        return zIndex < 0;
+      }
+      const level = Number(style.zIndex) || 0;
+      return (
+        level > zIndex || (level === zIndex && (by === "before" || !isPlaced))
+      );
+    };
+    const covers = (held: Element, isAbove: boolean): boolean => {
+      const style = getComputedStyle(held);
+      const at = held.getBoundingClientRect();
+      const isAround =
+        at.left <= rect.left - left + 0.25 &&
+        at.top <= rect.top - top + 0.25 &&
+        at.right >= rect.right + right - 0.25 &&
+        at.bottom >= rect.bottom + bottom - 0.25;
+      if (
+        Number(style.opacity) < 1 ||
+        !(isAround || ["contents", "inline"].includes(style.display))
+      ) {
+        return false;
+      }
+      const isNowAbove = isAbove || isOver(held, style);
+      return (
+        (isAround &&
+          isNowAbove &&
+          style.visibility === "visible" &&
+          hidesAll(held, style)) ||
+        [...held.children].some((child) => covers(child, isNowAbove))
+      );
+    };
+    return [...el.children].some((child) => covers(child, false));
+  };
+  // The names of the keyframes that only turn what moves by them.
+  let turning: Set<string> | undefined;
+  const framesIn = (rules: CSSRuleList): CSSKeyframesRule[] =>
+    [...rules].flatMap((rule) => {
+      if (rule instanceof CSSKeyframesRule) {
+        return [rule];
+      }
+      const isStyle = rule instanceof CSSStyleRule;
+      return rule instanceof CSSGroupingRule && !isStyle
+        ? framesIn(rule.cssRules)
+        : [];
+    });
+  const rulesOf = (sheet: CSSStyleSheet) => {
+    try {
+      return framesIn(sheet.cssRules);
+    } catch {
+      // A page may read no rule of a sheet from another site.
+      return [];
+    }
+  };
+  const isTurn = ({ style }: CSSKeyframeRule) =>
+    [...style].every(
+      (name) =>
+        name === "rotate" ||
+        name === "animation-timing-function" ||
+        (name === "transform" &&
+          /^(none|(rotateZ?\([^()]*\)\s*)+)$/gi.test(style.transform))
+    );
+  const turningNames = () => {
+    const tree = inFrame && root instanceof ShadowRoot ? root : document;
+    const names = new Set<string>();
+    for (const { cssRules, name } of [
+      ...tree.styleSheets,
+      ...tree.adoptedStyleSheets,
+    ].flatMap(rulesOf)) {
+      const onlyTurns = [...cssRules].every((rule) =>
+        isTurn(rule as CSSKeyframeRule)
+      );
+      // The last of a name counts.
+      if (onlyTurns) {
+        names.add(name);
+      } else {
+        names.delete(name);
+      }
+    }
+    return names;
+  };
+  // Whether all that moves a box without end turns it, as a spinner is turned.
+  const isTurning = ({ animationName }: CSSStyleDeclaration) => {
+    turning ??= turningNames();
+    const names = turning;
+    return animationName.split(", ").every((name) => names.has(name));
+  };
+  // Whether a box that styles draw is painted in the one colour of its border, or is all border: it
+  // is seen as a fill, and no line of it.
+  const isAllFill = (
+    own: CSSStyleDeclaration,
+    { lines }: { readonly lines: readonly string[] },
+    size: Size
+  ) => {
+    const [first = ""] = lines;
+    const [width = "0", colour] = first.split(" ");
+    const isOne = lines.every((line) => line === first);
+    return (
+      isOne &&
+      (2 * Number.parseFloat(width) >=
+        Math.min(size.height, size.width) - 0.5 ||
+        colour === colourOf(own.backgroundColor, Number(own.opacity)))
+    );
+  };
+  // How far in from each side of a box the shape it is cut to lies: undefined of a path, and NaN
+  // where it is not known.
+  const cutInwards = ({ clipPath }: CSSStyleDeclaration, size: Size) => {
+    const [shape] = clipPath.matchAll(
+      /^(inset|circle|ellipse|polygon)\((.*)\)$/g
+    );
+    if (!shape) {
+      return;
+    }
+    const [, kind, given = ""] = shape;
+    const { height, width } = size;
+    if (kind === "inset") {
+      const [edges = ""] = given.split(" round ");
+      const [top = "", right = top, bottom = top, left = right] =
+        partsOf(edges);
+      return [
+        lengthOf(top, height),
+        lengthOf(right, width),
+        lengthOf(bottom, height),
+        lengthOf(left, width),
+      ];
+    }
+    const between = (alongs: readonly number[], offs: readonly number[]) => [
+      Math.min(...offs),
+      width - Math.max(...alongs),
+      height - Math.max(...offs),
+      Math.min(...alongs),
+    ];
+    if (kind === "polygon") {
+      const points = given
+        .split(",")
+        .map(partsOf)
+        .filter(({ length }) => length > 1);
+      return between(
+        points.map(([its = ""]) => lengthOf(its, width)),
+        points.map(([, its = ""]) => lengthOf(its, height))
+      );
+    }
+    const [radii = "", middle = "50% 50%"] = given.split(/ ?at /g);
+    const [first = "", second = first] = partsOf(radii);
+    // One as large as the box leaves room for has no length.
+    if (radii === "" || radii.includes("side")) {
+      return;
+    }
+    const [along = "", off = ""] = partsOf(middle);
+    const isRound = kind === "circle";
+    const mean = Math.hypot(width, height) / Math.SQRT2;
+    const across = lengthOf(first, isRound ? mean : width);
+    const down = lengthOf(second, isRound ? mean : height);
+    const at = { x: lengthOf(along, width), y: lengthOf(off, height) };
+    return between([at.x - across, at.x + across], [at.y - down, at.y + down]);
+  };
+  // Whether the shape a box is cut to leaves nothing of its line, as of one that is drawn from side
+  // to side under the pointer.
+  const isCutAway = (
+    own: CSSStyleDeclaration,
+    { lines, out }: { readonly lines: readonly string[]; readonly out: number },
+    size: Size
+  ) => {
+    const [top = 0, right = 0, bottom = 0, left = 0] =
+      cutInwards(own, size) ?? [];
+    const inwards = [top, right, bottom, left];
+    return (
+      top + bottom > size.height - 0.1 ||
+      left + right > size.width - 0.1 ||
+      lines.every((line, at) => {
+        const width = Number.parseFloat(line) || 0;
+        return width === 0 || (inwards[at] ?? 0) >= width - out;
+      })
+    );
+  };
+  // The box that styles draw `by` what an element shows, where its border is at the element's edge:
+  // a box that is turned is where it was laid out, as an element that is turned is.
+  const edgeBoxOf = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    by: "after" | "before"
+  ) => {
+    const own = shownBeside(el, `::${by}`);
+    if (!own || writtenBeside(own) !== "") {
+      return;
+    }
+    const line = lineOfBox(own);
+    if (!line) {
+      return;
+    }
+    const size = outerOf(own);
+    const over = outOfEdge(el, style, by, own, size, line.out);
+    const isPassing =
+      isEndless(own) &&
+      (isPainted(style) || !showsNothingInside(el)) &&
+      !isTurning(own);
+    return over === undefined ||
+      isPassing ||
+      isAllFill(own, line, size) ||
+      (own.clipPath !== "none" && isCutAway(own, line, size)) ||
+      isLostBehind(el, style, by, own) ||
+      isLostUnder(el, by, own, over)
+      ? undefined
+      : { line, own, size };
+  };
+  // The border that styles draw so for an element that shows no line of its own at its edge. Where
+  // the boxes before and after both have one on a side, that of the upper box is seen there.
+  const edgeBeside = (
+    el: Element,
+    style: CSSStyleDeclaration
+  ): EdgeBeside | undefined => {
+    if (
+      DRAWS_NONE.includes(el.tagName.toLowerCase()) ||
+      el.shadowRoot !== null ||
+      isPage(el) ||
+      borderOf(style) !== undefined
+    ) {
+      return;
+    }
+    const boxes = (["after", "before"] as const)
+      .flatMap((by) => {
+        const box = edgeBoxOf(el, style, by);
+        return box ? [{ ...box, by }] : [];
+      })
+      .sort(
+        (one, other) =>
+          (Number(other.own.zIndex) || 0) - (Number(one.own.zIndex) || 0)
+      );
+    const [upper] = boxes;
+    if (!upper || hasLineAround(style)) {
+      return;
+    }
+    const box = outerOf(style);
+    const isCut = style.overflowX !== "visible";
+    const isAsLarge =
+      Math.abs(upper.size.width - box.width) <= 0.5 &&
+      Math.abs(upper.size.height - box.height) <= 0.5;
+    const lines = SIDES.map(
+      (_, at) =>
+        boxes.map(({ line }) => line.lines[at] ?? "").find((its) => its) ?? ""
+    );
+    const seen = cornersOf(upper.own, upper.size.width, upper.size.height);
+    return {
+      border: lines.reduce((widest, line) =>
+        (Number.parseFloat(line) || 0) > (Number.parseFloat(widest) || 0)
+          ? line
+          : widest
+      ),
+      by: boxes.map(({ by }) => by),
+      cornersWith: (own, fill) =>
+        seen.map((corner, at) => {
+          const its = own[at] ?? 0;
+          // Nothing else shows how round it is.
+          if (fill === undefined && !isCut && isAsLarge) {
+            return corner;
+          }
+          const isIts =
+            its > 0 && (isCut || Math.abs(its - corner) <= 2 * AT_EDGE);
+          const shown = isIts ? its : corner;
+          return fill === undefined
+            ? Math.max(shown, corner)
+            : Math.min(shown, its);
+        }),
+      isRule:
+        Math.min(box.height, box.width) <= RULE &&
+        boxes.every(({ own }) => !isPainted(own)),
+      lines,
+    };
+  };
+  // What styles draw `by` what an element shows, but for the border that is read as the element's.
+  const besideEdgeOf = (
+    el: Element,
+    by: "after" | "before",
+    box: RecordedPlace,
+    edge: EdgeBeside | undefined,
+    styled: readonly StyledPicture[]
+  ) => {
+    let showsNoMore = edge?.by.includes(by) === true;
+    if (edge) {
+      const own = shownBeside(el, `::${by}`);
+      if (!own || (showsNoMore && !isPainted(own))) {
+        return { showsNoMore };
+      }
+      // One that is scaled to nothing, as the dot of a radio not chosen, shows nothing either.
+      const { a, b } = turnIn(own);
+      showsNoMore ||= a === 0 && b === 0;
+    }
+    const { isRingedOff, line, place } = besideOf(el, `::${by}`, box);
+    const isRead = styled.some((picture) => picture.by === by);
+    return {
+      isRingedOff,
+      line: showsNoMore ? undefined : line,
+      place: place && isRead ? { ...place, by } : place,
+      showsNoMore,
+    };
+  };
+
+  // The border that styles draw so may be all that an element shows, as of a spinner. It is then a
+  // picture with a place all over its box, and the check takes it for the one or for the other.
+  const borderPlaces = (
+    el: Element,
+    tag: string,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace,
+    edge: EdgeBeside | undefined,
+    styled: readonly StyledPicture[],
+    beside: readonly ReturnType<typeof besideEdgeOf>[]
+  ) => {
+    const isAll =
+      edge !== undefined &&
+      styled.length === 0 &&
+      beside.every(
+        ({ showsNoMore, line, place }) => showsNoMore || !(line || place)
+      ) &&
+      isPicture(el, tag, style, edge);
+    return isAll ? [{ ...box, by: edge.by[0] }] : [];
+  };
+
   // What is drawn of an element that no element here is: where, and the colours of its lines. What it
   // draws before and after what it holds is seen as that is, `inside` it.
   const unreadOf = (
@@ -3502,18 +4000,15 @@ export const recordInBrowser = (
     inside: Clips,
     isUnseen: boolean,
     hidden: Hidden,
-    parent: number
+    parent: number,
+    edge: EdgeBeside | undefined
   ): Pick<RecordedElement, "edged" | "halo" | "ring" | "styled" | "unread"> => {
-    const styled = styledIn(el, style, inside, isUnseen);
-    const beside = (["before", "after"] as const).map((by) => {
-      const { isRingedOff, line, place } = besideOf(el, `::${by}`, box);
-      const isRead = styled.some((picture) => picture.by === by);
-      return {
-        isRingedOff,
-        line,
-        place: place && isRead ? { ...place, by } : place,
-      };
-    });
+    const styled = styledIn(el, style, inside, isUnseen).filter(
+      ({ by }) => by === "background" || !edge?.by.includes(by)
+    );
+    const beside = (["before", "after"] as const).map((by) =>
+      besideEdgeOf(el, by, box, edge, styled)
+    );
     const { isFilled, lines, rings } = shadowsOf(style, box, hidden);
     const { images = style.backgroundImage } = hidden;
     const rect = el.getBoundingClientRect();
@@ -3532,6 +4027,7 @@ export const recordInBrowser = (
       ...barPlaces(el, style, box),
       ...markerPlaces(style, box),
       ...beside.flatMap(({ place }) => place ?? []),
+      ...borderPlaces(el, tag, style, box, edge, styled, beside),
     ].map(({ height, width, x, y, ...looks }) => ({
       ...looks,
       height: round(height),
@@ -4744,11 +5240,8 @@ export const recordInBrowser = (
     side: "::after" | "::before",
     box: RecordedPlace
   ): readonly Cast[] | undefined => {
-    const style = getComputedStyle(el, side);
-    if (
-      !isShownBeside(style) ||
-      (style.boxShadow === "none" && style.filter === "none")
-    ) {
+    const style = shownBeside(el, side);
+    if (!style || (style.boxShadow === "none" && style.filter === "none")) {
       return [];
     }
     const filled = strengthOf(colourOf(style.backgroundColor));
@@ -4862,10 +5355,11 @@ export const recordInBrowser = (
     const { height, width } = box;
     const id = el.getAttribute(idAttribute);
     const wordsStyle = wordsStyleOf(el, style);
-    const looks = looksOf(el, style, wordsStyle, width, height, hidden);
+    const edge = edgeBeside(el, style);
+    const looks = looksOf(el, style, wordsStyle, width, height, hidden, edge);
     const cutOut = looks.fill !== undefined && isCutOut(el, tag, style);
     const ink = tag === "svg" && !cutOut ? inkOf(el, style) : undefined;
-    const picture = isPicture(el, tag, style);
+    const picture = isPicture(el, tag, style, edge);
     const glyph =
       cutOut || picture || isImage(tag) ? glyphOf(el, tag, style) : undefined;
     return {
@@ -4894,7 +5388,8 @@ export const recordInBrowser = (
         inside,
         isUnseen,
         hidden,
-        parent
+        parent,
+        edge
       ),
       ...meaningOf(el, tag),
     };

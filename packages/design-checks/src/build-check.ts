@@ -724,6 +724,13 @@ const showsPhoto = (n: Node) =>
 const isBox = (n: Node) =>
   !isPicture(n) || (n.unread !== undefined && draws(n));
 
+/** Whether all it shows is a border that its styles draw before or after it. */
+const isBorderBeside = (n: Node) =>
+  n.picture === true &&
+  n.border !== undefined &&
+  n.styled === undefined &&
+  n.unread?.some(({ by }) => by !== undefined) === true;
+
 /** How much of what it is in a box takes that fills it but for a padding. */
 const MOST = 0.75;
 
@@ -8017,6 +8024,35 @@ const checkSides = (
     }
   };
   readFrames();
+  /**
+   * Reads what shows only a border that styles draw before or after it as an element with that border,
+   * but where a picture stands for it on the other side: then it is a picture too.
+   */
+  const readBordersBeside = () => {
+    for (const [at, by] of pair) {
+      const two = [D[at] as Node, B[by] as Node] as const;
+      for (const [n, other] of [two, [two[1], two[0]] as const]) {
+        if (!isBorderBeside(n)) {
+          continue;
+        }
+        const isOfPicture =
+          isPicture(other) && !isBorderBeside(other) && !draws(other);
+        Object.assign(
+          n,
+          isOfPicture
+            ? {
+                border: undefined,
+                corners: undefined,
+                edged: [lineColourOf(n.border) ?? ""],
+                lines: undefined,
+                radius: 0,
+              }
+            : { picture: undefined, unread: undefined }
+        );
+      }
+    }
+  };
+  readBordersBeside();
   /** The nearest layer at or around `d`, else `d` itself. */
   const layerOf = (d: Node): number => {
     for (let at = d.i; at >= 0; at = D[at]?.parent ?? -1) {
