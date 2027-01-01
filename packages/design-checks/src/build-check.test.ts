@@ -9736,6 +9736,29 @@ describe.skipIf(CHROME === undefined)(
       BROWSER_TIMEOUT
     );
 
+    it.each<[string, Grid]>([
+      ["as wide as its columns leave it", { wide: 402 }],
+      ["of a set width", { columns: "200px 200px", css: "width:max-content" }],
+      ["with one column", { columns: "1fr" }],
+    ])(
+      "has a wider line told of once where both sides draw a filled box: a grid %s",
+      async (_, grid) => {
+        const toldOf = (other: Grid) =>
+          said(filled(grid), filled({ ...grid, ...other }));
+        assert.deepStrictEqual(await toldOf({}), []);
+        assert.deepStrictEqual(await toldOf({ width: 2 }), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #d4d4d8",
+        ]);
+        assert.deepStrictEqual(await toldOf({ line: "#dc2626", width: 2 }), [
+          "1. *Grid* (grid): border 1 #d4d4d8 → 2 #dc2626",
+        ]);
+        assert.deepStrictEqual(await toldOf({ line: "#dc2626" }), [
+          "1. *Grid* (grid): fill #d4d4d8 → #dc2626",
+        ]);
+      },
+      BROWSER_TIMEOUT
+    );
+
     const ROUND = "border-radius:12px;overflow:hidden";
     const BETWEEN = "gap:1px;background:#d4d4d8";
     const AROUND = "border:1px solid #d4d4d8";

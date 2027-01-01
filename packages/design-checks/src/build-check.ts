@@ -6990,6 +6990,42 @@ const checkSides = (
     }
   };
   /**
+   * Reads the line of a lattice as the border of its box on both sides, where each draws it as that
+   * filled box and it is wider on one: it is then told once, and not as the places of the cells.
+   */
+  const joinWidths = (
+    drawn: Filled,
+    built: Filled,
+    isAroundAsWide: boolean
+  ) => {
+    const pairs = drawn.cells.flatMap((d) => {
+      const b = built.cells.find((cell) => cell.i === pair.get(d.i));
+      return b ? [[d, b] as const] : [];
+    });
+    const isWhole = [drawn, built].every(
+      ({ box, cells }) =>
+        box.border === undefined && cells.length === pairs.length
+    );
+    if (!isWhole) {
+      return;
+    }
+    const laidOf = (filled: Filled, { nodes }: Side): Latticed => ({
+      around: linesAroundOf(filled, filled.box).map((line) => line ?? ""),
+      boxes: [filled.box],
+      cells: filled.cells,
+      lattice: filled.lattice,
+      line: lineAs(filled.lattice.width, filled.box.fill),
+      nodes,
+      places: filled.places,
+    });
+    const sides = [laidOf(drawn, inDesign), laidOf(built, inBuild)] as const;
+    fitLattice(sides, pairs);
+    for (const { around, boxes, line } of sides) {
+      const lines = isAroundAsWide ? around.map(() => line) : around;
+      Object.assign(boxes[0] as Node, borderedBy(lines), { fill: undefined });
+    }
+  };
+  /**
    * Has the line around the cells be the border of their box on both sides, where each draws the
    * lattice as a filled box: one shows it as that box's padding, and the other has a border there.
    */
@@ -7014,13 +7050,19 @@ const checkSides = (
       one !== undefined &&
       other !== undefined &&
       Math.abs(lineWidthOf(one) - lineWidthOf(other)) <= ROUNDED;
-    if (
-      d.hasPadding === b.hasPadding ||
-      !(d.outer && b.outer) ||
-      pair.get(d.outer.i) !== b.outer.i ||
-      !isAsWide(d.line, b.line) ||
-      !d.around.every((line, at) => isAsWide(line, b.around[at]))
-    ) {
+    if (!(d.outer && b.outer) || pair.get(d.outer.i) !== b.outer.i) {
+      return;
+    }
+    const isAroundAsWide = d.around.every((line, at) =>
+      isAsWide(line, b.around[at])
+    );
+    if (d.hasPadding === b.hasPadding) {
+      if (!(isAsWide(d.line, b.line) && isAroundAsWide)) {
+        joinWidths(drawn, built, isAroundAsWide);
+      }
+      return;
+    }
+    if (!(isAsWide(d.line, b.line) && isAroundAsWide)) {
       return;
     }
     const isBetweenAlike = isSameLine(d.line, b.line);
