@@ -7,6 +7,7 @@
  * The editor writes all of it for a frame (ADR 0001): the root is the shadow host (`:host`), the
  * body the frame's body element, the window's size the frame's (`@container ed-frame`, `cqh`).
  */
+import { STILL_RULES } from "@ultrapaint/design-checks/still";
 
 /** The name the frames' query container goes by: the shadow host. */
 const FRAME_CONTAINER = "ed-frame";
@@ -103,9 +104,7 @@ const BASE_CSS = `
 :host([data-ed-fit]) [${BODY_ATTRIBUTE}] { display: block; min-height: 0; }
 :host([data-ed-still]) *:not([data-ed-skeleton]), :host([data-ed-still]) *::before,
 :host([data-ed-still]) *::after {
-  transition: none !important;
-  animation-duration: 0s !important;
-  animation-delay: 0s !important;
+  ${STILL_RULES}
 }
 ${SKELETON_CSS}
 `;

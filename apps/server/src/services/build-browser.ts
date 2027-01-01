@@ -22,12 +22,15 @@ import {
   type StyledPicture as Styled,
 } from "@ultrapaint/design-checks/record";
 import {
-  animationsEndInBrowser,
   keepStorageInBrowser,
   scrollThroughInBrowser,
   showBroughtInBrowser,
   watchBroughtInBrowser,
 } from "@ultrapaint/design-checks/scroll";
+import {
+  animationsHeldInBrowser,
+  holdAnimationsInBrowser,
+} from "@ultrapaint/design-checks/still";
 import {
   Context,
   Deferred,
@@ -164,6 +167,12 @@ const SETTLE = `(async () => {
   });
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 })()`;
+
+/** Holds at their end the animations that run in the page now. */
+const HOLD = `${inPageSource(holdAnimationsInBrowser)}()`;
+
+/** Holds them until no more begin where others ended. */
+const HOLD_ALL = `${inPageSource(animationsHeldInBrowser)}({ hold: ${inPageSource(holdAnimationsInBrowser)}, settle: () => ${SETTLE} })`;
 
 /**
  * The browser's protocol on its socket: each command sent with an id, and answered by it. What the
@@ -495,6 +504,7 @@ export class BuildBrowser extends Context.Service<
             });
           }
           yield* evaluate(SETTLE);
+          yield* evaluate(HOLD_ALL);
           // Before it is scrolled, which some pages write in their address.
           const shown = yield* evaluate("location.href");
           return {
@@ -509,7 +519,7 @@ export class BuildBrowser extends Context.Service<
               view
             ),
             record: evaluate(
-              `Promise.all([${inPageSource(drawingsInBrowser)}(document.body), ${inPageSource(opaqueInBrowser)}(document.body)]).then(([drawings, opaque]) => ${inPageSource(recordInBrowser)}(document.body, { drawings, opaque }))`
+              `${HOLD}; Promise.all([${inPageSource(drawingsInBrowser)}(document.body), ${inPageSource(opaqueInBrowser)}(document.body)]).then(([drawings, opaque]) => { ${HOLD}; return ${inPageSource(recordInBrowser)}(document.body, { drawings, opaque }); })`
             ).pipe(
               Effect.flatMap((value) =>
                 decodeElements(value).pipe(
@@ -520,7 +530,7 @@ export class BuildBrowser extends Context.Service<
               )
             ),
             scrollThrough: evaluate(
-              `${inPageSource(scrollThroughInBrowser)}({ animationsEnd: ${inPageSource(animationsEndInBrowser)}, designHeight: ${view.designHeight}, end: ${pictureEnd(view)}, keepStorage: ${inPageSource(keepStorageInBrowser)}, settle: () => ${SETTLE}, watchBrought: ${inPageSource(watchBroughtInBrowser)} })`
+              `${inPageSource(scrollThroughInBrowser)}({ animationsHeld: () => ${HOLD_ALL}, designHeight: ${view.designHeight}, end: ${pictureEnd(view)}, keepStorage: ${inPageSource(keepStorageInBrowser)}, settle: () => ${SETTLE}, watchBrought: ${inPageSource(watchBroughtInBrowser)} })`
             ).pipe(
               Effect.flatMap((value) =>
                 decodeLeftOut(value).pipe(
@@ -532,7 +542,7 @@ export class BuildBrowser extends Context.Service<
             ),
             showBrought: (brought) =>
               evaluate(
-                `(async () => { ${inPageSource(showBroughtInBrowser)}(${brought}); await ${inPageSource(animationsEndInBrowser)}(); })()`
+                `(async () => { ${inPageSource(showBroughtInBrowser)}(${brought}); await ${HOLD_ALL}; })()`
               ),
             url: Predicate.isString(shown) ? shown : url,
           } satisfies OpenBuild;

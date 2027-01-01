@@ -101,11 +101,37 @@ would build from instead of the design.
 from a terminal or a CI job. The editor draws the page (with no editor open, the server's
 browser does, ADR 0008); a second browser of the server's opens the build at the frame's width
 and theme and at each view's (a dark theme reaching it as a dark colour scheme, the one thing a
-build can be asked for), waits for its faces, scrolls it through, and records every element it
-shows (box, computed looks, own words, role and label, image, what a picture is drawn from).
+build can be asked for), waits for its faces, holds what moves in it, scrolls it through, and
+records every element it shows (box, computed looks, own words, role and label, image, what a
+picture is drawn from).
 `design-checks` pairs the two lists and compares them (`build-check.ts`); the records are
 `record.ts`'s, read the same way on both sides.
 
+- **Held at its end.** A design is drawn with its animations at their end, so a build is read and
+  pictured so too, and a build that moves gets the same answer whenever it is checked (`still.ts`,
+  where the rules a still frame has are written as well). It is held when it has opened and again
+  before each reading and each picture, for what began since. Nothing of the page is changed but the
+  animations themselves, its styles', its scripts' (`Element.animate`) and its drawings':
+  - one of up to three seconds is ended, and the page is told, as it may go on from there: a card
+    shown where another's entrance ends is shown;
+  - a longer one is held where it ends without the page being told, so a message that closes itself
+    after five seconds is read open. Where its end is out of sight, as for a message that fades
+    away, it is held where its element shows most. How long it is decides, not how much of it is
+    left, so the answer does not turn on when it was caught;
+  - one that never ends has its element stand as it does without it, as a spinner or a pulse stands
+    in the design, whatever its fill. Where that is out of sight (a dot that is nothing between two
+    beats) it stands as it does when it shows most, and words that run through a strip stand where
+    they begin at its edge. Slides that take turns in one place stand as they do when the first of
+    them shows;
+  - one that goes with its element's way through the window stands as it does half way;
+  - a drawing with animations of its own (`<animate>`) stands where the last of them that ends has
+    ended, else as it begins, or when most of it shows if nothing does then;
+  - one the page has paused, or that goes with how far the page is scrolled, is left as it stands.
+
+  The rules of a still frame are not put in the build's page: its own `!important` ones would win,
+  they do not reach `Element.animate`, and a script that waits for a transition to end would wait for
+  ever. What a script moves by writing styles itself is read as it is caught, and a shape turned by
+  its own `transform` is as large as it is seen.
 - **Scrolled through.** A page longer than its window is read as it opens and then as a person who
   has scrolled through it sees it (`scroll.ts`), for the sections that appear and the photos that
   load only when one comes to them. It goes from the page's top half a window at a time, so that
@@ -113,13 +139,14 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   to where the design ends, waiting up to a second for the list's rows, and never past where its
   picture stops. Then it is put back exactly where it opened, so a header that shrinks on the way
   down is read as it stands there and an address that opens part-way down is read from there. The
-  photos seen on the way and the short animations that ran are waited for, and it settles once more.
+  photos seen on the way are waited for, it settles once more, and the animations that began there
+  are held.
   A page that fits in its window, or scrolls inside a box of its own, is read as it opens.
 - **What scrolling brought.** Some of it no design shows: what came to be held in the window and
   stays (a button back to the top, a dialog for a newsletter), and the rows a list grew by past the
   design's. So where the design's height is known, as many of a list's last new rows are left out as
   bring the page's height nearest the design's are taken out, and what came to be held in the window
-  is hidden; an entrance that plays again for it is waited for. Where that build differs from the design it is read once more with all of it shown, and the
+  is hidden; an entrance that plays again for it is held at its end. Where that build differs from the design it is read once more with all of it shown, and the
   one nearer the design is kept.
 - **The reading nearer the design.** Scrolling changes some pages for good: a menu closes, a
   carousel starts. So the build is the reading, as it opened or scrolled through, in which more of

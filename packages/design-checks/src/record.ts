@@ -4131,11 +4131,19 @@ export const recordInBrowser = (
     new Set(
       (inFrame ? root : document)
         .getAnimations()
-        .flatMap(({ effect, playState }) =>
+        .flatMap(({ currentTime, effect, playbackRate, playState }) =>
           effect instanceof KeyframeEffect &&
           effect.target &&
           effect.pseudoElement === pseudo &&
           playState !== "finished" &&
+          // One held at its end stands as one that has ended.
+          !(
+            playState === "paused" &&
+            (playbackRate < 0
+              ? Number(currentTime) <= 0
+              : Number(currentTime) >=
+                Number(effect.getComputedTiming().endTime))
+          ) &&
           effect
             .getKeyframes()
             .flatMap((frame) => Object.keys(frame))

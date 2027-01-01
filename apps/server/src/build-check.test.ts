@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it as plain } from "@effect/vitest";
 import { emptyDesignSystem } from "@ultrapaint/contracts/design-system";
+import { STILL_RULES } from "@ultrapaint/design-checks/still";
 import { Effect, FileSystem, Layer, type Scope, Stream } from "effect";
 import { AppLog } from "./app-log.ts";
 import { ServerConfig } from "./config.ts";
@@ -238,6 +239,174 @@ const growing = ({ late = 0, most = Number.MAX_SAFE_INTEGER } = {}) =>
   // real clock: the page fetches its rows, and a real browser runs its timer.
   `${FOOTER}<script>const list = document.querySelector("ul"); let boats = list.children.length; const grow = () => { for (let i = 0; i < 8 && boats < ${most}; i += 1) { const row = list.lastElementChild.cloneNode(); boats += 1; row.className = "new"; row.textContent = "Boat " + boats; list.append(row); } }; new IntersectionObserver((all) => { if (all.at(-1).isIntersecting) { setTimeout(grow, ${late}); } }).observe(document.querySelector("footer"));</script>`;
 
+const TRIPS = ["Lofoten", "Senja"];
+
+const STOPS = ["Runde", "Vega", "Leka"];
+
+/** A page with parts that are often animated: an icon in its box, a card for each trip, a strip. */
+const TRIPS_PAGE = `${JSON.stringify({
+  root: {
+    children: [
+      {
+        children: [
+          {
+            height: 24,
+            id: "icon",
+            paths: [{ d: "M12 2a10 10 0 1 0 10 10", stroke: "#2563eb" }],
+            type: "vector",
+            viewBox: "0 0 24 24",
+            width: 24,
+          },
+        ],
+        id: "box",
+        type: "row",
+      },
+      ...TRIPS.map((trip) => ({
+        children: [{ id: trip, role: "paragraph", text: trip, type: "text" }],
+        id: `${trip}-card`,
+        type: "row",
+      })),
+      {
+        children: STOPS.map((stop) => ({
+          id: stop,
+          role: "paragraph",
+          text: stop,
+          type: "text",
+        })),
+        id: "strip",
+        type: "row",
+      },
+    ],
+    id: "root",
+    type: "page",
+  },
+  version: 1,
+})}\n`;
+
+/** How a build of the trips' page moves, and what of it is not as designed. */
+interface TripsBuild {
+  readonly icon?: string;
+  readonly script?: string;
+  readonly style?: string;
+}
+
+/** The icon in its box, as tall and wide as asked. */
+const icon = (size = 24) =>
+  `<svg id="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" style="display:block"><path d="M12 2a10 10 0 1 0 10 10"/></svg>`;
+
+const trips = ({
+  icon: drawn = icon(),
+  script = "",
+  style = "",
+}: TripsBuild = {}) =>
+  aPage(
+    `<style>.box { width: fit-content; padding: 8px; background: #eef2ff } .card { box-sizing: border-box; width: 280px; height: 100px; margin-top: 20px; padding: 16px; background: #f1f5f9 } .strip { width: 600px; margin-top: 20px; padding: 12px 0; overflow: hidden; background: #f8fafc } .track { display: flex; width: max-content } .track p { width: 180px; margin: 0 } @keyframes spin { to { transform: rotate(360deg) } } @keyframes rise { from { opacity: 0; transform: translateY(24px) } } ${style}</style>
+<div id="box" class="box">${drawn}</div>${TRIPS.map((trip) => `<section id="${trip}-card" class="card"><span id="${trip}">${trip}</span></section>`).join("")}<div id="strip" class="strip"><div class="track">${STOPS.map((stop) => `<p id="${stop}">${stop}</p>`).join("")}</div></div><script>const [first, second] = document.querySelectorAll(".card"); ${script}</script>`
+  );
+
+const SPINNING = "#icon { animation: spin 1s linear infinite }";
+
+/** Builds of the trips' page that look as designed once nothing moves, by what moves in them. */
+const MOVING: Record<string, TripsBuild> = {
+  "a card shown where another's entrance ends": {
+    script:
+      'second.style.opacity = 0; first.addEventListener("animationend", () => { second.style.opacity = 1; });',
+    style: ".card { animation: rise .3s both }",
+  },
+  "a card that a tree of its own moves": {
+    script: `second.attachShadow({ mode: "open" }).innerHTML = "<style>@keyframes rise { from { opacity: 0; transform: translateY(24px) } } div { animation: rise 5s both }<\\/style><div><slot></slot></div>";`,
+  },
+  "a message that fades away, beside one that slides out": {
+    style:
+      "@keyframes tell { 0%, 100% { opacity: 0 } 5%, 90% { opacity: 1 } } @keyframes leave { to { transform: translateX(200vw) } } #Lofoten-card { animation: tell 5s forwards } #Senja-card { animation: rise .3s both, leave .4s 4.6s forwards }",
+  },
+  "a message that leaves by the top, beside one that shrinks away": {
+    style:
+      "@keyframes lift { to { transform: translateY(-200vh) } } @keyframes shrink { to { transform: scale(0) } } #Lofoten-card { animation: lift .4s 4.6s forwards } #Senja-card { animation: shrink .4s 4.6s forwards }",
+  },
+  "a pulse": {
+    style:
+      "@keyframes pulse { 50% { transform: scale(1.1); background: #fde68a } } .card { animation: pulse 1.3s infinite }",
+  },
+  "a spinner": { style: SPINNING },
+  "a spinner its drawing draws from nothing": {
+    icon: icon().replace(
+      "</svg>",
+      '<animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite"/></svg>'
+    ),
+  },
+  "a spinner its drawing turns": {
+    icon: icon().replace(
+      "</svg>",
+      '<animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/></svg>'
+    ),
+  },
+  "a ticker that begins beyond its strip": {
+    style:
+      "@keyframes run { to { transform: translateX(-100%) } } .track { padding-left: 600px; animation: run 20s linear infinite }",
+  },
+  "an animation a script plays backwards": {
+    script:
+      'first.animate([{ transform: "none" }, { transform: "translateX(90px)" }], 5000).reverse();',
+  },
+  "animations a script began": {
+    script:
+      'first.animate([{ transform: "translateX(90px)" }, { transform: "none" }], 5000); second.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 700, iterations: Infinity }); document.querySelector("#box").animate([{ opacity: 1 }, { opacity: 0 }], { duration: Infinity });',
+  },
+  "cards that go over into place": {
+    script:
+      'requestAnimationFrame(() => requestAnimationFrame(() => { for (const card of [first, second]) { card.classList.add("in"); } }));',
+    style:
+      ".card { opacity: 0; transform: translateY(30px); transition: all 4s } .card.in { opacity: 1; transform: none }",
+  },
+  "cards that go with the scrolling": {
+    style:
+      "@keyframes pass { from { transform: translateX(-90px) } 50% { transform: none } to { transform: translateX(90px) } } .card { animation: pass linear both; animation-timeline: view() }",
+  },
+  "cards that rise one after the other": {
+    style:
+      ".card { animation: rise 2s both } .card + .card { animation-delay: 3s }",
+  },
+  "dots that are nothing between two beats": {
+    // Alike, in a part of the page that is hidden.
+    icon: `<div class="track" style="position:absolute;visibility:hidden"><p>Oslo</p></div>${icon()}`,
+    style:
+      "@keyframes beat { 0%, 80%, 100% { transform: scale(0) } 40% { transform: scale(1) } } .track p { transform: scale(0); animation: beat 1.4s infinite both } .track p + p { animation-delay: .2s }",
+  },
+  "slides that take turns in one place": {
+    script:
+      'first.insertAdjacentHTML("beforeend", "<div class=slide>Vega</div>");',
+    style:
+      "@keyframes turn { 0%, 40% { opacity: 1 } 50%, 100% { opacity: 0 } } .card { position: relative } .card span, .slide { opacity: 0; animation: turn 6s infinite } .slide { position: absolute; inset: 16px auto auto 16px; animation-delay: -3s }",
+  },
+};
+
+/** Builds of the trips' page whose parts hold words that nobody sees, or stand out of the window. */
+const MOVING_APART: Record<string, TripsBuild> = {
+  "a card that floats below the window": {
+    style:
+      "@keyframes float { 0%, 100% { transform: translateY(-20px) } 50% { transform: none } } html, body { height: 100%; margin: 0; overflow-x: hidden } .box { margin-top: 1200px } .card { animation: float 3s infinite }",
+  },
+  "a loader whose words are put out of sight": {
+    icon: '<div style="width:24px;height:24px;border-radius:4px;background:#2563eb;text-indent:-9999em;animation:spin 1.1s linear infinite">Loading</div>',
+    style: ".box { overflow: hidden }",
+  },
+  "a pulse that holds hidden words": {
+    icon: '<div style="width:24px;height:24px;background:#2563eb;animation:shrink 1.1s infinite"><span hidden>Live</span></div>',
+    style:
+      "@keyframes shrink { 0% { transform: scale(.5) } } .box { overflow: hidden }",
+  },
+};
+
+const pathOf = (name: string) => `/${name.replaceAll(/\W+/g, "-")}`;
+
+/** A page with the rules a still frame has for what moves (`preview-core`'s `styles`). */
+const framed = (page: string) =>
+  page.replace(
+    "</style>",
+    ` *, *::before, *::after { ${STILL_RULES} }</style>`
+  );
+
 const PAGES: Record<string, string> = {
   // A backdrop that stays in the window while the page scrolls over it.
   "/backdrop": aPage(
@@ -318,8 +487,8 @@ const PAGES: Record<string, string> = {
     style: `${FADING_IN.style} ${DIVIDED}`,
   }),
   "/boats-few": berths({ after: `${LIST(2)}${growing()}` }),
-  // Each time, the boats come half a second after they are asked for.
-  "/boats-late": berths({ after: `${LIST(8)}${growing({ late: 500 })}` }),
+  // Each time, the boats come a fifth of a second after they are asked for.
+  "/boats-late": berths({ after: `${LIST(8)}${growing({ late: 200 })}` }),
   "/boats-rising": berths({
     after: `${LIST(12)}${growing()}`,
     style: RISING,
@@ -378,8 +547,33 @@ const PAGES: Record<string, string> = {
     .replace("<div id", '<div style="height:100vh;overflow:auto"><div id')
     .replace("<script>", "</div><script>"),
   "/short": aPage(block(300, "#00ff00")),
+  "/spinner-larger": trips({ icon: icon(28), style: SPINNING }),
+  "/spinner-left-out": trips({
+    icon: '<div style="width:24px;height:24px"></div>',
+    style: SPINNING,
+  }),
+  // The card comes to stand 16 px lower than designed, in another colour.
+  "/stands-lower": trips({
+    style:
+      "@keyframes sink { from { opacity: 0 } to { transform: translateY(16px); background: #fde68a } } #Lofoten-card { animation: sink 5s forwards }",
+  }),
   // The design's page, about as long as a picture of a build goes.
   "/tall-design": DESIGN.replace("</body>", `${block(2700, "#fff")}</body>`),
+  // A message that takes itself away when its bar has run out, in 5 seconds: most have passed.
+  "/toast": trips({
+    script:
+      'second.addEventListener("animationend", () => { second.remove(); }); second.getAnimations()[0].currentTime = 3600;',
+    style:
+      "@keyframes run-out { from { border-width: 0 0 3px } to { border-width: 0 } } #Senja-card { border: solid #2563eb; border-width: 0; animation: run-out 5s linear }",
+  }),
+  "/trips-design": designed(trips()),
+  "/turned": trips({ style: "#icon { transform: rotate(10deg) }" }),
+  ...Object.fromEntries(
+    Object.entries({ ...MOVING, ...MOVING_APART }).flatMap(([name, moves]) => [
+      [pathOf(name), trips(moves)],
+      [`${pathOf(name)}-as-a-frame`, framed(trips(moves))],
+    ])
+  ),
 };
 
 /** The builds and the design, served on a port of their own. */
@@ -571,6 +765,7 @@ const withAProject = <A, E>(
         files: {
           "designs/berths.page.json": BERTHS_PAGE,
           "designs/orders.page.json": PAGE,
+          "designs/trips.page.json": TRIPS_PAGE,
         },
         pictureBrowser: aServersBrowser,
       })
@@ -1093,6 +1288,103 @@ describe("the check of a build longer than its window", () => {
         assert.match(text, NO_DIFFERENCES, text);
       }),
     "/berths-design"
+  );
+});
+
+describe("the check of a build that moves", () => {
+  /** What the check of the trips' page says of a build. */
+  const said = (url: string) =>
+    Effect.map(check(url, "trips.page.json"), ({ text }) => text);
+
+  for (const name of Object.keys(MOVING)) {
+    withChrome(
+      `reads ${name} as it stands at the end, the same each time`,
+      (origin) =>
+        Effect.gen(function* () {
+          const url = `${origin}${pathOf(name)}`;
+          const first = yield* check(url, "trips.page.json");
+          assert.match(first.text, NO_DIFFERENCES, first.text);
+          const again = yield* check(url, "trips.page.json");
+          assert.strictEqual(again.text, first.text);
+          assert.deepStrictEqual(again.pictures, first.pictures);
+        }),
+      "/trips-design"
+    );
+  }
+
+  withChrome("reads a build as a frame with its rules stands", (origin) =>
+    Effect.gen(function* () {
+      const browser = yield* (yield* BuildBrowser).open;
+      for (const name of [
+        "a pulse",
+        "a spinner",
+        "cards that go over into place",
+        "cards that rise one after the other",
+        ...Object.keys(MOVING_APART),
+      ]) {
+        const url = `${origin}${pathOf(name)}`;
+        const held = yield* browser.read(url, WINDOW, NO_DESIGN);
+        const frame = yield* browser.read(
+          `${url}-as-a-frame`,
+          WINDOW,
+          NO_DESIGN
+        );
+        assert.deepStrictEqual(held.elements, frame.elements, name);
+      }
+    })
+  );
+
+  withChrome(
+    "lists a spinner of another size at the size it has standing still",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/spinner-larger`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, "size 24×24 → 28×28");
+      }),
+    "/trips-design"
+  );
+
+  withChrome(
+    "lists a spinner that is left out",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/spinner-left-out`);
+        assert.match(text, ONE_DIFFERENCE, text);
+        assert.include(text, "(icon) is missing");
+      }),
+    "/trips-design"
+  );
+
+  withChrome(
+    "reads an icon turned by its own style as it stands",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/turned`);
+        assert.include(text, "size 24×24 → 28×28");
+      }),
+    "/trips-design"
+  );
+
+  withChrome(
+    "lists where a long entrance ends, and its colour there",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/stands-lower`);
+        assert.include(text, "fill #f1f5f9 → #fde68a");
+        assert.include(text, "gap 20, 20 → 36, 4", text);
+      }),
+    "/trips-design"
+  );
+
+  withChrome(
+    "keeps a message that would take itself away later",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/toast`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/trips-design"
   );
 });
 

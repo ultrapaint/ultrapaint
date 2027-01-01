@@ -10,6 +10,7 @@ import {
   keepSteadyInBrowser,
   returnBackdropsInBrowser,
 } from "@ultrapaint/design-checks/pictures";
+import { holdAnimationsInBrowser } from "@ultrapaint/design-checks/still";
 import { Duration, Effect, Schema } from "effect";
 import { BrowserUnavailable } from "./picture-browser.ts";
 
@@ -57,6 +58,7 @@ const capture = Effect.fnUntraced(function* (
   tab: BuildTab,
   beyond: object = {}
 ) {
+  yield* tab.run(holdAnimationsInBrowser);
   const shot = yield* tab.send("Page.captureScreenshot", {
     format: "png",
     ...beyond,
