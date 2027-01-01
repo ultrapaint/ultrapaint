@@ -6441,6 +6441,14 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       "a button that opens a list",
       bordered("button", 'role="combobox"', "North pier"),
     ],
+    [
+      "a button that opens a popup",
+      bordered("button", 'aria-haspopup="dialog"', "North pier"),
+    ],
+    [
+      "a button whose popup is open",
+      bordered("button", 'aria-expanded="true"', "North pier"),
+    ],
     ["a checkbox", TICK],
     ["the box around a field", framed("%")],
     ["a digit of a code one types", DIGITS],

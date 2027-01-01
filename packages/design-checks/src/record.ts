@@ -3036,6 +3036,12 @@ export const recordInBrowser = (
         Math.abs(field.bottom - rect.bottom) <= 2 * scale
     );
 
+  // Whether an element opens something, as the field a colour is picked with: a ring says it is open.
+  const isOpener = (el: Element) =>
+    el.matches(
+      '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="true"]'
+    );
+
   // The ring beside an element's border. None where what is around it cuts it off on every side.
   const haloOf = (
     el: Element,
@@ -3049,10 +3055,10 @@ export const recordInBrowser = (
     if (borderOf(style) === undefined || isPage(el)) {
       return none;
     }
-    const isDigit = isUnderField(el, rect);
+    const isForField = isUnderField(el, rect) || isOpener(el);
     const ring = thinnestOf(rings);
     if (!ring) {
-      return isDigit ? { halo: { unsure: true } } : none;
+      return isForField ? { halo: { unsure: true } } : none;
     }
     const painted = around.area ?? around;
     const room = [
@@ -3081,7 +3087,7 @@ export const recordInBrowser = (
     const unsure =
       isAway ||
       isGap ||
-      isDigit ||
+      isForField ||
       shaped.has(el) ||
       isFocused(el) ||
       isFocusedUnseen(el);

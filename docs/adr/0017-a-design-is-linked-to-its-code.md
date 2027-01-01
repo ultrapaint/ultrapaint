@@ -360,10 +360,12 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   none`, on the box. It is the same whoever draws it: a shadow, an outline or a border, on its
   element, on a box at its place or on what styles draw there. Widths that differ by half a pixel
   are one. Nothing is said of a halo where:
-  - its box is a field's on either side, for there it says where the focus is: a field, a button that
-    opens a list, a toggle with no words of its own, the box that frames a field (up to 32 px taller,
-    or 96 px where it holds no words but those of buttons), and a place for a digit that a field lies
-    over. A card that holds the input it is chosen by, out of sight, is no field: its halo is compared;
+  - its box is a field's on either side, for there it says where the focus is, or that it is open: a
+    field, a button that opens a list or a popup, a toggle with no words of its own, the box that
+    frames a field (up to 32 px taller, or 96 px where it holds no words but those of buttons), and
+    a place for a digit that a field lies over. A part of a component that is no layer, holds no
+    words and is at most 32 px tall is read as a toggle. A card that holds the input it is chosen
+    by, out of sight, is no field: its halo is compared;
   - the page's focus is in its element, or in an input out of sight that it holds;
   - it is not seen: cut away by what is around it, in the colour behind it, or a see-through hairline
     of 1 px that hardly shows;
