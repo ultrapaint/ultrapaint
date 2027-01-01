@@ -730,7 +730,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   inline drawing that draws nothing else is compared where it is **drawn**, inside its padding
   and its clear border (`drawn`). A **ring** is a
   line a shadow or an outline draws all around the edge of an element with no border (`ringOf`
-  records it), read as its border where it looks like one (`readRings`). A **rim** is all that is
+  records it), read as its border where it looks like one (`readRings`). A **halo** is a ring beside a
+  border, a second line around the box, as the one around the card that is chosen (`haloOf` records
+  it), compared by itself and told of as a `ring` (`compareRings`). A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other
   side has one there (`readRims`). A **soft shadow** is one around a box with a blur, or with an
   offset and no blur, that is no ring and no line on a side (`record.ts`'s `shadowOf` records how
