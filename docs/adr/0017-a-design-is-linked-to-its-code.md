@@ -476,6 +476,9 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   draws the line with. What has the colour of the line and is laid over a cell is no line: it is
   seen, and compared.
 
+  Where both sides draw the line by a filled box, one in another colour is told as the fill of that
+  box, and one in another width once as its `border`, and not by the places of the cells.
+
   Where both sides draw the line by borders and other boxes have them, a line in another colour or
   width is likewise told once, on the box around the cells, which may draw none of it, as one that
   only clips them. What is around the cells is held apart from what is between them: a grid that has
