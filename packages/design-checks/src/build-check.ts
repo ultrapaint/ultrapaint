@@ -8577,13 +8577,16 @@ const checkSides = (
       );
     });
   };
-  /** The lines drawn at a place on one side, the outermost first. */
-  const drawnLinesOf = ({ side: { nodes }, stack }: Drawn): DrawnLine[] =>
+  /** The lines drawn at a place on one side, the outermost first, over what `underOf` finds under each. */
+  const drawnLinesOf = (
+    { side: { nodes }, stack }: Drawn,
+    underOf = drawnUnder
+  ): DrawnLine[] =>
     stack
       .filter((n) => n.border !== undefined)
       .map((n) => {
         const isOutside = n.ring?.side === "outside";
-        const below = drawnUnder(nodes, n);
+        const below = underOf(nodes, n);
         const beside = colourAt(isOutside ? below : [...below, n], n);
         const line = seenOver(lineColourOf(n.border), beside ?? "");
         return { beside, border: n.border, line, n };
@@ -9094,6 +9097,13 @@ const checkSides = (
   };
   giveToRows();
 
+  const [acrossD, acrossB] = [acrossOf(D), acrossOf(B)];
+  /** What of `drawnUnder` may be seen at the middle of `n`, now that no box is read as another size. */
+  const seenUnder = (nodes: readonly Node[], n: Node) =>
+    (nodes === D ? acrossD : acrossB)(n).filter((o) => o.i < drawnFrom(n));
+  /** The lines of a place (`drawnLinesOf`), without the whole page being read for each. */
+  const linesAt = (drawn: Drawn) => drawnLinesOf(drawn, seenUnder);
+
   /** Pictures lost from what the build has, each with the difference saying so. */
   const lostPictures = new Map<number, Found>();
   /**
@@ -9528,7 +9538,7 @@ const checkSides = (
       return ["", "", "", ""];
     }
     const { beside, n } = drawn;
-    const behind = colourAt(drawnUnder(nodes, n), n);
+    const behind = colourAt(seenUnder(nodes, n), n);
     return linesAround(n).map((line, k) => {
       const seen = seenOver(lineColourOf(line), beside ?? "");
       return line === "" ||
@@ -9648,7 +9658,7 @@ const checkSides = (
       { n: d, side: inDesign },
       { n: b, side: inBuild },
     ].map(({ n, side }) =>
-      seenSidesOf(side.nodes, drawnLinesOf({ side, stack: [n] })[0])
+      seenSidesOf(side.nodes, linesAt({ side, stack: [n] })[0])
     );
     return SIDES_AROUND.every(
       (at) => isAsWide(at) || !isSameLine(m[at] ?? "", t[at] ?? "")
@@ -9730,8 +9740,8 @@ const checkSides = (
     built: readonly Node[],
     ofField: boolean
   ) => {
-    const mine = drawnLinesOf({ side: inDesign, stack });
-    const theirs = drawnLinesOf({ side: inBuild, stack: built });
+    const mine = linesAt({ side: inDesign, stack });
+    const theirs = linesAt({ side: inBuild, stack: built });
     const isOne = ofField || Math.max(mine.length, theirs.length) < 2;
     const [m, t] = [mine, theirs].map((lines) =>
       lines.filter((line) => !isUnseenLine(line))
@@ -10354,8 +10364,8 @@ const checkSides = (
     theirs: Shown
   ) => {
     const [own, others] = [
-      drawnLinesOf({ side: inDesign, stack }),
-      drawnLinesOf({ side: inBuild, stack: built }),
+      linesAt({ side: inDesign, stack }),
+      linesAt({ side: inBuild, stack: built }),
     ];
     // One line in two colours that are seen as one, as a clear black over white, is one line.
     const isSeenAlike =
