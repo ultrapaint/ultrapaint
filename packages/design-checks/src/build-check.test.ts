@@ -6630,23 +6630,6 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
   );
 
   it(
-    "says nothing of one that a gap sets off from the box",
-    async () => {
-      const apart = plans(1, "box-shadow:0 0 0 2px #ffffff,0 0 0 4px #2563eb");
-      assert.deepStrictEqual(await said(apart, NONE), []);
-      assert.deepStrictEqual(await said(NONE, apart), []);
-      assert.deepStrictEqual(
-        await said(
-          apart,
-          plans(1, "outline:2px solid #2563eb;outline-offset:2px")
-        ),
-        []
-      );
-    },
-    BROWSER_TIMEOUT
-  );
-
-  it(
     "says nothing where a page was recorded before such rings were",
     async () => {
       const [design, build] = [
@@ -6718,6 +6701,333 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       assert.deepStrictEqual(await said(days(mine, BLUE), days(theirs, RED)), [
         `1. *Quay* (plan1): ${both} 2 #2563eb → 2 #dc2626`,
       ]);
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
+describe.skipIf(CHROME === undefined)("a ring set off by a gap", () => {
+  const BLUE = "#2563eb";
+  const RED = "#dc2626";
+  /** A ring 2 px wide, `gap` px off its box, drawn by two shadows or by an outline. */
+  const shadows = (colour: string, gap = 2, wide = 2) =>
+    `box-shadow:0 0 0 ${gap}px #ffffff,0 0 0 ${gap + wide}px ${colour};`;
+  const outline = (colour: string, gap = 2) =>
+    `outline:2px solid ${colour};outline-offset:${gap}px;`;
+  const words = (text: string) =>
+    `<span style="font:14px/20px sans-serif">${text}</span>`;
+  const WHITE = "box-sizing:border-box;background:#ffffff;";
+  const BORDER = "border:1px solid #d4d4d8;";
+  const PLANS = ["Dock", "Quay", "Pier"];
+  const id = (k: number) => `data-ed-node="plan${k}"`;
+  const plan = (k: number, css: string) =>
+    `<div ${id(k)} style="${WHITE}width:160px;padding:16px;${css}">${words(PLANS[k] ?? "")}</div>`;
+  const inRow = (cards: readonly string[], css = "") =>
+    `<div data-ed-node="group" style="display:flex;gap:16px;${css}">${cards.join("")}</div>`;
+  /** Three plans, each drawn with `every` too, the second chosen and drawn with `css`. */
+  const plans = (css: string, every = "", chosen = 1) =>
+    inRow(PLANS.map((_, k) => plan(k, k === chosen ? every + css : every)));
+  const CARDS: DesignLayers = Object.fromEntries(
+    PLANS.map((name, k) => [
+      `plan${k}`,
+      { name, type: "column", width: 160 } as const,
+    ])
+  );
+  const said = async (drawn: string, built: string) =>
+    (await against(drawn, unnamed(built), CARDS)).slice(1);
+  const numbered = (lines: readonly string[]) =>
+    lines.map((line, k) => `${k + 1}. *${line}`);
+  /** What is said of the two, each as the design in turn. */
+  const saidEitherWay = async (one: string, other: string) => [
+    ...(await said(one, other)),
+    ...(await said(other, one)),
+  ];
+  const LOST = "Quay* (plan1): ring 2 #2563eb → none";
+  const GAINED = "Quay* (plan1): ring none → 2 #2563eb";
+  const OTHER = "Quay* (plan1): ring 2 #2563eb → 2 #dc2626";
+
+  describe.each([
+    ["a border", BORDER],
+    ["no border", ""],
+  ])("on a card with %s", (_, every) => {
+    it.each([
+      ["lost", shadows(BLUE), "", LOST],
+      ["lost, an outline", outline(BLUE), "", LOST],
+      ["in another colour", shadows(BLUE), shadows(RED), OTHER],
+      ["in another colour, two outlines", outline(BLUE), outline(RED), OTHER],
+      [
+        "in another colour, drawn another way",
+        shadows(BLUE),
+        outline(RED),
+        OTHER,
+      ],
+      [
+        "in another colour, with no gap",
+        shadows(BLUE),
+        "box-shadow:0 0 0 2px #dc2626;",
+        OTHER,
+      ],
+      ["added", "", shadows(BLUE), GAINED],
+      ["added, an outline", "", outline(BLUE), GAINED],
+      [
+        "wider",
+        shadows(BLUE),
+        shadows(BLUE, 2, 4),
+        "Quay* (plan1): ring 2 #2563eb → 4 #2563eb",
+      ],
+    ])(
+      "is told of once, by both: %s",
+      async (__, drawn, built, line) => {
+        assert.deepStrictEqual(
+          await said(plans(drawn, every), plans(built, every)),
+          numbered([line])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    it(
+      "is told of on the two cards, where the build marks another",
+      async () => {
+        assert.deepStrictEqual(
+          await said(
+            plans(shadows(BLUE), every),
+            plans(shadows(BLUE), every, 2)
+          ),
+          numbered([LOST, "Pier* (plan2): ring none → 2 #2563eb"])
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+
+    const held = (css: string) =>
+      inRow([
+        plan(0, every),
+        `<div style="${css}">${plan(1, every)}</div>`,
+        plan(2, every),
+      ]);
+    it.each([
+      ["an outline", plans(outline(BLUE), every)],
+      ["a wider gap", plans(shadows(BLUE, 4), every)],
+      ["a narrower gap", plans(outline(BLUE, 1), every)],
+      ["no gap", plans(`box-shadow:0 0 0 2px ${BLUE};`, every)],
+      [
+        "shadows among others that draw nothing",
+        plans(
+          "box-shadow:0 0 #0000,0 0 0 2px #ffffff,0 0 0 4px #2563eb,0 0 #0000;",
+          every
+        ),
+      ],
+      [
+        "a border around it",
+        held("border:2px solid #2563eb;padding:2px;margin:-4px"),
+      ],
+      [
+        "a ring around it",
+        held("box-shadow:0 0 0 2px #2563eb;padding:2px;margin:-2px"),
+      ],
+      [
+        "a border its styles lay around it",
+        `<style>.chosen { position:relative } .chosen::after { content:""; position:absolute; inset:-5px; border:2px solid #2563eb }</style>${plans("", every).replace(`<div ${id(1)}`, `<div class="chosen" ${id(1)}`)}`,
+      ],
+    ])(
+      "is the same however it is drawn, and as far off as it may be: %s",
+      async (__, other) => {
+        assert.deepStrictEqual(
+          await saidEitherWay(plans(shadows(BLUE), every), other),
+          []
+        );
+      },
+      BROWSER_TIMEOUT
+    );
+  });
+
+  it(
+    "is the same as a fill around the card, and around the gap",
+    async () => {
+      const built = plans("", BORDER).replace(
+        plan(1, BORDER),
+        `<div style="background:${BLUE};padding:2px;margin:-4px"><div style="background:#ffffff;padding:2px">${plan(1, BORDER)}</div></div>`
+      );
+      assert.deepStrictEqual(
+        await said(plans(shadows(BLUE), BORDER), built),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of beside a border that is a ring itself",
+    async () => {
+      const drawn = plans(outline(BLUE), BORDER);
+      const hairline = "width:158px;margin:1px;box-shadow:0 0 0 1px #d4d4d8;";
+      assert.deepStrictEqual(
+        await saidEitherWay(drawn, plans(outline(BLUE, 3), hairline)),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(drawn, plans("", hairline)),
+        numbered([LOST])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the one compared where the gap is a ring that is seen",
+    async () => {
+      const both = (gap: string, colour: string) =>
+        plans(`box-shadow:0 0 0 2px ${gap},0 0 0 4px ${colour};`, BORDER);
+      assert.deepStrictEqual(
+        await said(both(BLUE, "#bfdbfe"), both(RED, "#bfdbfe")),
+        numbered([OTHER])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a tint", "background:#eff6ff"],
+    ["a gradient", "background:linear-gradient(#eff6ff,#bfdbfe)"],
+  ])(
+    "may have a gap in the page's colour or one that shows what is behind it: %s",
+    async (_, backdrop) => {
+      const over = (css: string) =>
+        inRow(
+          PLANS.map((__, k) => plan(k, k === 1 ? css : "")),
+          `padding:16px;${backdrop}`
+        );
+      assert.deepStrictEqual(
+        await saidEitherWay(over(shadows(BLUE)), over(outline(BLUE))),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(over(outline(BLUE)), over("")),
+        numbered([LOST])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** What is `tag`, 36 px tall, drawn with `css`. */
+  const pressed = (tag: string, attributes: string, css: string) =>
+    `<${tag} ${id(1)} ${attributes} style="display:block;${WHITE}${BORDER}width:160px;height:36px;margin:0;${css}">${tag === "input" ? "" : "North pier"}</${tag}>`;
+  it.each([
+    ["a field", "input", ""],
+    ["a button that opens a list", "button", 'role="combobox"'],
+    ["a button", "button", ""],
+    ["a link", "a", 'href="#pier"'],
+    ["a tab", "button", 'role="tab"'],
+  ])(
+    "says nothing of how the focus is drawn: %s",
+    async (_, tag, attributes) => {
+      const rest = pressed(tag, attributes, "");
+      const lines = await Promise.all(
+        [shadows(BLUE), outline(BLUE)].map((ring) =>
+          saidEitherWay(pressed(tag, attributes, ring), rest)
+        )
+      );
+      assert.deepStrictEqual(lines.flat(), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "says nothing on the box around a field, or where it shows the page's focus",
+    async () => {
+      const composer = (css: string) =>
+        `<div ${id(1)} style="${WHITE}${BORDER}width:160px;${css}"><textarea style="display:block;box-sizing:border-box;width:100%;height:96px;margin:0;border:0;padding:12px;outline:0;background:transparent"></textarea><div style="padding:12px">${words("0 of 500")}</div></div>`;
+      assert.deepStrictEqual(
+        await saidEitherWay(composer(shadows(BLUE)), composer("")),
+        []
+      );
+      const choices = (css: string, after = "") =>
+        `${plans(css, BORDER).replace(`<div ${id(1)}`, `<div tabindex="0" id="focused" ${id(1)}`)}${after}`;
+      const focus =
+        '<script>document.querySelector("#focused").focus()</script>';
+      const rest = choices("outline:0;");
+      assert.deepStrictEqual(
+        await said(rest, choices(outline(BLUE), focus)),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(rest, choices(outline(BLUE))),
+        numbered([GAINED])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    [
+      "in the colour behind it",
+      (css: string) => plans(css, BORDER),
+      shadows("#ffffff"),
+    ],
+    [
+      "cut away by the box around it",
+      (css: string) =>
+        `<div style="width:160px;overflow:hidden">${plan(1, css)}</div>`,
+      shadows(BLUE),
+    ],
+    [
+      "under what is painted over it",
+      (css: string) =>
+        `<div style="position:relative;width:200px;padding:20px">${plan(1, css)}<div style="position:absolute;inset:0;background:#ffffff">${words("Closed")}</div></div>`,
+      shadows(BLUE),
+    ],
+  ])(
+    "says nothing of one that is not seen: %s",
+    async (_, drawn, ring) => {
+      assert.deepStrictEqual(await saidEitherWay(drawn(ring), drawn("")), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  /** A person's picture, drawn with `css`. */
+  const person = (css: string) =>
+    `<img ${id(1)} alt="Ida" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%237799aa'/%3E%3C/svg%3E" style="display:block;width:48px;height:48px;margin:8px;border-radius:50%;${css}">`;
+  it(
+    "is told of around a person's picture, but where it has the page's colour",
+    async () => {
+      assert.deepStrictEqual(
+        await saidEitherWay(
+          person("box-shadow:0 0 0 2px #ffffff;"),
+          person("")
+        ),
+        []
+      );
+      assert.deepStrictEqual(
+        await saidEitherWay(person(shadows("#ffffff")), person("")),
+        []
+      );
+      assert.deepStrictEqual(
+        await saidEitherWay(person(shadows(BLUE)), person(outline(BLUE))),
+        []
+      );
+      assert.deepStrictEqual(
+        await said(person(shadows(BLUE)), person("")),
+        numbered([LOST])
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "says nothing where a page was recorded before such rings were",
+    async () => {
+      const [drawn, built] = [
+        await recordedWith(plans(shadows(BLUE), BORDER)),
+        await recordedWith(unnamed(plans("", BORDER))),
+      ] as const;
+      const before = (page: typeof drawn) =>
+        page.map(({ halo, ...r }) =>
+          halo?.line ? { ...r, halo: { line: halo.line, side: halo.side } } : r
+        );
+      assert.strictEqual(reported(drawn, built, CARDS).length, 2);
+      assert.strictEqual(reported(drawn, before(built), CARDS).length, 1);
+      assert.strictEqual(reported(before(drawn), built, CARDS).length, 1);
     },
     BROWSER_TIMEOUT
   );

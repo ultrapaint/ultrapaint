@@ -348,6 +348,8 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   corners of its own, as far as that line is wide. A ring is not read as a border, where:
   - it is a second line beside one: its element has a border, or a box at the same place has and the
     other side has no line for it. It is then a **halo**, compared by itself, as below;
+  - it is the gap that sets another ring off from the box, or the other side has its ring set off.
+    The ring is a halo on both sides then;
   - it says where the page's focus is, in its element or in the field its element frames;
   - it is not seen: its holder clips it away, or it is in the colour beside it;
   - the other side draws the same line another way: as an edge that is no border (`edged`), or
@@ -355,11 +357,20 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   - the other side has no line there and this one is see-through, as the hairline of a shadow is.
 
   A ring beside a border, as the one around the card that is chosen, is a second line of the box:
-  its **halo**. The border is compared as any other, and the halo apart from it: one that a side
+  its **halo**. So is a ring that a **gap** sets off from its box, whether the box has a border or
+  not. The border is compared as any other, and the halo apart from it: one that a side
   lacks, or has in another colour or width, is one `ring` line with both values, `ring 2 #2563eb →
   none`, on the box. It is the same whoever draws it: a shadow, an outline or a border, on its
-  element, on a box at its place or on what styles draw there. Widths that differ by half a pixel
-  are one. Nothing is said of a halo where:
+  element, on a box at its place or around it as a gap would set the ring off, or on what styles draw
+  there. Widths that differ by half a pixel are one.
+
+  A gap is the offset of an outline, or a ring in the colour behind it. Over a picture, whose colours
+  are not known, it is one in the colour of the box, of the page or white. The width told is that of
+  the ring alone, and the gap is not compared: a ring closer to the box, further from it or touching
+  it is the same. A ring in a colour seen against what is behind it is no gap: it is the halo, and
+  one further out is not compared. One hardly seen there is the halo where there is no other.
+
+  Nothing is said of a halo where:
   - its box is a field's on either side, for there it says where the focus is, or that it is open: a
     field, a button that opens a list or a popup, a toggle at most 32 px tall with no words of its
     own, the box that frames a field, and a place for a digit that a field lies over. A box frames a
@@ -376,10 +387,12 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   - the border has its colour, and the other side has one border as wide as the two, or the reverse:
     they are seen as one line, and no border line is told either, where the two borders are within a
     pixel of each other. One wider than that moves what the box holds, and is a `border` line;
-  - it is a gap: a wider ring is around it, which it sets off from the box. Neither is compared;
+  - a gap sets it off on either side, and the box is a button, a link or a tab, for there it is how
+    the focus is drawn. One over 56 px tall is a card, but for a tab, and so is one with the role of a
+    choice;
   - a border line says it already, as of a cell whose lines are the filled box between the cells, whose
     ring is read as its border;
-  - either page was recorded before halos were.
+  - either page was recorded before halos were, or for one that a gap sets off, before those were.
 
   Two borders are held to each other **side by side**, and the sides that differ are one difference,
   on the box, which names them: `border bottom 1 #d4d4d8 → none`, `border top, right none → 1

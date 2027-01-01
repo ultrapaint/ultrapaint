@@ -732,7 +732,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   line a shadow or an outline draws all around the edge of an element. That of an element with no
   border (`ringOf` records it) is read as its border where it looks like one (`readRings`). That beside
   a border is a **halo** (`haloOf` records it): a second line around the box, as the one around the
-  card that is chosen, compared by itself and told of as a `ring` (`compareRings`). A **rim** is all that is
+  card that is chosen, compared by itself and told of as a `ring` (`compareRings`). So is a ring that a
+  **gap** sets off from its box, with a border or none (`setOffIn`): an outline's offset, or a ring in
+  the colour behind it, which is not compared. A **rim** is all that is
   seen of a filled box around the filled box in it, read as the border of one box where the other
   side has one there (`readRims`). A **soft shadow** is one around a box with a blur, or with an
   offset and no blur, that is no ring and no line on a side (`record.ts`'s `shadowOf` records how
