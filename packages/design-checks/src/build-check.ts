@@ -5769,6 +5769,14 @@ const checkSides = (
     }
     return nodes[inner.i] === inner ? undefined : outer;
   };
+  /** The rims that each box is in, as the inner or the outer one. */
+  const byBoxOf = (rims: readonly Rim[]) =>
+    new Map(
+      rims.flatMap((rim) => [
+        [rim.inner, rim],
+        [rim.outer, rim],
+      ])
+    );
   /**
    * The rims of a side but for those one element draws alone where the other side draws two for it:
    * that element is read as the one box it is, which the two are then held to.
@@ -5779,14 +5787,7 @@ const checkSides = (
     others: readonly Rim[],
     otherSide: Side
   ) => {
-    const byTwo = new Map(
-      others
-        .filter((rim) => !loneOf(rim, otherSide))
-        .flatMap((rim) => [
-          [rim.inner, rim],
-          [rim.outer, rim],
-        ])
-    );
+    const byTwo = byBoxOf(others.filter((rim) => !loneOf(rim, otherSide)));
     return rims.filter((rim) => {
       const lone = loneOf(rim, side);
       const other =
@@ -5799,20 +5800,37 @@ const checkSides = (
       return false;
     });
   };
+  const isEmptyBox = (n: Node) =>
+    n.kids.length === 0 && n.text === "" && !isField(n);
+  const isNarrow = ({ width }: Rim) => width > 0.5 && width <= LINE;
+  /**
+   * The marks of a side that a box with a line around it holds, as the dot of a chosen radio: what is
+   * seen of the box around one is room and no second line.
+   */
+  const dotsIn = (rims: readonly Rim[]) => {
+    const narrow = rims.filter(isNarrow);
+    const lined = new Set(narrow.map(({ inner }) => inner));
+    return narrow
+      .filter(
+        ({ inner, outer, width }) =>
+          lined.has(outer) &&
+          isEmptyBox(inner) &&
+          width >= Math.max(inner.width, inner.height) / 5
+      )
+      .map(({ inner }) => inner);
+  };
   /**
    * The rims of a side that are a line around one box: as wide as one that is compared, no wider
-   * than a line, and not one of three in a row.
+   * than a line, not around one of the `dots`, and not one of three in a row.
    */
-  const lineRimsOf = (rims: readonly Rim[]) => {
-    const lines = rims.filter(({ width }) => width > 0.5 && width <= LINE);
+  const lineRimsOf = (rims: readonly Rim[], dots: ReadonlySet<Node>) => {
+    const lines = rims.filter((rim) => isNarrow(rim) && !dots.has(rim.inner));
     const outers = new Set(lines.map(({ outer }) => outer));
     const inners = new Set(lines.map(({ inner }) => inner));
     return lines.filter(
       ({ inner, outer }) => !(outers.has(inner) || inners.has(outer))
     );
   };
-  const isEmptyBox = (n: Node) =>
-    n.kids.length === 0 && n.text === "" && !isField(n);
   /** Whether a rim is all there is at its place: nothing is in its inner box, or over that. */
   const isBareRim = ({ inner, outer }: Rim, { nodes }: Side) => {
     let n: Node | undefined = outer;
@@ -5823,7 +5841,10 @@ const checkSides = (
       n !== undefined && isEmptyBox(inner) && (n === inner || isEmptyBox(n))
     );
   };
-  /** Whether no line is seen between two boxes: the outer draws nothing, or looks like the inner. */
+  /**
+   * Whether no line is seen between two boxes: the outer draws nothing, has the fill of the inner, or
+   * is covered by it.
+   */
   const isUnlined = (outer: Node, inner: Node, width: number) => {
     const isHidden = width < 0.5 && isConcentric(outer, inner, 0);
     return (
@@ -5898,12 +5919,15 @@ const checkSides = (
       n !== undefined && !isSeen(n) && !isField(n) && n.text === "";
     const held = B[forInner ?? pair.get(design.outer.i) ?? -1];
     return (
+      // An inner box and an outer one are paired.
       forInner === build.outer.i ||
       pair.get(design.outer.i) === build.inner.i ||
       ofInner === design.outer.i ||
+      // The build's inner box has no pair: what is over it has, or the field in it.
       (ofInner === undefined &&
         held !== undefined &&
         (isNothing(held) || isField(held))) ||
+      // Nor has the design's, whose own is taken or stands for what draws nothing.
       (forInner === undefined &&
         (ofInner === design.inner.i || isNothing(D[ofInner ?? -1])))
     );
@@ -5933,26 +5957,49 @@ const checkSides = (
       Object.assign(inner, { fill: undefined });
     }
   };
+  /** What a box of the design's and its own of the build's hold that is paired, the nearest to them. */
+  const heldInBoth = (d: Node): (readonly [Node, Node])[] =>
+    d.kids.flatMap((k) => {
+      const [kid, b] = [D[k] as Node, B[pair.get(k) ?? -1]];
+      return b ? [[kid, b] as const] : heldInBoth(kid);
+    });
   /**
-   * Has the inner box of the build's rim as far inside its outer one as the design's is, where what
-   * it holds is as far in on both sides: the line, which is told by itself, leaves it other room.
+   * Whether another line alone moved the inner box of the build's rim along one way: what it holds is
+   * as far in on both sides, or, where it holds nothing, the outer is as large on both sides and it is
+   * not. A field, whose words are read with its box, is moved by a line that made the outer larger too.
+   */
+  const isMovedByLine = (
+    design: Rim,
+    build: Rim,
+    [at, size]: readonly ["x", "width"] | readonly ["y", "height"]
+  ) => {
+    const isAlike = (d: number, b: number) =>
+      Math.abs(d - b) < Math.abs(design.width - build.width) / 2;
+    const held =
+      design.inner.text === ""
+        ? heldInBoth(design.inner)
+        : [[wordsOf(design.inner), wordsOf(build.inner)] as const];
+    if (held.length > 0) {
+      return held.every(([d, b]) =>
+        isAlike(d[at] - design.outer[at], b[at] - build.outer[at])
+      );
+    }
+    const isInnerAlike = isAlike(design.inner[size], build.inner[size]);
+    return isAlike(design.outer[size], build.outer[size])
+      ? !isInnerAlike
+      : isInnerAlike && isField(build.inner);
+  };
+  /**
+   * Has the inner box of the build's rim as far inside its outer one as the design's is, along each
+   * way in which another line alone moved it: the line is told by itself.
    */
   const placeInner = (design: Rim, build: Rim) => {
-    const held = design.inner.kids.flatMap((k) => {
-      const [d, b] = [D[k], B[pair.get(k) ?? -1]];
-      return d && b ? [[d, b] as const] : [];
-    });
-    const line = Math.abs(design.width - build.width);
-    for (const [at, size] of [
+    for (const way of [
       ["x", "width"],
       ["y", "height"],
     ] as const) {
-      const isKept = held.every(
-        ([d, b]) =>
-          Math.abs(d[at] - design.outer[at] - b[at] + build.outer[at]) <
-          line / 2
-      );
-      if (isKept) {
+      const [at, size] = way;
+      if (isMovedByLine(design, build, way)) {
         Object.assign(build.inner, {
           [at]: build.outer[at] + design.inner[at] - design.outer[at],
           [size]: build.outer[size] + design.inner[size] - design.outer[size],
@@ -5985,6 +6032,16 @@ const checkSides = (
       }
     }
   };
+  /** Whether the words of the design's inner box are held to an element the build has deeper in its own. */
+  const isDeeperIn = (design: Rim, build: Rim) => {
+    const forInner = B[pair.get(design.inner.i) ?? -1];
+    return (
+      forInner !== undefined &&
+      design.inner.text !== "" &&
+      forInner.text === design.inner.text &&
+      ancestors(B, forInner).includes(build.inner.i)
+    );
+  };
   /** Pairs the outer boxes of two rims, and the inner ones where one of them stood for an outer or for none. */
   const pairBoth = (design: Rim, build: Rim) => {
     const [d, b] = [design.outer.i, build.outer.i];
@@ -6003,10 +6060,18 @@ const checkSides = (
     // A field stays held to the field that is over the inner box, which has its fill.
     const isFieldOver =
       isAsInner && isField(design.inner) && isField(forInner as Node);
-    if (crossed ? forInner !== build.inner && !isFieldOver : !hasPair) {
+    // Nor do its words, which the build may have deeper in that, lose the element they are in.
+    const isOfWords = isDeeperIn(design, build);
+    if (
+      crossed
+        ? forInner !== build.inner && !isFieldOver
+        : !(hasPair || isOfWords)
+    ) {
       take(dIn, bIn);
       unjoinField(design.inner, build.inner);
     }
+    // Each side has a box for the line now, so that the words are no longer one with theirs.
+    drawnWithBox.delete(dIn);
   };
   /** Pairs the boxes of a rim of the design's with the one box of the build, not with the field in it. */
   const pairHolder = ({ inner, outer }: Rim, b: Node) => {
@@ -6026,8 +6091,9 @@ const checkSides = (
     unjoinField(inner, b);
   };
   /**
-   * Gives the outer box of a rim the corners its line is seen with, where it draws nothing itself:
-   * those of the box in it, which the line of the other side goes around.
+   * Gives the outer box of a rim the corners it is seen with, where it draws nothing itself: those the
+   * other side's outer box has, where no more than that line makes them other than the inner's, and
+   * the inner's own where more does.
    */
   const cornerAs = ({ inner, outer }: Rim, other: Rim) => {
     if (!draws(outer)) {
@@ -6086,6 +6152,7 @@ const checkSides = (
   const isSameRim = (design: Rim, build: Rim) =>
     sameBorder(borderOf(design), borderOf(build)) &&
     !isCrossed(design, build) &&
+    !isDeeperIn(design, build) &&
     isOneStack(design, inDesign) === isOneStack(build, inBuild);
   /** Whether a line is told as a border: not one laid in a layer and lost, told as its fill. */
   const isReadable = (design: Rim, build: Rim) =>
@@ -6093,34 +6160,48 @@ const checkSides = (
       (build.width === 0 && isLaidIn(design.outer, build.outer)) ||
       isMark(design, build)
     );
+  /** Reads the line of two rims as a border, where one element draws one of them or where none does. */
+  const readLine = (design: Rim, build: Rim) => {
+    const isLone = loneOf(design, inDesign) ?? loneOf(build, inBuild);
+    (isLone ? readLone : readBoth)(design, build);
+  };
+  /** The lines of the two sides, of which a dot of one is a dot on both: its box may have lost its line. */
+  const linesOfBoth = (mine: readonly Rim[], theirs: readonly Rim[]) => {
+    const [drawn, built] = [dotsIn(mine), dotsIn(theirs)];
+    const ofBuilt = built.flatMap((n) => D[taken.get(n.i) ?? -1] ?? []);
+    const ofDrawn = drawn.flatMap((n) => B[pair.get(n.i) ?? -1] ?? []);
+    return [
+      lineRimsOf(mine, new Set([...drawn, ...ofBuilt])),
+      lineRimsOf(theirs, new Set([...built, ...ofDrawn])),
+    ] as const;
+  };
+  /** The line of the build's that is held to the design's `rim`, by the boxes it is in. */
+  const rimFor = (rim: Rim, byBox: ReadonlyMap<Node, Rim>) => {
+    const [outer, inner] = heldTo(rim, inDesign);
+    return (
+      byBox.get(inner as Node) ??
+      byBox.get(outer as Node) ??
+      byBox.get(boxAtWords(rim, inDesign) as Node) ??
+      // A box around a field may be held to the field alone.
+      byBox.get((inner && isField(inner) && B[inner.parent]) as Node)
+    );
+  };
   /**
    * Reads as borders the rims around a box that both sides draw as two, where the line between these
    * is in another colour or width, or one side has none. The inner boxes keep their fill and their
    * pairs, so what differs in them is told on them. Gives the rims it read.
    */
   const joinBothRims = (mine: readonly Rim[], theirs: readonly Rim[]) => {
+    const [drawnLines, builtLines] = linesOfBoth(mine, theirs);
     const read = new Set<Rim>();
     const join = (design: Rim, build: Rim) => {
-      const isLone = loneOf(design, inDesign) ?? loneOf(build, inBuild);
-      (isLone ? readLone : readBoth)(design, build);
+      readLine(design, build);
       read.add(design).add(build);
     };
-    const [drawnLines, builtLines] = [lineRimsOf(mine), lineRimsOf(theirs)];
-    const byBox = new Map(
-      builtLines.flatMap((rim) => [
-        [rim.inner, rim],
-        [rim.outer, rim],
-      ])
-    );
+    const byBox = byBoxOf(builtLines);
     const alike = new Set<Rim>();
     for (const rim of drawnLines) {
-      const [outer, inner] = heldTo(rim, inDesign);
-      const drawn =
-        byBox.get(inner as Node) ??
-        byBox.get(outer as Node) ??
-        byBox.get(boxAtWords(rim, inDesign) as Node) ??
-        // A box around a field may be held to the field alone.
-        byBox.get((inner && isField(inner) && B[inner.parent]) as Node);
+      const drawn = rimFor(rim, byBox);
       if (drawn && isSameRim(rim, drawn)) {
         alike.add(drawn);
         continue;
@@ -6130,6 +6211,7 @@ const checkSides = (
         join(rim, other);
       }
     }
+    // The lines that only the build has: none of these is lost, as `isReadable` also asks of one.
     const isLeft = (rim: Rim) => !(read.has(rim) || alike.has(rim));
     for (const rim of builtLines.filter(isLeft)) {
       const other = unlinedFor(rim, inBuild, drawnLines);
@@ -6990,6 +7072,11 @@ const checkSides = (
     }
   };
   /**
+   * Where the build's cells are, of a lattice whose line is told by itself as wider or thinner: how
+   * far in them what they hold is, whatever place the design's line leaves them.
+   */
+  const cellsAsBuilt = new Map<Node, CheckBox>();
+  /**
    * Reads the line of a lattice as the border of its box on both sides, where each draws it as that
    * filled box and it is wider on one: it is then told once, and not as the places of the cells.
    */
@@ -7019,15 +7106,20 @@ const checkSides = (
       places: filled.places,
     });
     const sides = [laidOf(drawn, inDesign), laidOf(built, inBuild)] as const;
+    for (const [, b] of pairs) {
+      cellsAsBuilt.set(b, boxOf(b));
+    }
     fitLattice(sides, pairs);
     for (const { around, boxes, line } of sides) {
+      // Where the line around is alike, the one between tells of the width, and a border is one line.
       const lines = isAroundAsWide ? around.map(() => line) : around;
       Object.assign(boxes[0] as Node, borderedBy(lines), { fill: undefined });
     }
   };
   /**
-   * Has the line around the cells be the border of their box on both sides, where each draws the
-   * lattice as a filled box: one shows it as that box's padding, and the other has a border there.
+   * Has the line of a lattice that each side draws as a filled box be the border of the cells' box on
+   * both: where one shows it around them as that box's padding and the other has a border there, and,
+   * where the two draw it alike, where it is wider on one (`joinWidths`).
    */
   const joinFilled = (drawn: Filled, built: Filled) => {
     placeChosen(drawn, built);
@@ -7056,13 +7148,14 @@ const checkSides = (
     const isAroundAsWide = d.around.every((line, at) =>
       isAsWide(line, b.around[at])
     );
+    const isAllAsWide = isAroundAsWide && isAsWide(d.line, b.line);
     if (d.hasPadding === b.hasPadding) {
-      if (!(isAsWide(d.line, b.line) && isAroundAsWide)) {
+      if (!isAllAsWide) {
         joinWidths(drawn, built, isAroundAsWide);
       }
       return;
     }
-    if (!(isAsWide(d.line, b.line) && isAroundAsWide)) {
+    if (!isAllAsWide) {
       return;
     }
     const isBetweenAlike = isSameLine(d.line, b.line);
@@ -13440,7 +13533,7 @@ const checkSides = (
   const compareInsets = (d: Node, b: Node, kids: number[], laid: Laid) => {
     const du = span(kids.map(designPlaceOf));
     const dIn = insetsOf(d, du);
-    const bIn = insetsOf(b, span(kids.map(placeOf)));
+    const bIn = insetsOf(cellsAsBuilt.get(b) ?? b, span(kids.map(placeOf)));
     const free = freeByLines(freeOf(d, kids, du, dIn), d, laid);
     // A box that centres what it holds leaves the space over and under it free, but a field places
     // its words itself: an input in the middle of its padding, a textarea under it. Padding that
@@ -13515,7 +13608,7 @@ const checkSides = (
     const words = wordsOf(n);
     const mine = insetsOf(d, span([words]));
     const its = seenWordsOf(n, B[pair.get(k) as number] as Node);
-    const theirs = insetsOf(b, span([its]));
+    const theirs = insetsOf(cellsAsBuilt.get(b) ?? b, span([its]));
     const free = freeOfStack(d, [k]);
     // Words its box cuts short end out of it, wherever their last line is.
     const isEndHeld =

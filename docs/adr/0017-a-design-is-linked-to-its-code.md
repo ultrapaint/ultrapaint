@@ -455,10 +455,12 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   outer box: one in another colour or width, one that is lost and one that only the build has are each
   told once, there. The inner box keeps its pair, its fill and its place, and what differs in these is
   told on it. Its place is then taken without the line, which alone moves it and what it holds. The
-  outer box of a side without the line draws nothing, has the inner's fill or is covered by it. Two
-  that hold no words, as a radio's mark, are each held to its own box and told of by their fills and
-  sizes, unless they are a layer that is compared as one box, which would not tell of the line. So
-  are two of which one is part of another rim, as of three boxes in one another.
+  outer box of a side without the line draws nothing, has the inner's fill or is covered by it. A line
+  that is lost where the outer box is laid in a layer that draws nothing itself is told as the fill of
+  that layer. Two that hold no words, as a radio's mark, are each held to its own box and told of by
+  their fills and sizes, unless they are a layer that is compared as one box, which would not tell of
+  the line. So are two of which one is part of another rim, as of three boxes in one another; what a
+  box with a line leaves around the dot it holds is room, and no second rim.
 
   Cells may share their lines the same two ways: as borders, or as filled cells over a filled box
   that shows between them. A **lattice** is a grid of cells, of any size and in any wrappers, that
@@ -518,8 +520,9 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   - a cell of it is clear, and shows the fill;
   - most of its cells have a border or a ring of their own, as cards on a panel do;
   - a cell with a border of its own reaches further out than that border and the line do;
-  - both sides draw it so, each with the line around as its padding or each as its border: each is
-    held to its own. With a padding on one side and a border on the other, the two are read as one;
+  - both sides draw it so with a line of one width, each with the line around as its padding or each
+    as its border: each is held to its own. With a padding on one side and a border on the other, the
+    two are read as one;
   - the other side draws no line, or one that is not the same around all the cells but the few that
     have their own.
 
