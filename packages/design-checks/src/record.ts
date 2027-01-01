@@ -1614,8 +1614,11 @@ export const recordInBrowser = (
     style.visibility === "visible" &&
     Number(style.opacity) !== 0;
 
-  const drawnBeside = (el: Element, side: "::after" | "::before") => {
-    const style = getComputedStyle(el, side);
+  const drawnBeside = (
+    el: Element,
+    side: "::after" | "::before",
+    style = getComputedStyle(el, side)
+  ) => {
     if (!isShownBeside(style)) {
       return false;
     }
@@ -1914,6 +1917,25 @@ export const recordInBrowser = (
     };
   };
 
+  // The ring that a style draws all around an element with one that shows nothing else.
+  const ringedBeside = (
+    el: Element,
+    style: CSSStyleDeclaration,
+    box: RecordedPlace
+  ) => {
+    if (style.boxShadow === "none" && style.outlineStyle === "none") {
+      return;
+    }
+    const place = boxBeside(el, style)?.place;
+    const isAround =
+      place &&
+      Math.abs(place.width - box.width) <= 12 &&
+      Math.abs(place.height - box.height) <= 12;
+    return isAround
+      ? thinnestOf(shadowsOf(style, place).rings)?.colour
+      : undefined;
+  };
+
   // Where styles draw something before or after an element: where they place it, else somewhere in
   // the element. One that is an edge alone, all around the element, is a line at its edge.
   const besideOf = (
@@ -1921,10 +1943,15 @@ export const recordInBrowser = (
     side: "::after" | "::before",
     box: RecordedPlace
   ): { readonly line?: string; readonly place?: UnreadPlace } => {
-    if (!drawnBeside(el, side)) {
+    const style = getComputedStyle(el, side);
+    if (!isShownBeside(style)) {
       return {};
     }
-    const style = getComputedStyle(el, side);
+    if (!drawnBeside(el, side, style)) {
+      return borderOf(getComputedStyle(el)) === undefined
+        ? {}
+        : { line: ringedBeside(el, style, box) };
+    }
     const placed = boxBeside(el, style);
     if (!placed) {
       return { place: box };
@@ -1964,25 +1991,6 @@ export const recordInBrowser = (
         }
       : { place };
   };
-  // The ring that styles draw all around an element with one that shows nothing else.
-  const ringedBeside = (el: Element, box: RecordedPlace) =>
-    (["::before", "::after"] as const).flatMap((side) => {
-      const style = getComputedStyle(el, side);
-      if (style.boxShadow === "none" && style.outlineStyle === "none") {
-        return [];
-      }
-      const place =
-        isShownBeside(style) &&
-        !drawnBeside(el, side) &&
-        boxBeside(el, style)?.place;
-      const isAround =
-        place &&
-        Math.abs(place.width - box.width) <= 12 &&
-        Math.abs(place.height - box.height) <= 12;
-      return isAround
-        ? (thinnestOf(shadowsOf(style, place).rings)?.colour ?? [])
-        : [];
-    });
 
   // What a style lists, one for each image: a comma in brackets or in an address divides nothing.
   const listOf = (css: string) => {
@@ -3380,11 +3388,9 @@ export const recordInBrowser = (
       x: round(x),
       y: round(y),
     }));
-    const edged = [
-      ...lines,
-      ...beside.map(({ line }) => line),
-      ...(borderOf(style) === undefined ? [] : ringedBeside(el, box)),
-    ].filter((line) => line !== undefined);
+    const edged = [...lines, ...beside.map(({ line }) => line)].filter(
+      (line) => line !== undefined
+    );
     return {
       ...(edged.length > 0 ? { edged: [...new Set(edged)] } : {}),
       ...haloOf(el, style, rings, rect, parent, around),
