@@ -2,14 +2,12 @@
  * `ultrapaint check`'s reading of the server's answer (ADR 0017): the report it prints, the
  * pictures it keeps, and the exit code a CI job reads; and the command run as its own process.
  */
-import { createRequire } from "node:module";
-import path from "node:path";
 import { NodeServices } from "@effect/platform-node";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect, FileSystem, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Effect } from "effect";
 import { checkAnswerOf } from "./check-command.ts";
 import { reportText } from "./services/mcp/build-check.ts";
+import { aProjectFolder, ranCommand } from "./testing/command.ts";
 import { relay } from "./testing/relay.ts";
 
 const STARTS_WITH_NO_DIFFERENCES = /^No differences/;
@@ -102,68 +100,20 @@ describe("ultrapaint check's answer", () => {
   });
 });
 
-const tsx = createRequire(
-  path.resolve(import.meta.dirname, "../package.json")
-).resolve("tsx/cli");
-
-/** A project's server, played: it says it is ready, answers every check, and stops with its stdin. */
-const aServerAnswering = (report: string) => `
-import { createServer } from "node:http";
-const server = createServer((request, response) => {
-  response.setHeader("content-type", "application/json");
-  response.end(${JSON.stringify(JSON.stringify(answered(report, [])))});
-});
-server.listen(0, "127.0.0.1", () => {
-  console.log(JSON.stringify({ url: "http://127.0.0.1:" + server.address().port }));
-});
-process.stdin.resume().on("end", () => process.exit());
-`;
-
 /** `ultrapaint check` run in a project no server runs for, starting one that answers `report`. */
 const checkedAlone = (report: string) =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const project = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-    const server = path.join(project, "server.mjs");
-    yield* fs.writeFileString(server, aServerAnswering(report));
-    yield* fs.writeFileString(
-      path.join(project, "ultrapaint.config.json"),
-      "{}"
+    const cwd = yield* aProjectFolder();
+    return yield* ranCommand(
+      ["check", "/orders", "--url", "http://localhost:5173/orders"],
+      {
+        cwd,
+        played: {
+          body: JSON.stringify(answered(report, [])),
+          type: "application/json",
+        },
+      }
     );
-    yield* fs.makeDirectory(path.join(project, ".ultrapaint"));
-    yield* fs.writeFileString(
-      path.join(project, ".ultrapaint", "mcp-token"),
-      "test"
-    );
-    const command = yield* spawner.spawn(
-      ChildProcess.make(
-        process.execPath,
-        [
-          tsx,
-          "--tsconfig",
-          path.resolve(import.meta.dirname, "../tsconfig.json"),
-          path.resolve(import.meta.dirname, "bin.ts"),
-          "check",
-          "/orders",
-          "--url",
-          "http://localhost:5173/orders",
-          "--serve",
-          JSON.stringify([process.execPath, server]),
-          "--user-dir",
-          path.join(project, "user"),
-        ],
-        { cwd: project, forceKillAfter: "2 seconds", stdin: "ignore" }
-      )
-    );
-    const [said, code] = yield* Effect.all(
-      [
-        command.stdout.pipe(Stream.decodeText(), Stream.mkString),
-        command.exitCode,
-      ],
-      { concurrency: "unbounded" }
-    ).pipe(Effect.timeout("40 seconds"));
-    return { exit: Number(code), said };
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 describe.skipIf(relay === undefined)(

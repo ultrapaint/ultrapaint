@@ -129,6 +129,43 @@ ones as they are, ignore them in **Problems**. PNGs on this computer are redrawn
 themselves. Upgrade everyone on the project together: version 1.0.0 redraws the repository's PNGs in
 its own way.
 
+### From a terminal, or by an agent
+
+`ultrapaint pngs`, run in the project's folder, does the same with the editor open or not. So you can
+ask any agent that runs commands, in the editor or outside it:
+
+> Bring this project's design PNGs up to date in the repository with `ultrapaint pngs`, and commit
+> what it lists.
+
+Alone, the command changes nothing: it says where the PNGs are kept, how many are up to date, from an
+earlier version or waiting to be drawn, and names those not saved by Ultrapaint. Its options change
+that:
+
+| Option | What it does |
+| --- | --- |
+| `--keep repository`, `--keep computer`, `--keep off` | Sets where they are kept, as **PNG of every design** does: the PNGs Ultrapaint saved move there, and a page without one gets it |
+| `--redraw` | Does what **Redraw all** does, and leaves those not saved by Ultrapaint as they are |
+| `--replace <file>` | With `--redraw`, replaces that PNG though Ultrapaint did not save it. Give it once for each file: there is no option for all of them |
+
+From no PNGs, or old ones, to all of them up to date in the repository:
+
+```console
+$ ultrapaint pngs --keep repository --redraw
+[ultrapaint] Drawing 3 PNGs in a browser of Ultrapaint's own, as no editor is open. The first time can take a while.
+PNGs are kept in the repository, beside each page's file in docs/designs.
+All 3 PNGs are up to date.
+
+Changed in the repository, for you to commit (4):
+- docs/designs/shop/basket.page.png (new)
+- docs/designs/shop/index.page.png (new)
+- docs/designs/shop/orders.page.png (new)
+- ultrapaint.config.json (changed)
+```
+
+Run again, it changes no file. It commits nothing itself, and the `.page.json` files stay the
+designs. It exits 0 when nothing is left to draw, 1 when some PNGs are still old or could not be
+drawn, and 2 when it could not do its work, such as in a folder that is no project.
+
 ### Find a layer in a PNG
 
 Each PNG also knows which layer is where. `ultrapaint inspect <png> <x,y>` prints the layers at a
@@ -143,7 +180,8 @@ At 120,40 of /orders at 1440px wide (1440×900 px), deepest first:
 - orders Orders, page, 1440×900
 ```
 
-A PNG from an earlier version may not know its layers: **Redraw all** gives it them.
+A PNG from an earlier version may not know its layers: **Redraw all**, or
+`ultrapaint pngs --redraw`, gives it them.
 
 ## A brief of every design
 

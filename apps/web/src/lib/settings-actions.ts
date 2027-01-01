@@ -5,10 +5,12 @@
  * settings, its info and the pages of the project it opened.
  */
 
-import type {
-  PersistInput,
-  PersistResult,
-  Settings,
+import {
+  type PersistInput,
+  type PersistResult,
+  pagePngsPlace,
+  pagePngsSettings,
+  type Settings,
 } from "@ultrapaint/contracts/settings";
 import {
   applySuggestions,
@@ -52,6 +54,42 @@ export const saveWith = (
   saving = run.catch(() => undefined);
   return run;
 };
+
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * `draft`, opened on the settings `base`, on the ones the project has `now`: what the draft left
+ * as it was is as it is now (a command or a file's edit changed it, or Problems' ignores,
+ * ADR 0016), and what it changed is kept.
+ */
+export const withChangesSince = (
+  draft: Settings,
+  base: Settings | null,
+  now: Settings | null
+): Settings =>
+  base && now
+    ? {
+        ...(Object.fromEntries(
+          Object.keys({ ...now, ...draft }).map((name) => {
+            const key = name as keyof Settings;
+            return [key, same(draft[key], base[key]) ? now[key] : draft[key]];
+          })
+        ) as unknown as Settings),
+        // Two settings that say one place: of two places chosen, both are the draft's.
+        ...pagePngsSettings(
+          pagePngsPlace(
+            pagePngsPlace(draft) === pagePngsPlace(base) ? now : draft
+          )
+        ),
+      }
+    : draft;
+
+/** Whether two settings say the same, in whatever order. */
+export const sameSettings = (a: Settings, b: Settings): boolean =>
+  Object.keys({ ...a, ...b }).every((key) =>
+    same(a[key as keyof Settings], b[key as keyof Settings])
+  );
 
 /** Saves the settings as they are given, in turn with any other save. */
 export const save = (next: Settings): Promise<readonly string[]> =>

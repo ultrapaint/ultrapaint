@@ -11,6 +11,7 @@ import {
   Layer,
   Logger,
   Option,
+  Runtime,
   Schema,
 } from "effect";
 import { Command, Flag } from "effect/cli";
@@ -19,6 +20,7 @@ import { checkCommand, loginCommand } from "./check-command.ts";
 import {
   interfaceAddresses,
   type KeychainTool,
+  QUIET_ENV,
   ServerConfig,
   type StorageTarget,
 } from "./config.ts";
@@ -27,6 +29,7 @@ import { inspectCommand } from "./inspect-command.ts";
 import { mcpCommand } from "./mcp-command.ts";
 import { newCommand } from "./new-command.ts";
 import { showEditor } from "./open-editor.ts";
+import { pngsCommand } from "./pngs-command.ts";
 import { liveRun } from "./run-file.ts";
 import { DesignSkill } from "./services/design-skill.ts";
 import { SKILL_DIR_ENV } from "./skills/skill-dir-env.ts";
@@ -66,7 +69,13 @@ const agentRuntimeJson = process.env.ULTRAPAINT_AGENT_RUNTIME;
  * machine's command may be too old to know (ADR 0005).
  */
 const allowedOriginsFromEnv = process.env.ULTRAPAINT_ALLOWED_ORIGIN;
+/**
+ * Whether the server was started for `ultrapaint pngs` (`ServerConfig.quiet`): by the environment,
+ * which the relay that starts it hands on, and out of it at once like the runtime.
+ */
+const quiet = process.env[QUIET_ENV] === "1";
 delete process.env.ULTRAPAINT_AGENT_RUNTIME;
+delete process.env[QUIET_ENV];
 const agentRuntime =
   agentRuntimeJson === undefined
     ? Effect.succeed(undefined)
@@ -354,6 +363,7 @@ const serve = Command.make(
       pictureWindow,
       // 0 is bound as it is: the system picks the port, and the ready line says which.
       port,
+      quiet,
       readyJson,
       storage,
       token: Option.getOrElse(token, () => randomBytes(16).toString("hex")),
@@ -386,6 +396,17 @@ const serve = Command.make(
   })
 ).pipe(Command.withDescription("Local backend of the Ultrapaint editor"));
 
+/**
+ * The subcommands that exit with 1 to say something is left to do. What ends them any other way, a
+ * flag they do not know included, is 2: whoever reads the code takes it for no answer.
+ */
+const ONE_IS_AN_ANSWER: ReadonlySet<string> = new Set(["check", "pngs"]);
+
+/** Whether one of them was asked for: a flag of every command (`--log-level`) may come before it. */
+const isOneAnAnswer = process.argv
+  .slice(2)
+  .some((arg) => ONE_IS_AN_ANSWER.has(arg));
+
 serve.pipe(
   Command.provide(designSkill),
   // `ultrapaint new <folder>`: a design from nothing, written before any server runs in it.
@@ -397,8 +418,15 @@ serve.pipe(
     loginCommand,
     // `ultrapaint inspect <png> <x,y | id>`: the layers of a page's PNG, no server asked (ADR 0009).
     inspectCommand,
+    // `ultrapaint pngs`: where the pages' PNGs are kept, and bringing them up to date (ADR 0009).
+    pngsCommand,
   ]),
   Command.run({ version: VERSION }),
   Effect.provide(NodeServices.layer),
-  NodeRuntime.runMain
+  NodeRuntime.runMain({
+    teardown: (exit, onExit) =>
+      Runtime.defaultTeardown(exit, (code) =>
+        onExit(code === 1 && isOneAnAnswer ? 2 : code)
+      ),
+  })
 );

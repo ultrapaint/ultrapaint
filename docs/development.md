@@ -27,8 +27,8 @@ moves; `ULTRAPAINT_SKILL_DIR=<dir>` reads another skill folder instead, a clone 
 the command and the tests build it when they need it, at the version
 `apps/relay/rust-toolchain.toml` names. An agent that starts it from the checkout waits for that
 build, some ten seconds after the relay changed: `pnpm -F @ultrapaint/relay build` does it
-beforehand. Without Rust the editor runs, the relay's tests are skipped, and `ultrapaint mcp` and
-`ultrapaint check` from the checkout say what is missing; CI always checks it.
+beforehand. Without Rust the editor runs, the relay's tests are skipped, and `ultrapaint mcp`,
+`ultrapaint check` and `ultrapaint pngs` from the checkout say what is missing; CI always checks it.
 
 The Controls page shows every wrapper of `apps/web/src/components/ui` in its variants and states,
 light and dark and in each colour preset: `/controls.html` on the editor's address under `pnpm dev`,

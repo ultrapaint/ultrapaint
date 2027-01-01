@@ -141,8 +141,9 @@ export const resolveStorage = Effect.fn("resolveStorage")(function* (
 });
 
 /**
- * The project whose configuration is found from a folder upwards, its folder and its state, if
- * there is one. The relay finds a message's the same way (`apps/relay/src/project.rs`, ADR 0003).
+ * The project whose configuration is found from a folder upwards: that file, its folder and its
+ * state, if there is one. The relay finds a message's the same way (`apps/relay/src/project.rs`,
+ * ADR 0003).
  */
 export const projectAt = Effect.fnUntraced(function* (dir: string) {
   const path = yield* Path.Path;
@@ -155,6 +156,7 @@ export const projectAt = Effect.fnUntraced(function* (dir: string) {
   });
   return storage.mode === "file"
     ? Option.some({
+        configPath: storage.configPath,
         dir: path.dirname(storage.configPath),
         stateDir: storage.stateDir,
       })

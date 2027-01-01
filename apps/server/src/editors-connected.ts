@@ -10,12 +10,13 @@ import {
 /**
  * How many editors hold the API's socket open. A server started for an agent outside the editor
  * (ADR 0003) is kept while an editor is connected to it after the agent has gone: the desktop
- * app may have attached to it meanwhile, and it must not lose its server.
+ * app may have attached to it meanwhile, and it must not lose its server. A run of
+ * `ultrapaint pngs` counts as one while it lasts, for the same reason.
  */
 export class EditorsConnected extends Context.Service<
   EditorsConnected,
   {
-    /** Counts one editor until the surrounding scope closes: its socket's request. */
+    /** Counts one until the surrounding scope closes: an editor's socket, a run's request. */
     readonly hold: Effect.Effect<void, never, Scope.Scope>;
     /** How many editors are connected now. */
     readonly connected: Effect.Effect<number>;

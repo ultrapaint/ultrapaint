@@ -108,11 +108,13 @@ export const ListPages = Tool.make("list_pages", {
 /** Where a picture of every page is, for a person who wants them kept rather than exported once. */
 const pngsKept = (kept: PngsKept) => {
   if (kept.place === "off") {
-    return "off; on (Settings › Sources), it keeps a PNG of each page in the repository or on this computer, redrawn when its page changes";
+    return "off; on (Settings › Sources, or `ultrapaint pngs --keep repository --redraw` in the project's folder), it keeps a PNG of each page in the repository or on this computer, redrawn when its page changes";
   }
-  return kept.place === "repository"
-    ? `on, in the repository: a PNG beside each page file in ${kept.folder}, redrawn when its page changes`
-    : `on, on this computer only: a PNG of each page in ${kept.folder}, at the page file's path in the designs directory, redrawn when its page changes`;
+  const where =
+    kept.place === "repository"
+      ? `in the repository: a PNG beside each page file in ${kept.folder}`
+      : `on this computer only: a PNG of each page in ${kept.folder}, at the page file's path in the designs directory`;
+  return `on, ${where}, redrawn when its page changes; \`ultrapaint pngs\` in the project's folder says which are not up to date, and \`--redraw\` draws those`;
 };
 
 /** A view `set_frame` asks for: a width, or a width and a theme, `"390 dark"` (ADR 0011). */

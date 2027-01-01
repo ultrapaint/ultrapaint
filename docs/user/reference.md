@@ -56,6 +56,17 @@ The agent's own slash commands are listed after these.
 
 **Preferences** apply at once, in every project.
 
+## In a terminal
+
+Run in the project's folder, with the editor open or not:
+
+| Command | What it does |
+|---|---|
+| `ultrapaint pngs` | Says where the designs' PNGs are kept and how many are up to date; `--keep repository --redraw` keeps them in the repository and brings them all up to date ([A PNG of every design](designs.md#from-a-terminal-or-by-an-agent)) |
+| `ultrapaint inspect <png> <x,y>` | Says which layers are at a point of a design's PNG ([Find a layer in a PNG](designs.md#find-a-layer-in-a-png)) |
+| `ultrapaint check <link> --url <address>` | Checks a running build against its design ([Designs and the code that implements them](designs.md#designs-and-the-code-that-implements-them)) |
+| `ultrapaint <command> --help` | Says a command's options |
+
 ## The configuration file
 
 `ultrapaint.config.json` at the root of the repository (paths relative to it):

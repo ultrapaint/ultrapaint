@@ -38,7 +38,10 @@ const open = (given: Partial<Settings> = {}) => {
       mode: "file",
     },
   };
-  fakeApi.respond("project.info", () => info);
+  fakeApi.respond("project.info", () => ({
+    ...info,
+    settings: useProject.getState().settings ?? settings,
+  }));
   fakeApi.respond("pages.list", () => ({ canvases: [], pages: [] }));
   fakeApi.respond("edit.state", () => ({ canRedo: false, canUndo: false }));
   fakeApi.respond("settings.set", () => ({ ok: true, problems: [] }));

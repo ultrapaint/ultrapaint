@@ -10,6 +10,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DialogHost } from "../components/dialogs.tsx";
+import { OverlayHost } from "../components/ui/overlays.tsx";
 import { usePagePngs } from "../state/page-pngs.ts";
 import { useProject } from "../state/project.ts";
 import { followServer } from "../state/server-data.ts";
@@ -118,6 +119,7 @@ describe("where the PNG of every design is kept (ADR 0009)", () => {
         <>
           <SettingsPage />
           <DialogHost />
+          <OverlayHost />
         </>
       )
     );
@@ -164,6 +166,81 @@ describe("where the PNG of every design is kept (ADR 0009)", () => {
       { localPagePngs: true, pagePngs: undefined },
       { localPagePngs: undefined, pagePngs: true },
       { localPagePngs: undefined, pagePngs: undefined },
+    ]);
+  });
+
+  /** The settings changed by something else than this dialog, told by the server. */
+  const changedOutside = (changes: Partial<Settings>) => {
+    const { info, settings } = useProject.getState();
+    act(() =>
+      fakeApi.emit("project", {
+        ...info,
+        settings: { ...defaultSettings("/repo"), ...settings, ...changes },
+      })
+    );
+  };
+  const typeDesigns = (value: string) => {
+    const designs =
+      container.querySelector<HTMLInputElement>("#settings-designs");
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )?.set?.call(designs, value);
+      designs?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    return designs;
+  };
+
+  it("follows a place chosen outside the editor while the settings are open", async () => {
+    await shown({});
+    changedOutside({ pagePngs: true });
+    expect(place()?.textContent).toBe("In the repository");
+  });
+
+  it("keeps a path half typed when the place changes outside the editor", async () => {
+    await shown({});
+    const designs = typeDesigns("docs/pages");
+    changedOutside({ pagePngs: true });
+    expect(designs?.value).toBe("docs/pages");
+  });
+
+  it("saves a path with the place chosen outside the editor meanwhile", async () => {
+    await shown({});
+    const designs = typeDesigns("docs/pages");
+    changedOutside({ pagePngs: true });
+    await act(async () => {
+      designs?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      await fakeApi.requested("settings.set");
+    });
+    expect(inputs("settings.set")).toMatchObject([
+      { designsDir: "docs/pages", pagePngs: true },
+    ]);
+  });
+
+  it("leaves the place chosen outside the editor when what was detected is undone", async () => {
+    await shown({});
+    fakeApi.respond("setup.detect", () => ({
+      anchors: [],
+      cssEntries: [],
+      designsDirs: ["screens"],
+      libraries: [],
+      repoName: "repo",
+    }));
+    const pressed = (name: string) =>
+      press(
+        [...document.querySelectorAll("button")].find(
+          (b) => b.textContent === name
+        )
+      );
+    await pressed("Detect again");
+    await act(() => fakeApi.requested("settings.set"));
+    changedOutside({ pagePngs: true });
+    await pressed("Undo");
+    await act(() => fakeApi.requested("settings.set", 2));
+    expect(inputs("settings.set")).toMatchObject([
+      { designsDir: "screens" },
+      { designsDir: defaultSettings("/repo").designsDir, pagePngs: true },
     ]);
   });
 

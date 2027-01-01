@@ -20,6 +20,7 @@ import {
   Stream,
 } from "effect";
 import { makeWriteAtomic } from "../atomic-write.ts";
+import { ServerConfig } from "../config.ts";
 import { EventBus } from "../events.ts";
 import { makeStamp } from "../file-stamp.ts";
 import { layerMapOf, layerMapText } from "../layer-map.ts";
@@ -113,7 +114,7 @@ const meanwhile = (page: Page): Outcome => ({
 });
 
 /** A PNG Ultrapaint did not save, where it is. */
-interface Other extends OtherPng {
+export interface Other extends OtherPng {
   readonly abs: string;
 }
 
@@ -128,11 +129,37 @@ interface ToRedraw {
   readonly page: Page;
 }
 
-/** What a Redraw all did so far. */
+/** A page whose PNG was to be drawn and was not: the file there, if any, is as it was. */
+export interface Undrawn {
+  /** The page's file, from the repository's root. */
+  readonly page: string;
+  readonly reason: string;
+}
+
+/** What is to be drawn again, and what was so far: the pages in `todo` are taken in order. */
 interface Said {
   drawn: number;
-  reason?: string;
-  total: number;
+  todo: readonly string[];
+  readonly undrawn: Undrawn[];
+}
+
+const SETTINGS_CHANGED = "The settings changed before all were drawn.";
+
+/** Which PNGs to bring up to date beside those missing or out of date. */
+interface CatchUp {
+  /** Those of an earlier version too, which a pass leaves in the repository. */
+  readonly earlier: boolean;
+  /** Those Ultrapaint did not save that the person said yes to. */
+  readonly replace: readonly OtherPng[];
+}
+
+/** The PNGs as `ultrapaint pngs` tells them: the editor's counts, and what those leave out. */
+interface PngsReport {
+  /** How many Ultrapaint wrote are still in the other place and could come here. */
+  readonly elsewhere: number;
+  readonly state: PagePngsState;
+  /** The files of the pages that do not read and have no PNG, which no count has. */
+  readonly unread: readonly string[];
 }
 
 /** Where the PNGs of the pages are kept (ADR 0009), and the folder, absolute. */
@@ -164,7 +191,8 @@ export type PngsKept =
  * start, and drawn again once that changes: a new version writes no PNG over by itself, and
  * `redraw` draws them all. On this computer a pass draws them again, since no one reviews them.
  *
- * Opened in one place, the service brings here the PNGs it finds in the other: each is written
+ * Opened in one place, the service brings here the PNGs it finds in the other, at once, or in a
+ * server started for a command (`ServerConfig.quiet`) once one is asked for: each is written
  * here before it is removed there, and one that is not brought is tried again by the next pass.
  * In either place, those of pages gone are removed once every page has one: a page without may
  * be one of those under a new name, and its old picture the only one there is.
@@ -176,7 +204,21 @@ export type PngsKept =
 export class PagePngs extends Context.Service<
   PagePngs,
   {
+    /**
+     * Brings here the PNGs still in the other place and draws those to be drawn, telling how far
+     * it is with `pagePngs`: those not drawn, and why. None while the PNGs are off.
+     */
+    readonly catchUp: (
+      what: CatchUp
+    ) => Effect.Effect<readonly Undrawn[], ForbiddenPath>;
     readonly kept: Effect.Effect<PngsKept, ForbiddenPath>;
+    /**
+     * The PNGs Ultrapaint did not save that a place has, whether or not it is the one in force:
+     * told before the place changes, for the person's yes.
+     */
+    readonly othersIn: (
+      place: "computer" | "repository"
+    ) => Effect.Effect<readonly Other[], ForbiddenPath>;
     /**
      * Draws every PNG that is not up to date again, telling how far it is with `pagePngs`, and
      * replaces the PNGs Ultrapaint did not save that `replace` names, as they still are.
@@ -188,6 +230,7 @@ export class PagePngs extends Context.Service<
     readonly refresh: Effect.Effect<PngRefresh, ForbiddenPath>;
     /** Removes every PNG this service wrote, in either place: asked once the setting is off. */
     readonly remove: Effect.Effect<CompanionsRemoved, ForbiddenPath>;
+    readonly report: Effect.Effect<PngsReport, ForbiddenPath>;
     readonly state: Effect.Effect<PagePngsState, ForbiddenPath>;
   }
 >()("ultrapaint/server/PagePngs") {
@@ -202,6 +245,7 @@ export class PagePngs extends Context.Service<
       const screenshots = yield* Screenshots;
       const storage = yield* Storage;
       const scope = yield* Effect.scope;
+      const { quiet } = yield* ServerConfig;
       const drawingsNow = yield* makeDrawings;
       const writeAtomic = makeWriteAtomic(fs, path);
       const stampOf = makeStamp(fs);
@@ -599,10 +643,14 @@ export class PagePngs extends Context.Service<
         return found;
       });
 
-      const state = Effect.fn("PagePngs.state")(function* () {
-        const written =
-          (yield* inRepository.written).length +
-          (yield* onThisComputer.written).length;
+      const report = Effect.fn("PagePngs.report")(function* () {
+        const ours = {
+          computer: yield* onThisComputer.written,
+          repository: yield* inRepository.written,
+        };
+        const unreadPages: string[] = [];
+        /** Those of the other place that someone else's file here keeps there. */
+        const held = new Set<string>();
         const counts = { earlier: 0, upToDate: 0, waiting: 0 };
         const others: OtherPng[] = [];
         if (here !== null) {
@@ -614,28 +662,48 @@ export class PagePngs extends Context.Service<
             }
             const abs = yield* here.at(page);
             if (yield* here.isTheirs(abs)) {
+              held.add(yield* elsewhere.at(page));
               continue;
             }
             const { state: is } = yield* lookAt(here, look, page, abs);
-            if (is !== null) {
+            if (is === null) {
+              unreadPages.push(page.file);
+            } else {
               counts[is] += 1;
             }
           }
         }
+        const there =
+          elsewhere === inRepository ? ours.repository : ours.computer;
         return {
-          ...counts,
-          others,
-          redrawing,
-          written,
-        } satisfies PagePngsState;
+          elsewhere:
+            here === null ? 0 : there.filter((abs) => !held.has(abs)).length,
+          state: {
+            ...counts,
+            others,
+            redrawing,
+            written: ours.repository.length + ours.computer.length,
+          },
+          unread: unreadPages,
+        } satisfies PngsReport;
       });
 
-      /** What Redraw all is to do for each page, `replace` naming the files the person said yes to. */
+      const othersIn = Effect.fn("PagePngs.othersIn")(function* (
+        place: "computer" | "repository"
+      ) {
+        const { pages: all } = yield* pages.list;
+        const at = place === "computer" ? onThisComputer : inRepository;
+        return (yield* Effect.forEach(all, (page) =>
+          othersOf(at, page)
+        )).flat();
+      });
+
+      /** What is to be done for each page, `replace` naming the files the person said yes to. */
       const toRedraw = Effect.fnUntraced(function* (
         at: Place,
         look: Drawings,
         all: readonly Page[],
-        replace: readonly OtherPng[]
+        { earlier, replace }: CatchUp
       ) {
         const approved = new Map(replace.map(({ file, seen }) => [file, seen]));
         const todo: ToRedraw[] = [];
@@ -653,7 +721,11 @@ export class PagePngs extends Context.Service<
           }
           const looked = yield* lookAt(at, look, page, abs);
           const beside = others.filter((other) => other !== over);
-          if (looked.due || looked.state === "earlier" || others.length > 0) {
+          if (
+            looked.due ||
+            (earlier && looked.state === "earlier") ||
+            others.length > 0
+          ) {
             todo.push({ abs, beside, drawing: looked.drawing, over, page });
           }
         }
@@ -703,60 +775,84 @@ export class PagePngs extends Context.Service<
         return { drawn: true };
       });
 
-      /** Redraws the pages, noting in `said` what was done as it goes. */
-      const redrawAll = Effect.fnUntraced(function* (
+      /** Draws what is to be drawn, noting in `said` what was done as it goes. */
+      const catchUpAll = Effect.fnUntraced(function* (
         at: Place,
-        replace: readonly OtherPng[],
+        what: CatchUp,
         said: Said
       ) {
         const { pages: all } = yield* pages.list;
         const look = yield* drawingsNow();
         yield* bringAll(at, look, all);
-        const todo = yield* toRedraw(at, look, all, replace);
+        const todo = yield* toRedraw(at, look, all, what);
         const total = todo.length;
-        said.total = total;
+        said.todo = todo.map(({ page }) => page.file);
         for (const [done, one] of todo.entries()) {
           yield* tell({ done, total });
           const outcome = yield* redrawOne(at, look, one);
           if (outcome.drawn) {
             said.drawn += 1;
-          } else {
-            said.reason ??= outcome.reason;
-            if (outcome.stops) {
-              break;
-            }
+            continue;
+          }
+          const { reason } = outcome;
+          // What stops one page from being drawn stops the rest.
+          const left = outcome.stops ? todo.slice(done) : [one];
+          said.undrawn.push(
+            ...left.map(({ page }) => ({ page: page.file, reason }))
+          );
+          if (outcome.stops) {
+            break;
           }
         }
+        const now = yield* pages.list;
         // One whose place had a file that is now replaced can come.
         if (!brought) {
-          const now = yield* pages.list;
           yield* bringAll(at, yield* drawingsNow(), now.pages);
         }
+        // Now that every page may have its own, and not at the next change to the designs.
+        yield* removeGone(at, now.pages, at);
+      });
+
+      /** Brings the PNGs up to date; `isCut` when the settings changed before it was done. */
+      const caughtUp = Effect.fnUntraced(function* (what: CatchUp) {
+        const said: Said = { drawn: 0, todo: [], undrawn: [] };
+        if (here === null) {
+          return { ...said, isCut: false };
+        }
+        // In the project's own scope: once the settings change, the PNGs are another service's.
+        const fiber = yield* alone(
+          catchUpAll(here, what, said).pipe(Effect.ensuring(tell(null)))
+        ).pipe(Effect.forkIn(scope));
+        const exit = yield* Fiber.await(fiber).pipe(
+          Effect.onInterrupt(() => Fiber.interrupt(fiber))
+        );
+        const isCut = Exit.hasInterrupts(exit);
+        if (!isCut && Exit.isFailure(exit)) {
+          return yield* Effect.failCause(exit.cause);
+        }
+        const cut = said.todo
+          .slice(said.drawn + said.undrawn.length)
+          .map((page) => ({ page, reason: SETTINGS_CHANGED }));
+        return {
+          drawn: said.drawn,
+          isCut,
+          undrawn: [...said.undrawn, ...cut],
+        };
       });
 
       const redraw = Effect.fn("PagePngs.redraw")(function* (
         replace: readonly OtherPng[]
       ): Effect.fn.Return<PagePngsRedrawn, ForbiddenPath> {
-        if (here === null) {
-          return { drawn: 0, left: 0 };
-        }
-        const said: Said = { drawn: 0, total: 0 };
-        // In the project's own scope: once the settings change, the PNGs are another service's.
-        const fiber = yield* alone(
-          redrawAll(here, replace, said).pipe(Effect.ensuring(tell(null)))
-        ).pipe(Effect.forkIn(scope));
-        const exit = yield* Fiber.await(fiber).pipe(
-          Effect.onInterrupt(() => Fiber.interrupt(fiber))
-        );
-        if (Exit.hasInterrupts(exit)) {
-          said.reason ??= "The settings changed before all were drawn.";
-        } else if (Exit.isFailure(exit)) {
-          return yield* Effect.failCause(exit.cause);
-        }
+        const { drawn, isCut, undrawn } = yield* caughtUp({
+          earlier: true,
+          replace,
+        });
+        const reason =
+          undrawn[0]?.reason ?? (isCut ? SETTINGS_CHANGED : undefined);
         return {
-          drawn: said.drawn,
-          left: said.total - said.drawn,
-          ...(said.reason !== undefined && { reason: said.reason }),
+          drawn,
+          left: undrawn.length,
+          ...(reason !== undefined && { reason }),
         };
       });
 
@@ -767,7 +863,9 @@ export class PagePngs extends Context.Service<
           Effect.gen(function* () {
             const { pages: all } = yield* pages.list;
             const look = yield* drawingsNow();
-            yield* bringAll(here, look, all);
+            if (!quiet) {
+              yield* bringAll(here, look, all);
+            }
             for (const page of all) {
               const abs = yield* here.at(page);
               if (isOlderDrawing(yield* marksAt(abs))) {
@@ -789,7 +887,9 @@ export class PagePngs extends Context.Service<
       }
 
       return PagePngs.of({
+        catchUp: (what) => Effect.map(caughtUp(what), (done) => done.undrawn),
         kept,
+        othersIn,
         redraw,
         refresh: alone(refresh()),
         remove: alone(
@@ -802,7 +902,8 @@ export class PagePngs extends Context.Service<
             })
           )
         ),
-        state: state(),
+        report: report(),
+        state: Effect.map(report(), (told) => told.state),
       });
     })
   );

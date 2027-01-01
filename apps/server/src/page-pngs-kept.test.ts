@@ -1,5 +1,6 @@
 /** Where the pages' PNGs are kept (ADR 0009): each place, the move between them, and Redraw all. */
 import { assert, describe } from "@effect/vitest";
+import type { OtherPng } from "@ultrapaint/contracts/pages";
 import {
   Deferred,
   Effect,
@@ -9,6 +10,7 @@ import {
   PlatformError,
   Stream,
 } from "effect";
+import { TestClock } from "effect/testing";
 import { inspectPng } from "./inspect-command.ts";
 import { readPngText, withPngText } from "./png-text.ts";
 import { runCommand } from "./process.ts";
@@ -16,8 +18,10 @@ import { OpenProject, type ProjectServices } from "./project.ts";
 import { DocumentService } from "./services/documents.ts";
 import { PagePngs } from "./services/page-pngs.ts";
 import { PagesService } from "./services/pages.ts";
+import { Screenshots } from "./services/screenshots.ts";
 import { Storage } from "./services/storage.ts";
 import { subscribed, TestEnv } from "./testing/harness.ts";
+import { drawer, OF_1_0_0, PAGE_FILES, PLAIN } from "./testing/page-pngs.ts";
 import {
   aPicturePage,
   aPicturePageWith,
@@ -31,36 +35,17 @@ import {
 } from "./testing/project.ts";
 import { slowIt as it } from "./testing/slow-it.ts";
 
-const PLAIN = new Uint8Array(Buffer.from(TINY_PNG, "base64"));
-
-/** A PNG as version 1.0.0 saved it: what it was drawn from, and nothing else. */
-const OF_1_0_0 = withPngText(PLAIN, "ultrapaint", "2f6c1a9e04b7d358");
-
-const pageOf = (id: string, text: string) =>
-  JSON.stringify({
-    root: {
-      children: [{ id: `${id}-title`, role: "heading", text, type: "text" }],
-      id,
-      type: "page",
-    },
-    version: 1,
-  });
-
-/** Beside the fixture's Home: two pages more, one in a canvas of its own. */
-const FILES = {
-  "designs/canvas.json": JSON.stringify({ frames: {}, version: 1 }),
-  "designs/orders.page.json": pageOf("orders", "Orders"),
-  "designs/shop/canvas.json": JSON.stringify({ frames: {}, version: 1 }),
-  "designs/shop/plans.page.json": pageOf("plans", "Plans"),
-};
-
 /** The pages' PNGs, by their path in the folder they are kept in. */
 const HOME = "home.page.png";
 const ORDERS = "orders.page.png";
 const PLANS = "shop/plans.page.png";
 
 const inA = (options: ProjectTestOptions) =>
-  inAProject({ files: FILES, pictureBrowser: aServersBrowser, ...options });
+  inAProject({
+    files: PAGE_FILES,
+    pictureBrowser: aServersBrowser,
+    ...options,
+  });
 const inRepository = inA({ settings: { pagePngs: true } });
 const onThisComputer = inA({ settings: { localPagePngs: true } });
 const off = inA({});
@@ -68,19 +53,6 @@ const off = inA({});
 const TO_COMPUTER = { localPagePngs: true, pagePngs: undefined } as const;
 const TO_REPOSITORY = { localPagePngs: undefined, pagePngs: true } as const;
 const TO_OFF = { localPagePngs: undefined, pagePngs: undefined } as const;
-
-/** The server's browser drawing every page asked, and saying where its layers are. */
-const drawer = aPicturePageWith(({ height, root, width }) => ({
-  height,
-  layers: [
-    {
-      box: { height, width, x: 0, y: 0 },
-      id: root.id,
-      size: { height, width },
-    },
-  ],
-  width,
-}));
 
 const project = <A, E>(effect: Effect.Effect<A, E, ProjectServices>) =>
   Effect.flatMap(OpenProject, (manager) => manager.use(effect));
@@ -697,5 +669,151 @@ describe("page PNGs an earlier version left in the repository", () => {
         assert.deepStrictEqual({ drawn, left }, { drawn: 0, left: 2 });
         assert.include(reason, "settings changed");
       }).pipe(off)
+  );
+});
+
+/** An open editor, drawing every page asked. */
+const anEditor = Effect.gen(function* () {
+  const screenshots = yield* Screenshots;
+  yield* screenshots.requests.pipe(
+    Stream.runForEach(({ requestId }) =>
+      screenshots.deliver({
+        dataUrl: `data:image/png;base64,${TINY_PNG}`,
+        requestId,
+      })
+    ),
+    Effect.forkScoped({ startImmediately: true })
+  );
+});
+
+/** A page's file that does not read, at its path in the designs. */
+const broken = Effect.fnUntraced(function* (file: string) {
+  const { repo } = yield* ProjectFixture;
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.writeFileString(`${repo}/designs/${file}`, "{");
+});
+
+const catchUp = (earlier: boolean, replace: readonly OtherPng[] = []) =>
+  project(
+    Effect.flatMap(PagePngs, (pngs) => pngs.catchUp({ earlier, replace }))
+  );
+
+describe("page PNGs brought up to date in one call", () => {
+  it.effect("have those missing drawn, and an earlier version's left", () =>
+    Effect.gen(function* () {
+      yield* drawer;
+      yield* openedOver({ [HOME]: OF_1_0_0 }, TO_REPOSITORY);
+      assert.deepStrictEqual(yield* catchUp(false), []);
+      const { designs } = yield* folders;
+      assert.deepStrictEqual(yield* designs.all, [HOME, ORDERS, PLANS]);
+      assert.deepStrictEqual(yield* designs.read(HOME), Buffer.from(OF_1_0_0));
+    }).pipe(off)
+  );
+
+  it.effect("say of each page not drawn why, its old PNG still there", () =>
+    Effect.gen(function* () {
+      yield* openedOver({ [HOME]: OF_1_0_0 }, TO_REPOSITORY);
+      const undrawn = yield* catchUp(true);
+      assert.deepStrictEqual(
+        undrawn.map(({ page }) => page),
+        [
+          "designs/home.page.json",
+          "designs/orders.page.json",
+          "designs/shop/plans.page.json",
+        ]
+      );
+      for (const { reason } of undrawn) {
+        assert.include(reason, "browser");
+      }
+      const { designs } = yield* folders;
+      assert.deepStrictEqual(yield* designs.read(HOME), Buffer.from(OF_1_0_0));
+    }).pipe(inA({ pictureBrowser: undefined }))
+  );
+
+  it.effect("lose those of pages gone, once every page has its own", () =>
+    Effect.gen(function* () {
+      yield* drawer;
+      yield* openedOver({ "old.page.png": OF_1_0_0 }, TO_REPOSITORY);
+      yield* catchUp(true);
+      const { designs } = yield* folders;
+      assert.deepStrictEqual(yield* designs.all, [HOME, ORDERS, PLANS]);
+    }).pipe(off)
+  );
+
+  it.effect("say which pages do not read and have none", () =>
+    Effect.gen(function* () {
+      yield* drawer;
+      yield* broken("orders.page.json");
+      yield* (yield* ProjectFixture).reopen(TO_REPOSITORY);
+      yield* catchUp(true);
+      const { elsewhere, state, unread } = yield* project(
+        Effect.flatMap(PagePngs, (pngs) => pngs.report)
+      );
+      assert.deepStrictEqual(unread, ["designs/orders.page.json"]);
+      assert.include(state, { earlier: 0, upToDate: 2, waiting: 0 });
+      assert.strictEqual(elsewhere, 0);
+    }).pipe(off)
+  );
+
+  it.effect("say how many could not leave the other place", () =>
+    Effect.gen(function* () {
+      const { computer } = yield* folders;
+      yield* computer.put(HOME, OF_1_0_0);
+      yield* broken("orders.page.json");
+      yield* computer.put("gone.page.png", OF_1_0_0);
+      yield* (yield* ProjectFixture).reopen(TO_REPOSITORY);
+      const { elsewhere } = yield* project(
+        Effect.flatMap(PagePngs, (pngs) => pngs.report)
+      );
+      assert.strictEqual(elsewhere, 1);
+    }).pipe(off)
+  );
+
+  it.effect("tell the others of a place before it is the one in force", () =>
+    Effect.gen(function* () {
+      const { designs } = yield* folders;
+      yield* designs.put(PLANS, PLAIN);
+      const others = yield* project(
+        Effect.flatMap(PagePngs, (pngs) => pngs.othersIn("repository"))
+      );
+      assert.deepStrictEqual(
+        others.map(({ abs, file }) => ({ abs, file })),
+        [{ abs: `${designs.dir}/${PLANS}`, file: `designs/${PLANS}` }]
+      );
+    }).pipe(off)
+  );
+});
+
+describe("page PNGs of a server started for a command", () => {
+  const quietly = inA({ quiet: true });
+
+  it.effect("stay where they are when the project opens", () =>
+    Effect.gen(function* () {
+      yield* openedOver({ [HOME]: OF_1_0_0 }, TO_COMPUTER);
+      const { computer, designs } = yield* folders;
+      assert.deepStrictEqual(yield* designs.all, [HOME]);
+      assert.deepStrictEqual(yield* computer.all, []);
+    }).pipe(quietly)
+  );
+
+  it.effect("move and are drawn once an editor is open", () =>
+    Effect.gen(function* () {
+      yield* openedOver({ [HOME]: OF_1_0_0 }, TO_COMPUTER);
+      const { computer, designs } = yield* folders;
+      const { client } = yield* TestEnv;
+      const told = yield* subscribed(
+        client["events.pagePngs"]().pipe(Stream.take(1), Stream.runCollect)
+      );
+      yield* editHome;
+      yield* TestClock.adjust("5 seconds");
+      assert.deepStrictEqual(yield* designs.all, [HOME]);
+      yield* anEditor;
+      // The moment the designs are given to settle starts once the editor was seen.
+      yield* TestClock.adjust("2 seconds").pipe(
+        Effect.repeat({ until: () => told.pollUnsafe() !== undefined })
+      );
+      assert.deepStrictEqual(yield* designs.all, []);
+      assert.deepStrictEqual(yield* computer.all, [HOME, ORDERS, PLANS]);
+    }).pipe(quietly)
   );
 });

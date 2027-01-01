@@ -7,7 +7,7 @@ import { allTokens } from "@ultrapaint/contracts/token-table";
 import { renderTemplate } from "@ultrapaint/design-document/factories";
 import { Effect, Fiber, FileSystem, Option, Stream } from "effect";
 import { EventBus } from "./events.ts";
-import { OpenProject } from "./project.ts";
+import { OpenProject, ProjectManager } from "./project.ts";
 import { DesignSystemService } from "./services/design-system.ts";
 import { EditService } from "./services/edit.ts";
 import { EditorTools } from "./services/mcp/route.ts";
@@ -154,6 +154,26 @@ describe("a project in-process", () => {
   });
   const framesNow = pages((p) => p.readCanvas("")).pipe(
     Effect.map((layout) => layout.frames)
+  );
+
+  it.effect("changes one setting on what a save under way leaves", () =>
+    withProject({ storage: "file" })(
+      Effect.gen(function* () {
+        const manager = yield* ProjectManager;
+        const { settings } = yield* manager.info;
+        assert.isDefined(settings);
+        // Started at once, the save is under way by the time the fork returns.
+        const saving = yield* Effect.forkChild(
+          manager.set({ ...settings, name: "Corner shop" }),
+          { startImmediately: true }
+        );
+        yield* manager.update({ pagePngs: true });
+        yield* Fiber.join(saving);
+        const now = (yield* manager.info).settings;
+        assert.strictEqual(now?.name, "Corner shop");
+        assert.isTrue(now?.pagePngs);
+      })
+    )
   );
 
   it.effect("places a new page's frame past the other pages' views", () =>

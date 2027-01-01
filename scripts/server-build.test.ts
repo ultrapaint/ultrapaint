@@ -53,6 +53,7 @@ const command = path.join(pack, "cli.ts");
 const PAGE = "<title>the editor's build</title>";
 const NO_SUCH_FLAG = /unrecognized flag/i;
 const NO_MCP = /has no ultrapaint mcp for/;
+const PNGS_OFF = /^PNGs are off\./;
 const NO_SOURCES = /--dev runs a checkout's sources/;
 const state = path.join(pack, "state");
 const bin = path.join(pack, "bin");
@@ -366,6 +367,29 @@ test(
         assert.ok(said.includes(why), `${filter}: ${said}`);
       }),
     ]);
+  }
+);
+
+test(
+  "the package's pngs answers with no editor open, from a server it starts, and opens none",
+  CAPPED,
+  (t) => {
+    if (!existsSync(relay)) {
+      t.skip(NEEDS_RELAY);
+      return;
+    }
+    const config = path.join(project, "ultrapaint.config.json");
+    t.after(() => rmSync(config));
+    writeFileSync(config, '{"designsDir":"designs"}');
+    const asked = spawnSync(process.execPath, [command, "pngs"], {
+      ...CAPPED,
+      cwd: project,
+      encoding: "utf8",
+      env: environment(),
+    });
+    assert.equal(asked.status, 0, asked.stderr);
+    assert.match(asked.stdout, PNGS_OFF);
+    assert.equal(readFileSync(config, "utf8"), '{"designsDir":"designs"}');
   }
 );
 

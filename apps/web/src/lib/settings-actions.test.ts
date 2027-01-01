@@ -1,9 +1,10 @@
 import "../testing/fake-browser.ts";
 import type { ProjectInfo } from "@ultrapaint/contracts/project";
-import type {
-  PersistInput,
-  Settings,
-  SettingsValidation,
+import {
+  type PersistInput,
+  pagePngsPlace,
+  type Settings,
+  type SettingsValidation,
 } from "@ultrapaint/contracts/settings";
 import type { SetupSuggestions } from "@ultrapaint/contracts/setup";
 import {
@@ -20,6 +21,7 @@ import {
   saveToFile,
   saveWith,
   setUpDesigns,
+  withChangesSince,
 } from "./settings-actions.ts";
 
 vi.mock(
@@ -114,6 +116,19 @@ describe("detecting", () => {
     expect(draft.designsDir).toBe("docs/designs");
     expect(componentDirsOf(draft)).toEqual(["src/ui"]);
     expect(fakeApi.calls[0]?.input).toEqual({ repoPath: REPO });
+  });
+});
+
+describe("a draft on settings that changed meanwhile", () => {
+  it("keeps the place of the PNGs it chose, whatever place was chosen elsewhere (ADR 0009)", () => {
+    expect(
+      pagePngsPlace(
+        withChangesSince({ ...running, localPagePngs: true }, running, {
+          ...running,
+          pagePngs: true,
+        })
+      )
+    ).toBe("computer");
   });
 });
 
