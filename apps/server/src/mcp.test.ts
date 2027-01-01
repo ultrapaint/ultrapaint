@@ -4505,6 +4505,10 @@ describe("get_context", () => {
         const { pagePngs } = yield* tool("get_context", {});
         assert.include(pagePngs, "off");
         assert.include(pagePngs, "Settings › Sources");
+        assert.include(
+          pagePngs,
+          "`ultrapaint pngs --keep repository --redraw`"
+        );
       })
   );
 
@@ -4516,6 +4520,7 @@ describe("get_context", () => {
         const { pagePngs } = yield* tool("get_context", {});
         assert.include(pagePngs, "a PNG beside each page file");
         assert.include(pagePngs, `${repo}/designs`);
+        assert.include(pagePngs, "`ultrapaint pngs`");
       })
   );
 

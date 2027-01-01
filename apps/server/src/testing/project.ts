@@ -78,6 +78,8 @@ export interface ProjectTestOptions {
   readonly mcp?: boolean;
   /** The browser that draws pictures while no editor is open; none by default. */
   readonly pictureBrowser?: Adapters<unknown>["pictureBrowser"];
+  /** Whether the server was started for a command (`ServerConfig.quiet`). */
+  readonly quiet?: boolean;
   /** Settings the project is opened with, over the fixture's own. */
   readonly settings?: Partial<Settings>;
   /**
@@ -195,6 +197,7 @@ export const ProjectTest = (options: ProjectTestOptions = {}) =>
             cwd: repo,
             machine: { home },
             mcp: options.mcp ?? true,
+            quiet: options.quiet ?? false,
             storage: storageOf(options.storage ?? "managed", home, repo),
             userDir: home,
             webDist: options.webDist,

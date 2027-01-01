@@ -144,6 +144,42 @@ a team upgrades together. Ruled out: the drawing in the key, which made every PN
 change on the first start after an upgrade; a list of the keys earlier versions wrote; a line in
 `.gitignore`, a file the person's own rules live in, for a folder that could ignore itself.
 
+## `ultrapaint pngs` does the same from a terminal, through the project's server
+
+`ultrapaint pngs` (`pngs-command.ts`) says how the PNGs stand and changes nothing; `--keep
+repository|computer|off` is the setting, `--redraw` is Redraw all, and `--replace <file>` is the yes
+for one file not saved by Ultrapaint. So an agent with a shell takes a project from no PNGs to all of
+them up to date with no one in the editor. It asks nothing at a prompt: what needs a yes is listed
+with the option that gives it, and no option gives it for all, so the files an agent replaces are
+named in the command it ran. A name that is not one of those files is refused before anything is
+drawn, and one changed since the run read it is left (`OtherPng.seen`).
+
+**The server does the work, and the command prints what it says.** It reaches the project's server as
+`ultrapaint check` does (ADR 0003), so the rules, the counts and the browser are the ones the editor
+has, and an open editor shows the new place and the redrawing as they happen. The run
+(`pngs-run.ts`) saves the settings as the editor does, waits until the PNGs are moved before it draws or
+answers, and lists the files it wrote, moved or removed by comparing them before and after. It runs
+no git command: the list is what to commit.
+
+**It asks over a route of its own**, `POST /api/pngs`, whose answer is a line of JSON for each step.
+The route takes the project's token, as the MCP route does, and refuses any request with an `Origin`,
+so no page in a browser reaches it. Stopping the command closes the connection, which stops the run
+with every file whole. Ruled out: the editor's `/ws`, which a command would have to follow as an editor does
+to know when a move is done; and a tool over MCP, whose text every agent pays for in every chat.
+
+**A server the command starts is quiet** (`ServerConfig.quiet`): it neither moves nor draws a PNG of
+its own accord, so a run that only reads changes nothing, and it stops with the command. It stays
+for as long as another command uses it.
+
+**It exits** 0 with nothing left to draw, 1 with some PNG still old, waiting or not drawn, and 2 when
+it could not do its work: no project, settings that do not read or cannot be written, a name that is
+none of the files, an option there is not. Off is 0. A file not saved by Ultrapaint is listed and is
+not counted as left, since leaving it may be the person's choice.
+
+The costs: an editor left open from a version without the route must be closed first, which the
+command says; a PNG git ignores is listed to commit like the others; and a `--keep` while another
+command redraws ends that redraw, whose command exits 1 or 2, to be run again.
+
 ## A fill is one CSS background, read as layers
 
 `fill` stays one CSS background string, so an agent may write any CSS. A pure codec

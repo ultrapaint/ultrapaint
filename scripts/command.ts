@@ -527,9 +527,9 @@ export const main = (args: readonly string[]): void => {
 
   /**
    * `ultrapaint mcp` (ADR 0003), the relay over this command's stdin and stdout, which this process
-   * becomes, and `ultrapaint check` (ADR 0017), which asks the server the relay finds for a check:
-   * each told how to start the project's server as this command does, should none be running. The
-   * server's sources run `mcp` only to answer for it.
+   * becomes, and `ultrapaint check` (ADR 0017) and `ultrapaint pngs` (ADR 0009), which ask the
+   * server the relay finds: each told how to start the project's server as this command does,
+   * should none be running. The server's sources run `mcp` only to answer for it.
    */
   const relay = Effect.gen(function* () {
     yield* ensureRelay;
@@ -682,7 +682,7 @@ export const main = (args: readonly string[]): void => {
     });
 
   const program = Effect.gen(function* () {
-    // `ultrapaint check` reaches the project's server as the relay does, starting one if none runs.
+    // `check` and `pngs` reach the project's server as the relay does, starting one if none runs.
     if (ASKS_SERVER.has(serverArgs[0] ?? "")) {
       process.exitCode = Number(yield* relay);
       return;

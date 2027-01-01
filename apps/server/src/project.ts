@@ -310,6 +310,13 @@ export class ProjectManager extends Context.Service<
     readonly saveSetup: (change: SetupChange) => Effect.Effect<SetupSaved>;
     /** Validates and, when valid, saves the settings and puts them in force. */
     readonly set: (settings: Settings) => Effect.Effect<SettingsValidation>;
+    /**
+     * Saves the settings in force with these of them changed, as `set` does. They are read once a
+     * save under way is done, so what it changed is kept.
+     */
+    readonly update: (
+      changes: Partial<Settings>
+    ) => Effect.Effect<SettingsValidation>;
   }
 >()("ultrapaint/server/ProjectManager") {
   /** The settings in force and the project they open: `ProjectManager` and `OpenProject`. */
@@ -585,21 +592,36 @@ export class ProjectManager extends Context.Service<
             );
         });
 
-        const set = Effect.fn("ProjectManager.set")(function* (
-          settings: Settings
-        ) {
-          return yield* inForce.withPermits(1)(
-            Effect.gen(function* () {
-              yield* makeDesignsKept(settings);
-              const validation = yield* settingsService.set(settings);
-              const saved = yield* settingsService.get;
-              if (validation.ok && saved) {
-                yield* putInForce(saved, "settings saved");
-              }
-              return validation;
-            })
-          );
+        /** Saves the settings and opens the project with them; `inForce` is the caller's. */
+        const setHeld = Effect.fnUntraced(function* (settings: Settings) {
+          yield* makeDesignsKept(settings);
+          const validation = yield* settingsService.set(settings);
+          const saved = yield* settingsService.get;
+          if (validation.ok && saved) {
+            yield* putInForce(saved, "settings saved");
+          }
+          return validation;
         });
+
+        const set = Effect.fn("ProjectManager.set")((settings: Settings) =>
+          inForce.withPermits(1)(setHeld(settings))
+        );
+
+        const update = Effect.fn("ProjectManager.update")(
+          (changes: Partial<Settings>) =>
+            inForce.withPermits(1)(
+              Effect.flatMap(settingsService.get, (saved) => {
+                // A project opened with settings kept nowhere has those.
+                const now = saved ?? current?.settings;
+                return now === undefined
+                  ? Effect.succeed({
+                      ok: false,
+                      problems: ["no project is open"],
+                    })
+                  : setHeld({ ...now, ...changes });
+              })
+            )
+        );
 
         const persist = Effect.fn("ProjectManager.persist")(function* (
           input: PersistInput
@@ -1122,6 +1144,7 @@ export class ProjectManager extends Context.Service<
             renameConfig,
             saveSetup,
             set,
+            update,
           })
         ).pipe(
           Context.add(

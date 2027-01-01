@@ -300,6 +300,7 @@ const program = Effect.gen(function* () {
         open: undefined,
         pictureWindow: false,
         port,
+        quiet: false,
         readyJson: false,
         storage: { mode: "ephemeral" },
         token: "bench",

@@ -19,12 +19,17 @@ import {
   Path,
   Predicate,
   Schema,
-  Stream,
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { serveFlag } from "./mcp-command.ts";
-import { relayProgram } from "./relay-program.ts";
+import {
+  end,
+  locate,
+  relayOptions,
+  ServerUnanswered,
+  stop,
+} from "./project-server.ts";
 import { SESSION_PROFILE } from "./services/build-browser.ts";
 import { MCP_TOKEN_HEADER } from "./services/mcp/access.ts";
 import { NO_DIFFERENCES } from "./services/mcp/no-differences.ts";
@@ -102,74 +107,6 @@ export const checkAnswerOf = (json: unknown): CheckAnswer => {
   };
 };
 
-/** The relay's one line on where a project's server is, or why there is none (`locate`). */
-const Located = Schema.fromJsonString(
-  Schema.Union([
-    Schema.Struct({ token: Schema.String, url: Schema.String }),
-    Schema.Struct({ error: Schema.String }),
-  ])
-);
-const decodeLocated = Schema.decodeUnknownOption(Located);
-
-/**
- * Where the server of a folder's project is, for as long as the scope is open: the relay finds it,
- * or starts one and holds it, as it does for an agent (ADR 0003).
- */
-const locate = Effect.fnUntraced(function* (
-  dir: string,
-  given: readonly string[]
-) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const relay = relayProgram();
-  if ("missing" in relay) {
-    return yield* new CheckUnanswered({ message: relay.missing });
-  }
-  const child = yield* spawner.spawn(
-    ChildProcess.make(
-      relay.program,
-      ["--facts", relay.facts, "locate", dir, ...given],
-      // Its stdin stays open: at its end the relay lets go of the server it started.
-      { extendEnv: true, stderr: "inherit", stdin: "pipe" }
-    )
-  );
-  const line = yield* child.stdout.pipe(
-    Stream.decodeText(),
-    Stream.splitLines,
-    Stream.runHead
-  );
-  const located = Option.flatMap(line, decodeLocated);
-  if (Option.isNone(located)) {
-    return yield* new CheckUnanswered({
-      message: "The project's server could not be found.",
-    });
-  }
-  if ("error" in located.value) {
-    return yield* new CheckUnanswered({ message: located.value.error });
-  }
-  return located.value;
-});
-
-/** Says why the command stopped, and exits with 2. */
-const stop = (message: string) =>
-  Effect.andThen(
-    Console.error(`[ultrapaint] ${message}`),
-    Effect.sync(() => {
-      process.exitCode = 2;
-    })
-  );
-
-/**
- * Ends the process with the exit code set, once its output is written. A server started for the
- * check holds this process open through its pipes; ending the process closes them, and that
- * server stops unless an editor is connected.
- */
-const end = Effect.andThen(
-  Effect.callback<void>((resume) => {
-    process.stdout.write("", () => resume(Effect.void));
-  }),
-  Effect.sync(() => process.exit())
-);
-
 const NO_PROJECT =
   "No Ultrapaint project here: run it in the project's folder, or give an editor link (Copy link) to one of its pages.";
 
@@ -211,16 +148,7 @@ export const checkCommand = Command.make(
       if (Option.isNone(project)) {
         return yield* stop(NO_PROJECT);
       }
-      const target = yield* locate(project.value.dir, [
-        ...Option.match(input.serve, {
-          onNone: () => [],
-          onSome: (serve) => ["--serve", serve],
-        }),
-        ...Option.match(input.userDir, {
-          onNone: () => [],
-          onSome: (dir) => ["--user-dir", dir],
-        }),
-      ]);
+      const target = yield* locate(project.value.dir, relayOptions(input));
       const params = {
         _meta: {
           "io.modelcontextprotocol/clientCapabilities": {},
@@ -247,7 +175,7 @@ export const checkCommand = Command.make(
       };
       const json = yield* Effect.tryPromise({
         catch: (error) =>
-          new CheckUnanswered({
+          new ServerUnanswered({
             message: `Ultrapaint did not answer at ${target.url}: ${Predicate.isError(error) ? error.message : String(error)}`,
           }),
         try: async (signal) => {
@@ -289,8 +217,8 @@ export const checkCommand = Command.make(
       process.exitCode = answer.exit;
     },
     Effect.catchTags({
-      CheckUnanswered: (error) => stop(error.message),
       PlatformError: (error) => stop(error.message),
+      ServerUnanswered: (error) => stop(error.message),
     }),
     Effect.scoped,
     // Stdout is the report's: the logs go to stderr.
@@ -302,12 +230,6 @@ export const checkCommand = Command.make(
     "Check a running build against its page's design: print every difference by the design's layer, and exit 1 on any (ADR 0017)"
   )
 );
-
-/** The check could not be asked of the project's server. */
-class CheckUnanswered extends Schema.TaggedError<CheckUnanswered>()(
-  "CheckUnanswered",
-  { message: Schema.String }
-) {}
 
 export const loginCommand = Command.make(
   "login",

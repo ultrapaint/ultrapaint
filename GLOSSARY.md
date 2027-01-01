@@ -700,6 +700,10 @@ The file is longer than one read, so search it for a term's bold name or read it
   what a page's PNG is (ADR 0009; `PagePngsState`), the last two told from the file alone
   (`page-png`). **Redraw all** (`pages.redrawPngs`) draws the PNGs of the other three, those of the
   last only after the person's yes.
+- **PNGs run**: one run of `ultrapaint pngs` in the project's server (ADR 0009; `pngs-run`,
+  `POST /api/pngs`): it changes the place (`--keep`), redraws (`--redraw`, with each file `--replace`
+  names as the person's yes) and answers how the PNGs stand and which files it changed. A server the
+  command started itself is **quiet** (`ServerConfig.quiet`): it moves and draws no PNG until asked.
 - **Page brief**: `<name>.page.md`, a page in words for an agent with a shell and the repository
   only (ADR 0017; `PageBriefs`, `briefOf`), kept while `pageBriefs` is on: among the rest, the
   values of the tokens it relies on, as the design system's own files hold them (`inFiles`).

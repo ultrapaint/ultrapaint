@@ -11,7 +11,11 @@ export const ANSWERS: ReadonlySet<string> = new Set([
 ]);
 
 /** Subcommands that talk to the project's server, and start it should none be running. */
-export const ASKS_SERVER: ReadonlySet<string> = new Set(["check", "mcp"]);
+export const ASKS_SERVER: ReadonlySet<string> = new Set([
+  "check",
+  "mcp",
+  "pngs",
+]);
 
 /** Flags that answer and end, wherever they are given. */
 export const INFORMATIONAL: ReadonlySet<string> = new Set([
@@ -21,7 +25,7 @@ export const INFORMATIONAL: ReadonlySet<string> = new Set([
   "-v",
 ]);
 
-/** How `ultrapaint mcp` and `ultrapaint check` start that server: as this command does (ADR 0003). */
+/** How each of them starts that server: as this command does (ADR 0003). */
 export const serveEnvironment = () => ({
   ULTRAPAINT_SERVE: JSON.stringify([
     process.execPath,

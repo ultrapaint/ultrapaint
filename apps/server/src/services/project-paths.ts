@@ -24,7 +24,7 @@ export interface CodeRoot {
 const NAMED_RE = /^([A-Za-z0-9][A-Za-z0-9._-]+):(.*)$/;
 
 /** Whether `p` is `folder` or in it. */
-const within = (path: Path.Path, folder: string, p: string) =>
+export const within = (path: Path.Path, folder: string, p: string) =>
   p === folder || p.startsWith(folder + path.sep);
 
 /**

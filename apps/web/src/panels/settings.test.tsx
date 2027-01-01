@@ -84,7 +84,10 @@ describe("the settings save as they change (ADR 0004)", () => {
       settings,
       storage: { configPath: "/repo/ultrapaint.config.json", mode: "file" },
     } as const;
-    fakeApi.respond("project.info", () => info);
+    fakeApi.respond("project.info", () => ({
+      ...info,
+      settings: useProject.getState().settings ?? settings,
+    }));
     fakeApi.respond("pages.list", () => ({ canvases: [], pages: [] }));
     fakeApi.respond("edit.state", () => ({ canRedo: false, canUndo: false }));
     fakeApi.respond("pages.companions", () => ({ brief: 0, png: pngs(0) }));

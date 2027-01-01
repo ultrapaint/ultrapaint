@@ -43,12 +43,12 @@ const MCP_VERSION_HEADER = "mcp-protocol-version";
 const MCP_SESSION_HEADER = "mcp-session-id";
 
 /**
- * Turns away anything reaching the MCP endpoint without a token of a live session. It is given
- * to the MCP routes themselves rather than run on every request: the router finds a route by a
- * path it has decoded and folded (`/MCP`, `//mcp` and `/%6dcp` all reach it), so a gate that
- * read the path for itself would let those through.
+ * Turns away anything reaching the MCP endpoint, or the route of `ultrapaint pngs`, without a
+ * token of a live session. It is given to those routes themselves rather than run on every
+ * request: the router finds a route by a path it has decoded and folded (`/MCP`, `//mcp` and
+ * `/%6dcp` all reach it), so a gate that read the path for itself would let those through.
  */
-const TokenGate = HttpRouter.middleware(
+export const TokenGate = HttpRouter.middleware(
   Effect.gen(function* () {
     const access = yield* McpAccess;
     const use = yield* ServerUse;

@@ -88,7 +88,10 @@ beforeEach(() => {
     settings,
     storage: { configPath: "/work/shop/ultrapaint.config.json", mode: "file" },
   } as const;
-  fakeApi.respond("project.info", () => info);
+  fakeApi.respond("project.info", () => ({
+    ...info,
+    settings: useProject.getState().settings ?? settings,
+  }));
   fakeApi.respond("pages.list", () => ({ canvases: [], pages: [] }));
   fakeApi.respond("edit.state", () => ({ canRedo: false, canUndo: false }));
   fakeApi.respond("settings.set", () => ({ ok: true, problems: [] }));

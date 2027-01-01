@@ -118,7 +118,7 @@ describe("ultrapaint inspect", () => {
     Effect.gen(function* () {
       assert.include(
         yield* inspected(PLAIN, "12,12"),
-        "Redraw all in Settings › Sources gives it"
+        "`ultrapaint pngs --redraw`, or Redraw all in Settings › Sources, gives it"
       );
     })
   );

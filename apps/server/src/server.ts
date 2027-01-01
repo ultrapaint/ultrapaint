@@ -46,6 +46,7 @@ import { FigmaImportService } from "./services/figma-import.ts";
 import { KeepToolList } from "./services/mcp/kept-tools.ts";
 import { ReferenceGatewayRoute } from "./services/mcp/reference-gateway.ts";
 import { McpRoute } from "./services/mcp/route.ts";
+import { PngsRoute } from "./services/pngs-route.ts";
 import { SettingsService } from "./services/settings.ts";
 import { Storage } from "./services/storage.ts";
 import { ThreadStore } from "./services/threads/thread-store.ts";
@@ -426,6 +427,7 @@ const Routes = Layer.mergeAll(
   FontRoute,
   RemoteFileRoute,
   McpRoute,
+  PngsRoute,
   ReferenceGatewayRoute,
   StaticRoute,
   Boot,

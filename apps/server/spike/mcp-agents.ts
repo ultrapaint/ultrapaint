@@ -64,6 +64,7 @@ const program = Effect.gen(function* () {
         open: undefined,
         pictureWindow: false,
         port,
+        quiet: false,
         readyJson: false,
         // The repository's own configuration, read and never written; the threads' state in a
         // directory that goes with the run.

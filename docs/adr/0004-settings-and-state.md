@@ -56,6 +56,11 @@ at a time with the latest value (`useAutosave`), so an older answer never lands 
 and a save's answer never writes into a field being typed in. Closing the dialog saves what waits.
 The cost: a refused value stays in the form, not in force, and Undo is offered only for Detect.
 
+Settings also change outside the dialog while it is open: by `ultrapaint pngs --keep` (ADR 0009), in
+the file, or by Problems' ignores (ADR 0016). The form follows them, and a save changes only what the
+person changed in it (`withChangesSince`), so neither undoes the other; a field being typed in keeps
+its words.
+
 ## Settings are grouped by whose they are, and found by a search
 
 The dialog lists its sections under **You**, **Project** and **This computer**
@@ -66,7 +71,7 @@ wheel, a click on a component) is a section of its own, Canvas. A search finds a
 
 Sources holds what the server keeps of each design, both the project's and off by default: a PNG of
 every design, in the repository (`pagePngs`) or on this computer (`localPagePngs`), with Redraw all
-for those not up to date; and `pageBriefs`, a brief of every design for agents that work without the
+(or `ultrapaint pngs --redraw`) for those not up to date; and `pageBriefs`, a brief of every design for agents that work without the
 editor (ADR 0009, 0017). Turned off, neither removes anything by itself: its row offers to remove
 the files it left.
 

@@ -80,6 +80,13 @@ export class ConfigInvalid extends Schema.TaggedError<ConfigInvalid>()(
   { file: Schema.String, message: Schema.String }
 ) {}
 
+/** Why a settings file cannot be used as it is; null for one that reads. */
+export const configProblem = (text: string) =>
+  decodeConfig(text).pipe(
+    Effect.as(null),
+    Effect.catch((error) => Effect.succeed(error.message))
+  );
+
 /** Where the settings file is and how it is written, for the current storage target. */
 interface SettingsFile {
   readonly baseDir: string;

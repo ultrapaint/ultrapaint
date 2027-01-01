@@ -32,6 +32,9 @@ export type StorageTarget =
       readonly sessionDir?: string;
     };
 
+/** Set to `1` by a command for the server it starts: `ServerConfig.quiet`. */
+export const QUIET_ENV = "ULTRAPAINT_QUIET";
+
 /** `0.0.0.0` and `::` bind every interface; they are not addresses a client connects to. */
 const WILDCARDS = new Set(["0.0.0.0", "::"]);
 
@@ -222,6 +225,12 @@ export class ServerConfig extends Context.Service<
     /** The port asked for; with 0 the system picks one, which `ListenPort` says once known. */
     readonly port: number;
     /**
+     * Whether the pages' PNGs and briefs stay as they are until an editor opens or a command asks
+     * for them (ADR 0009): a server started for `ultrapaint pngs`, which may only be asked to
+     * count them (`ULTRAPAINT_QUIET`).
+     */
+    readonly quiet: boolean;
+    /**
      * Whether the server says it is ready as one line of JSON on stdout, `{ url, port, token,
      * pid }`, once it listens; its logs then go to stderr. For whatever started it: the desktop
      * app, or a command over SSH (`--ready-json`).
@@ -272,6 +281,7 @@ export class ServerConfig extends Context.Service<
         open: undefined,
         pictureWindow: false,
         port: 0,
+        quiet: false,
         readyJson: false,
         storage: { mode: "ephemeral" },
         token: "test",

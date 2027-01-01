@@ -24,7 +24,7 @@ import { tokensOfKind } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
 import { FolderSearch, Search, Wand2, X } from "lucide-react";
 import type * as React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, ButtonSpinner } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +38,13 @@ import { useAutosave } from "../lib/autosave.ts";
 import { isTyping } from "../lib/keys.ts";
 import { placeDocument } from "../lib/place-document.ts";
 import type { Problem } from "../lib/problems.ts";
-import { detect, saveWith, setUpDesigns } from "../lib/settings-actions.ts";
+import {
+  detect,
+  sameSettings,
+  saveWith,
+  setUpDesigns,
+  withChangesSince,
+} from "../lib/settings-actions.ts";
 import { startInit } from "../lib/start-thread.ts";
 import { platform } from "../platform.ts";
 import { api } from "../state/connection.ts";
@@ -826,19 +832,6 @@ const NarrowSections = ({
   );
 };
 
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-
-/** `settings` with the problems the project ignores now (ADR 0016). */
-const withIgnoredNow = (
-  settings: Settings,
-  now: Settings | null = useProject.getState().settings
-): Settings => {
-  const { ignoredProblems, ...rest } = settings;
-  const ignored = now?.ignoredProblems;
-  return ignored === undefined ? rest : { ...rest, ignoredProblems: ignored };
-};
-
 /**
  * The settings, saved as they change (ADR 0004): a switch, a choice or a select at once, a path
  * when its field is left, and what waits when the dialog closes. Nothing says a change was saved;
@@ -855,8 +848,10 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   const latest = useRef(opened);
   /** The fields the person changed since the dialog opened: detection on its own leaves them. */
   const touched = useRef(new Set<keyof Settings>());
-  /** The settings last sent, so a field left unchanged sends nothing. */
-  const sent = useRef<Settings | null>(saved);
+  /** The settings the draft was last in step with: what differs in it is the person's change. */
+  const base = useRef<Settings | null>(saved);
+  /** How many saves of the form's own are under way: what the project says meanwhile is older. */
+  const saving = useRef(0);
   const wanted = useProject((s) => s.settingsSection);
   // The desktop app sets agents up before anything is saved; the project's own pages wait.
   const shown = (id: SectionId) => saved !== null || !NEEDS_SAVED.has(id);
@@ -873,40 +868,63 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   } | null>(null);
   const problems = refusal?.problems ?? [];
 
-  const saver = useAutosave(
-    async ({
-      at,
-      settings: drafted,
-    }: {
-      at: ChangedAt;
-      settings: Settings;
-    }) => {
-      // The problems ignored are set from Problems and Show again, not in the draft: what the
-      // project has now goes with any other change, never the list the dialog opened with.
-      const settings = withIgnoredNow(drafted);
-      if (same(settings, sent.current)) {
-        return;
-      }
-      sent.current = settings;
-      let refused: readonly string[];
-      try {
-        // In turn with any other save, with the ignores the project has when it goes.
-        refused = await saveWith((now) => withIgnoredNow(drafted, now));
-      } catch (error) {
-        refused = [(error as Error).message];
-      }
-      setRefusal(refused.length > 0 ? { at, problems: refused } : null);
-      if (refused.length > 0) {
-        sent.current = null;
-        // Saved as the dialog closed: no row is left to say why, so a toast does.
-        if (!useProject.getState().settingsOpen) {
-          toast.error("Couldn’t save the settings", {
-            description: refused.join("\n"),
-          });
-        }
-      }
+  /** Takes into the draft what changed elsewhere (a command, a file's edit) since it was in step. */
+  const follow = useCallback((now: Settings | null) => {
+    if (saving.current > 0 || !(base.current && now)) {
+      return;
     }
-  );
+    const before = latest.current;
+    latest.current = withChangesSince(before, base.current, now);
+    base.current = withChangesSince(base.current, before, now);
+    setDraft(latest.current);
+  }, []);
+  useEffect(() => follow(saved), [follow, saved]);
+  /** Saves `drafted` on the settings the project has when its turn comes. */
+  const send = async (drafted: Settings) => {
+    saving.current += 1;
+    try {
+      const refused = await saveWith((now) =>
+        withChangesSince(drafted, base.current, now)
+      );
+      if (refused.length === 0) {
+        base.current = drafted;
+      }
+      return refused;
+    } finally {
+      saving.current -= 1;
+      follow(useProject.getState().settings);
+    }
+  };
+  /** The draft as a save a dialog waited for left it. */
+  const settle = (kept: Settings) => {
+    latest.current = kept;
+    base.current = kept;
+    setDraft(kept);
+    follow(useProject.getState().settings);
+    setRefusal(null);
+  };
+
+  const saver = useAutosave(async (at: ChangedAt) => {
+    // The draft as it is now: what changed elsewhere while a path was typed is in it.
+    const drafted = latest.current;
+    if (base.current && sameSettings(drafted, base.current)) {
+      setRefusal(null);
+      return;
+    }
+    let refused: readonly string[];
+    try {
+      refused = await send(drafted);
+    } catch (error) {
+      refused = [(error as Error).message];
+    }
+    setRefusal(refused.length > 0 ? { at, problems: refused } : null);
+    // Saved as the dialog closed: no row is left to say why, so a toast does.
+    if (refused.length > 0 && !useProject.getState().settingsOpen) {
+      toast.error("Couldn’t save the settings", {
+        description: refused.join("\n"),
+      });
+    }
+  });
   // Closing, by the close button or Escape, saves what still waits.
   const open = useProject((s) => s.settingsOpen);
   useEffect(() => {
@@ -926,13 +944,13 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       touched.current.add(key as keyof Settings);
     }
     setDraft(next);
-    saver[when]({ at, settings: next });
+    saver[when](at);
   };
   /** Puts settings the person didn't type in the form (detection, its undo), saved at once. */
   const replace = (next: Settings) => {
     latest.current = next;
     setDraft(next);
-    saver.now({ at: "detect", settings: next });
+    saver.now("detect");
   };
   const leaves: Leaves = {
     onBlur: saver.flush,
@@ -958,9 +976,16 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     try {
       const detection = await detect(before.repoPath);
       setFound(detection.found);
-      replace(detection.onto(latest.current));
+      const typed = latest.current;
+      const filled = detection.onto(typed);
+      replace(filled);
       toast("Filled in from the folder", {
-        action: { label: "Undo", onAction: () => replace(before) },
+        action: {
+          label: "Undo",
+          // What changed since, here or outside the editor, stays.
+          onAction: () =>
+            replace(withChangesSince(typed, filled, latest.current)),
+        },
       });
     } catch (error) {
       setDetectProblem(`Couldn’t read the folder: ${(error as Error).message}`);
@@ -991,8 +1016,11 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
 
   const createDesigns = async () => {
     try {
-      const refused = await setUpDesigns(latest.current);
-      sent.current = refused.length > 0 ? null : latest.current;
+      const next = latest.current;
+      const refused = await setUpDesigns(next);
+      if (refused.length === 0) {
+        base.current = next;
+      }
       setRefusal(
         refused.length > 0 ? { at: "designs", problems: refused } : null
       );
@@ -1071,7 +1099,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
   const saveReferences = async (references: readonly Reference[]) => {
     saver.flush();
     const next = { ...latest.current, references };
-    const refused = await saveWith((now) => withIgnoredNow(next, now));
+    const refused = await send(next);
     if (refused.length === 0) {
       // The server's list says only whether each key is there; without one, the keys typed
       // are dropped all the same, so the editor never holds them after a save.
@@ -1081,11 +1109,8 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
           useProject.getState().settings?.references ??
           references.map(withoutKeys),
       };
-      latest.current = kept;
       touched.current.add("references");
-      sent.current = withIgnoredNow(kept);
-      setDraft(kept);
-      setRefusal(null);
+      settle(kept);
     }
     return refused;
   };
@@ -1107,8 +1132,8 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         ),
       });
       latest.current = withCopy(latest.current);
-      if (sent.current) {
-        sent.current = withCopy(sent.current);
+      if (base.current) {
+        base.current = withCopy(base.current);
       }
       setDraft((now) => withCopy(now));
     } catch (error) {
@@ -1176,13 +1201,10 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       ...latest.current,
       code: [...latest.current.code, proposed],
     };
-    const refused = await saveWith((now) => withIgnoredNow(next, now));
+    const refused = await send(next);
     if (refused.length === 0) {
-      latest.current = next;
       touched.current.add("code");
-      sent.current = withIgnoredNow(next);
-      setDraft(next);
-      setRefusal(null);
+      settle(next);
     }
     return refused;
   };

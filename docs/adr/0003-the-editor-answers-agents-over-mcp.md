@@ -215,12 +215,14 @@ rule that belongs to the editor stays in the server; a change to a tool never to
   the call, only when nothing listened at its address; when the connection goes before the answer,
   the agent is told that the call may have been carried out, since a change made twice is worse
   than one to look at.
-- **`ultrapaint check`** (ADR 0017) finds or starts the project's server through the same program
-  (`locate`), so there is one way to do it.
+- **`ultrapaint check`** (ADR 0017) and **`ultrapaint pngs`** (ADR 0009) find or start the project's
+  server through the same program (`project-server.ts`, `locate`), so there is one way to do it. A
+  server they started stops with them, unless an editor is connected to it or a run of `ultrapaint
+  pngs` is under way there.
 - **From a checkout** the command builds it again when its sources or the server's changed, which
   needs Rust (`apps/relay/rust-toolchain.toml` names the version). Without it the editor runs, and
-  `ultrapaint mcp` and `ultrapaint check` say what is missing. A build that fails leaves the last
-  program, which still passes messages on.
+  `ultrapaint mcp`, `ultrapaint check` and `ultrapaint pngs` say what is missing. A build that fails
+  leaves the last program, which still passes messages on.
 
 Go would have taken about 6 MB and been as quick to start; it lost on the memory, which is the
 reason for the program.

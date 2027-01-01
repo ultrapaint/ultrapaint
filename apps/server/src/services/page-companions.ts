@@ -14,6 +14,7 @@ import {
   type Scope,
   Stream,
 } from "effect";
+import { ServerConfig } from "../config.ts";
 import { EventBus } from "../events.ts";
 import { makeStamp } from "../file-stamp.ts";
 import { makeExists } from "../fs-exists.ts";
@@ -21,6 +22,7 @@ import { makeWalk } from "../fs-walk.ts";
 import { toPosix } from "../hash.ts";
 import { DocumentService } from "./documents.ts";
 import { ProjectPaths } from "./project-paths.ts";
+import { Screenshots } from "./screenshots.ts";
 
 const PAGE_SUFFIX = ".page.json";
 
@@ -148,16 +150,27 @@ export const makeCompanions = Effect.fnUntraced(function* (
 
 /**
  * Runs `pass` once the designs have changed and settled for a moment, and on whatever else
- * `also` tells. A pass that fails is said in the log, and the next change runs it again.
+ * `also` tells. A pass that fails is said in the log, and the next change runs it again. A server
+ * started for a command (`ServerConfig.quiet`) follows nothing until an editor opens.
  */
 export const followDesigns = Effect.fnUntraced(function* <E>(options: {
   readonly also: readonly Stream.Stream<unknown>[];
   /** The companions, as the log names them. */
   readonly name: string;
   readonly pass: Effect.Effect<unknown, E>;
-}): Effect.fn.Return<void, never, EventBus | Scope.Scope> {
+}): Effect.fn.Return<
+  void,
+  never,
+  EventBus | Scope.Scope | Screenshots | ServerConfig
+> {
   const events = yield* EventBus;
-  yield* Stream.mergeAll<unknown, never, never>(
+  const { quiet } = yield* ServerConfig;
+  const { editors } = yield* Screenshots;
+  const anEditor = editors.pipe(
+    Stream.filter((n) => n > 0),
+    Stream.runHead
+  );
+  const followed = Stream.mergeAll<unknown, never, never>(
     [
       events.subscribe("document"),
       events.subscribe("canvas"),
@@ -173,8 +186,10 @@ export const followDesigns = Effect.fnUntraced(function* <E>(options: {
       Effect.catchCause(options.pass, (cause: Cause.Cause<E>) =>
         Effect.logWarning(`${options.name} not refreshed`, cause)
       )
-    ),
-    Effect.forkScoped
+    )
+  );
+  yield* Effect.forkScoped(
+    quiet ? Effect.andThen(anEditor, followed) : followed
   );
 });
 
