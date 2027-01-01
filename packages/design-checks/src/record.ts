@@ -150,8 +150,9 @@ export interface RecordedElement {
   /**
    * The ring beside its border, a second line around the box, as the one around the card that is
    * chosen: what `ring` is on one that has no border. `unsure` says that what is drawn there is not
-   * read: where the page's focus is, under a field that is not seen, out of sight, cut to a shape or
-   * behind a picture. The outermost element always has it, so one read before these were is known by its absence.
+   * read, or says no choice: where the page's focus is, under a field that is not seen, on what opens a
+   * popup, in a wider ring it sets off, out of sight, cut to a shape or behind a picture. The outermost
+   * element always has it, so one read before these were is known by its absence.
    */
   readonly halo?: Halo;
   readonly height: number;
@@ -2964,11 +2965,11 @@ export const recordInBrowser = (
     };
   };
 
+  const focusedIn = (el: Element) =>
+    el.matches(":focus-within") ? el.ownerDocument.activeElement : null;
   // Whether the page's focus is in an element, or in the field it is the frame of.
   const isFocused = (el: Element) => {
-    const focused = el.matches(":focus-within")
-      ? el.ownerDocument.activeElement
-      : null;
+    const focused = focusedIn(el);
     const [frame, field] = [el, focused].map(
       (of) => (of?.getBoundingClientRect().height ?? 0) / scale
     );
@@ -3013,14 +3014,25 @@ export const recordInBrowser = (
     return isCutOff ? undefined : ringAs(ring);
   };
 
-  // Whether the page's focus is in a control of an element that is not seen, as the one a card that
-  // is chosen by it holds.
-  const isFocusedUnseen = (el: Element) => {
-    const focused = el.matches(":focus-within")
-      ? el.ownerDocument.activeElement
-      : null;
+  // Whether an element shows the page's focus for a control that does not: one in it that is not
+  // seen, or the one it is the label of or comes right after, as what is drawn for a toggle does.
+  const isFocusedFor = (el: Element) => {
+    const focused = document.activeElement;
+    if (!focused || isPage(focused)) {
+      return false;
+    }
+    const isUnseen =
+      focused.getBoundingClientRect().height / scale <= 1 ||
+      getComputedStyle(focused).opacity === "0";
+    const shownBy = isToggle(focused)
+      ? [
+          ...((focused as HTMLInputElement).labels ?? []),
+          focused.nextElementSibling,
+        ]
+      : [];
     return (
-      focused !== null && focused.getBoundingClientRect().height / scale <= 1
+      (isUnseen && el.contains(focused)) ||
+      shownBy.some((by) => by?.contains(el))
     );
   };
 
@@ -3028,15 +3040,15 @@ export const recordInBrowser = (
   // over the places for the digits of a code.
   const unseenFields = (() => {
     let places: readonly DOMRect[] | undefined;
-    return (page: Document) => {
-      places ??= [...page.querySelectorAll("input, textarea")]
+    return () => {
+      places ??= [...document.querySelectorAll("input, textarea")]
         .filter((el) => isWritten(el) && getComputedStyle(el).opacity === "0")
         .map((el) => el.getBoundingClientRect());
       return places;
     };
   })();
-  const isUnderField = (el: Element, rect: DOMRect) =>
-    unseenFields(el.ownerDocument).some(
+  const isUnderField = (rect: DOMRect) =>
+    unseenFields().some(
       (field) =>
         field.left <= rect.left + 2 * scale &&
         field.right >= rect.right - 2 * scale &&
@@ -3044,11 +3056,56 @@ export const recordInBrowser = (
         Math.abs(field.bottom - rect.bottom) <= 2 * scale
     );
 
-  // Whether an element opens something, as the field a colour is picked with: a ring says it is open.
-  const isOpener = (el: Element) =>
-    el.matches(
-      '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded="true"]'
+  // What opens something, as the field a colour is picked with: a ring says it is open.
+  const OPENER =
+    '[aria-haspopup]:not([aria-haspopup="false"]), [aria-expanded]';
+  // What is no field by its tag, and is written in.
+  const EDITED = '[contenteditable]:not([contenteditable="false"])';
+  const fillOf = (el: Element) =>
+    colourOf(getComputedStyle(el).backgroundColor);
+  // The box that looks like the field for `el`, which is one and draws none itself: the nearest with
+  // a border all around, whatever else it holds. That of an opener holds nothing by it.
+  const fieldBoxOf = (el: Element): readonly Element[] => {
+    const { border } = bordersOf(getComputedStyle(el));
+    if (border !== undefined) {
+      return [el];
+    }
+    let frame = el.parentElement;
+    while (
+      frame &&
+      !bordersOf(getComputedStyle(frame)).lines.every((line) => line !== "")
+    ) {
+      frame = frame.parentElement;
+    }
+    if (!frame) {
+      return [];
+    }
+    let behind: Element | null = frame;
+    while (behind && fillOf(behind) === undefined) {
+      behind = behind.parentElement;
+    }
+    const isFilled = ![undefined, behind ? fillOf(behind) : "#ffffff"].includes(
+      fillOf(el)
     );
+    const isAlone = frame.textContent?.trim() === el.textContent?.trim();
+    return isFilled || (el.matches(OPENER) && !isAlone) ? [] : [frame];
+  };
+  // What looks like a field and is none by its own tag.
+  const fieldLike = (() => {
+    let all: ReadonlySet<Element> | undefined;
+    return () => {
+      all ??= new Set(
+        [...document.querySelectorAll(`input, textarea, ${EDITED}, ${OPENER}`)]
+          .filter(
+            (el) =>
+              (!(el instanceof HTMLInputElement) || isWritten(el)) &&
+              getComputedStyle(el).opacity !== "0"
+          )
+          .flatMap(fieldBoxOf)
+      );
+      return all;
+    };
+  })();
 
   // The ring beside an element's border. None where what is around it cuts it off on every side.
   const haloOf = (
@@ -3063,7 +3120,7 @@ export const recordInBrowser = (
     if (borderOf(style) === undefined || isPage(el)) {
       return none;
     }
-    const isForField = isUnderField(el, rect) || isOpener(el);
+    const isForField = isUnderField(rect) || fieldLike().has(el);
     const ring = thinnestOf(rings);
     if (!ring) {
       return isForField ? { halo: { unsure: true } } : none;
@@ -3098,7 +3155,7 @@ export const recordInBrowser = (
       isForField ||
       shaped.has(el) ||
       isFocused(el) ||
-      isFocusedUnseen(el);
+      isFocusedFor(el);
     return { halo: { ...ringAs(ring), ...(unsure && { unsure }) } };
   };
 
