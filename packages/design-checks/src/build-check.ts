@@ -11281,6 +11281,9 @@ const checkSides = (
             (taller <= FRAME || isOnlyButtons(side.nodes, n, field)))
         );
       });
+    /** Whether `d` is as small as a toggle, and is a part of a component that says no role. */
+    const isToggleSized = (d: Node) =>
+      d.height <= FRAME && dTexts[d.i]?.size === 0 && layerAt(d) === undefined;
     /**
      * What `theirs` has at `host`, its box for `one`: `alike` where it draws that ring, or a line that
      * looks like it, `unsure` where it may, else the ring that it has there, where it has one.
@@ -11293,7 +11296,10 @@ const checkSides = (
       others: ReturnType<typeof shadowsOf<Ringed>>
     ) => {
       const width = lineWidthOf(one.line);
-      const places = [boxOf(host), ...held.placesOf(one.n)];
+      const places = [
+        boxOf(host),
+        ...(isOfSize(host, one.n, NEAR) ? [] : held.placesOf(one.n)),
+      ];
       const near = [
         ...new Set(places.flatMap((at) => edgesOn(theirs)(at, width + NEAR))),
       ];
@@ -11430,7 +11436,7 @@ const checkSides = (
         const [d, b] = designFirst(mine, [n, host]);
         return host &&
           !(host.clipped || isForField(theirs, host)) &&
-          !(d && isPage(d.i)) &&
+          !(d && (isPage(d.i) || isToggleSized(d))) &&
           !(b && isPageSized(b)) &&
           // What has moved to its place is the box of another.
           !(other && other !== n && !sameBox(other, n)) &&
@@ -11441,7 +11447,15 @@ const checkSides = (
           ? host
           : undefined;
       };
+      /** Whether the element held to that of `one` has the same ring, as most of a right build do. */
+      const isSame = (one: Ringed) => {
+        const other = others.ownOf.get(mine.matched.get(one.n.i) ?? -1);
+        return other?.line === one.line;
+      };
       for (const one of held.own) {
+        if (isSame(one)) {
+          continue;
+        }
         const host = comparedAt(one);
         const there = host && thereOf(one, host, theirs, held, others);
         if (!host || there === "alike" || there === "unsure") {
