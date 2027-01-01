@@ -6425,6 +6425,83 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
     BROWSER_TIMEOUT
   );
 
+  /** The plans, each around `inside` too, the one numbered `chosen` drawn with a ring. */
+  const holding = (inside: string, chosen: number) =>
+    inRow(
+      PLANS.map((_, k) =>
+        plan(k, k === chosen ? BLUE : "").replace("</div>", `${inside}</div>`)
+      )
+    );
+
+  it.each([
+    ["a menu", '<button aria-haspopup="menu" aria-label="More">…</button>'],
+    [
+      "a field with a box of its own",
+      '<input style="display:block;box-sizing:border-box;width:100%;height:36px;border:1px solid #d4d4d8">',
+    ],
+    [
+      "a field with a fill of its own",
+      '<input style="display:block;box-sizing:border-box;width:100%;height:36px;border:0;background:#f4f4f5">',
+    ],
+    [
+      "what it is ticked by",
+      '<input type="checkbox" style="margin:0 0 0 8px">',
+    ],
+  ])(
+    "is told of on a card that holds more: %s",
+    async (_, inside) => {
+      assert.deepStrictEqual(
+        await said(holding(inside, 1), holding(inside, -1)),
+        ["1. *Quay* (plan1): ring 2 #2563eb → none"]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on a picture one chooses",
+    async () => {
+      const pictures = (chosen: number) =>
+        inRow(
+          PLANS.map(
+            (name, k) =>
+              `<button ${id(k)} role="radio" aria-label="${name}" style="${PADDED};height:96px;${k === chosen ? BLUE : ""}"></button>`
+          )
+        );
+      assert.deepStrictEqual(await said(pictures(1), pictures(-1)), [
+        "1. *Quay* (plan1): ring 2 #2563eb → none",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is told of on the card where the build has the words in it, with no element of their own",
+    async () => {
+      const layers = {
+        ...CARDS,
+        said: { name: "Words", type: "text" },
+      } satisfies DesignLayers;
+      const drawnCard = (css: string) =>
+        `<div ${id(1)} style="${PADDED};${css}"><p data-ed-node="said" style="margin:0;font:14px/20px sans-serif">Quay</p></div>`;
+      const builtCard = (css: string) =>
+        `<button style="display:block;text-align:left;margin:0;font:14px/20px sans-serif;${PADDED};${css}">Quay</button>`;
+      const lines = async (drawn: string, built: string) =>
+        (await against(drawnCard(drawn), builtCard(built), layers)).slice(1);
+      assert.deepStrictEqual(await lines(BLUE, BLUE), []);
+      assert.deepStrictEqual(await lines(BLUE, ""), [
+        "1. *Quay* (plan1): ring 2 #2563eb → none",
+      ]);
+      assert.deepStrictEqual(await lines(BLUE, RED), [
+        "1. *Quay* (plan1): ring 2 #2563eb → 2 #dc2626",
+      ]);
+      assert.deepStrictEqual(await lines("", BLUE), [
+        "1. *Quay* (plan1): ring none → 2 #2563eb",
+      ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
   /** A box 160 px wide, drawn with `css`, around a field. */
   const framed = (css: string) =>
     `<div ${id(0)} style="${BORDERED};width:160px;padding:7px 11px;${css}">${emptyField("display:block;box-sizing:border-box;width:136px;height:20px", FIELD)}</div>`;
@@ -6432,6 +6509,24 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
     `<${tag} ${id(0)} ${attributes} style="display:block;margin:0;${BORDERED};width:160px;height:36px;%">${inside}</${tag}>`;
   const withRing = (html: string, css: string) => html.replace("%", css);
   const TICK = `<input ${id(0)} type="checkbox" style="appearance:none;margin:0;${BORDERED};width:16px;height:16px;%">`;
+  const WRITTEN =
+    "display:block;box-sizing:border-box;width:100%;height:40px;margin:0;border:0;padding:0 12px;outline:0;background:transparent;font:14px/20px sans-serif";
+  /** A box drawn with a ring or none, 160 px wide, that holds `inside`. */
+  const boxAround = (inside: string) =>
+    `<div ${id(0)} style="${BORDERED};width:160px;%">${inside}</div>`;
+  const COMPOSER = boxAround(
+    `<textarea style="${WRITTEN};height:96px"></textarea><div style="padding:12px">${words("0 of 500")}</div><button style="border:0;height:40px">${words("Send")}</button>`
+  );
+  const CARD_NUMBER = boxAround(
+    `<input style="${WRITTEN}"><div style="display:flex;border-top:1px solid #d4d4d8"><input style="${WRITTEN}"><input style="${WRITTEN}"></div>`
+  );
+  const EDITOR = boxAround(
+    `<div style="padding:12px;border-bottom:1px solid #d4d4d8">${words("Bold")}</div><div contenteditable style="min-height:80px;padding:12px;outline:0">${words("High tide")}</div>`
+  );
+  const OPENER = boxAround(
+    `<button aria-haspopup="dialog" aria-expanded="false" style="${WRITTEN}">${words("14 March")}</button>`
+  );
+  const SWATCH = `<div ${id(0)} style="width:160px;padding:16px;background:#f4f4f5"><div style="${BORDERED};width:24px;height:24px;margin:0 0 8px;%"></div>${words("Dock")}</div>`;
   const DIGITS = `<div data-ed-node="group" style="position:relative;display:flex;gap:8px"><div ${id(0)} style="${BORDERED};width:40px;height:48px;padding:13px;%">${words("4")}</div><div ${id(1)} style="${BORDERED};width:40px;height:48px;padding:13px">${words("7")}</div><input style="position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0"></div>`;
 
   it.each([
@@ -6452,6 +6547,11 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
     ["a checkbox", TICK],
     ["the box around a field", framed("%")],
     ["a digit of a code one types", DIGITS],
+    ["a box around a field, words and a button", COMPOSER],
+    ["a box around the parts of one field", CARD_NUMBER],
+    ["a box around a text one edits", EDITOR],
+    ["a box around a button that opens a popup", OPENER],
+    ["a small part with no words", SWATCH],
   ])(
     "says nothing on a field: %s",
     async (_, field) => {
@@ -6469,6 +6569,15 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       `<button id="focused" ${id(1)} style="display:block;text-align:left;margin:0;${PADDED};${BLUE}">${words("Quay")}</button>`,
     ],
     ["the input a card hides", NONE, choice(1, BLUE, 'id="focused"')],
+    [
+      "the input before a card",
+      NONE,
+      inRow([
+        plan(0),
+        `<div style="position:relative"><input id="focused" type="radio" style="position:absolute;width:1px;height:1px;margin:0;opacity:0">${plan(1, BLUE)}</div>`,
+        plan(2),
+      ]),
+    ],
   ])(
     "says nothing where it shows the page's focus: %s",
     async (_, rest, focused) => {
@@ -6478,6 +6587,37 @@ describe.skipIf(CHROME === undefined)("a ring beside a border", () => {
       assert.deepStrictEqual(await said(rest, focused), [
         "1. *Quay* (plan1): ring none → 2 #2563eb",
       ]);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "says nothing of one that a gap sets off from the box",
+    async () => {
+      const apart = plans(1, "box-shadow:0 0 0 2px #ffffff,0 0 0 4px #2563eb");
+      assert.deepStrictEqual(await said(apart, NONE), []);
+      assert.deepStrictEqual(await said(NONE, apart), []);
+      assert.deepStrictEqual(
+        await said(
+          apart,
+          plans(1, "outline:2px solid #2563eb;outline-offset:2px")
+        ),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "says nothing where a page was recorded before such rings were",
+    async () => {
+      const [design, build] = [
+        await recordedWith(plans(1)),
+        await recordedWith(unnamed(NONE)),
+      ] as const;
+      const before = design.map(({ halo: _, ...r }) => r);
+      assert.strictEqual(reported(design, build, CARDS).length, 2);
+      assert.strictEqual(reported(before, build, CARDS).length, 1);
     },
     BROWSER_TIMEOUT
   );

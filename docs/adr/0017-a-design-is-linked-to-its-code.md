@@ -361,16 +361,21 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   element, on a box at its place or on what styles draw there. Widths that differ by half a pixel
   are one. Nothing is said of a halo where:
   - its box is a field's on either side, for there it says where the focus is, or that it is open: a
-    field, a button that opens a list or a popup, a toggle with no words of its own, the box that
-    frames a field (up to 32 px taller, or 96 px where it holds no words but those of buttons), and
-    a place for a digit that a field lies over. A part of a component that is no layer, holds no
-    words and is at most 32 px tall is read as a toggle. A card that holds the input it is chosen
-    by, out of sight, is no field: its halo is compared;
-  - the page's focus is in its element, or in an input out of sight that it holds;
+    field, a button that opens a list or a popup, a toggle at most 32 px tall with no words of its
+    own, the box that frames a field, and a place for a digit that a field lies over. A box frames a
+    field that is at most 32 px shorter. Whatever else it holds, it also frames one that is written
+    in and draws no box itself, as in the box of a message or of a card's number, and a button that
+    opens a popup, where that is all it holds. A part of a component that is no layer, holds no words
+    and is at most 32 px tall is read as a toggle. A card with words that holds what it is chosen by,
+    in sight or not, is no field, nor is one around a field that has a box of its own: its halo is
+    compared;
+  - the page's focus is in it: on its element, in one at most 32 px shorter that it frames, in an
+    input out of sight that it holds, or in a toggle that it is the label of or comes right after;
   - it is not seen: cut away by what is around it, in the colour behind it, or a see-through hairline
     of 1 px that hardly shows;
-  - the border has its colour, and the other side has one line as wide as the two, or the reverse: they
-    are seen as one line;
+  - the border has its colour, and the other side has one border as wide as the two, or the reverse:
+    they are seen as one line, and no border line is told either, where the two borders are within a
+    pixel of each other. One wider than that moves what the box holds, and is a `border` line;
   - it is a gap: a wider ring is around it, which it sets off from the box. Neither is compared;
   - a border line says it already, as of a cell whose lines are the filled box between the cells, whose
     ring is read as its border;
@@ -762,7 +767,7 @@ shows (box, computed looks, own words, role and label, image, what a picture is 
   16 is `size 16×16 → 8×8`. Nothing is said where two fit; where two lost parts could be the one;
   where one as large as the design's is elsewhere, which has moved; where the size is that of
   another part in line, or what the part is in has other looks, which may be another state; where
-  the border of one of the two is a halo around it; nor of what may show at another size than its
+  one of the two is as large as the other inside its border; nor of what may show at another size than its
   box: a picture with room around it that is not such a padding, a part cut to a shape, or both
   across and down by what holds it, or one that a transform or an animation resizes or turns by less
   than a right angle.
