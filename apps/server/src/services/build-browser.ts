@@ -15,6 +15,11 @@ import {
   StyledPicture,
 } from "@ultrapaint/contracts/screenshots";
 import { drawingsInBrowser } from "@ultrapaint/design-checks/glyph";
+import {
+  hearObserversInBrowser,
+  showHiddenAgainInBrowser,
+  watchHiddenAgainInBrowser,
+} from "@ultrapaint/design-checks/hidden-again";
 import { opaqueInBrowser } from "@ultrapaint/design-checks/opaque";
 import {
   type RecordedElement as Recorded,
@@ -23,6 +28,7 @@ import {
 } from "@ultrapaint/design-checks/record";
 import {
   keepStorageInBrowser,
+  leaveOutBroughtInBrowser,
   scrollThroughInBrowser,
   showBroughtInBrowser,
   watchBroughtInBrowser,
@@ -122,7 +128,9 @@ const START = Duration.seconds(30);
 const Reply = Schema.Struct({
   error: Schema.optional(Schema.Struct({ message: Schema.String })),
   id: Schema.optional(Schema.Number),
+  method: Schema.optional(Schema.String),
   result: Schema.optional(Schema.Unknown),
+  sessionId: Schema.optional(Schema.String),
 });
 const decodeReply = Schema.decodeUnknownOption(Schema.fromJsonString(Reply));
 
@@ -175,8 +183,8 @@ const HOLD = `${inPageSource(holdAnimationsInBrowser)}()`;
 const HOLD_ALL = `${inPageSource(animationsHeldInBrowser)}({ hold: ${inPageSource(holdAnimationsInBrowser)}, settle: () => ${SETTLE} })`;
 
 /**
- * The browser's protocol on its socket: each command sent with an id, and answered by it. What the
- * browser says unasked is not listened to.
+ * The browser's protocol on its socket: each command sent with an id, and answered by it. Of what
+ * the browser says unasked, only a dialog the page opens is answered: the page waits for it.
  */
 const connect = Effect.fnUntraced(function* (address: string) {
   const pending = new Map<number, (reply: typeof Reply.Type) => void>();
@@ -199,9 +207,23 @@ const connect = Effect.fnUntraced(function* (address: string) {
   );
   socket.onmessage = (event) => {
     const reply = decodeReply(String(event.data));
-    if (reply._tag === "Some" && reply.value.id !== undefined) {
-      pending.get(reply.value.id)?.(reply.value);
-      pending.delete(reply.value.id);
+    if (reply._tag === "None") {
+      return;
+    }
+    const { id, method, sessionId } = reply.value;
+    if (id !== undefined) {
+      pending.get(id)?.(reply.value);
+      pending.delete(id);
+    } else if (method === "Page.javascriptDialogOpening") {
+      socket.send(
+        JSON.stringify({
+          id: next,
+          method: "Page.handleJavaScriptDialog",
+          params: { accept: false },
+          sessionId,
+        })
+      );
+      next += 1;
     }
   };
   socket.onclose = () => {
@@ -465,6 +487,13 @@ export class BuildBrowser extends Context.Service<
             },
             tab
           );
+          // Before the page's own scripts make their observers.
+          yield* send("Page.enable", {}, tab);
+          yield* send(
+            "Page.addScriptToEvaluateOnNewDocument",
+            { source: `${inPageSource(hearObserversInBrowser)}()` },
+            tab
+          );
           const navigated = yield* send("Page.navigate", { url }, tab);
           const failed = fieldOf(navigated, "errorText");
           if (Predicate.isString(failed) && failed !== "") {
@@ -530,7 +559,7 @@ export class BuildBrowser extends Context.Service<
               )
             ),
             scrollThrough: evaluate(
-              `${inPageSource(scrollThroughInBrowser)}({ animationsHeld: () => ${HOLD_ALL}, designHeight: ${view.designHeight}, end: ${pictureEnd(view)}, keepStorage: ${inPageSource(keepStorageInBrowser)}, settle: () => ${SETTLE}, watchBrought: ${inPageSource(watchBroughtInBrowser)} })`
+              `${inPageSource(scrollThroughInBrowser)}({ animationsHeld: () => ${HOLD_ALL}, designHeight: ${view.designHeight}, end: ${pictureEnd(view)}, keepStorage: ${inPageSource(keepStorageInBrowser)}, settle: () => ${SETTLE}, watchBrought: ${inPageSource(watchBroughtInBrowser)}, watchHiddenAgain: ${inPageSource(watchHiddenAgainInBrowser)} })`
             ).pipe(
               Effect.flatMap((value) =>
                 decodeLeftOut(value).pipe(
@@ -544,6 +573,17 @@ export class BuildBrowser extends Context.Service<
               evaluate(
                 `(async () => { ${inPageSource(showBroughtInBrowser)}(${brought}); await ${HOLD_ALL}; })()`
               ),
+            showHiddenAgain: evaluate(
+              `${inPageSource(showHiddenAgainInBrowser)}({ animationsHeld: () => ${HOLD_ALL}, keepStorage: ${inPageSource(keepStorageInBrowser)}, leaveOutBrought: ${inPageSource(leaveOutBroughtInBrowser)}, settle: () => ${SETTLE}, showBrought: ${inPageSource(showBroughtInBrowser)} })`
+            ).pipe(
+              Effect.flatMap((value) =>
+                decodeLeftOut(value).pipe(
+                  Effect.mapError(
+                    oddly("what hides again could not be shown in the build")
+                  )
+                )
+              )
+            ),
             url: Predicate.isString(shown) ? shown : url,
           } satisfies OpenBuild;
         });

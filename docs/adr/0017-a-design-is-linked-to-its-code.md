@@ -141,7 +141,32 @@ picture is drawn from).
   down is read as it stands there and an address that opens part-way down is read from there. The
   photos seen on the way are waited for, it settles once more, and the animations that began there
   are held.
-  A page that fits in its window, or scrolls inside a box of its own, is read as it opens.
+  A page that fits in its window, or scrolls inside a box of its own, is read as it opens. What a
+  page asks its reader in a dialog of the browser's, a message or a yes or no, is closed unanswered,
+  or the page would wait for it.
+- **What hides again.** A section that fades in as it enters the window often fades out as it
+  leaves, and back at the top the page has hidden each one. So the check hears what the page's
+  `IntersectionObserver`s of the window tell it, from before the page's own scripts run
+  (`hidden-again.ts`), and notes how much each watched element, what it holds and what holds it
+  showed as it left: whether it is seen, its size, and how far a style fades, moves or cuts it. While
+  the page is scrolled it is told everything as it comes: kept from hearing that anything left, a
+  bar that makes way for the footer would stay away, a list of contents would mark the wrong section,
+  and a list that fetches rows each time its end comes back would stop. Where the page differs from
+  the design once it is back where it opened, its observers of the window fall silent, and each
+  element that shows less than it did is told of once more, as it was when most of it was in the
+  window, and read a third time so. Each observer says what it said then, or one of the same options
+  did, as another's words could show what the page never does. What is in another is told of first,
+  and the one around it only where it still shows less. One of an element's observers is asked at a
+  time, for up to a second,
+  and where that shows nothing more, the page is told again that the element left, and what changed
+  in it is put back: a mark on the section being read stays where it was. What else the page
+  changed as it was told (the section a list of contents marks, the tab a row is scrolled to, the
+  page's own colour) is put back too.
+  So what goes with the place in the page, a header that shrinks or a button back to the top, is
+  read as it stands where the page opened. Showing what hid may still change more than that, so this
+  reading is kept only where it is nearer the design than the one before it. Not found
+  again: what hides beside the element that is watched, not in it or around it, words that change as
+  they leave, and what a page shows by working out its own scroll position.
 - **What scrolling brought.** Some of it no design shows: what came to be held in the window and
   stays (a button back to the top, a dialog for a newsletter), and the rows a list grew by past the
   design's. So where the design's height is known, as many of a list's last new rows are left out as
@@ -149,14 +174,14 @@ picture is drawn from).
   is hidden; an entrance that plays again for it is held at its end. Where that build differs from the design it is read once more with all of it shown, and the
   one nearer the design is kept.
 - **The reading nearer the design.** Scrolling changes some pages for good: a menu closes, a
-  carousel starts. So the build is the reading, as it opened or scrolled through, in which more of
-  the design is found, or, with as much found, the one with fewer differences; scrolled through
-  where they tell as much. The two are never mixed, so a page that needs the scrolling and is
-  changed by it too is told of that change. What the page kept in the browser's `localStorage` while
-  it was scrolled is put back, so a menu it remembers as closed is there the next time. The reading
-  as it opened is pictured in a tab of its own, for its first one has changed by then; where the
-  build does not open again, its first tab is pictured as it stands. A page that cannot be scrolled
-  through is read as it opened.
+  carousel starts. So the build is the reading, as it opened, scrolled through, or with what hid
+  again shown, in which more of the design is found, or, with as much found, the one with fewer
+  differences; scrolled through where they tell as much. They are never mixed, so a page that needs
+  the scrolling and is changed by it too is told of that change. What the page kept in the browser's `localStorage` while
+  it was scrolled is put back, so a menu it remembers as closed is there the next time. A reading
+  that the tab has changed since is pictured in a tab of its own, scrolled through again where that
+  is the one; where the build does not open again, its first tab is pictured as it stands. A page
+  that cannot be scrolled through is read as it opened.
 - **Pairing without ids.** A text written once on both sides pairs directly; a repeated text by its
   place beside the nearest once-written text sharing its box. Boxes holding texts pair by their
   texts, deepest first, and a box whose one text the build draws in the same element (a button

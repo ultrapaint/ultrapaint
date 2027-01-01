@@ -207,6 +207,16 @@ const FADING_IN = {
     "section { opacity: 0; transform: translateY(24px); transition: opacity .4s, transform .4s } section.seen { opacity: 1; transform: none }",
 };
 
+/** The sections fade in as they come into the window, and out again as they leave it. */
+const FADING_BOTH_WAYS = {
+  ...FADING_IN,
+  after: FADING_IN.after.replace(' || target.matches(".seen")', ""),
+};
+
+/** Calls `then` with each element of `selector`, and whether it is in the window, as that changes. */
+const AS_SEEN = (selector: string, then: string) =>
+  `<script>{ const watch = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) { ${then} } }); for (const element of document.querySelectorAll(${JSON.stringify(selector)})) { watch.observe(element); } }</script>`;
+
 /** A script run each time the page is scrolled. */
 const ON_SCROLL = (then: string) =>
   `<script>addEventListener("scroll", () => { ${then} });</script>`;
@@ -571,6 +581,11 @@ const PAGES: Record<string, string> = {
     `${block(40, "#ff0000", "position:fixed;top:0;left:0;right:0")}${block(40, "#0000ff", "position:fixed;bottom:0;left:0;right:0")}${block(2000, "#00ff00")}`
   ),
   "/berths": berths(),
+  // It asks the reader something before it shows its sections, and again once it is scrolled.
+  "/berths-asking": berths({
+    ...FADING_BOTH_WAYS,
+    after: `<script>alert("Fog in the harbour"); addEventListener("scroll", () => { confirm("Stay ashore?"); }, { once: true });</script>${FADING_BOTH_WAYS.after}`,
+  }),
   "/berths-design": designed(berths()),
   "/berths-east-left-out": berths(FADING_IN).replace(
     /<section id="east".*?<\/section>/,
@@ -580,7 +595,85 @@ const PAGES: Record<string, string> = {
     ...FADING_IN,
     style: `${FADING_IN.style} #east { color: #ff0000 }`,
   }),
+  // Each section shows a moment after it came into the window.
+  "/berths-fading-a-moment-later": berths({
+    // real clock: a real browser runs the page's timer.
+    after: `<script>const timers = new Map(); const watch = new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) { clearTimeout(timers.get(target)); target.style.opacity = 0; if (isIntersecting) { timers.set(target, setTimeout(() => { target.style.opacity = 1; }, 40)); } } }); for (const section of document.querySelectorAll("section")) { watch.observe(section); }</script>`,
+  }),
+  "/berths-fading-both-ways": berths(FADING_BOTH_WAYS),
+  "/berths-fading-both-ways-east-left-out": berths(FADING_BOTH_WAYS).replace(
+    /<section id="east".*?<\/section>/,
+    ""
+  ),
+  "/berths-fading-both-ways-east-never": berths({
+    ...FADING_BOTH_WAYS,
+    style: `${FADING_BOTH_WAYS.style} section#east { opacity: 0 }`,
+  }),
+  "/berths-fading-both-ways-east-red": berths({
+    ...FADING_BOTH_WAYS,
+    style: `${FADING_BOTH_WAYS.style} #east { color: #ff0000 }`,
+  }),
+  "/berths-fading-both-ways-east-renamed": berths(FADING_BOTH_WAYS).replace(
+    "Moor at the east quay",
+    "Anchor at the east quay"
+  ),
+  // The south quay's words show once three quarters of its section are in a band across the window's
+  // middle, which the band is too low for. Another observer is told of nearly all of it.
+  "/berths-fading-both-ways-south-out-of-reach": berths({
+    ...FADING_BOTH_WAYS,
+    after: `<script>new IntersectionObserver(([{ intersectionRatio, target }]) => { target.classList.toggle("read", intersectionRatio >= 0.75); }, { rootMargin: "-45% 0px", threshold: [0, 0.75] }).observe(document.querySelector("#south"));</script>${FADING_BOTH_WAYS.after.replace('"-100px"', '"-100px", threshold: [0, 0.5, 0.9]')}`,
+    style: `${FADING_BOTH_WAYS.style} #south:not(.read) > span { opacity: 0 }`,
+  }).replace("Moor at the south quay", "<span>Moor at the south quay</span>"),
+  // A strip of cabins that goes on by itself to its next one, and shows the one in its box.
+  "/berths-fading-both-ways-strip": berths({
+    ...FADING_BOTH_WAYS,
+    after: `<div id="strip" style="display:flex;width:400px;overflow:hidden">${["Fore", "Aft"].map((cabin) => `<p style="flex:none;width:400px">${cabin} cabin</p>`).join("")}</div>${FADING_BOTH_WAYS.after}<script>new IntersectionObserver((all) => { for (const { isIntersecting, target } of all) { target.style.opacity = isIntersecting ? 1 : 0; } }, { root: document.querySelector("#strip"), threshold: 0.5 }).observe(document.querySelector("#strip p")); addEventListener("scroll", () => { if (scrollY > 1500) { document.querySelector("#strip").scrollLeft = 400; } });</script>`,
+  }),
+  // What goes with the place in the page: a header that is small and dark and a link back to the top
+  // once the mark at the page's top has left, a bar that is away while the end is in the window, and
+  // two lists of the quays: one marks those in the window, the other the last that came into it, by
+  // an observer that the page makes before the one that shows the sections.
+  "/berths-fading-both-ways-with-bars": berths({
+    ...FADING_BOTH_WAYS,
+    after: `<i id="mark" style="position:absolute;top:0;height:1px;width:1px"></i><header></header><nav>${QUAYS.map((quay) => `<a class="${quay}">To the ${quay} quay</a>`).join("")}</nav><ol>${QUAYS.map((quay) => `<li class="${quay}">On to the ${quay} quay</li>`).join("")}</ol><b id="up">Back to top</b><b id="buy">Buy a ticket</b><footer>The harbour office</footer>${AS_SEEN("section", "if (isIntersecting) { document.querySelector('li.now')?.classList.remove('now'); document.querySelector('li.' + target.id).classList.add('now'); }")}${FADING_BOTH_WAYS.after}${AS_SEEN("#mark", "document.body.classList.toggle('down', !isIntersecting);")}${AS_SEEN("footer", "document.querySelector('#buy').hidden = isIntersecting;")}${AS_SEEN("section", "document.querySelector('a.' + target.id).classList.toggle('now', isIntersecting);")}`,
+    style: `${FADING_BOTH_WAYS.style} header { position: fixed; inset: 0 0 auto; height: 64px; background: #0000ff } .down header { height: 40px } nav, ol, #up, #buy { position: fixed; right: 24px; top: 300px } ol { top: 500px } #up { display: none } .down #up { display: block } #buy { top: 400px } .now { color: #ff0000 }`,
+  }),
+  // Each section that comes into the window is marked in red, and a row of tabs is scrolled to its
+  // own, before another observer shows it. Part-way down, a button back to the top fades in.
+  "/berths-fading-both-ways-with-marks": berths({
+    ...FADING_BOTH_WAYS,
+    after: `<div id="tabs" style="position:fixed;top:0;right:0;display:flex;width:400px;overflow:hidden">${QUAYS.map((quay) => `<p class="${quay}" style="flex:none;width:400px">The ${quay} tab</p>`).join("")}</div>${AS_SEEN("section", "target.classList.toggle('marked', isIntersecting); if (isIntersecting) { const tab = document.querySelector('p.' + target.id); tab.parentElement.scrollLeft = tab.offsetLeft; }")}${FADING_BOTH_WAYS.after}${ON_SCROLL('if (scrollY > 600 && !document.querySelector("#up")) { document.body.insertAdjacentHTML("beforeend", "<b id=up>Back to top</b>"); }')}`,
+    style: `${FADING_BOTH_WAYS.style} .marked { color: #ff0000 } #up { position: fixed; right: 24px; bottom: 24px; animation: come .4s both } @keyframes come { from { opacity: 0 } }`,
+  }),
+  // The function that shows a section also colours the page, and takes the menu away at the end.
+  "/berths-fading-both-ways-with-more": berths({
+    ...FADING_BOTH_WAYS,
+    after: FADING_BOTH_WAYS.after.replace(
+      "target.classList",
+      'if (isIntersecting) { document.body.style.background = { south: "#ffff00", west: "#00ffff" }[target.id] ?? "#fff"; } if (target.id === "west") { document.querySelector("#menu").hidden = isIntersecting; } target.classList'
+    ),
+  }),
+  // Each section shows while half of it is in the window. At the page's top a third of the second
+  // section is, so the second hides there as those out of the window do.
+  "/berths-fading-by-half": berths({
+    after:
+      "<script>const watch = new IntersectionObserver((all) => { for (const { intersectionRatio, target } of all) { target.style.opacity = intersectionRatio >= 0.5 ? 1 : 0; } }, { threshold: [0, 0.5] }); for (const section of document.querySelectorAll('section')) { watch.observe(section); }</script>",
+  }),
+  // Each section shows as much as there is of it in the window.
+  "/berths-fading-by-ratio": berths({
+    after:
+      "<script>const watch = new IntersectionObserver((all) => { for (const { intersectionRatio, target } of all) { target.style.opacity = intersectionRatio; } }, { threshold: [0, 0.25, 0.5, 0.75, 1] }); for (const section of document.querySelectorAll('section')) { watch.observe(section); }</script>",
+  }),
   "/berths-fading-in": berths(FADING_IN),
+  // Each section is as wide as the page while it is in the window, and has no width out of it.
+  "/berths-growing-both-ways": berths({
+    after: AS_SEEN(
+      "section",
+      'target.classList.toggle("seen", isIntersecting);'
+    ),
+    style:
+      "section { overflow: hidden; width: 0; transition: width .4s } section.seen { width: 100% }",
+  }),
   // A button back to the top and a dialog for a newsletter, which come part-way down and stay.
   "/berths-held": berths({
     ...FADING_IN,
@@ -617,8 +710,20 @@ const PAGES: Record<string, string> = {
     ),
     style: `${RISING} #menu { display: none; position: fixed !important } #menu.new { display: block }`,
   }),
+  // A mark at the page's end says that more is coming, while it is in the window.
+  "/berths-more-coming": berths({
+    after: `<div id="end" style="position:absolute;height:40px;margin-top:-80px"><b hidden>More is coming</b></div>${AS_SEEN("#end", "target.firstChild.hidden = !isIntersecting;")}`,
+  }),
   "/berths-photos": berths({ after: FAR_PHOTOS("lazy") }),
   "/berths-photos-design": designed(berths({ after: FAR_PHOTOS("eager") })),
+  // Each section slides in and out, and is watched by a new observer each time it is drawn.
+  "/berths-sliding-watched-anew": berths({
+    after:
+      // real clock: the page draws a moment after it is told, and a real browser runs its timer.
+      "<script>for (const section of document.querySelectorAll('section')) { let isIn = false; let watch; const draw = () => { section.className = isIn ? 'seen' : ''; watch?.disconnect(); watch = new IntersectionObserver(([{ isIntersecting }]) => { if (isIntersecting !== isIn) { isIn = isIntersecting; setTimeout(draw); } }); watch.observe(section); }; draw(); }</script>",
+    style:
+      "section { transform: translateY(24px) } section.seen { transform: none }",
+  }),
   "/boats": berths({
     ...FADING_IN,
     after: `${LIST(20)}${growing()}${FADING_IN.after}`,
@@ -633,6 +738,10 @@ const PAGES: Record<string, string> = {
     ...FADING_IN,
     after: `${LIST(20)}${growing()}${FADING_IN.after}`,
     style: `${FADING_IN.style} ${DIVIDED}`,
+  }),
+  "/boats-fading-both-ways": berths({
+    ...FADING_BOTH_WAYS,
+    after: `${LIST(8)}${growing({ late: 200 })}${FADING_BOTH_WAYS.after}`,
   }),
   "/boats-few": berths({ after: `${LIST(2)}${growing()}` }),
   // Each time, the boats come a fifth of a second after they are asked for.
@@ -699,6 +808,10 @@ const PAGES: Record<string, string> = {
   // A page longer than the window, its end in another colour than the rest.
   "/long": aPage(`${block(1900, "#00ff00")}${block(100, "#ff0000")}`),
   "/notes": `<!doctype html><html>${BODY}<textarea style="height:96px;font:14px/20px sans-serif">Berth 4</textarea></body></html>`,
+  // What a page can ask of the browser's observers, answered in its text.
+  "/observers": aPage(
+    `<i></i><b></b><script>class Watch extends IntersectionObserver { kind = "a watch"; } const [first, second] = document.querySelectorAll("i, b"); const refused = (ask) => { try { ask(); return "no"; } catch (error) { return error.name; } }; const watch = new Watch(function (all, given) { const facts = { told: all.map(({ target }) => target.tagName), isThis: this === watch, isGiven: given === watch, ownField: watch.kind, isOfItsClass: watch instanceof Watch && watch.constructor === Watch, isAnObserver: watch instanceof IntersectionObserver, isOfTheDocument: watch.root === document, rootMargin: watch.rootMargin, thresholds: watch.thresholds, withoutAFunction: refused(() => new IntersectionObserver()), withoutNew: refused(() => IntersectionObserver(() => {})) }; for (const [fact, value] of Object.entries(facts)) { const line = document.createElement("p"); line.textContent = fact + " = " + value; document.body.append(line); } watch.disconnect(); }, { root: document, rootMargin: "8px", threshold: [0, 0.5] }); watch.observe(first); watch.observe(second); watch.unobserve(first); const gone = new IntersectionObserver(() => { document.body.append("told after all"); }); gone.observe(first); gone.disconnect();</script>`
+  ),
   "/redraws": aPage(
     `${block("100vh", "#00ff00")}${block(1100, "#ff0000")}<script>addEventListener("resize", () => { document.body.style.paddingTop = "500px"; });</script>`
   ),
@@ -852,6 +965,24 @@ const aDrawingEditor = (design: string) =>
 /** Holds a build against no design: it is read as it is once scrolled through. */
 const NO_DESIGN: Compare = () => ({ differences: [], paired: 0 });
 
+/** Holds a build against a design that has every quay's section, and nothing else to say of it. */
+const EVERY_QUAY: Compare = (elements) => {
+  const missing = QUAYS.map((quay) => `Moor at the ${quay} quay`).filter(
+    (text) => !elements.some((e) => e.text === text)
+  );
+  return {
+    differences: missing.map((text) => ({
+      alike: [],
+      build: "",
+      design: text,
+      kind: "missing",
+      knockOns: [],
+      what: "element",
+    })),
+    paired: QUAYS.length - missing.length,
+  };
+};
+
 /** The window the builds are read in. */
 const WINDOW = { dark: false, height: 900, width: 1440 };
 
@@ -902,9 +1033,12 @@ const colourAt = (
   });
 
 /** A build read in the window: its elements, its picture's height, and the colour at a height of it. */
-const pictured = Effect.fnUntraced(function* (url: string) {
+const pictured = Effect.fnUntraced(function* (
+  url: string,
+  compare: Compare = NO_DESIGN
+) {
   const browser = yield* (yield* BuildBrowser).open;
-  const { elements, png } = yield* browser.read(url, WINDOW, NO_DESIGN);
+  const { elements, png } = yield* browser.read(url, WINDOW, compare);
   return {
     at: (y: number) => colourAt(browser, png, 720, y),
     elements,
@@ -1231,6 +1365,191 @@ describe("the check of a build longer than its window", () => {
   );
 
   withChrome(
+    "finds the sections that hide again as they leave the window, and shows them",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-fading-both-ways`);
+        assert.match(text, NO_DIFFERENCES, text);
+        const shown = yield* pictured(
+          `${origin}/berths-fading-both-ways`,
+          EVERY_QUAY
+        );
+        for (const middle of [330, 1030, 1730, 2430]) {
+          assert.strictEqual(yield* shown.at(middle), GREEN);
+        }
+      }),
+    "/berths-design"
+  );
+
+  for (const [how, path] of [
+    ["show as much as there is of them in the window", "fading-by-ratio"],
+    ["show while half of them is in the window", "fading-by-half"],
+    ["are watched anew each time they are drawn", "sliding-watched-anew"],
+    ["show a moment after they came", "fading-a-moment-later"],
+    ["grow as they are seen", "growing-both-ways"],
+    ["show once the page has asked something of its reader", "asking"],
+    [
+      "show by what also changes the rest of the page",
+      "fading-both-ways-with-more",
+    ],
+  ] as const) {
+    withChrome(
+      `finds the sections that ${how}`,
+      (origin) =>
+        Effect.gen(function* () {
+          const text = yield* said(`${origin}/berths-${path}`);
+          assert.match(text, NO_DIFFERENCES, text);
+        }),
+      "/berths-design"
+    );
+  }
+
+  for (const [wrong, path, line] of [
+    ["colour", "east-red", "(east): colour #000000 → #ff0000"],
+    [
+      "words",
+      "east-renamed",
+      'Text "Moor at the east quay" → "Anchor at the east quay"',
+    ],
+    ["absence", "east-left-out", 'Text "Moor at the east quay" is missing'],
+    ["never showing", "east-never", 'Text "Moor at the east quay" is missing'],
+    [
+      "never being told that enough of it is in the window",
+      "south-out-of-reach",
+      'Text "Moor at the south quay" is missing',
+    ],
+  ] as const) {
+    withChrome(
+      `lists only the ${wrong} of one of the sections that hide again`,
+      (origin) =>
+        Effect.gen(function* () {
+          const text = yield* said(`${origin}/berths-fading-both-ways-${path}`);
+          assert.match(text, ONE_DIFFERENCE, text);
+          assert.include(text, line);
+        }),
+      "/berths-design"
+    );
+  }
+
+  withChrome(
+    "leaves out what shows only at the page's end, where nothing of the design hid again",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/berths-more-coming`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/berths-design"
+  );
+
+  withChrome(
+    "reads what goes with the place in the page as it stands at its top, beside sections that hide again",
+    (origin) =>
+      Effect.gen(function* () {
+        const { elements } = yield* pictured(
+          `${origin}/berths-fading-both-ways-with-bars`,
+          EVERY_QUAY
+        );
+        const colourOf = (text: string) =>
+          elements.find((e) => e.text === text)?.color;
+        assert.strictEqual(
+          elements.find((e) => e.tag === "header")?.height,
+          64
+        );
+        assert.isUndefined(colourOf("Back to top"));
+        assert.isDefined(colourOf("Buy a ticket"));
+        assert.isDefined(colourOf("Moor at the west quay"));
+        assert.deepStrictEqual(
+          QUAYS.map((quay) => colourOf(`To the ${quay} quay`)),
+          ["#ff0000", "#ff0000", "#000000", "#000000"]
+        );
+        assert.deepStrictEqual(
+          QUAYS.map((quay) => colourOf(`On to the ${quay} quay`)),
+          ["#000000", "#ff0000", "#000000", "#000000"]
+        );
+      })
+  );
+
+  withChrome(
+    "reads a section's own mark and a row of tabs as they stand at the page's top, and leaves out what came part-way down, beside sections that hide again",
+    (origin) =>
+      Effect.gen(function* () {
+        const { elements } = yield* pictured(
+          `${origin}/berths-fading-both-ways-with-marks`,
+          EVERY_QUAY
+        );
+        assert.deepStrictEqual(
+          QUAYS.map(
+            (quay) =>
+              elements.find((e) => e.text === `Moor at the ${quay} quay`)?.color
+          ),
+          ["#ff0000", "#ff0000", "#000000", "#000000"]
+        );
+        // The second tab is the one in the row's box, at the window's right.
+        assert.strictEqual(
+          elements.find((e) => e.text === "The east tab")?.x,
+          WINDOW.width - 400
+        );
+        assert.isFalse(elements.some((e) => e.text === "Back to top"));
+      })
+  );
+
+  withChrome(
+    "reads a strip that goes on by itself as it stands, beside sections that hide again",
+    (origin) =>
+      Effect.gen(function* () {
+        const { elements } = yield* pictured(
+          `${origin}/berths-fading-both-ways-strip`,
+          EVERY_QUAY
+        );
+        const texts = elements.map((e) => e.text);
+        assert.include(texts, "Moor at the west quay");
+        assert.include(texts, "Aft cabin");
+        assert.notInclude(texts, "Fore cabin");
+      })
+  );
+
+  withChrome(
+    "reads sections that hide again the same each time, and pictures them the same",
+    (origin) =>
+      Effect.gen(function* () {
+        const browser = yield* (yield* BuildBrowser).open;
+        const read = browser.read(
+          `${origin}/berths-fading-both-ways`,
+          WINDOW,
+          EVERY_QUAY
+        );
+        const first = yield* read;
+        const second = yield* read;
+        assert.lengthOf(EVERY_QUAY(first.elements).differences, 0);
+        assert.deepStrictEqual(second.elements, first.elements);
+        assert.isTrue(Buffer.from(second.png).equals(Buffer.from(first.png)));
+      })
+  );
+
+  withChrome("leaves a page's observers as the browser made them", (origin) =>
+    Effect.gen(function* () {
+      const { elements } = yield* pictured(`${origin}/observers`);
+      const facts = elements
+        .filter((e) => e.tag === "p")
+        .map((e) => e.text?.split(" = ") ?? []);
+      assert.deepStrictEqual(Object.fromEntries(facts), {
+        isAnObserver: "true",
+        isGiven: "true",
+        isOfItsClass: "true",
+        isOfTheDocument: "true",
+        isThis: "true",
+        ownField: "a watch",
+        rootMargin: "8px 8px 8px 8px",
+        thresholds: "0,0.5",
+        told: "B",
+        withoutAFunction: "TypeError",
+        withoutNew: "TypeError",
+      });
+      assert.isFalse(elements.some((e) => e.text?.includes("told after all")));
+    })
+  );
+
+  withChrome(
     "finds each photo that loads once one is near it",
     (origin) =>
       Effect.gen(function* () {
@@ -1294,6 +1613,16 @@ describe("the check of a build longer than its window", () => {
     (origin) =>
       Effect.gen(function* () {
         const text = yield* said(`${origin}/boats-late`);
+        assert.match(text, NO_DIFFERENCES, text);
+      }),
+    "/boats-design"
+  );
+
+  withChrome(
+    "waits for the rows a list fetches near its end, beside sections that hide again",
+    (origin) =>
+      Effect.gen(function* () {
+        const text = yield* said(`${origin}/boats-fading-both-ways`);
         assert.match(text, NO_DIFFERENCES, text);
       }),
     "/boats-design"

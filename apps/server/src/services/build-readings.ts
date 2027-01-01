@@ -2,8 +2,9 @@
  * The readings of a build, and which of them its design is held against (ADR 0017). A page longer
  * than its window is read as it opens and once scrolled through, for what it shows only then. But
  * scrolling changes some pages for good (a menu closes, a header stays small), and what it brought
- * is not always more than the design has, so the reading nearest the design is the build's. Two
- * readings are never mixed.
+ * is not always more than the design has, so the reading nearest the design is the build's. Where
+ * elements hid again as they left the window, it is read a third time, with them shown. Two readings
+ * are never mixed.
  */
 import type { RecordedElement } from "@ultrapaint/contracts/screenshots";
 import type { BuildCheck } from "@ultrapaint/design-checks/build-check";
@@ -39,6 +40,11 @@ export interface OpenBuild {
   readonly showBrought: (
     shown: boolean
   ) => Effect.Effect<unknown, BrowserUnavailable>;
+  /**
+   * `showHiddenAgainInBrowser`, once it was scrolled through: how much it left out, or null for a
+   * page where nothing hid again.
+   */
+  readonly showHiddenAgain: Effect.Effect<number | null, BrowserUnavailable>;
   readonly url: string;
 }
 
@@ -51,7 +57,7 @@ export type Compare = (elements: BuildReading["elements"]) => Nearness;
 /** How long a build has to be scrolled through and read: more than the page gives itself for it. */
 const SCROLL = Duration.seconds(40);
 
-/** How long a build has to be pictured, once it was scrolled through. */
+/** How long a build has to be pictured once it was scrolled through, and to open anew for that. */
 const PICTURE = Duration.seconds(30);
 
 /** Whether `a` is nearer the design: more of it is found in the build, or as much, with less to say. */
@@ -67,33 +73,62 @@ interface Found {
 }
 
 /**
- * The build scrolled through: with what that brought left out, or shown, as is nearer the design.
- * A page that `"fits"` in its window has nowhere to go.
+ * The build as it stands once it was scrolled through: with what that brought left out, or shown,
+ * as is nearer the design.
  */
-const readScrolled = Effect.fnUntraced(function* (
+const readNearest = Effect.fnUntraced(function* (
   build: OpenBuild,
-  compare: Compare
+  compare: Compare,
+  leftOut: number
 ) {
-  const leftOut = yield* build.scrollThrough;
-  if (leftOut === null) {
-    return "fits" as const;
-  }
   const found = Effect.map(
     build.record,
     (elements): Found => ({ check: compare(elements), elements })
   );
   const without = yield* found;
   if (leftOut === 0 || without.check.differences.length === 0) {
-    return without;
+    return { ...without, isWhole: false };
   }
   yield* build.showBrought(true);
   const whole = yield* found;
   if (nearer(whole.check, without.check)) {
-    return whole;
+    return { ...whole, isWhole: true };
   }
   yield* build.showBrought(false);
-  return without;
+  return { ...without, isWhole: false };
 });
+
+/** The build scrolled through. A page that `"fits"` in its window has nowhere to go. */
+const readScrolled = Effect.fnUntraced(function* (
+  build: OpenBuild,
+  compare: Compare
+) {
+  const leftOut = yield* build.scrollThrough;
+  return leftOut === null
+    ? ("fits" as const)
+    : yield* readNearest(build, compare, leftOut);
+});
+
+/**
+ * The build with what hid again as it left the window shown, where that is nearer the design than
+ * `scrolled`: null where nothing hid. Having it shown may change more of the page than that, so
+ * what is no nearer, or breaks the page, is `"farther"`.
+ */
+const readHiddenAgain = (build: OpenBuild, compare: Compare, scrolled: Found) =>
+  Effect.gen(function* () {
+    const leftOut = yield* build.showHiddenAgain;
+    if (leftOut === null) {
+      return null;
+    }
+    const shown = yield* readNearest(build, compare, leftOut);
+    return nearer(shown.check, scrolled.check) ? shown : ("farther" as const);
+  }).pipe(
+    Effect.timeout(SCROLL),
+    Effect.catchTags({
+      BrowserUnavailable: () => Effect.succeed("farther" as const),
+      TimeoutError: () => Effect.succeed("farther" as const),
+    })
+  );
 
 /** The build `open` opens, read as `compare` finds it nearest its design. */
 export const readBuild = Effect.fnUntraced(function* (
@@ -132,27 +167,45 @@ export const readBuild = Effect.fnUntraced(function* (
       inTime,
       Effect.map((png) => ({ elements, png, url }))
     );
-  if (
-    scrolled !== "broken" &&
-    (scrolled.check.differences.length === 0 ||
-      !nearer(compare(opened), scrolled.check))
-  ) {
+  /**
+   * The page has been changed by now: as `elements` tell, it is pictured in a tab of its own, once
+   * `reach` has it stand so. A build that does not open twice is still checked, as the first tab
+   * shows it: as `here` tell.
+   */
+  const inATabOfItsOwn = (
+    elements: BuildReading["elements"],
+    here: BuildReading["elements"],
+    reach: (
+      tab: OpenBuild
+    ) => Effect.Effect<unknown, BrowserUnavailable> = () => Effect.void
+  ) =>
+    inTime(open).pipe(
+      Effect.tap((tab) => reach(tab).pipe(Effect.timeout(SCROLL))),
+      Effect.flatMap(({ picture }) => inTime(picture)),
+      Effect.scoped,
+      Effect.map((png) => ({ elements, png, url })),
+      Effect.catchTags({
+        BrowserUnavailable: () => asItStands(here),
+        BuildUnreachable: () => asItStands(here),
+        TimeoutError: () => asItStands(here),
+      })
+    );
+  if (scrolled === "broken") {
+    return yield* inATabOfItsOwn(opened, opened);
+  }
+  if (scrolled.check.differences.length === 0) {
     return yield* asItStands(scrolled.elements);
   }
-  // The page has been changed by now: as it opened, it is pictured in a tab of its own.
-  const inATabOfItsOwn = open.pipe(
-    Effect.flatMap(({ picture }) => picture),
-    Effect.scoped,
-    inTime,
-    Effect.map((png) => ({ elements: opened, png, url }))
-  );
-  // A build that does not open twice is still checked, as the first tab shows it.
-  const asTheTabShows = () =>
-    asItStands(scrolled === "broken" ? opened : scrolled.elements);
-  return yield* inATabOfItsOwn.pipe(
-    Effect.catchTags({
-      BrowserUnavailable: asTheTabShows,
-      BuildUnreachable: asTheTabShows,
-    })
+  const shown = yield* readHiddenAgain(build, compare, scrolled);
+  const isShown = shown !== null && shown !== "farther";
+  const nearest = isShown ? shown : scrolled;
+  if (nearer(compare(opened), nearest.check)) {
+    return yield* inATabOfItsOwn(opened, nearest.elements);
+  }
+  if (shown !== "farther") {
+    return yield* asItStands(nearest.elements);
+  }
+  return yield* inATabOfItsOwn(scrolled.elements, scrolled.elements, (tab) =>
+    Effect.andThen(tab.scrollThrough, tab.showBrought(scrolled.isWhole))
   );
 }, Effect.scoped);
