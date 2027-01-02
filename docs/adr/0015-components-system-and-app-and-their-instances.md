@@ -343,15 +343,23 @@ A property of a component can set one of an instance in its tree: a card's `acti
 `label`. Detaching that button leaves every instance of the card as it was, for what a page sets
 there is the page's own words, pictures and choices. The layers are worked out with the property's
 default over the instance's own value, as the canvas draws them, and the property names the layers
-that show its value: a text's, a picture's, whether a layer shows, or the property of a component
-nested deeper, which stays an instance (`detachedWithin`). A text made from the button's picture
-becomes a picture, for a text sets no image. A slot of the card that was the button is the button's
-own default slot's container.
+that show its value: a text's, a picture's, whether a layer shows, or the text or a property of a
+component nested deeper, which stays an instance (`detachedWithin`). A slot of the card that was the
+button is the button's own default slot's container, and goes where the button has none.
 
-A choice that sets one of the instance's has no such target in layers, whose look is no property.
-Its members become variants: what each gives the layers is written under `<property>=<member>`,
-where it changes from the default's. A value the instance sets from a breakpoint still wins over
-the property there, so it is written there, even where it is the property's default.
+A choice that sets one of the instance's has no such target in the layers' look, which is no
+property. Its members become variants: what each gives the layers is written under
+`<property>=<member>`, where it changes from the default's. Of a component nested deeper the choice
+goes on setting the property. A value the instance sets from a breakpoint still wins over the
+property there, so it is written there, even where it is the property's default.
+
+One layer can say less than an instance and its component's root did, and a property has one kind:
+
+- of two properties that could each hide the button, one on the instance and one on its root, the
+  later one is kept;
+- a property that hides a button whose root is hidden below a breakpoint is let go of;
+- a text made from the button's picture becomes a picture, for a text sets no image; where it sets a
+  text too it stays one, and the picture is the default's.
 
 The editor sends what moved with the operation (`PartsMoved`), and the component's tree, properties
 and slots are saved together (`withPartsMoved`), one undo step. Reading it off the trees on the
