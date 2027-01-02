@@ -211,7 +211,7 @@ const lookInForce = (field: string, root: unknown, instance: unknown) => {
  * The field of a root that an instance's look is laid on: a tinted image is its shape filled with
  * the tint. Null where there is no box to lay it on: a vector's fill and radius are its paths'.
  */
-const fieldUnder = (root: DesignNode, field: string) => {
+export const fieldUnder = (root: DesignNode, field: string) => {
   if (root.type === "vector" && (field === "fill" || field === "radius")) {
     return null;
   }
@@ -230,6 +230,24 @@ const looksInForce = (root: Fields, instance: Fields): Fields =>
         : [[under, lookInForce(field, root[under], instance[field])]];
     })
   );
+
+/**
+ * What a detached instance's root draws at one level: the tree's, with the look and the place of
+ * the instance over it, each as the canvas lays one over the other.
+ */
+export const rootInForce = (
+  root: DesignNode,
+  instance: InstanceNode,
+  place: ParentPlace
+): DesignNode => {
+  const { animation } = instance;
+  return {
+    ...root,
+    ...looksInForce(root as unknown as Fields, instance as unknown as Fields),
+    ...placementInForce(root, instance, place),
+    ...(animation !== undefined && { animation }),
+  } as DesignNode;
+};
 
 /**
  * The names in a node's `at` that no level has: another system's breakpoint, or a variant the
@@ -387,7 +405,10 @@ const levelsOf = (
 
 /** An instance's layers in its place, and what the component it is in names in them. */
 export interface Detached {
-  /** What the properties and the slots that named the instance name now (`withPartsMoved`). */
+  /**
+   * What the component it is in, and the documents that place that one, name now of what named it
+   * (`withPartsMoved`, `overridesFollowing`); none of an instance in no component.
+   */
   readonly moved: PartsMoved | undefined;
   readonly tree: DesignNode;
 }
@@ -461,10 +482,12 @@ export const detachedOf = (
   const isSlot = within?.slots.some(({ node }) => node === placed.id) === true;
   const slot = isSlot && inside !== undefined ? idOf.get(inside) : undefined;
   return {
-    moved:
-      targets.length > 0 || slot !== undefined
-        ? { node: placed.id, targets, ...(slot !== undefined && { slot }) }
-        : undefined,
+    moved: within && {
+      layers: Object.fromEntries(idOf),
+      node: placed.id,
+      targets,
+      ...(slot !== undefined && { slot }),
+    },
     tree,
   };
 };

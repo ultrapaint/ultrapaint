@@ -128,7 +128,7 @@ const inheritedAsNone = (field: string, node: TextNode) =>
  * a key of `at` can replace a field, never take it away. Undefined where no value draws the same
  * as none (a text style, a tint, what its component gives an instance).
  */
-const asNone = (
+export const asNone = (
   field: string,
   node: DesignNode,
   place: ParentPlace

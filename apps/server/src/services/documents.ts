@@ -9,6 +9,7 @@ import {
   componentFileOf,
   componentOfDoc,
 } from "@ultrapaint/contracts/components";
+import { DESIGN_SYSTEM_FILE } from "@ultrapaint/contracts/design-system";
 import {
   type AppliedChanges,
   type ApplyInput,
@@ -30,6 +31,7 @@ import {
   type UploadAssetInput,
 } from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
+import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import {
@@ -45,6 +47,10 @@ import {
   DocumentOpError,
   type Found,
 } from "@ultrapaint/design-document/ops";
+import {
+  type Follow,
+  overridesFollowing,
+} from "@ultrapaint/design-document/overrides-following";
 import { changedNodes } from "@ultrapaint/design-document/patch";
 import { withPartsMoved } from "@ultrapaint/design-document/properties-around";
 import {
@@ -60,6 +66,7 @@ import {
 } from "@ultrapaint/design-document/tree";
 import { CANVAS_FILE, ROOT_CANVAS } from "@ultrapaint/shared/canvas";
 import { slugOf } from "@ultrapaint/shared/path";
+import { catalogueOf } from "@ultrapaint/system-components/catalogue";
 import {
   Context,
   Effect,
@@ -72,8 +79,10 @@ import {
 } from "effect";
 import { EventBus } from "../events.ts";
 import { makeExists } from "../fs-exists.ts";
+import { makeWalk } from "../fs-walk.ts";
 import { hashContent, toPosix } from "../hash.ts";
 import { CanvasFiles } from "./canvas-files.ts";
+import { CodeSide } from "./code-side.ts";
 import {
   componentText,
   partDroppedBy,
@@ -82,9 +91,18 @@ import {
   withTree,
 } from "./component-files.ts";
 import { DesignFiles } from "./design-files.ts";
+import { readDesignSystem } from "./design-system-files.ts";
+import {
+  appFileAmong,
+  movedIn,
+  overridesInText,
+  setsFollowed,
+} from "./detach-following.ts";
 import { decodePage, messageOf, parseDocument } from "./document-file.ts";
+import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
 import { PagesService } from "./pages.ts";
+import { isIgnoredDir } from "./pages-layout.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { refusedAt } from "./refused-at.ts";
 import {
@@ -243,6 +261,7 @@ export class DocumentService extends Context.Service<
       const canvasFiles = yield* CanvasFiles;
       const events = yield* EventBus;
       const designFiles = yield* DesignFiles;
+      const code = yield* CodeSide;
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const root = paths.designsDir;
@@ -250,6 +269,7 @@ export class DocumentService extends Context.Service<
       const naming = yield* Semaphore.make(1);
 
       const exists = makeExists(fs);
+      const walkFiles = makeWalk(fs, path);
 
       /** The file behind a document, repo-relative. */
       const fileOf = Effect.fnUntraced(function* (doc: string) {
@@ -802,6 +822,153 @@ export class DocumentService extends Context.Service<
             return { ...result, root: after } satisfies OpsApplied;
           });
 
+      /**
+       * Every document the designs hold, whether the editor lists it or not: pages, in a state
+       * and the page variants from before ADR 0021 too, canvases and app components.
+       */
+      const everyDoc = Effect.map(
+        walkFiles(root, {
+          includeFile: (name) =>
+            name === CANVAS_FILE ||
+            name.endsWith(COMPONENT_EXTENSION) ||
+            isPageFile(name),
+          skipDir: isIgnoredDir,
+        }),
+        (files) => files.flatMap((file) => docOfFile(file) ?? [])
+      );
+
+      /** The refusal of a detach whose instance overrides could not follow, as a file does not read. */
+      const undetached = (file: string, problem: string) =>
+        new BadRequest({
+          message: `nothing was detached: ${file} cannot be read, and what the documents change in this instance would be lost. Mend it and detach again (${problem})`,
+        });
+
+      /** A document's tree; refused where it does not read and has such an instance override. */
+      const followableRoot = Effect.fnUntraced(function* (
+        doc: string,
+        gone: readonly PartsMoved[]
+      ) {
+        const { problem, root: tree, text } = yield* load(doc, false);
+        return problem !== undefined && overridesInText(text ?? "", gone)
+          ? yield* undetached(yield* fileOf(doc), problem)
+          : tree;
+      });
+
+      /** A document's variations, none where they do not read and have no such instance override. */
+      const followableSets = (
+        file: string,
+        text: string,
+        gone: readonly PartsMoved[]
+      ) =>
+        variationsCodec(file)
+          .decode(text)
+          .pipe(
+            Effect.catchTag("Conflict", (error) =>
+              overridesInText(text, gone)
+                ? Effect.fail(undetached(file, error.message))
+                : Effect.succeed({})
+            )
+          );
+
+      /** Follows a detach in one document: its variations as they are written, its tree as operations. */
+      const followIn = (
+        tx: EditTransaction,
+        gone: readonly PartsMoved[],
+        follow: Follow
+      ) =>
+        Effect.fnUntraced(function* (doc: string) {
+          const tree = yield* followableRoot(doc, gone);
+          const own = tree === null ? null : follow(tree);
+          const beside = variationsFileOf(yield* fileOf(doc));
+          const text = yield* tx.read(beside);
+          const sets =
+            text === null ? {} : yield* followableSets(beside, text, gone);
+          const followed = setsFollowed(sets, tree, follow);
+          const wrote = followed.sets !== sets;
+          if (wrote) {
+            yield* writeSets(tx, beside, followed.sets);
+          }
+          return {
+            doc,
+            ops: own?.ops ?? [],
+            unread: [...(own?.unread ?? []), ...followed.unread],
+            wrote,
+          };
+        });
+
+      /** Refuses a detach where a component that instance overrides are reached through does not read. */
+      const reachedComponentsRead = (
+        tx: EditTransaction,
+        names: ReadonlySet<string>
+      ) =>
+        Effect.forEach(
+          names,
+          Effect.fnUntraced(function* (name) {
+            const file = yield* fileOf(componentDocOf(name));
+            const text = yield* tx.read(file);
+            // An instance override reached through a component that was deleted draws nothing, and is left.
+            const read = text === null ? null : readComponentFile(text);
+            if (read && "problem" in read) {
+              return yield* undetached(file, read.problem);
+            }
+          }),
+          { discard: true }
+        );
+
+      /**
+       * What an edit that detached instances inside app components (`moved`) takes of every other
+       * document (ADR 0015): the instance overrides that reached into them go on with the layers
+       * they became, in the documents' trees, which it answers with the edits of, and in their
+       * variations not in use, which it writes. `before` are the components' files as they were.
+       * Refused where one could not follow, and would be lost: its own file does not read, or one
+       * it is drawn with, a component it is reached through or the design system's breakpoints.
+       */
+      const followingEdits = Effect.fnUntraced(function* (
+        tx: EditTransaction,
+        edits: readonly DocumentEdit[],
+        before: readonly ComponentFile[]
+      ) {
+        const moved = movedIn(edits);
+        const gone = [...moved.values()].flat();
+        const system = readDesignSystem(
+          {
+            system: yield* tx.read(
+              paths.relative(path.join(root, DESIGN_SYSTEM_FILE))
+            ),
+            tokens: yield* tx.read(
+              paths.relative(path.join(root, DESIGN_TOKENS_FILE))
+            ),
+          },
+          (yield* code.tokens).byName
+        );
+        const follow = overridesFollowing({
+          after: appFileAmong(yield* componentFilesIn(tx)),
+          before: appFileAmong(before),
+          breakpoints: breakpointsOf(system.designSystem),
+          catalogue: catalogueOf(before),
+          moved,
+        });
+        const followed = yield* Effect.forEach(
+          yield* everyDoc,
+          followIn(tx, gone, follow)
+        );
+        const following = followed.filter(({ ops }) => ops.length > 0);
+        yield* reachedComponentsRead(
+          tx,
+          new Set(followed.flatMap(({ unread }) => unread))
+        );
+        // With no breakpoints known, what an instance override says at one could not be told.
+        if (followed.some(({ ops, wrote }) => wrote || ops.length > 0)) {
+          if (system.problem !== null) {
+            return yield* undetached(DESIGN_SYSTEM_FILE, system.problem);
+          }
+          if (system.tokensProblem !== null) {
+            return yield* undetached(DESIGN_TOKENS_FILE, system.tokensProblem);
+          }
+        }
+        return following.map(({ doc, ops }): DocumentEdit => ({ doc, ops }));
+      });
+
       const apply = Effect.fn("DocumentService.apply")(function* (
         input: ApplyInput,
         alongside?: (step: ApplyStep) => Effect.Effect<Alongside, EditFailure>,
@@ -882,13 +1049,18 @@ export class DocumentService extends Context.Service<
                   tx,
                 })
               : undefined;
-            yield* Effect.forEach(
-              [...input.edits, ...(more ?? [])],
-              editIn(tx),
-              {
-                discard: true,
-              }
-            );
+            const edits = [...input.edits, ...(more ?? [])];
+            const before = edits.some((change) => change.moved?.length)
+              ? yield* componentFilesIn(tx)
+              : null;
+            yield* Effect.forEach(edits, editIn(tx), { discard: true });
+            if (before) {
+              yield* Effect.forEach(
+                yield* followingEdits(tx, edits, before),
+                editIn(tx),
+                { discard: true }
+              );
+            }
             // A node taken out and put back by a later edit of the request keeps its set.
             for (const { doc, tree } of finalRoots.values()) {
               yield* dropSetsGone(tx, doc, tree);

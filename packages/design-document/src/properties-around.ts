@@ -284,7 +284,8 @@ const withLinks = (
   } as DesignNode;
 };
 
-const mapTree = (
+/** A tree with each node changed by itself, its children kept under it. */
+export const mapTree = (
   node: DesignNode,
   change: (node: DesignNode) => DesignNode
 ): DesignNode => {

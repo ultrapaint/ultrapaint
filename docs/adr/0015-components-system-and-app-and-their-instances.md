@@ -366,6 +366,36 @@ and slots are saved together (`withPartsMoved`), one undo step. Reading it off t
 server was turned down: two trees do not say which layer followed which property. So were refusing
 to detach such an instance, and dropping the property with a message.
 
+## What documents changed in a detached instance goes on with its layers
+
+A page can change a component's nested instance for one of its own instances: other words in the
+button of one card, its fill, its variant, whether it shows. Detaching that button in the card gives
+its layers new ids, and every document that places the card names the old ones. So the detach takes
+the instance overrides of every document with it (`overridesFollowing`): a layer's go on as they are
+under the layer it became (`PartsMoved.layers`), and what one sets on the button itself, its look,
+its place and its properties, is worked out as the canvas draws it, at the base and at each
+breakpoint, and set on the layers it changed. A choice is a property no more, so the page keeps what
+its member gave the layers.
+
+Every document is one the designs folder holds, open or not: pages and their states, canvases,
+other app components, the variations not in use, and overrides that reach through a component around
+it (`card/button/mark`). Only those with such an instance override are written, in the detach's own undo
+step. Where one could not follow, and would be lost, the detach is refused and names the file to
+mend: the document's own, a component the override is reached through, or the design system's, which
+say the breakpoints. Any other unreadable file is left alone.
+
+One layer can say less than the instance did, and a value is written once:
+
+- a page that swapped the button for another component keeps what it set on the layers, never the
+  other component;
+- a choice made on the page later changes the button's layers no more where the page had changed
+  them by another;
+- where the value the page took away draws as none in no way (the fields listed above), the card's
+  stays.
+
+Giving the layers the instance's ids was turned down: they are the component's own, taken twice as
+soon as a card holds two buttons.
+
 ## An instance's layers are changed on the page, for that instance alone
 
 A click steps into an instance as into a group; a double-click goes one level deeper and never
@@ -373,9 +403,9 @@ opens the main component; Layers lists the instance's layers. A change there is 
 override**, kept in the instance's `overrides` keyed by the layer's id in the component: any field
 of a layer, never its structure. Delete hides a layer there; a field a property targets is set as
 that property's value. The main component wins wherever the instance did not change it; a layer
-the main deletes takes its overrides with it. The inspector marks, resets, applies to the main or
+the main deletes takes its overrides with it, and one a detach re-made keeps them (above). The inspector marks, resets, applies to the main or
 turns into a property any override. The cost: a page holds values for layers that live in another
-file, so a renamed or re-made layer in the main loses them.
+file, so a layer made again by hand in the main loses them.
 
 ## The main component is edited only when asked
 

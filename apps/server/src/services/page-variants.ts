@@ -41,7 +41,7 @@ import { CanvasFiles } from "./canvas-files.ts";
 import { CommentsService } from "./comments.ts";
 import { parseDocument } from "./document-file.ts";
 import { EditService, type EditTransaction, updateFile } from "./edit.ts";
-import { canvasIdsIn, IGNORED_DIRS, isFoldedVariant } from "./pages-layout.ts";
+import { canvasIdsIn, isFoldedVariant, isIgnoredDir } from "./pages-layout.ts";
 import { ProjectPaths } from "./project-paths.ts";
 import { Storage } from "./storage.ts";
 import {
@@ -125,10 +125,7 @@ export class PageVariants extends Context.Service<
       const designFiles = Effect.map(
         walk(root, {
           includeFile: (name) => name === CANVAS_FILE || isPageFile(name),
-          skipDir: (name) =>
-            IGNORED_DIRS.has(name) ||
-            name.startsWith(".") ||
-            name.startsWith("_"),
+          skipDir: isIgnoredDir,
         }),
         (found) => found.map((abs) => toPosix(path.relative(root, abs)))
       );
