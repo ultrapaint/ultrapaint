@@ -48,6 +48,34 @@ const textsOf = (files: Readonly<Record<string, string>>) =>
 const withFiles = (files: Readonly<Record<string, string>>) =>
   Effect.provide(ProjectTest({ files }));
 
+/** A set whose original is not in use, and keeps `tree`. */
+const keeping = (tree: {
+  readonly id: string;
+  readonly [field: string]: unknown;
+}) => ({
+  [tree.id]: {
+    inUse: "v2",
+    variations: [
+      { id: "original", name: "Original", tree },
+      { id: "v2", name: "Variation 2" },
+    ],
+  },
+});
+const variations = (sets: object) => json({ sets, version: 1 });
+const change = (made: ComponentChange, name = "Card") =>
+  project(Effect.flatMap(ComponentService, (c) => c.change(name, made)));
+/** The fields of this name in a file's JSON, the innermost first. */
+const fieldsIn = (field: string, text = ""): unknown[] => {
+  const found: unknown[] = [];
+  JSON.parse(text, (key, value) => {
+    if (key === field) {
+      found.push(value);
+    }
+    return value;
+  });
+  return found;
+};
+
 /** A canvas.json as a hand writes it: keys in its own order, a list left empty, a node without an id. */
 const HAND_WRITTEN = `${JSON.stringify(
   {
@@ -732,37 +760,10 @@ describe("a component's change, in the variations not in use (ADR 0015)", () => 
       },
     ]
   );
-  /** A set whose original is not in use, and keeps `tree`. */
-  const keeping = (tree: {
-    readonly id: string;
-    readonly [field: string]: unknown;
-  }) => ({
-    [tree.id]: {
-      inUse: "v2",
-      variations: [
-        { id: "original", name: "Original", tree },
-        { id: "v2", name: "Variation 2" },
-      ],
-    },
-  });
-  const variations = (sets: object) => json({ sets, version: 1 });
-  const change = (made: ComponentChange, name = "Card") =>
-    project(Effect.flatMap(ComponentService, (c) => c.change(name, made)));
   const use = (doc: string, node: string, variation: string) =>
     project(
       Effect.flatMap(VariationsService, (v) => v.use({ doc, node }, variation))
     );
-  /** The fields of this name in a file's JSON, the innermost first. */
-  const fieldsIn = (field: string, text = ""): unknown[] => {
-    const found: unknown[] = [];
-    JSON.parse(text, (key, value) => {
-      if (key === field) {
-        found.push(value);
-      }
-      return value;
-    });
-    return found;
-  };
   const RENAME = {
     name: "label",
     op: "renameProperty",
@@ -1083,4 +1084,486 @@ describe("a component's change, in the variations not in use (ADR 0015)", () => 
       })
     ),
   };
+});
+
+describe("a component's change, where it is nested in another (ADR 0015)", () => {
+  const text = (id: string) => ({
+    id,
+    role: "paragraph",
+    text: "Words",
+    type: "text",
+  });
+  const LABEL = {
+    default: "Words",
+    kind: "text",
+    name: "label",
+    targets: [{ node: "label" }],
+  };
+  const TONE = {
+    default: "quiet",
+    kind: "choice",
+    members: ["quiet", "loud"],
+    name: "tone",
+  };
+  const COMPONENTS = {
+    [fileOf("Card")]: component(
+      "Card",
+      {
+        at: { "tone=loud": { gap: 8 } },
+        children: [text("label")],
+        id: "card",
+        type: "column",
+      },
+      [LABEL, TONE]
+    ),
+    // Its tile has the id of the section's card, and a property by the same name as the card's.
+    [fileOf("Panel")]: component("Panel", {
+      children: [placing("Tile", "inner")],
+      id: "panel",
+      type: "column",
+    }),
+    // Holds the card twice, and a tile with a property by the same name.
+    [fileOf("Section")]: component(
+      "Section",
+      {
+        children: [
+          placing("Card", "inner"),
+          placing("Card", "second"),
+          placing("Tile", "tile"),
+        ],
+        id: "section",
+        type: "column",
+      },
+      [
+        {
+          default: "Words",
+          kind: "text",
+          name: "words",
+          targets: [
+            { node: "inner", prop: "label" },
+            { node: "tile", prop: "label" },
+          ],
+        },
+      ]
+    ),
+    [fileOf("Shell")]: component("Shell", {
+      children: [placing("Section", "main")],
+      id: "shell",
+      type: "column",
+    }),
+    [fileOf("Tile")]: component(
+      "Tile",
+      { children: [text("label")], id: "tile", type: "column" },
+      [LABEL, TONE]
+    ),
+  };
+  /** What a page sets of a layer that is a card or a tile, at the base and from `md` on. */
+  const set = {
+    at: { md: { props: { label: "Wide", tone: "loud" } } },
+    hidden: false,
+    props: { label: "Book a seat", tone: "loud" },
+  };
+  const propsOf = (base: object, wide: object) => ({
+    at: { md: { props: wide } },
+    hidden: false,
+    props: base,
+  });
+  const RENAME = { name: "label", op: "renameProperty", to: "title" } as const;
+  const RENAMED = propsOf(
+    { title: "Book a seat", tone: "loud" },
+    { title: "Wide", tone: "loud" }
+  );
+  const HOME = {
+    ...COMPONENTS,
+    "designs/home.page.json": pageOf(
+      { id: "heading", role: "heading", text: "Hello", type: "text" },
+      placing("Section", "mine", { inner: set, second: set, tile: set })
+    ),
+  };
+
+  for (const [what, made, now] of [
+    ["a property renamed keeps the value", RENAME, RENAMED],
+    [
+      "a property taken out is let go of",
+      { name: "label", op: "removeProperty" },
+      propsOf({ tone: "loud" }, { tone: "loud" }),
+    ],
+    [
+      "a choice's member renamed is kept",
+      { member: "loud", op: "renameMember", property: "tone", to: "bold" },
+      propsOf(
+        { label: "Book a seat", tone: "bold" },
+        { label: "Wide", tone: "bold" }
+      ),
+    ],
+    [
+      "a choice's member taken out is let go of",
+      { members: ["quiet"], name: "tone", op: "setProperty" },
+      propsOf({ label: "Book a seat" }, { label: "Wide" }),
+    ],
+  ] as const) {
+    it.effect(
+      `${what} in a page's instance overrides of each card, at the base and from a breakpoint on, and of no other layer`,
+      () =>
+        Effect.gen(function* () {
+          yield* change(made);
+          assert.deepStrictEqual(
+            fieldsIn(
+              "overrides",
+              (yield* textsOf(HOME))["designs/home.page.json"]
+            ),
+            [{ inner: now, second: now, tile: set }]
+          );
+        }).pipe(withFiles(HOME), Effect.scoped)
+    );
+  }
+
+  it.effect(
+    "is followed by the property of the component around it that sets it",
+    () =>
+      Effect.gen(function* () {
+        yield* change(RENAME);
+        assert.deepStrictEqual(yield* sectionTargets, [
+          { node: "inner", prop: "title" },
+          { node: "tile", prop: "label" },
+        ]);
+      }).pipe(withFiles(COMPONENTS), Effect.scoped)
+  );
+  it.effect(
+    "is let go of by the property of the component around it once it is taken out",
+    () =>
+      Effect.gen(function* () {
+        yield* change({ name: "label", op: "removeProperty" });
+        assert.deepStrictEqual(yield* sectionTargets, [
+          { node: "tile", prop: "label" },
+        ]);
+      }).pipe(withFiles(COMPONENTS), Effect.scoped)
+  );
+  const sectionTargets = Effect.map(
+    textsOf(COMPONENTS),
+    (now) => fieldsIn("targets", now[fileOf("Section")])[0]
+  );
+
+  it.effect(
+    "is followed wherever an instance override is kept, however deep, and in no other file",
+    () =>
+      Effect.gen(function* () {
+        yield* change(RENAME);
+        const now = yield* textsOf({ ...KEPT, ...UNCHANGED });
+        for (const [file, before] of Object.entries(KEPT)) {
+          const [was] = fieldsIn("overrides", before) as [object];
+          const followed = Object.keys(was).map((key) => [key, RENAMED]);
+          assert.deepStrictEqual(
+            fieldsIn("overrides", now[file]),
+            [Object.fromEntries(followed)],
+            file
+          );
+        }
+        for (const [file, before] of Object.entries(UNCHANGED)) {
+          assert.strictEqual(now[file], before, file);
+        }
+      }).pipe(
+        // An unsaved session, which folds no page variant.
+        Effect.provide(
+          ProjectTest({
+            files: { ...COMPONENTS, ...KEPT, ...UNCHANGED },
+            storage: "ephemeral",
+          })
+        ),
+        Effect.scoped
+      )
+  );
+  const swapped = { component: "Card", from: "#app" };
+  const KEPT = {
+    "designs/canvas.json": json({
+      frames: {},
+      nodes: [{ ...placing("Section", "loose", { inner: set }), x: 0, y: 0 }],
+      states: ["empty"],
+      version: 1,
+    }),
+    "designs/canvas.variations.json": variations(
+      keeping(placing("Section", "loose", { inner: set }))
+    ),
+    [fileOf("Frame")]: component("Frame", {
+      children: [placing("Shell", "shell", { "main/inner": set })],
+      id: "frame",
+      type: "column",
+    }),
+    "designs/components/Frame.variations.json": variations(
+      keeping(placing("Shell", "shell", { "main/second": set }))
+    ),
+    "designs/home.page.json": pageOf(
+      placing("Shell", "deep", { "main/inner": set, "main/second": set })
+    ),
+    "designs/home.variations.json": variations(
+      keeping(placing("Shell", "deep", { "main/inner": set }))
+    ),
+    "designs/home@bold.page.json": pageOf(
+      placing("Section", "bold", { inner: set })
+    ),
+    "designs/home@empty.page.json": pageOf(
+      placing("Frame", "state", { "shell/main/inner": set })
+    ),
+  };
+  const UNCHANGED = {
+    [fileOf("Plain")]: component(
+      "Plain",
+      {
+        children: [placing("Card", "inner"), placing("Tile", "tile")],
+        id: "plain",
+        type: "column",
+      },
+      [
+        {
+          default: "quiet",
+          kind: "text",
+          name: "label",
+          targets: [
+            { node: "inner", prop: "tone" },
+            { node: "tile", prop: "label" },
+          ],
+        },
+      ]
+    ),
+    "designs/other.page.json": pageOf(
+      placing("Panel", "panel", { inner: set }),
+      placing("Section", "looks", { inner: { hidden: true } })
+    ),
+    // Swapped for a tile, which has a property by the same name.
+    "designs/swapped.page.json": pageOf(
+      placing("Section", "away", {
+        inner: { ...set, ...swapped, component: "Tile" },
+      })
+    ),
+  };
+
+  it.effect(
+    "is followed in a layer swapped for the component, and through a swapped one",
+    () =>
+      Effect.gen(function* () {
+        yield* change(RENAME);
+        assert.deepStrictEqual(
+          fieldsIn(
+            "overrides",
+            (yield* textsOf(SWAPPED))["designs/home.page.json"]
+          ),
+          [
+            { tile: { ...RENAMED, ...swapped } },
+            {
+              inner: { component: "Section", from: "#app" },
+              "inner/inner": RENAMED,
+            },
+          ]
+        );
+      }).pipe(withFiles(SWAPPED), Effect.scoped)
+  );
+  const SWAPPED = {
+    ...COMPONENTS,
+    "designs/home.page.json": pageOf(
+      placing("Section", "mine", { tile: { ...set, ...swapped } }),
+      placing("Panel", "panel", {
+        inner: { component: "Section", from: "#app" },
+        "inner/inner": set,
+      })
+    ),
+  };
+
+  it.effect(
+    "leaves a layer swapped for another component drawing what it did",
+    () =>
+      Effect.gen(function* () {
+        const swaps = Effect.map(textsOf(SWAPPED_OUT), (now) =>
+          fieldsIn("overrides", now["designs/home.page.json"])
+        );
+        yield* change(RENAME);
+        assert.deepStrictEqual(yield* swaps, [
+          { inner: { ...SWAPPED_TILE, props: { label: "Hello" } } },
+          {
+            inner: {
+              ...SWAPPED_BANNER,
+              at: { md: { gap: 2 } },
+              props: { title: null },
+            },
+          },
+          { inner: { ...SWAPPED_TILE, props: { label: "Mine" } } },
+        ]);
+      }).pipe(withFiles(SWAPPED_OUT), Effect.scoped)
+  );
+  const SWAPPED_TILE = { component: "Tile", from: "#app" };
+  const SWAPPED_BANNER = { component: "Banner", from: "#app" };
+  /** A page whose section's words reach a tile, which has a label too, and a banner, which has a title. */
+  const SWAPPED_OUT = {
+    ...COMPONENTS,
+    [fileOf("Banner")]: component(
+      "Banner",
+      { children: [text("label")], id: "banner", type: "column" },
+      [{ ...LABEL, name: "title" }]
+    ),
+    "designs/home.page.json": pageOf(
+      {
+        ...placing("Section", "tile", { inner: SWAPPED_TILE }),
+        props: { words: "Hello" },
+      },
+      {
+        ...placing("Section", "banner", {
+          inner: { ...SWAPPED_BANNER, at: { md: { gap: 2 } } },
+        }),
+        props: { words: "Hello" },
+      },
+      {
+        ...placing("Section", "own", {
+          inner: { ...SWAPPED_TILE, props: { label: "Mine" } },
+        }),
+        props: { words: "Hello" },
+      }
+    ),
+  };
+
+  it.effect(
+    "goes back and forth with what it reached in one step, whatever was edited after",
+    () =>
+      Effect.gen(function* () {
+        const edit = (words: string) =>
+          project(
+            Effect.flatMap(DocumentService, (d) =>
+              d.apply({
+                edits: [
+                  {
+                    doc: "home.page.json",
+                    ops: [
+                      { id: "heading", op: "update", set: { text: words } },
+                    ],
+                  },
+                ],
+              })
+            )
+          );
+        yield* edit("Before");
+        const before = yield* textsOf(BACK);
+        yield* change(LOUDER);
+        const renamed = yield* textsOf(BACK);
+        for (const file of [
+          fileOf("Card"),
+          fileOf("Section"),
+          "designs/components/Section.variations.json",
+          "designs/home.page.json",
+          "designs/home.variations.json",
+        ]) {
+          assert.notStrictEqual(renamed[file], before[file], file);
+        }
+        yield* edit("After");
+        const after = yield* textsOf(BACK);
+        yield* undo;
+        assert.deepStrictEqual(yield* textsOf(BACK), renamed);
+        yield* undo;
+        assert.deepStrictEqual(yield* textsOf(BACK), before);
+        yield* redo;
+        assert.deepStrictEqual(yield* textsOf(BACK), renamed);
+        yield* redo;
+        assert.deepStrictEqual(yield* textsOf(BACK), after);
+      }).pipe(withFiles(BACK), Effect.scoped)
+  );
+  const LOUDER = {
+    member: "loud",
+    op: "renameMember",
+    property: "tone",
+    to: "bold",
+  } as const;
+  const TONED = (props: object) => ({
+    children: [{ ...placing("Card", "inner"), props }],
+    id: "section",
+    type: "column",
+  });
+  /** A section whose own choice, by the same words, sets its card's. */
+  const BACK = {
+    ...HOME,
+    [fileOf("Section")]: component("Section", TONED({ label: "Hello" }), [
+      { ...TONE, name: "mood", targets: [{ node: "inner", prop: "tone" }] },
+    ]),
+    "designs/components/Section.variations.json": variations(
+      keeping(TONED({ label: "Hi" }))
+    ),
+    "designs/home.variations.json": variations(
+      keeping(placing("Section", "mine", { inner: set }))
+    ),
+  };
+
+  it.effect(
+    "a member renamed stays what a choice of the component around it picks, whose own words stay",
+    () =>
+      Effect.gen(function* () {
+        yield* change(LOUDER);
+        const now = yield* textsOf(BACK);
+        const section = JSON.parse(now[fileOf("Section")] ?? "");
+        assert.deepInclude(section.properties[0], {
+          members: ["quiet", "loud"],
+          name: "mood",
+          targets: [],
+        });
+        for (const [file, label] of [
+          [fileOf("Section"), "Hello"],
+          ["designs/components/Section.variations.json", "Hi"],
+        ] as const) {
+          assert.deepStrictEqual(
+            fieldsIn("at", now[file]),
+            [{ "mood=loud": { props: { tone: "bold" } } }],
+            file
+          );
+          assert.deepInclude(
+            fieldsIn("props", now[file]),
+            { label, tone: "quiet" },
+            file
+          );
+        }
+      }).pipe(withFiles(BACK), Effect.scoped)
+  );
+
+  it.effect(
+    "leaves a file that cannot be read, and what is reached through it, as it is",
+    () =>
+      Effect.gen(function* () {
+        yield* change(RENAME);
+        const now = yield* textsOf(BROKEN);
+        for (const file of [
+          fileOf("Shell"),
+          "designs/broken.page.json",
+          "designs/through.page.json",
+        ]) {
+          assert.strictEqual(
+            now[file],
+            (BROKEN as Record<string, string>)[file],
+            file
+          );
+        }
+        assert.deepStrictEqual(
+          fieldsIn("overrides", now["designs/home.page.json"]),
+          [{ inner: RENAMED, second: RENAMED, tile: set }]
+        );
+      }).pipe(withFiles(BROKEN), Effect.scoped)
+  );
+  const BROKEN = {
+    ...HOME,
+    [fileOf("Shell")]: "{",
+    "designs/broken.page.json": "{",
+    "designs/through.page.json": pageOf(
+      placing("Shell", "deep", { "main/inner": set })
+    ),
+  };
+
+  it.effect("writes the component's file alone where no other sets it", () =>
+    Effect.gen(function* () {
+      yield* change({
+        op: "addProperty",
+        property: { default: "", kind: "text", name: "note" },
+      });
+      const before = yield* textsOf(HOME);
+      yield* change({ name: "note", op: "renameProperty", to: "remark" });
+      const now = yield* textsOf(HOME);
+      assert.include(now[fileOf("Card")], '"remark"');
+      assert.deepStrictEqual(
+        { ...now, [fileOf("Card")]: "" },
+        { ...before, [fileOf("Card")]: "" }
+      );
+    }).pipe(withFiles(HOME), Effect.scoped)
+  );
 });

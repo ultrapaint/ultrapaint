@@ -299,6 +299,45 @@ export const mapTree = (
     : out;
 };
 
+/** The property of the component `within` that sets `prop` of its instance `node`: the last one to. */
+export const setterOf = (
+  within: AppComponentFile,
+  node: string,
+  prop: string
+): ComponentProperty | undefined =>
+  settersOf(within, node).find((set) => set.prop === prop)?.property;
+
+/**
+ * A component's tree where the instance `node` says itself what the component's choice `property`
+ * passed to its `prop`: the default member as its own value, each other as a variant. Drawn without
+ * the choice's target, it is what it was with it.
+ */
+export const passedAsVariants = (
+  tree: DesignNode,
+  node: string,
+  prop: string,
+  property: ComponentProperty
+): DesignNode =>
+  mapTree(tree, (own) => {
+    if (own.id !== node || own.type !== "instance") {
+      return own;
+    }
+    const { at, ...set } = drawnAround(
+      own,
+      [{ prop, property }],
+      (by) => by.default
+    );
+    const kept = Object.entries((at ?? {}) as At).flatMap(([name, fields]) => {
+      const { props, ...rest } = fields;
+      const left = Object.keys(props ?? {}).length > 0 ? fields : rest;
+      return Object.keys(left).length > 0 ? [[name, left] as const] : [];
+    });
+    return {
+      ...set,
+      ...(kept.length > 0 && { at: Object.fromEntries(kept) }),
+    } as DesignNode;
+  });
+
 /** An instance's layers, and what the properties around it set in them. */
 interface LayersSet {
   readonly targets: PartsMoved["targets"];

@@ -7,12 +7,13 @@
  * written by an agent, or started empty from the Library (`create`). Every file is read and validated by
  * the `component-files` codec, whoever writes it, and every write reads the file as it is inside
  * its undo step: what the editor changes of a file (one thing of a look, properties and slots,
- * notes) is changed on it as it is now (`change`), an app component's instances following a
- * rename in the same undo step.
+ * notes) is changed on it as it is now (`change`), whatever names an app component's property or
+ * member following a rename in the same undo step (`component-following`).
  */
 
 import type { Catalogue } from "@ultrapaint/contracts/catalogue";
 import {
+  appComponentsIn,
   COMPONENT_EXTENSION,
   COMPONENTS_DIR,
   type ComponentChange,
@@ -46,13 +47,16 @@ import {
   type ComponentRead,
   changedComponent,
   componentText,
-  instanceOps,
-  isFollowed,
   problemAddedBy,
   problemOf,
   readComponentFile,
   variantsFollowed,
 } from "./component-files.ts";
+import {
+  documentFollowed,
+  isFollowed,
+  settersFollowed,
+} from "./component-following.ts";
 import { DesignFiles } from "./design-files.ts";
 import { type ApplyStep, DocumentService } from "./documents.ts";
 import { type EditFailure, EditService } from "./edit.ts";
@@ -166,7 +170,8 @@ export class ComponentService extends Context.Service<
      * slots, one thing of a system component's look, a note added (its id made here) or taken
      * out. A system component with no file is changed from its default look, its file started
      * in the same undo step. A property or a member renamed or taken out follows into the
-     * variants its tree keeps and every instance's props, in every document and in the
+     * variants its tree keeps, the properties of other components that set it, and what every
+     * instance is given of it, nested in another component too, in every document and in the
      * variations not in use, its own among them, as they are in the same undo step.
      * `alongside` writes other files in that step, before the component's: the design system,
      * for a token made with the change (ADR 0013).
@@ -256,24 +261,61 @@ export class ComponentService extends Context.Service<
       });
 
       /**
-       * The variations not in use of an app component's own tree brought along with a change to
-       * its properties, in the step; a file that cannot be read is left as it is.
+       * Changes each tree that an app component's variations not in use keep, in the step. A
+       * variations file that cannot be read is left as it is.
        */
-      const ownVariations = Effect.fnUntraced(function* (
+      const changeVariations = Effect.fnUntraced(function* (
         { tx }: ApplyStep,
         name: string,
-        made: ComponentChange
+        changed: (tree: DesignNode) => DesignNode
       ) {
         const file = variationsFileOf(repoOf(componentFileOf(name)));
         const sets = yield* tx
           .readDocument(file, variationsCodec(file))
           .pipe(Effect.catchTag("Conflict", () => Effect.succeed({})));
-        const followed = withTrees(sets, (tree) =>
+        const next = withTrees(sets, changed);
+        if (next !== sets) {
+          yield* writeSets(tx, file, next);
+        }
+      });
+
+      /**
+       * Follows a change to an app component, `was` before it, wherever its properties are named
+       * outside its file. Its own variations, and the files and variations of the components whose
+       * properties set an instance of it, are written; the documents' trees are answered as the
+       * edits to add to the step.
+       */
+      const followChange = Effect.fnUntraced(function* (
+        step: ApplyStep,
+        was: ComponentFile,
+        made: ComponentChange
+      ) {
+        const { name } = was;
+        yield* changeVariations(step, name, (tree) =>
           variantsFollowed(tree, made)
         );
-        if (followed !== sets) {
-          yield* writeSets(tx, file, followed);
+        const changed = yield* components;
+        const files = new Map(changed.map((file) => [file.name, file]));
+        for (const file of appComponentsIn(changed)) {
+          const around = settersFollowed(file, name, made);
+          if (around) {
+            yield* step.tx.write(
+              repoOf(componentFileOf(file.name)),
+              componentText(around.file)
+            );
+            yield* changeVariations(step, file.name, around.inTree);
+            files.set(file.name, around.file);
+          }
         }
+        const follow = documentFollowed(name, made, {
+          before: changed.map((file) => (file.name === name ? was : file)),
+          breakpoints: yield* step.breakpoints,
+          files: [...files.values()],
+        });
+        return yield* step.follow((tree) => ({
+          ops: follow(tree),
+          unread: [],
+        }));
       });
 
       /** A component's file as it is on disk now: what it reads as, or null when there is none. */
@@ -297,9 +339,8 @@ export class ComponentService extends Context.Service<
       /**
        * A component's file written as `next` makes it of the file as it is under the journal (null
        * when there is none), so a change made since the editor read it stays (a tree edited in
-       * place, a note added); with `follow`, the variants its own variations keep and its
-       * instances in every document, in the variations not in use too, follow it in the same step,
-       * read in it too. Every write of a component's file is this.
+       * place, a note added); with `follow`, whatever names its properties follows it in the same
+       * step (`followChange`), read in it too.
        */
       const changeFile = Effect.fnUntraced(function* (
         name: string,
@@ -318,20 +359,13 @@ export class ComponentService extends Context.Service<
               yield* alongside(step);
             }
             const now = yield* fileNow(name);
-            const changed = yield* checked(
-              yield* next(now),
-              now && "component" in now ? now.component : undefined
-            );
+            const was = now && "component" in now ? now.component : undefined;
+            const changed = yield* checked(yield* next(now), was);
             yield* step.tx.write(repoOf(file), componentText(changed));
             saved = changed;
-            if (!(follow && isFollowed(follow)) || changed.origin !== "app") {
-              return;
+            if (follow && isFollowed(follow) && was?.origin === "app") {
+              return yield* followChange(step, was, follow);
             }
-            yield* ownVariations(step, name, follow);
-            return yield* step.follow((tree) => ({
-              ops: instanceOps(tree, name, follow),
-              unread: [],
-            }));
           })
         );
         yield* publish;

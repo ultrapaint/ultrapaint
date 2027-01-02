@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 import {
   changedComponent,
   componentText,
-  instanceOps,
   problemOf,
   readComponentFile,
   withTree,
@@ -229,82 +228,6 @@ describe("a change to an app component", () => {
     const next = withTree(PLAN, tree);
     expect(next.properties[0]?.default).toBe("Max");
     expect(next.slots).toEqual([]);
-  });
-});
-
-describe("the instances of a changed component", () => {
-  const page: DesignNode = {
-    children: [
-      {
-        at: { md: { props: { tone: "loud" } } },
-        component: "Plan",
-        from: "#app",
-        id: "a",
-        props: { title: "Team", tone: "loud" },
-        type: "instance",
-      },
-      {
-        component: "Plan",
-        from: "#app",
-        id: "b",
-        props: { title: "Solo" },
-        type: "instance",
-      },
-      {
-        component: "Plan",
-        from: "@ultrapaint/system",
-        id: "other",
-        props: { tone: "loud" },
-        type: "instance",
-      },
-    ],
-    id: "page",
-    type: "page",
-  };
-
-  it("set their props as the property or member is now named, at every breakpoint", () => {
-    expect(
-      instanceOps(page, "Plan", {
-        name: "tone",
-        op: "renameProperty",
-        to: "mood",
-      })
-    ).toEqual([
-      { id: "a", op: "setProps", props: { mood: "loud", tone: null } },
-      {
-        at: "md",
-        id: "a",
-        op: "setProps",
-        props: { mood: "loud", tone: null },
-      },
-    ]);
-    expect(
-      instanceOps(page, "Plan", {
-        member: "loud",
-        op: "renameMember",
-        property: "tone",
-        to: "bold",
-      })
-    ).toEqual([
-      { id: "a", op: "setProps", props: { tone: "bold" } },
-      { at: "md", id: "a", op: "setProps", props: { tone: "bold" } },
-    ]);
-    expect(
-      instanceOps(page, "Plan", { name: "title", op: "removeProperty" })
-    ).toEqual([
-      { id: "a", op: "setProps", props: { title: null } },
-      { id: "b", op: "setProps", props: { title: null } },
-    ]);
-    expect(
-      instanceOps(page, "Plan", {
-        members: ["plain"],
-        name: "tone",
-        op: "setProperty",
-      })
-    ).toEqual([
-      { id: "a", op: "setProps", props: { tone: null } },
-      { at: "md", id: "a", op: "setProps", props: { tone: null } },
-    ]);
   });
 });
 

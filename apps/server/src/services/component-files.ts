@@ -11,12 +11,11 @@
  *
  * Changing an app component's properties follows them everywhere they are named: a property or
  * a choice's member renamed or taken out is renamed or taken out of the variants its tree keeps
- * (`at["size=lg"]`, `variantsFollowed`, for its variations too), and of every instance's props
- * (`instanceOps`, the edits of each document).
+ * (`at["size=lg"]`, `variantsFollowed`, for its variations too). What follows in the other files is
+ * `component-following`'s.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
-  APP_FROM,
   type AppComponentFile,
   type AxisMembers,
   type ComponentChange,
@@ -30,12 +29,12 @@ import {
   type SystemComponentFile,
   variantKey,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import { appComponentCycle } from "@ultrapaint/design-document/app-components";
 import { serialise } from "@ultrapaint/design-document/factories";
 import { styleAt, withStyle } from "@ultrapaint/design-document/look-places";
 import { mapTree } from "@ultrapaint/design-document/properties-around";
-import { findNode, idsOf, walk } from "@ultrapaint/design-document/tree";
+import { findNode, idsOf } from "@ultrapaint/design-document/tree";
 import {
   axesOf,
   type SystemComponentMeta,
@@ -1140,85 +1139,3 @@ const changedApp = (
       };
   }
 };
-
-/**
- * Whether the variants and the instances of a component may follow a change: a property or a
- * member renamed or taken out, or a choice's members given, which may leave one out. Any other
- * leaves them as they are, so no document is read for it.
- */
-export const isFollowed = (change: ComponentChange): boolean =>
-  change.op === "renameProperty" ||
-  change.op === "removeProperty" ||
-  change.op === "renameMember" ||
-  (change.op === "setProperty" && change.members !== undefined);
-
-/**
- * What a change does to an instance's props (a property renamed or taken out, a member renamed
- * or gone), as `setProps` takes them; null when it does nothing to them.
- */
-const propsChange = (
-  change: ComponentChange,
-  props: Readonly<Record<string, JsonValue>> | undefined
-): Record<string, JsonValue> | null => {
-  if (!props) {
-    return null;
-  }
-  switch (change.op) {
-    case "renameProperty":
-      return change.name in props
-        ? {
-            [change.name]: null,
-            [change.to.trim()]: props[change.name] ?? null,
-          }
-        : null;
-    case "removeProperty":
-      return change.name in props ? { [change.name]: null } : null;
-    case "renameMember":
-      return props[change.property] === change.member
-        ? { [change.property]: change.to.trim() }
-        : null;
-    case "setProperty": {
-      const value = props[change.name];
-      return change.members !== undefined &&
-        typeof value === "string" &&
-        !change.members.includes(value)
-        ? { [change.name]: null }
-        : null;
-    }
-    default:
-      return null;
-  }
-};
-
-/**
- * The operations that bring a document's instances of `component` along with a change to it:
- * their props, at their base and at each breakpoint or variant they set them.
- */
-export const instanceOps = (
-  root: DesignNode,
-  component: string,
-  change: ComponentChange
-): DocOp[] =>
-  [...walk(root)].flatMap((node): DocOp[] => {
-    if (
-      node.type !== "instance" ||
-      node.from !== APP_FROM ||
-      node.component !== component
-    ) {
-      return [];
-    }
-    const base = propsChange(change, node.props);
-    const at = Object.entries(
-      (node as { at?: Record<string, { props?: Record<string, JsonValue> }> })
-        .at ?? {}
-    ).flatMap(([key, over]) => {
-      const props = propsChange(change, over.props);
-      return props
-        ? [{ at: key, id: node.id, op: "setProps" as const, props }]
-        : [];
-    });
-    return [
-      ...(base ? [{ id: node.id, op: "setProps" as const, props: base }] : []),
-      ...at,
-    ];
-  });

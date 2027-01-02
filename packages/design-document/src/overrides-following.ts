@@ -18,7 +18,12 @@ import type {
 } from "@ultrapaint/contracts/document";
 import { asNone } from "./across-levels.ts";
 import { expandAppInstance, layOverride } from "./app-components.ts";
-import { FIXED_FIELDS, resolveHolding, upTo } from "./breakpoints.ts";
+import {
+  type Breakpoint,
+  FIXED_FIELDS,
+  resolveHolding,
+  upTo,
+} from "./breakpoints.ts";
 import {
   type AppFileOf,
   FIELD_OF_KIND,
@@ -91,6 +96,21 @@ const treeThrough = (
     ({ tree } = expandAppInstance(file, at));
   }
   return tree === undefined ? {} : { tree };
+};
+
+/**
+ * The layer that the key of an instance override names, as `instance` draws it. An instance on the
+ * way that was swapped is read through the component it was swapped for. Null where a component on
+ * the way has no file to be read, or no such layer.
+ */
+export const layerNamed = (
+  instance: InstanceNode,
+  key: string,
+  fileOf: AppFileOf
+): DesignNode | null => {
+  const way = wayOf(key);
+  const { tree } = treeThrough(instance, way.slice(0, -1), [], fileOf);
+  return findNode(tree, way.at(-1) ?? "");
 };
 
 /** The detached instance an override's key reaches, or the component that keeps it from being told. */
@@ -309,10 +329,10 @@ const spotsOf = (
 const overrideOf = (
   id: string,
   levels: readonly LevelDrawn[],
+  spots: readonly Spot[],
   said: readonly SaidSpot[],
   noneAt: NoneAt
 ): Fields => {
-  const spots = spotsOf(id, levels, said);
   let over: Fields = {};
   /** The value to write for the layer to draw what it did at a level, none where it does. */
   const neededAt = (
@@ -477,10 +497,12 @@ const followedIn = (
     if (!levels[0]?.now.has(id)) {
       continue;
     }
+    const says = said.get(id) ?? [];
     const over = overrideOf(
       id,
       levels,
-      said.get(id) ?? [],
+      spotsOf(id, levels, says),
+      says,
       (field, node, holds) =>
         asNone(
           field,
@@ -621,3 +643,116 @@ export const overridesFollowing = (sources: FollowSources): Follow => {
     };
   };
 };
+
+/** What keeping a swapped layer as it was takes: the components' files before a change, and after. */
+export interface SwapSources {
+  readonly after: AppFileOf;
+  readonly before: AppFileOf;
+  readonly breakpoints: readonly Breakpoint[];
+  /** The component changed, whose own instances are followed by its new names. */
+  readonly component: string;
+}
+
+/** The keys of an instance's overrides that swap a layer for an instance of another component. */
+const swapsIn = (instance: InstanceNode): readonly string[] =>
+  Object.entries(instance.overrides ?? {}).flatMap(([key, over]) =>
+    "component" in over ? [key] : []
+  );
+
+/** Whether a document swaps a layer of an instance for an instance of another component. */
+export const hasSwaps = (root: DesignNode): boolean =>
+  [...walk(root)].some(
+    (node) => node.type === "instance" && swapsIn(node).length > 0
+  );
+
+/**
+ * What the override of a swapped layer has to say for the layer to be given what it was before a
+ * change: the properties its component has that no longer reach it, and `null` for those that do
+ * only now.
+ */
+const givenBefore = (
+  was: InstanceNode,
+  now: InstanceNode,
+  key: string,
+  { after, before, breakpoints, component }: SwapSources
+): Fields => {
+  const way = wayOf(key);
+  const id = way.at(-1) ?? "";
+  let swappedFor: string | undefined;
+  const levels = [null, ...breakpoints.map(({ name }) => name)].map(
+    (name): LevelDrawn => {
+      const holds = upTo(breakpoints, name);
+      const layerOf = (instance: InstanceNode, fileOf: AppFileOf) =>
+        findNode(
+          treeThrough(instance, way.slice(0, -1), holds, fileOf).tree,
+          id
+        );
+      const layers = (layer: DesignNode | null): Layers =>
+        new Map(layer?.type === "instance" ? [[id, layer]] : []);
+      const held = (layer: DesignNode | null) =>
+        layer && resolveHolding(layer, holds);
+      const [old, next] = [layerOf(was, before), layerOf(now, after)];
+      if (old?.type === "instance" && old.from === APP_FROM) {
+        swappedFor = old.component;
+      }
+      return {
+        bare: layers(held(next)),
+        holds,
+        name,
+        now: layers(next),
+        was: layers(held(old)),
+      };
+    }
+  );
+  if (swappedFor === component) {
+    return {};
+  }
+  const file = swappedFor === undefined ? undefined : before(swappedFor);
+  const spots = spotsOf(id, levels, []).filter(
+    ({ field, prop }) =>
+      field === "props" &&
+      (!file || file.properties.some((property) => property.name === prop))
+  );
+  return overrideOf(id, levels, spots, [], () => null);
+};
+
+/**
+ * The operations that leave each layer a document swapped for another component given what it was
+ * before a change to the components around it, which set what the component has there and not what
+ * it was swapped for. `now` is the document with the change followed. None where nothing differs.
+ */
+export const swapsKept = (
+  root: DesignNode,
+  now: DesignNode,
+  sources: SwapSources
+): DocOp[] =>
+  [...walk(root)].flatMap((was): DocOp[] => {
+    const keys = was.type === "instance" ? swapsIn(was) : [];
+    const next = keys.length > 0 ? findNode(now, was.id) : null;
+    if (was.type !== "instance" || next?.type !== "instance") {
+      return [];
+    }
+    const kept = keys.flatMap((key) => {
+      const given = givenBefore(was, next, key, sources);
+      if (Object.keys(given).length === 0) {
+        return [];
+      }
+      const over: Fields = { ...next.overrides?.[key] };
+      layOverride(over, given, false);
+      return [[key, over] as const];
+    });
+    return kept.length > 0
+      ? [
+          {
+            id: was.id,
+            op: "update",
+            set: {
+              overrides: {
+                ...next.overrides,
+                ...Object.fromEntries(kept),
+              } as Overrides,
+            },
+          },
+        ]
+      : [];
+  });
