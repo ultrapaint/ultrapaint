@@ -69,10 +69,15 @@ describe("parentPlaceOf", () => {
     const page = box("page", { height: "fill", type: "page" }, column);
     expect(placeIn(page)).toEqual({
       across: "center",
+      hugs: true,
       parent: "row",
       tall: true,
     });
-    expect(placeIn(column)).toEqual({ across: "center", parent: "row" });
+    expect(placeIn(column)).toEqual({
+      across: "center",
+      hugs: true,
+      parent: "row",
+    });
   });
 
   it("has no height of its own in a row where a margin takes the free room", () => {
@@ -85,6 +90,23 @@ describe("parentPlaceOf", () => {
     expect(placeIn(row({ left: "auto" }))).toMatchObject({ tall: true });
     expect(placeIn(row({ top: "auto" }))).not.toHaveProperty("tall");
   });
+
+  it.each([
+    ["says it hugs", { width: "hug" }, {}, true],
+    ["starts in its column", {}, { crossAlign: "start" }, true],
+    ["is in another row", {}, { type: "row" }, true],
+    ["has a margin that takes the free room", { margin: "0 auto" }, {}, true],
+    ["is stretched", {}, {}, undefined],
+    ["fills", { width: "fill" }, { crossAlign: "start" }, undefined],
+    ["has a minimum", { minWidth: 500, width: "hug" }, {}, undefined],
+    ["has a maximum", { maxWidth: 240, width: "hug" }, {}, undefined],
+  ])(
+    "tells whether a row's width follows its content: one that %s",
+    (_, fields, outer, hugs) => {
+      const row = box("row", { type: "row", ...fields }, dot());
+      expect(placeIn(box("outer", outer, row)).hugs).toBe(hugs);
+    }
+  );
 
   it("starts over in the slot an instance's child fills", () => {
     const dialog = {
@@ -144,6 +166,7 @@ describe("the place of a node in an app component's instance (ADR 0015)", () => 
   it("is its slot's as the instance draws it: its height, its wrap and what the instance overrides", () => {
     expect(placeIn(instance(), "dot", [board])).toEqual({
       across: "center",
+      hugs: true,
       parent: "row",
       tall: true,
       wraps: true,
@@ -157,7 +180,10 @@ describe("the place of a node in an app component's instance (ADR 0015)", () => 
     };
     expect(placeIn(instance({ overrides }), "dot", [board])).toEqual({
       across: "end",
-      at: { md: { across: "stretch", parent: "row", tall: true } },
+      at: {
+        md: { across: "stretch", hugs: true, parent: "row", tall: true },
+      },
+      hugs: true,
       parent: "row",
       tall: true,
     });
@@ -180,6 +206,7 @@ describe("the place of a node in an app component's instance (ADR 0015)", () => 
       parent: "column",
     });
     expect(placeIn(page, "w/b/lanes", [board, wall])).toEqual({
+      hugs: true,
       parent: "row",
     });
   });

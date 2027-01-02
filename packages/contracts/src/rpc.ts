@@ -197,6 +197,7 @@ const Command = { commandId: Schema.optional(Schema.String) };
 /** Where a node sits, as design-document's `ParentPlace` says it. */
 const ParentPlace = Schema.Struct({
   across: Schema.optional(CrossAlign),
+  hugs: Schema.optional(Schema.Boolean),
   parent: Schema.Literals(["row", "column", "group", "block", "free"]),
   tall: Schema.optional(Schema.Boolean),
   wraps: Schema.optional(Schema.Boolean),

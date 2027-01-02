@@ -38,6 +38,7 @@ import type {
 import type {
   ClassWriter,
   Declarations,
+  DeclaredValue,
 } from "@ultrapaint/contracts/node-style";
 import { type CodeSource, inCode } from "@ultrapaint/contracts/sources";
 import { treeInPlaceOf } from "./app-components.ts";
@@ -63,6 +64,7 @@ import {
   instanceLayers,
   LAYER_SEPARATOR,
 } from "./instance-layers.ts";
+import { declarationsOver } from "./instance-place.ts";
 import {
   FREE,
   type PlaceByBreakpoint,
@@ -136,6 +138,11 @@ interface Writing {
   /** The tree at each level, by node id: the base first, then each breakpoint it sets. */
   readonly at: readonly ReadonlyMap<string, DesignNode>[];
   readonly classes: ClassWriter;
+  /**
+   * At each level, an app component's instance written as its layers, by id: the instance, then
+   * the root it draws, whose styles the instance's are laid over (`declarationsOver`).
+   */
+  readonly drawn?: readonly DrawnInstances[] | undefined;
   /** The breakpoints that hold at each level, smallest first: a text style's steps there (ADR 0013). */
   readonly holding: readonly (readonly string[])[];
   readonly hrefOf: (link: string) => string;
@@ -157,6 +164,9 @@ interface Writing {
   /** The design system's text styles and tokens, made once. */
   readonly styles: StyleContext;
 }
+
+/** An instance and the root it draws, then that one's own where it is an instance too, by id. */
+type DrawnInstances = Map<string, readonly [DesignNode, ...DesignNode[]]>;
 
 /**
  * Where each instance's child sits in the slot it fills, by the child's id: at a level, given
@@ -885,17 +895,44 @@ const classesOf = (
   );
 
 /**
+ * A node's declarations at a level. An instance written as its layers is the style the canvas
+ * draws it with, listed as one node's are.
+ */
+const declarationsAt = (
+  node: DesignNode,
+  w: Writing,
+  level: number,
+  place: ParentPlace
+): Declarations => {
+  const styles = { ...w.styles, holding: w.holding[level] };
+  const own = declarationsOf(node, { ...styles, ...place });
+  const drawn = w.drawn?.[level]?.get(node.id);
+  if (!drawn) {
+    return own;
+  }
+  // Shown or hidden as one: a hidden text is not clamped.
+  const [instance, ...roots] = drawn.map((n) => ({
+    ...n,
+    hidden: node.hidden,
+  }));
+  const over = declarationsOver([instance ?? node, ...roots], styles, place);
+  const listed = Object.keys(own).filter((property) => property in over);
+  return Object.fromEntries(
+    [...new Set([...listed, ...Object.keys(over)])].map((property) => [
+      property,
+      over[property] as DeclaredValue,
+    ])
+  );
+};
+
+/**
  * A node as markup. One whose text, picture or props differ between breakpoints is written once
  * for each run of levels that shows the same, hidden at the others (ADR 0011).
  */
 const markupOf = (node: DesignNode, w: Writing, places: Places): Child[] => {
   const levels = w.levels.map((_, level) => nodeAt(node, w, level));
   const styles = levels.map((n, level) =>
-    declarationsOf(n, {
-      ...w.styles,
-      ...(places[level] ?? FREE),
-      holding: w.holding[level],
-    })
+    declarationsAt(n, w, level, places[level] ?? FREE)
   );
   const contents = levels.map(contentOf);
   const runs: number[][] = [];
@@ -1230,14 +1267,16 @@ export interface HtmlOptions
 
 /**
  * A tree with every app component's instance as its layers as the instance draws them (ADR
- * 0114), where the instance stands, as a detached one is (ADR 0015). One drawn inside itself, or
+ * 0114), put where the instance sits (ADR 0015). One drawn inside itself, or
  * whose component is not known, stays an instance. `drawnAt` gives each instance's tree as a
- * breakpoint has it, before the instance's own size goes over it, as the canvas draws it.
+ * breakpoint has it, before the instance's own size goes over it, as the canvas draws it; `drawn`
+ * takes each instance and the root it draws.
  */
 const expandApps = (
   node: DesignNode,
   fileOf: AppFileOf,
   drawnAt: (tree: DesignNode) => DesignNode = (tree) => tree,
+  drawn: DrawnInstances = new Map(),
   drawing: readonly string[] = []
 ): DesignNode => {
   if (node.type === "instance" && node.from === APP_FROM) {
@@ -1245,17 +1284,24 @@ const expandApps = (
     if (!file || drawing.includes(node.component)) {
       return node;
     }
+    const root = drawnAt(instanceLayers(file, node));
+    drawn.set(node.id, [...(drawn.get(node.id) ?? [node]), root]);
     const tree = {
-      ...treeInPlaceOf(drawnAt(instanceLayers(file, node)), node),
+      ...treeInPlaceOf(root, node),
+      // The canvas shows neither of the two when one is hidden.
+      hidden: node.hidden || root.hidden,
       id: node.id,
     } as DesignNode;
-    return expandApps(tree, fileOf, drawnAt, [...drawing, node.component]);
+    return expandApps(tree, fileOf, drawnAt, drawn, [
+      ...drawing,
+      node.component,
+    ]);
   }
   return isParent(node)
     ? ({
         ...node,
         children: node.children.map((c) =>
-          expandApps(c, fileOf, drawnAt, drawing)
+          expandApps(c, fileOf, drawnAt, drawn, drawing)
         ),
       } as DesignNode)
     : node;
@@ -1458,10 +1504,11 @@ export const toHtml = (
     options.place
   );
   // Each level's tree: its instances drawn as they are at that breakpoint, then their layers.
-  const trees = levels.map((name) => {
+  const drawn = levels.map((): DrawnInstances => new Map());
+  const trees = levels.map((name, level) => {
     const drawnAt = (tree: DesignNode) =>
       resolveAtBreakpoint(tree, breakpoints, name);
-    return expandApps(drawnAt(given), fileOf, drawnAt);
+    return expandApps(drawnAt(given), fileOf, drawnAt, drawn[level]);
   });
   const at = byIdAt(trees);
   const base = at[0]?.get(given.id) ?? given;
@@ -1470,6 +1517,7 @@ export const toHtml = (
     {
       at,
       classes,
+      drawn,
       holding: levels.map((name) => upTo(breakpoints, name)),
       hrefOf: options.hrefOf ?? ((link: string) => link),
       inSlots: new Map(),

@@ -6,7 +6,6 @@ import {
   appComponentFrom,
   componentsDrawn,
   componentsPlaced,
-  detachedOf,
   expandAppInstance,
 } from "./app-components.ts";
 import { makeIdGenerator } from "./ids.ts";
@@ -210,15 +209,6 @@ describe("an instance's overrides (ADR 0015)", () => {
       )
     ).toBe(false);
   });
-
-  it("are baked in when the instance is detached", () => {
-    const tree = detachedOf(
-      PLAN,
-      instance({ overrides: { g: { text: "Hot" } } }),
-      makeIdGenerator()
-    );
-    expect(childrenOf(tree)[1]).toMatchObject({ text: "Hot" });
-  });
 });
 
 /** A row whose place and look both change at `lg`, and whose place alone does at `md`. */
@@ -296,64 +286,6 @@ describe("appComponentFrom", () => {
       { ...CHECK_ROW, id: "r2" },
     ]);
     expect(made).not.toHaveProperty("at");
-  });
-});
-
-describe("detachedOf", () => {
-  it("gives back the layer a component was made of, its breakpoints too", () => {
-    const { file, instance: made } = appComponentFrom(
-      "CheckRow",
-      [CHECK_ROW],
-      COLUMN,
-      makeIdGenerator()
-    );
-    const back = detachedOf(file, made, makeIdGenerator());
-    expect(back).toEqual({
-      ...CHECK_ROW,
-      children: [{ ...childrenOf(CHECK_ROW)[0], id: childrenOf(back)[0]?.id }],
-      id: back.id,
-    });
-  });
-
-  it("puts the instance's place over the component's at each breakpoint, the rest of the component's kept", () => {
-    const tree = detachedOf(
-      {
-        ...PLAN,
-        properties: [],
-        slots: [],
-        tree: {
-          at: { lg: { gap: 16, maxWidth: 900, width: 400 }, xl: { gap: 24 } },
-          children: [],
-          id: "root",
-          type: "row",
-        },
-      },
-      instance({ at: { lg: { width: 320 }, md: { minHeight: 60 } } }),
-      makeIdGenerator()
-    );
-    expect(tree.at).toEqual({
-      lg: { gap: 16, maxWidth: 900, width: 320 },
-      md: { minHeight: 60 },
-      xl: { gap: 24 },
-    });
-  });
-
-  it("gives the nodes new ids, keeps the page's children and where the instance sat", () => {
-    const tree = detachedOf(
-      PLAN,
-      instance({
-        children: [
-          { id: "mine", role: "paragraph", text: "Mine", type: "text" },
-        ],
-        width: "fill",
-      }),
-      makeIdGenerator()
-    );
-    expect(tree.id).not.toBe("root");
-    expect(tree).toMatchObject({ type: "column", width: "fill" });
-    const ids = JSON.stringify(tree);
-    expect(ids).toContain('"mine"');
-    expect(ids).not.toContain('"t"');
   });
 });
 

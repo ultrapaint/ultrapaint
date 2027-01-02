@@ -23,6 +23,7 @@ import { pasteInto } from "./clipboard.ts";
 import {
   combineSelection,
   deleteSelection,
+  detachInstances,
   duplicateSelection,
   insertNodesAt,
   moveNode,
@@ -108,6 +109,7 @@ const selected = () => {
 };
 
 const initial = useEditor.getState();
+const initialComponents = useComponents.getState();
 
 beforeEach(() => {
   fakeApi.reset();
@@ -120,6 +122,7 @@ beforeEach(() => {
     },
     pages: [],
   });
+  useComponents.setState(initialComponents, true);
   useEditor.setState(initial, true);
   useEditor.setState({
     canvas: "main",
@@ -1240,5 +1243,63 @@ describe("combining vectors (ADR 0027)", () => {
         ops: [{ ids: ["a", "b"], op: "combine", operation: "union" }],
       },
     ]);
+  });
+});
+
+describe("detaching an instance (ADR 0015)", () => {
+  it("leaves it as it was drawn where it sits, a column up to a breakpoint and a row from it, in one step", async () => {
+    useComponents.setState({
+      components: [
+        {
+          name: "Tile",
+          origin: "app",
+          properties: [],
+          slots: [],
+          tree: {
+            at: { lg: { minHeight: 44 } },
+            children: [],
+            id: "root",
+            type: "column",
+            width: 400,
+          },
+          version: 1,
+        },
+      ],
+    });
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [ABOUT]: stateOf(ABOUT, {
+          at: { lg: { type: "row" } },
+          children: [
+            {
+              component: "Tile",
+              from: "#app",
+              id: "tile",
+              minHeight: 60,
+              type: "instance",
+              width: "fill",
+            },
+          ],
+          id: "about",
+          type: "column",
+        } as DesignNode),
+      },
+    }));
+    select({ frame: ABOUT, nodeId: "tile" });
+    await detachInstances();
+    expect(applied()).toHaveLength(1);
+    const root = useDocuments.getState().docs[ABOUT]?.root;
+    expect(root).toMatchObject({
+      children: [
+        {
+          // Across the column the root's width holds; along the row the instance fills.
+          at: { lg: { width: "fill" } },
+          minHeight: 60,
+          type: "column",
+          width: 400,
+        },
+      ],
+    });
   });
 });

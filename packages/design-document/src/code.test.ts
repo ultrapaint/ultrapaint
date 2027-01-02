@@ -18,6 +18,9 @@ import {
 } from "./code.ts";
 import type { ComponentLook } from "./component-look.ts";
 
+/** The Tile in a column's HTML, and its classes. */
+const TILE = /^ {2}<div\s+class="([^"]*)"/gm;
+
 /** A style system that writes each declaration as a class, to see what it is given. */
 const writer: ClassWriter = {
   classes: (styles) =>
@@ -921,6 +924,114 @@ describe("toHtml", () => {
     expect(
       toHtml(row, writer, { breakpoints, fileOf: (name) => files[name] })
     ).toBe(toHtml(placed, writer, { breakpoints }));
+  });
+
+  describe("an app component's instance whose root has a place of its own", () => {
+    const componentOf = (name: string, root: object): AppComponentFile => ({
+      name,
+      origin: "app",
+      properties: [],
+      slots: [],
+      tree: { children: [], id: "r", type: "row", ...root } as DesignNode,
+      version: 1,
+    });
+    const inColumn = (
+      root: object,
+      instance: object,
+      others: readonly AppComponentFile[] = []
+    ) => {
+      const files = [componentOf("Tile", root), ...others];
+      const tile = {
+        component: "Tile",
+        from: APP_FROM,
+        id: "i",
+        type: "instance",
+        ...instance,
+      } as DesignNode;
+      return toHtml({ children: [tile], id: "col", type: "column" }, writer, {
+        breakpoints,
+        fileOf: (name) => files.find((f) => f.name === name),
+      });
+    };
+    /** What the Tile is written with, at the base and from `md` up. */
+    const placeOf = (...given: Parameters<typeof inColumn>) => {
+      const classes = inColumn(...given).matchAll(TILE);
+      const all = Array.from(classes, ([, own = ""]) => own.split(" "))
+        .flat()
+        .filter((c) => !(c.includes("display:") || c.includes("flexDirection")))
+        .sort();
+      return {
+        base: all.filter((c) => !c.startsWith("md/")),
+        md: all.filter((c) => c.startsWith("md/")).map((c) => c.slice(3)),
+      };
+    };
+
+    it("has the instance's size where the root sets another at a breakpoint", () => {
+      expect(
+        placeOf(
+          { at: { md: { minHeight: 44, width: 400 } } },
+          { minHeight: 60 }
+        )
+      ).toEqual({
+        base: ["minHeight:60"],
+        md: ["minHeight:60", "width:400"],
+      });
+    });
+
+    it("keeps the width the root fixes where the instance fills across its parent", () => {
+      expect(
+        placeOf({ at: { md: { width: 400 } } }, { width: "fill" })
+      ).toEqual({
+        base: ["alignSelf:stretch"],
+        md: ["alignSelf:stretch", "width:400"],
+      });
+    });
+
+    it("keeps the sides of the root's margin the instance does not set", () => {
+      expect(
+        placeOf(
+          { at: { md: { margin: "8px 16px" } }, margin: { left: 4 } },
+          { margin: { top: 24 } }
+        )
+      ).toEqual({
+        base: ["marginLeft:4", "marginTop:24"],
+        md: [
+          "marginBottom:8px",
+          "marginLeft:16px",
+          "marginRight:16px",
+          "marginTop:24",
+        ],
+      });
+    });
+
+    it("lays the instance over a root that is an instance itself, and that one over its own", () => {
+      expect(
+        placeOf(
+          {
+            component: "Inner",
+            from: APP_FROM,
+            type: "instance",
+            width: 300,
+          },
+          { minHeight: 60 },
+          [componentOf("Inner", { at: { md: { minHeight: 44, width: 400 } } })]
+        )
+      ).toEqual({
+        base: ["minHeight:60", "width:300"],
+        md: ["minHeight:60", "width:300"],
+      });
+    });
+
+    it("has what else the instance sets on its box, as the canvas draws it", () => {
+      expect(placeOf({ opacity: 0.9 }, { opacity: 0.5 })).toEqual({
+        base: ["opacity:0.5"],
+        md: [],
+      });
+    });
+
+    it("is not shown where the root is hidden, whatever the instance says", () => {
+      expect(inColumn({ hidden: true }, { hidden: false })).not.toMatch(TILE);
+    });
   });
 
   describe("a system component's instance", () => {

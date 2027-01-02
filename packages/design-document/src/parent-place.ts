@@ -191,6 +191,7 @@ const placeAlong = (
 
 const isSamePlace = (a: ParentPlace, b: ParentPlace) =>
   a.across === b.across &&
+  a.hugs === b.hugs &&
   a.parent === b.parent &&
   a.tall === b.tall &&
   a.wraps === b.wraps;

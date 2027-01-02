@@ -176,7 +176,8 @@ pasted nodes do, one undo step, and a toast says what was not carried.
 design-document's code module walks a node once, with the style system's `ClassWriter`, and prints
 it as JSX (`toCode`) or as HTML (`toHtml`), so a node's classes are the same in both. HTML stands
 on its own, needing nothing of the application. An app component's instance is written as its
-layers with its properties and overrides applied (`instanceLayers`), as Detach leaves it. A system
+layers with its properties and overrides applied (`instanceLayers`), in the styles the canvas
+draws it with (ADR 0015). A system
 component's instance is the markup its own view renders at rest: the server renders it with
 `react-dom/server` (`restingMarkupOf`) and puts each part's resting look on it
 (`restingDeclarations`). `code.write` is the one place code is written for any client, and takes
