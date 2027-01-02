@@ -292,6 +292,36 @@ row; the node detached from it shares the row, or keeps its size, as any layer d
 across a parent that centres its children, over a root with a width of its own, is drawn at the
 parent's start; the node detached from it is centred.
 
+## A detached instance keeps its look and its layers, at every breakpoint
+
+Detaching leaves the page drawn as it was, as near as one set of layers comes, so `detachedOf` works the component's layers out with the
+property values at each breakpoint, as the canvas and the copied HTML do, and makes one tree of them
+(`treeAcross`). A field is written at a breakpoint only where it changes from the smaller width, so
+an instance that sets neither a look nor a property detaches into the component's own layers as they
+are. A layer that shows only from a breakpoint is there once, hidden at the other widths. The look the
+instance sets itself (its opacity, padding, fill and the like) goes onto the root over the root's own,
+from the breakpoints where the instance sets it; one inside another component keeps what it sets in
+that one's variants. One copy of the layers per breakpoint, the others
+hidden, was turned down: every later edit would have to be made in each.
+
+A breakpoint can replace a field, never take it away. Where a smaller width's value no longer holds,
+the value that draws the same as none is written: no border, an opacity of 1, a size that hugs. Where
+there is none, the smaller width's value stays:
+
+- a text style, a tint and, under a text style, the text's own size, weight, font, line height and
+  tracking;
+- the line height of a text whose size is a token, under no text style;
+- a text's width along a row, a width inside a group or a component, and a vector's width and height;
+- a nested instance's fill, padding and corners: set to none, they would take away those its own
+  component gives it. Its border and shadow are set to none all the same, and its component's go
+  with them.
+
+A column's width along a row becomes one that hugs, which does not give way where the row is too
+narrow for it.
+
+An instance's fill or corners over a root that is a vector are left out, for a vector's are its
+paths'. A border by sides over the root's takes the instance's line style on every side.
+
 ## An instance's layers are changed on the page, for that instance alone
 
 A click steps into an instance as into a group; a double-click goes one level deeper and never

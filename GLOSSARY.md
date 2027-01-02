@@ -446,8 +446,9 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Operation**: one change to a document (contracts' `DocOp`, design-document's `applyOps`),
   one undo step per request: insert, remove, move, update, set props, wrap, unwrap, duplicate,
   and **replace**, which puts a node where sibling nodes were (an instance drawn as now, detached
-  from its component by `instance-place`'s `detachedOf`, or made one of nodes by `appComponentFrom`, both keeping
-  one list of where a node sits, at every breakpoint). A **document change** is how the editors are
+  from its component by `instance-place`'s `detachedOf`, which keeps its look and its layers at every
+  breakpoint too, or made one of nodes by `appComponentFrom`, both keeping one list of where a node
+  sits, at every breakpoint). A **document change** is how the editors are
   told of one (ADR 0015): a **patch** of the nodes it made new or changed since the **version** they have (`from`),
   each with its children by id (`changedNodes`, put into a copy by `withChangedNodes`), or the
   whole document when it cannot be said; a copy at another version reads the document again. The

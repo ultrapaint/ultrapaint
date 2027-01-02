@@ -100,6 +100,12 @@ describe("parentPlaceOf", () => {
     ["fills", { width: "fill" }, { crossAlign: "start" }, undefined],
     ["has a minimum", { minWidth: 500, width: "hug" }, {}, undefined],
     ["has a maximum", { maxWidth: 240, width: "hug" }, {}, undefined],
+    [
+      "has limits set to none",
+      { maxWidth: "none", minWidth: "auto", width: "hug" },
+      {},
+      true,
+    ],
   ])(
     "tells whether a row's width follows its content: one that %s",
     (_, fields, outer, hugs) => {

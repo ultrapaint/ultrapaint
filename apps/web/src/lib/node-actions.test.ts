@@ -1302,4 +1302,59 @@ describe("detaching an instance (ADR 0015)", () => {
       ],
     });
   });
+
+  it("keeps its own look and what its properties give from a breakpoint, in one step", async () => {
+    useComponents.setState({
+      components: [
+        {
+          name: "Tile",
+          origin: "app",
+          properties: [
+            {
+              default: "sm",
+              kind: "choice",
+              members: ["sm", "lg"],
+              name: "size",
+            },
+          ],
+          slots: [],
+          tree: {
+            at: { "size=lg": { gap: 16 } },
+            children: [],
+            gap: 4,
+            id: "root",
+            type: "row",
+          },
+          version: 1,
+        },
+      ],
+    });
+    useDocuments.setState((state) => ({
+      docs: {
+        ...state.docs,
+        [ABOUT]: stateOf(ABOUT, {
+          children: [
+            {
+              at: { md: { props: { size: "lg" } } },
+              component: "Tile",
+              from: "#app",
+              id: "tile",
+              opacity: 0.5,
+              type: "instance",
+            },
+          ],
+          id: "about",
+          type: "column",
+        } as DesignNode),
+      },
+    }));
+    select({ frame: ABOUT, nodeId: "tile" });
+    await detachInstances();
+    expect(applied()).toHaveLength(1);
+    expect(useDocuments.getState().docs[ABOUT]?.root).toMatchObject({
+      children: [
+        { at: { md: { gap: 16 } }, gap: 4, opacity: 0.5, type: "row" },
+      ],
+    });
+  });
 });

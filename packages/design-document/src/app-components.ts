@@ -334,7 +334,8 @@ const fieldsWhere = (node: DesignNode, keep: (key: string) => boolean) => {
   };
 };
 
-const isPlacement = (key: string) =>
+/** Whether a field says where a node sits. */
+export const isPlacement = (key: string) =>
   (PLACEMENT as readonly string[]).includes(key);
 
 /** Where a node sits, as `PLACEMENT` says, its own and at each breakpoint. */
