@@ -740,33 +740,52 @@ const isOfPicture = (n: Node, other: Node) =>
   !isBoxBeside(other) &&
   (!draws(other) || (other.cutOut === true && n.border === undefined));
 
+/** The border around `n`, on each side too, in the colour it has as faded as `n` is. */
+const withFadedLine = (n: Node): Node => {
+  const faded = (line: string) =>
+    line && `${lineWidthOf(line)} ${fadedTo(lineColourOf(line), n.opacity)}`;
+  return {
+    ...n,
+    border: n.border && faded(n.border),
+    lines: n.lines?.map(faded),
+    opacity: undefined,
+  };
+};
+
 /**
- * `n` with its fill read as the line that `other` draws on one side and nowhere else, where `n` is no
- * thicker than a line itself and runs along that side: a divider shows the same as a border and as a
- * fill.
+ * `n` and `other` with the fill of `n` read as the line that `other` draws on one side and nowhere
+ * else, where `n` is no thicker than a line itself and runs along that side: a divider shows the same
+ * as a border and as a fill. The line is at least a pixel thick, as a border is drawn, and each is
+ * in the colour it is seen in where one is more faded than the other.
  */
-const asDivider = (n: Node, other: Node): Partial<Node> => {
-  const sides = linesAround(other).map((line) => line !== "");
+const asDividers = (n: Node, other: Node): [Node, Node] | undefined => {
   const width = Math.min(n.width, n.height);
+  if (
+    width > LINE ||
+    !n.fill?.startsWith("#") ||
+    n.border !== undefined ||
+    other.fill !== undefined ||
+    other.border === undefined
+  ) {
+    return;
+  }
+  const sides = linesAround(other).map((line) => line !== "");
   const isAlong = sides.some(
     (isLined, at) => isLined && width === (at % 2 === 0 ? n.height : n.width)
   );
-  if (
-    !isAlong ||
-    n.fill === undefined ||
-    n.border !== undefined ||
-    other.fill !== undefined ||
-    width > LINE ||
-    sides.filter(Boolean).length !== 1
-  ) {
-    return {};
+  if (!isAlong || sides.filter(Boolean).length !== 1) {
+    return;
   }
-  const border = `${width} ${n.fill}`;
-  return {
+  const border = `${Math.max(1, width)} ${n.fill}`;
+  const lined: Node = {
+    ...n,
     border,
     fill: undefined,
     lines: sides.map((isLined) => (isLined ? border : "")),
   };
+  return n.opacity === other.opacity
+    ? [lined, other]
+    : [withFadedLine(lined), withFadedLine(other)];
 };
 
 /** How much of what it is in a box takes that fills it but for a padding. */
@@ -3793,6 +3812,35 @@ const checkSides = (
     }
     return out;
   };
+  /**
+   * Whether all that is seen of `n` is its border and its fill, its own or those of a box that styles
+   * draw before or after it: it holds nothing that shows, and has no ring and no shadow.
+   */
+  const showsBoxAlone = (n: Node) => {
+    const [nodes, records] =
+      D[n.i] === n ? [D, compared.design] : [B, compared.build];
+    const { halo, shadow } = records[drawnFrom(n)] ?? {};
+    return (
+      (!isPicture(n) || isBoxBeside(n)) &&
+      n.edged === undefined &&
+      halo?.line === undefined &&
+      (halo?.around ?? []).length === 0 &&
+      (shadow?.cast ?? []).length === 0 &&
+      [...within(n.i, nodes)].every(
+        (k) => k === n.i || isBareWrapper(nodes[k] as Node)
+      )
+    );
+  };
+  /**
+   * `d` and `b` as they are, or as the one line both show where a fill draws it on one side and a
+   * border on the other, and the line is all that either shows.
+   */
+  const asSameLine = (d: Node, b: Node): readonly [Node, Node] => {
+    const lines = asDividers(d, b) ?? asDividers(b, d)?.toReversed();
+    return lines && showsBoxAlone(d) && showsBoxAlone(b)
+      ? (lines as [Node, Node])
+      : [d, b];
+  };
   /** The closest element of the build that holds every text it shares with the design. */
   const holdingShared = (): Node | undefined => {
     const shared = [...taken.keys()].filter((b) => B[b]?.text !== "");
@@ -4592,10 +4640,18 @@ const checkSides = (
     ].some(([n, o]) => n && ringAround(n) > 0 && o?.border === undefined) &&
     isOfSize(b, d, 0.5);
   /** What other looks cost a pair, by its fill, its border and whether it is seen. */
-  const looksCost = (b: Node, d: Node) =>
-    (sameColour(b.fill, d.fill) || isSameIcon(b, d) ? 0 : OTHER_LOOK) +
-    (sameBorder(b.border, d.border) || isLinedAround(b, d) ? 0 : OTHER_LOOK) +
-    (isSeen(d) && !isSeen(b) ? OTHER_LOOK : 0);
+  const looksCost = (b: Node, d: Node) => {
+    const [mine, theirs] = asSameLine(d, b);
+    return (
+      (sameColour(theirs.fill, mine.fill) || isSameIcon(b, d)
+        ? 0
+        : OTHER_LOOK) +
+      (sameBorder(theirs.border, mine.border) || isLinedAround(b, d)
+        ? 0
+        : OTHER_LOOK) +
+      (isSeen(d) && !isSeen(b) ? OTHER_LOOK : 0)
+    );
+  };
   /** What it costs the box `d` to be the build's photo `b`, while the photo that fills `d` has no pair. */
   const photoCost = (b: Node, d: Node) =>
     isPhoto(b) &&
@@ -8062,10 +8118,19 @@ const checkSides = (
     }
   };
   readFrames();
+  /** Reads a divider that one side fills as the line the other side draws for it. */
+  const readDividers = () => {
+    for (const [at, by] of pair) {
+      const [d, b] = [D[at] as Node, B[by] as Node];
+      const [mine, theirs] = asSameLine(d, b);
+      Object.assign(d, mine);
+      Object.assign(b, theirs);
+    }
+  };
+  readDividers();
   /**
    * Reads what shows only a box that styles draw before or after it as an element with that border and
-   * fill, but where a picture stands for it on the other side: then it is a picture too. A divider's
-   * fill is read as the line that the other side draws for it.
+   * fill, but where a picture stands for it on the other side: then it is a picture too.
    */
   const readBoxesBeside = () => {
     for (const [at, by] of pair) {
@@ -8089,7 +8154,6 @@ const checkSides = (
                 radius: 0,
               }
             : {
-                ...asDivider(n, other),
                 picture: undefined,
                 unread: undefined,
               }

@@ -468,6 +468,13 @@ const BEHIND = `${OVER}; z-index: -1; border-radius: inherit`;
 const THUMB =
   '.ring { position: relative; width: 40px } .ring::after { content: ""; position: absolute; top: 2px; left: 18px; width: 20px; height: 20px; border-radius: 999px; background: #ffffff }';
 
+/** A divider that is filled, across and upright. */
+const FILLED_ACROSS = ".ring { height: 1px; background: #d4d4d8 }";
+const FILLED_UPRIGHT = ".ring { width: 1px; background: #d4d4d8 }";
+/** A header: a fill, and a line along one side. */
+const HEADER =
+  ".card { background: #f4f4f5; border-bottom: 1px solid #d4d4d8 }";
+
 /** Each design of the loading page by its name, and the builds that draw the same another way. */
 const DRAWN_ALIKE: Record<
   string,
@@ -512,6 +519,7 @@ const DRAWN_ALIKE: Record<
   "a divider": {
     builds: {
       "before it": `.ring { height: 1px; position: relative } .ring::before { ${OVER}; border-top: 1px solid #d4d4d8 }`,
+      filled: FILLED_ACROSS,
     },
     design: ".ring { height: 1px; border-top: 1px solid #d4d4d8 }",
   },
@@ -520,6 +528,14 @@ const DRAWN_ALIKE: Record<
       "filled before it": `.ring { position: relative; height: 1px } .ring::before { ${OVER}; background: #d4d4d8 }`,
     },
     design: ".ring { height: 0; border-top: 1px solid #d4d4d8 }",
+  },
+  "a divider with a fill": {
+    builds: {
+      "as its bottom border":
+        ".ring { height: 0; border-bottom: 1px solid #d4d4d8 }",
+      "as its top border": ".ring { height: 0; border-top: 1px solid #d4d4d8 }",
+    },
+    design: FILLED_ACROSS,
   },
   "a fill": {
     builds: {
@@ -552,6 +568,12 @@ const DRAWN_ALIKE: Record<
       "before it": `${FRONT} .card::before { ${OVER}; ${LINED} }`,
     },
     design: FRONT,
+  },
+  "a header with a line under it": {
+    builds: {
+      "the line after it": `.card { position: relative; background: #f4f4f5 } .card::after { ${OVER}; border-bottom: 1px solid #d4d4d8 }`,
+    },
+    design: HEADER,
   },
   "a line around a card with a mark in a part of it": {
     builds: {
@@ -591,6 +613,15 @@ const DRAWN_ALIKE: Record<
     },
     design: `${THUMB} .ring { background: #16a34a; border-radius: 999px }`,
   },
+  "an upright divider": {
+    builds: {
+      "as its left border":
+        ".ring { width: 0; border-left: 1px solid #d4d4d8 }",
+      "as its right border":
+        ".ring { width: 0; border-right: 1px solid #d4d4d8 }",
+    },
+    design: FILLED_UPRIGHT,
+  },
 };
 
 /** Builds of the page, each with one mistake, the design they are `of`, and what is said of it. */
@@ -624,6 +655,36 @@ const DRAWN_WRONG = {
     of: "a divider",
     said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
     style: `.ring { height: 1px; position: relative } .ring::before { ${OVER}; border-top: 1px solid #dc2626 }`,
+  },
+  "a divider left out": {
+    of: "a divider with a fill",
+    said: "(ring) is missing",
+    style: ".ring { display: none }",
+  },
+  "a divider with a border, filled itself in another colour": {
+    of: "a divider with a border",
+    said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
+    style: ".ring { height: 1px; background: #dc2626 }",
+  },
+  "a divider with a fill, drawn as a border in another colour": {
+    of: "a divider with a fill",
+    said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
+    style: ".ring { height: 0; border-top: 1px solid #dc2626 }",
+  },
+  "a divider with a fill, drawn as a thicker border": {
+    of: "a divider with a fill",
+    said: "(ring): border 1 #d4d4d8 → 2 #d4d4d8",
+    style: ".ring { height: 0; border-top: 2px solid #d4d4d8 }",
+  },
+  "a header filled in another colour": {
+    of: "a header with a line under it",
+    said: "(card): fill #f4f4f5 → #ffffff",
+    style: HEADER.replace("#f4f4f5", "#ffffff"),
+  },
+  "a header over a line in another colour": {
+    of: "a header with a line under it",
+    said: "(card): border 1 #d4d4d8 → 1 #dc2626",
+    style: HEADER.replace("#d4d4d8", "#dc2626"),
   },
   "a ring in another colour": {
     of: "a ring",
@@ -1982,7 +2043,7 @@ describe("the check of a build that moves", () => {
   );
 });
 
-describe("the check of a border or a fill that styles draw before or after an element", () => {
+describe("the check of a border or a fill that the build draws another way", () => {
   /** What the check of the loading page says of a build. */
   const said = (url: string) =>
     Effect.map(check(url, "loading.page.json"), ({ text }) => text);

@@ -744,10 +744,13 @@ The file is longer than one read, so search it for a term's bold name or read it
   in the colour behind it, which is not compared. A border that styles draw **before or after** an
   element, at its edge, is its border where it has no line of its own (`edgeBeside` records it), and
   a fill drawn so, edge to edge behind what it shows, is its fill where it has none (`fillBeside`);
-  `readBoxesBeside` reads the box that is all an element shows. A **rim** is all that is
-  seen of a filled box around the filled box in it, read as the border of one box where the other
-  side has one there, and as that of the outer box where both sides draw the two (`readRims`). A **soft shadow** is one around a box with a blur, or with an
-  offset and no blur, that is no ring and no line on a side (`record.ts`'s `shadowOf` records how
+  `readBoxesBeside` reads the box that is all an element shows. A **divider** is a thin line with an
+  element of its own, and nothing else seen of it: one that is filled on one side and a border on
+  the other is read as that border (`readDividers`). A **rim** is all that is seen of a filled box
+  around the filled box in it, read as the border of one box where the other side has one there, and
+  as that of the outer box where both sides draw the two (`readRims`). A **soft shadow** is one
+  around a box with a blur, or with an offset and no blur, that is no ring and no line on a side
+  (`record.ts`'s `shadowOf` records how
   much of it is seen on each side, `soft-shadows.ts` whether it shows; an element's `level`, which
   its `levelOf` records where that is not in the order of the page, says what is painted over it;
   `passes`, that it leaves what it holds to be placed by a box around it; `cuts`, on a box that hides
