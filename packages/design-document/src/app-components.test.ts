@@ -257,6 +257,33 @@ describe("appComponentFrom", () => {
     });
   });
 
+  it("leaves the layer's order on the instance at every breakpoint, one of 0 too", () => {
+    const { file, instance: made } = appComponentFrom(
+      "Tag",
+      [
+        {
+          at: { lg: { order: 0 }, md: { gap: 16, order: -1 } },
+          children: [],
+          id: "r1",
+          order: 2,
+          type: "row",
+        },
+      ],
+      COLUMN,
+      makeIdGenerator()
+    );
+    expect(made).toMatchObject({
+      at: { lg: { order: 0 }, md: { order: -1 } },
+      order: 2,
+    });
+    expect(file.tree).toEqual({
+      at: { md: { gap: 16 } },
+      children: [],
+      id: "r1",
+      type: "row",
+    });
+  });
+
   it("leaves no breakpoint on the side that sets nothing at one", () => {
     const sized = appComponentFrom(
       "Sized",
@@ -274,18 +301,22 @@ describe("appComponentFrom", () => {
     expect(styled.instance).not.toHaveProperty("at");
   });
 
-  it("keeps the size of each of several layers at every breakpoint", () => {
+  it("keeps the size and the order of each of several layers at every breakpoint", () => {
+    const last: DesignNode = {
+      ...CHECK_ROW,
+      at: { lg: { order: 0, width: 400 } },
+      id: "r2",
+      order: 2,
+    };
     const { file, instance: made } = appComponentFrom(
       "Rows",
-      [CHECK_ROW, { ...CHECK_ROW, id: "r2" }],
+      [CHECK_ROW, last],
       COLUMN,
       makeIdGenerator()
     );
-    expect(childrenOf(file.tree)).toEqual([
-      CHECK_ROW,
-      { ...CHECK_ROW, id: "r2" },
-    ]);
+    expect(childrenOf(file.tree)).toEqual([CHECK_ROW, last]);
     expect(made).not.toHaveProperty("at");
+    expect(made).not.toHaveProperty("order");
   });
 });
 

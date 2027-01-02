@@ -77,6 +77,14 @@ describe("an instance swapped (ADR 0015)", () => {
     });
   });
 
+  it("keeps its order among its siblings, its own and the one at a breakpoint", () => {
+    const placed = button({ at: { lg: { order: 0 } }, order: 2 });
+    expect(swappedInstance(placed, meta("Badge"))).toMatchObject({
+      at: { lg: { order: 0 } },
+      order: 2,
+    });
+  });
+
   it("keeps the props the new component takes, by name and value", () => {
     const swapped = swappedInstance(
       button({ props: { size: "lg", variant: "primary" } }),

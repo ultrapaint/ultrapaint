@@ -111,7 +111,6 @@ export const swappedInstance = (
   const text = takesChildren ? (old.text ?? meta.text) : meta.text;
   return {
     ...(placementOf(old) as Partial<InstanceNode>),
-    ...(old.order !== undefined && { order: old.order }),
     ...(children && { children }),
     component: meta.name,
     from: meta.importFrom,

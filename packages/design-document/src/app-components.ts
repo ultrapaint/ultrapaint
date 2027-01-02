@@ -307,6 +307,7 @@ export const PLACEMENT = [
   "minHeight",
   "minWidth",
   "name",
+  "order",
   "pageChange",
   "slot",
   "width",
@@ -384,7 +385,7 @@ export const appComponentFrom = (
   const tree: DesignNode = one
     ? unplaced(one)
     : ({
-        // Each keeps its size in the new container; the slot it filled was the page's.
+        // Each keeps its size and order in the new container; the slot it filled was the page's.
         children: nodes.map(({ slot: _slot, ...node }) => node as DesignNode),
         gap: 8,
         id: next(idPrefix(type)),
