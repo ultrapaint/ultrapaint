@@ -4,7 +4,6 @@ import {
   MenuCheckboxItem as CheckboxItemPrimitive,
   MenuContent as ContentPrimitive,
   MenuContextTrigger as ContextTriggerPrimitive,
-  MenuGroupLabel as GroupLabelPrimitive,
   MenuGroup as GroupPrimitive,
   MenuItemIndicator as ItemIndicatorPrimitive,
   MenuItem as ItemPrimitive,
@@ -57,8 +56,9 @@ function MenuContent({
   return (
     <ContentPrimitive
       align={align}
+      // A menu is at the inspector's size wherever it opens: many rows, read at a glance.
       className={cn(
-        "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
+        "dense data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-(--anchor-width) min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl bg-popover p-2 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
         className
       )}
       collisionPadding={WINDOW_EDGE}
@@ -69,27 +69,6 @@ function MenuContent({
   );
 }
 
-function MenuGroupLabel({
-  className,
-  inset,
-  ...props
-}: Styled<typeof GroupLabelPrimitive> & { inset?: boolean }) {
-  return (
-    <GroupLabelPrimitive
-      className={cn(
-        "px-2 pt-2 pb-1 font-body-small text-muted-foreground data-inset:pl-8",
-        className
-      )}
-      data-inset={inset}
-      {...props}
-    />
-  );
-}
-
-/**
- * What `onSelect` returns is not waited on: the menu closes as the item is chosen, and what it
- * started says how it goes in its own place.
- */
 function MenuItem({
   className,
   inset,
@@ -103,7 +82,7 @@ function MenuItem({
   return (
     <ItemPrimitive
       className={cn(
-        "group/menu-item relative flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-control outline-hidden focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
+        "group/menu-item relative flex min-h-row cursor-pointer select-none items-center gap-2 rounded-md px-2 py-1 font-control outline-hidden focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-[color-mix(in_oklab,var(--destructive)_80%,var(--foreground))] dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
         className
       )}
       data-inset={inset}
@@ -153,8 +132,9 @@ function MenuSubContent({
     <SubContentPrimitive
       align={align}
       alignOffset={alignOffset}
+      // A menu is at the inspector's size wherever it opens: many rows, read at a glance.
       className={cn(
-        "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-auto min-w-32 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
+        "dense data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 max-h-(--available-height) w-auto min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl bg-popover p-2 text-popover-foreground shadow-overlay outline-none ring-1 ring-border transition-none duration-150 ease-enter data-closed:animate-out data-open:animate-in data-closed:overflow-hidden",
         className
       )}
       collisionPadding={WINDOW_EDGE}
@@ -221,7 +201,7 @@ function MenuSeparator({
 }: Styled<typeof SeparatorPrimitive>) {
   return (
     <SeparatorPrimitive
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("my-2 h-px bg-border", className)}
       {...props}
     />
   );
@@ -232,7 +212,7 @@ function MenuShortcut({ className, ...props }: ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "ml-auto font-body-small text-muted-foreground group-focus/menu-item:text-accent-foreground",
+        "ml-auto pl-6 font-body-small text-faint-foreground group-focus/menu-item:text-muted-foreground",
         className
       )}
       data-slot="menu-shortcut"
@@ -247,7 +227,6 @@ export {
   MenuContent,
   MenuContextTrigger,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,

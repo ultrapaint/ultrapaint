@@ -12,15 +12,12 @@ import {
   type Thread,
 } from "@ultrapaint/contracts/threads";
 import {
-  AppWindow,
   ArrowUp,
   Camera,
   Check,
   CircleAlert,
-  FilePlus,
   ListPlus,
   Paperclip,
-  SquareDashedMousePointer,
 } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -53,13 +50,19 @@ import { frameIdOf } from "../canvas/presentation.tsx";
 import { ChipTag } from "../components/chip.tsx";
 import { composerBox } from "../components/composer-style.ts";
 import { FileDropBox, useFilePicker } from "../components/file-drop.tsx";
-import { ImageThumb } from "../components/image-thumb.tsx";
+import { ImageThumbs } from "../components/image-thumb.tsx";
+import { WorkPaint } from "../components/work-paint.tsx";
 import { useSelectedChip } from "../lib/add-to-chat.ts";
+import { holdingQuestionOf, waitsForPerson } from "../lib/answers.ts";
 import { boardChipLabel } from "../lib/board-chip.ts";
 import type { ImageChip } from "../lib/file-chips.ts";
+import { focusComposer } from "../lib/focus-composer.ts";
 import { facesDeclared } from "../lib/fonts.ts";
 import { chordLabel } from "../lib/keys.ts";
+import { pickByNumber } from "../lib/pick-by-number.ts";
+import { pastQuestion } from "../lib/thread-actions.ts";
 import { threadView } from "../lib/thread-view.ts";
+import { useAgents } from "../state/agents.ts";
 import {
   addChip,
   attachFiles,
@@ -94,20 +97,13 @@ import {
 } from "../state/send-key.ts";
 import { useSlashCommands } from "../state/slash-commands.ts";
 import { useSync } from "../state/sync.ts";
-import { ComposerTray } from "./composer-tray.tsx";
 import { AttachmentChip } from "./prompt-chip.tsx";
 import { PromptText, usePromptValue } from "./prompt-text.tsx";
+import { ChangedReview } from "./review-level.tsx";
 import { ModelPicker } from "./thread-pickers.tsx";
-import {
-  AnswerButtons,
-  AnswerField,
-  OpenQuestion,
-  onAnswerKey,
-  SendKeyHint,
-  StopButton,
-  useAnswering,
-} from "./thread-questions.tsx";
-import { sendNow } from "./thread-queue.tsx";
+import { SendKeyHint, StopButton } from "./thread-questions.tsx";
+import { QueuedPrompts, sendNow } from "./thread-queue.tsx";
+import { ChangedSkills } from "./thread-skills.tsx";
 
 /**
  * What a prompt carries, from the composer's chips, and a screenshot when one was asked for. A
@@ -202,6 +198,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const [busy, setBusy] = useState(false);
   /** How the last prompt was sent, the other follow-up or not: Try again sends it the same way. */
   const lastAlternate = useRef(false);
+  /** How many went from here: each sends one ring through the box. */
+  const [sends, setSends] = useState(0);
   /** Why the last send didn't go, said over the composer until the next one. */
   const [failed, setFailed] = useState<string | null>(null);
   const selection = useEditor((s) => s.selection);
@@ -213,7 +211,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const selectedChip = useSelectedChip();
   const edit = useQueuedEdit(thread.id);
   const editing = edit !== undefined;
-  const followUp = useSendKey((s) => s.followUp);
+  const preferred = useSendKey((s) => s.followUp);
   // Pictures show as themselves, over the chips of the places the prompt is about and its files;
   // a place named in the text is there already.
   const images = chips.filter(isImage);
@@ -226,7 +224,13 @@ export const Composer = ({ thread }: { thread: Thread }) => {
   const { busy: running, unresponsive } = threadView(thread);
   // A turn being stopped takes nothing more: what is sent then waits in the queue.
   const stopping = isStopping(thread.status);
-  const answering = useAnswering(thread.id);
+  // The agent holds its turn for an answer: what is sent goes into the turn, and lets it go on.
+  const asked = useAgents(
+    (s) => holdingQuestionOf(s.items[thread.id] ?? []) !== null
+  );
+  // A permission holds the turn too, but what is typed is no answer to it.
+  const waiting = useAgents((s) => waitsForPerson(s.items[thread.id] ?? []));
+  const followUp = asked ? "steer" : preferred;
 
   // While the agent works, what is sent goes into its turn or waits in the thread's queue, as the
   // send key does, or the other way with `alternate` (ADR 0019). A queued prompt being edited is
@@ -253,6 +257,7 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       return;
     }
     setBusy(true);
+    setSends((n) => n + 1);
     setFailed(null);
     const sentChips = chips;
     try {
@@ -293,17 +298,18 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       await saveQueuedEdit(thread.id, editedId, sent, attachments);
       return;
     }
-    await api().request("threads.prompt", {
-      attachments,
-      ...(running && {
-        followUp: followUpOf(
-          stopping,
-          alternate ? otherFollowUp(followUp) : followUp
-        ),
-      }),
-      text: sent,
-      threadId: thread.id,
-    });
+    const way = followUpOf(
+      stopping,
+      alternate ? otherFollowUp(followUp) : followUp
+    );
+    const request = () =>
+      api().request("threads.prompt", {
+        attachments,
+        ...(running && { followUp: way }),
+        text: sent,
+        threadId: thread.id,
+      });
+    await (way === "steer" ? pastQuestion(thread.id, request) : request());
     // A queued prompt opened for editing while it went has the composer: what was sent is
     // taken off the draft set aside for it instead.
     if (clearedAside(thread.id, sent, sentChips)) {
@@ -322,7 +328,10 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       return;
     }
     const empty = text.trim() === "" && chips.length === 0;
-    if (onQueueKey(e, thread, editing, empty)) {
+    if (
+      onQueueKey(e, thread, editing, empty) ||
+      (empty && !editing && pickByNumber(e, thread.id))
+    ) {
       e.preventDefault();
       return;
     }
@@ -359,6 +368,8 @@ export const Composer = ({ thread }: { thread: Thread }) => {
       ) : null}
       {unresponsive ? <NotResponding onForceStop={forceStop} /> : null}
       <div className="flex flex-col" data-composer-stack>
+        {/* What is sent next, on the box it goes back to when it is edited. */}
+        <QueuedPrompts thread={thread} />
         <FileDropBox
           className={cn(composerBox, "relative z-1")}
           data-composer
@@ -366,18 +377,18 @@ export const Composer = ({ thread }: { thread: Thread }) => {
           onFiles={attach}
           picker={picker}
         >
-          {/* An agent's question is the composer's own top: answered below it, sent from its bar. */}
-          <OpenQuestion answering={answering} threadId={thread.id} />
+          <ComposerPaint
+            sends={sends}
+            typing={text.trim() !== ""}
+            working={running && !waiting && !stopping}
+          />
           {images.length > 0 ? (
-            <div className="flex flex-wrap gap-2 px-3 pt-2">
-              {images.map((chip) => (
-                <ImageThumb
-                  chip={chip}
-                  key={chipKey(chip)}
-                  onRemove={() => removeChip(thread.id, chipKey(chip))}
-                />
-              ))}
-            </div>
+            <ImageThumbs
+              chips={images}
+              className="px-3 pt-3"
+              onEmptied={focusComposer}
+              onRemove={(chip) => removeChip(thread.id, chipKey(chip))}
+            />
           ) : null}
           {tags.length > 0 || showShot ? (
             <div className="flex flex-wrap gap-1 px-3 pt-2">
@@ -398,29 +409,21 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               ) : null}
             </div>
           ) : null}
-          {answering ? (
-            <AnswerField
-              answering={answering}
-              onKeyDown={(e) =>
-                onAnswerKey(e, answering, thread.id, sendKey, running)
-              }
-            />
-          ) : (
-            <PromptText
-              chips={chips}
-              commands={commands}
-              controller={field}
-              onFiles={attach}
-              onKeyDown={onPromptKeyDown}
-              placeholder={placeholderOf(
-                running,
-                followUpOf(stopping, followUp),
-                editing
-              )}
-              prompt={prompt}
-            />
-          )}
-          {/* Attach at the start; the pickers of how it is done, then Send, at the end. */}
+          <PromptText
+            chips={chips}
+            commands={commands}
+            controller={field}
+            onFiles={attach}
+            onKeyDown={onPromptKeyDown}
+            placeholder={placeholderOf(
+              running,
+              followUpOf(stopping, followUp),
+              editing,
+              waiting && !stopping
+            )}
+            prompt={prompt}
+          />
+          {/* Attach at the start, with what this chat does otherwise than the project; the pickers of how it is done, then Send, at the end. */}
           <div className="@container flex min-w-0 items-center gap-0.5 p-2 pt-0">
             <AttachMenu
               attachShot={attachShot}
@@ -430,35 +433,58 @@ export const Composer = ({ thread }: { thread: Thread }) => {
               selectedChip={selectedChip}
               threadId={thread.id}
             />
+            <ChangedSkills thread={thread} />
+            <ChangedReview thread={thread} />
             <div className="min-w-1 flex-1" />
             <ModelPicker thread={thread} />
             <div className="flex shrink-0 items-center gap-1">
-              {answering ? (
-                <AnswerButtons
-                  answering={answering}
-                  onStop={cancel}
-                  running={running}
-                  threadId={thread.id}
-                />
-              ) : (
-                <SendButtons
-                  busy={busy}
-                  canSend={Boolean(text.trim())}
-                  editing={editing}
-                  onSend={send}
-                  onStop={cancel}
-                  running={running}
-                  stopping={stopping}
-                />
-              )}
+              <SendButtons
+                busy={busy}
+                canSend={Boolean(text.trim())}
+                editing={editing}
+                followUp={followUp}
+                onSend={send}
+                onStop={cancel}
+                running={running}
+                stopping={stopping}
+              />
             </div>
           </div>
         </FileDropBox>
-        <ComposerTray thread={thread} />
       </div>
     </div>
   );
 };
+
+/**
+ * The agent's paint behind the message box (ADR 0019): a drop on Send as a message goes, then drop
+ * after drop while the agent works, faint enough to read the controls over, gone toward the first line.
+ * It leaves while the person types, and at rest there is none.
+ */
+const ComposerPaint = ({
+  sends,
+  typing,
+  working,
+}: {
+  sends: number;
+  typing: boolean;
+  working: boolean;
+}) => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-[inherit] text-working"
+  >
+    <span
+      className={cn(
+        "absolute inset-0 transition-opacity duration-500 [mask-image:linear-gradient(to_top,#000_40%,transparent)]",
+        working && !typing ? "opacity-60" : "opacity-0"
+      )}
+    >
+      {working ? <WorkPaint moment="work" /> : null}
+    </span>
+    {sends > 0 ? <WorkPaint key={sends} moment="send" /> : null}
+  </span>
+);
 
 /**
  * Attach, at the composer's start: what there is to attach (the selection, the page shown, its screenshot),
@@ -505,21 +531,18 @@ const AttachMenu = ({
           <MenuGroup>
             {selectedChip ? (
               <MenuItem onSelect={() => addChip(threadId, selectedChip)}>
-                <SquareDashedMousePointer />
                 <span className="truncate">{attachLabel(selectedChip)}</span>
               </MenuItem>
             ) : null}
             {page ? (
               <>
                 <MenuItem onSelect={() => addChip(threadId, pageChip(page))}>
-                  <AppWindow />
                   <span className="truncate">Attach the page {page.name}</span>
                 </MenuItem>
                 <MenuCheckboxItem
                   checked={attachShot}
                   onCheckedChange={onAttachShot}
                 >
-                  <Camera />
                   Attach a screenshot of the page
                 </MenuCheckboxItem>
               </>
@@ -528,10 +551,7 @@ const AttachMenu = ({
           <MenuSeparator />
         </>
       ) : null}
-      <MenuItem onSelect={onPickFiles}>
-        <FilePlus />
-        Attach pictures or files…
-      </MenuItem>
+      <MenuItem onSelect={onPickFiles}>Attach pictures or files…</MenuItem>
     </MenuContent>
   </Menu>
 );
@@ -639,10 +659,16 @@ const followUpOf = (stopping: boolean, followUp: FollowUp): FollowUp =>
 const placeholderOf = (
   running: boolean,
   followUp: FollowUp,
-  editing: boolean
+  editing: boolean,
+  waiting: boolean
 ) => {
   if (editing) {
     return "Edit the queued prompt…";
+  }
+  if (waiting) {
+    return followUp === "steer"
+      ? "Answer above, or say something else…"
+      : "Answer above, or queue a follow-up…";
   }
   if (running) {
     return followUp === "steer" ? "Steer the agent…" : "Queue a follow-up…";
@@ -681,6 +707,7 @@ const SendButtons = ({
   busy,
   canSend,
   editing,
+  followUp,
   onSend,
   onStop,
   running,
@@ -689,13 +716,14 @@ const SendButtons = ({
   busy: boolean;
   canSend: boolean;
   editing: boolean;
+  /** Where what is sent goes while the agent works, unless ⌘ is held. */
+  followUp: FollowUp;
   onSend: (alternate: boolean) => void;
   onStop: () => void;
   running: boolean;
   /** The turn is being stopped: Queue is all there is. */
   stopping: boolean;
 }) => {
-  const followUp = useSendKey((s) => s.followUp);
   const sendKey = useSendKey((s) => s.sendKey);
   const held = useModifierHeld();
   const following = running && !editing && !stopping;

@@ -82,3 +82,69 @@ it("names the button that opens the list by its field, before the list loads and
   await settled();
   expect(names()).toEqual(["Open Padding"]);
 });
+
+const opacity = (onPick: (value: string) => void, current = "50") =>
+  act(() =>
+    root.render(
+      <StyleCombobox
+        current={current}
+        custom={(q) => (Number.isFinite(Number(q)) ? q : null)}
+        display={current}
+        onPick={onPick}
+        options={[{ label: "All of it", value: "100" }]}
+        title="Opacity"
+      />
+    )
+  );
+
+/** The field once a press has opened it. */
+const opened = async () => {
+  vi.useFakeTimers();
+  act(() =>
+    field().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))
+  );
+  await settled();
+};
+
+it("holds its value, to type over or edit, once a press opens it", async () => {
+  opacity(vi.fn());
+  await opened();
+  expect(field().value).toBe("50");
+});
+
+it("leaves the field on Enter, with the value as it was when nothing is typed", async () => {
+  const onPick = vi.fn();
+  opacity(onPick);
+  await opened();
+  await pressKey("Enter");
+  await settled();
+  expect(onPick).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(document.body);
+});
+
+it.each([
+  ["a value", "42", ["42"]],
+  ["a name of the list", "all of it", ["100"]],
+  ["a word half typed", "all o", []],
+])("sets %s when Tab leaves the field", async (_, text, picked) => {
+  const onPick = vi.fn();
+  opacity(onPick);
+  await opened();
+  act(() => typed(field(), text));
+  await settled();
+  await pressKey("Tab");
+  await settled();
+  expect(onPick.mock.calls.flat()).toEqual(picked);
+});
+
+it("drops what was typed on Escape", async () => {
+  const onPick = vi.fn();
+  opacity(onPick);
+  await opened();
+  act(() => typed(field(), "42"));
+  await settled();
+  await pressKey("Escape");
+  await settled();
+  expect(onPick).not.toHaveBeenCalled();
+  expect(field().value).toBe("50");
+});

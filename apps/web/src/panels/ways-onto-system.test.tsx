@@ -172,7 +172,7 @@ describe("a field whose value is outside the design system", () => {
     showing(homeWith({ box: { fill: "#2563ea" } }));
     act(() => select({ frame: HOME, nodeId: "box" }));
     openField("#2563ea");
-    expect(options()[0]?.textContent).toBe("Use nearestprimary#2563eb");
+    expect(options()[0]?.textContent).toBe("Use nearestprimary");
   });
 
   it("offers a new token from the value under the nearest", () => {
@@ -205,9 +205,7 @@ describe("a field whose value is outside the design system", () => {
     act(() => select({ frame: HOME, nodeId: "stack" }));
     fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
     openField("17.5");
-    expect(option("Use nearest")?.textContent).toBe(
-      "Use nearestspacing-4.518px"
-    );
+    expect(option("Use nearest")?.textContent).toBe("Use nearestspacing-4.5");
     pick("Use nearest");
     await act(() => fakeApi.requested("documents.apply"));
     expect(lastCall("documents.apply")).toMatchObject({
@@ -535,7 +533,7 @@ describe("the nearest colour on a board", () => {
     });
     act(() => mounted.render(<LookInspector meta={undefined} name="Button" />));
     openField("#60a5fb");
-    expect(options()[0]?.textContent).toBe("Use nearestprimary#60a5fa");
+    expect(options()[0]?.textContent).toBe("Use nearestprimary");
   });
 });
 

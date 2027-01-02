@@ -24,6 +24,7 @@ import {
   type SkillsConfig,
 } from "@ultrapaint/contracts/skills";
 import {
+  type AgentConfig,
   type AgentOptions,
   type ChatDefaults,
   type FollowUp,
@@ -70,6 +71,7 @@ import { reportError } from "../state/project.ts";
 import { alternateChord, type SendKey, useSendKey } from "../state/send-key.ts";
 import { useSkills } from "../state/skills.ts";
 import { useUnsent } from "../state/unsent-forms.ts";
+import { AgentTrouble } from "./agent-trouble.tsx";
 import { Group, Row, RowMessage, rowField, Status } from "./settings-group.tsx";
 
 /** A folder skill's file, shown as its folder. */
@@ -83,10 +85,9 @@ const skillsBriefings = [
 
 /** What a design thread is told, for each way of telling the skills. */
 const briefingDescriptions: Record<SkillsBriefing, string> = {
-  full: "The core and every reference, about 145,000 characters up front.",
-  router:
-    "The core’s rules and steps, about 22,000 characters; references as needed.",
-  summaries: "Each skill’s summary; a skill is read whole before its work.",
+  full: "About 145,000 characters up front.",
+  router: "About 22,000 characters up front; references are read as needed.",
+  summaries: "The least up front; a skill is read whole before its work.",
 };
 
 /** The settings' skills with one changed, absent when they say only what is the default. */
@@ -315,11 +316,14 @@ const OutsideAgentRow = ({
   agent,
   commandOnPath,
   line,
+  onAsk,
   onConnected,
 }: {
   agent: OutsideAgent;
   commandOnPath: boolean;
   line: OutsideAgentLine;
+  /** Asks the agents again. */
+  onAsk: () => void;
   onConnected: (connected: OutsideAgentConnected) => void;
 }) => {
   const [problem, setProblem] = useState<string | null>(null);
@@ -375,9 +379,9 @@ const OutsideAgentRow = ({
     );
   } else if (agent.status === "unanswered") {
     message = (
-      <RowMessage kind="notice">
-        {line.name} didn’t say whether it lists Ultrapaint: {agent.message}
-      </RowMessage>
+      <AgentTrouble details={agent.message} onRetry={onAsk}>
+        {line.name} didn’t say whether it is connected.
+      </AgentTrouble>
     );
   } else if (agent.status === "connected" && !commandOnPath) {
     message = (
@@ -407,12 +411,13 @@ const OutsideAgentRow = ({
  */
 const OutsideAgentsGroup = () => {
   const [state, setState] = useState<OutsideAgents | null>(null);
-  useEffect(() => {
+  const ask = () => {
     api()
       .request("mcp.outsideAgents", undefined)
       .then(setState)
       .catch(reportError);
-  }, []);
+  };
+  useEffect(ask, []);
   const connected = ({ agent, commandOnPath }: OutsideAgentConnected) =>
     setState((current) =>
       current
@@ -431,7 +436,7 @@ const OutsideAgentsGroup = () => {
             is: the hub connects it already.
           </p>
         }
-        note="Connect an agent once, or run its line yourself. An agent in a terminal or another app then designs in the project of the folder it works in."
+        note="A connected agent designs in the project of the folder it works in."
         title="Agents outside the editor"
       >
         {OUTSIDE_AGENTS.map((line) => {
@@ -442,6 +447,7 @@ const OutsideAgentsGroup = () => {
               commandOnPath={state?.commandOnPath ?? true}
               key={line.id}
               line={line}
+              onAsk={ask}
               onConnected={connected}
             />
           ) : (
@@ -742,7 +748,7 @@ export const SkillsGroup = ({
       <section data-setting="skills">
         <Group
           message={message}
-          note="Told to every chat in this project before it designs."
+          note="Told to every chat before it designs."
           title="Design skill"
         >
           {shipped.map(row)}
@@ -782,7 +788,7 @@ export const SkillsGroup = ({
       </section>
       <section data-setting="project-skills">
         <Group
-          note="Skills found in this project. One turned on is told to every new chat here, after Ultrapaint’s."
+          note="One turned on is told to every new chat, after Ultrapaint’s."
           title="In this project"
         >
           {own.length > 0 ? (
@@ -828,15 +834,8 @@ const InstallSkillGroup = () => {
   const { problem, save, saving } = useSkillSave();
   return (
     <section data-setting="install-skill">
-      <Group
-        note="Ultrapaint tells its own skill to its chats. To use it with agents outside Ultrapaint, install it, or save a copy in this repository."
-        title="Use it outside Ultrapaint"
-      >
-        <Row
-          description="With the open skills installer, for the agents you pick."
-          layout="field"
-          title="Install"
-        >
+      <Group title="Use it outside Ultrapaint">
+        <Row layout="field" title="Install">
           <CopyLine command={SKILL_INSTALL_COMMAND} label="install" />
         </Row>
         <Row
@@ -897,7 +896,6 @@ export const ChatGroupingRow = () => {
     usePreferences.getState().set("chatGrouping", next as ChatGrouping);
   return (
     <Row
-      description={GROUPING_NOTES[value]}
       htmlFor="settings-chat-grouping"
       onReset={
         value === DEFAULT_PREFERENCES.chatGrouping
@@ -916,15 +914,6 @@ export const ChatGroupingRow = () => {
       />
     </Row>
   );
-};
-
-/** What each grouping does to the list, under its row. Settled chats are last in each. */
-const GROUPING_NOTES: Record<ChatGrouping, string> = {
-  day: "Today, then earlier chats. Settled chats last.",
-  none: "One list, newest first. Settled chats last.",
-  page: "Under the page each chat works on. Settled chats last.",
-  state:
-    "What needs you or finished first, then working chats, then settled ones.",
 };
 
 /** Kept in this browser rather than the settings file, so it applies at once and to every project. */
@@ -1018,9 +1007,13 @@ export const ChatDefaultsGroup = () => {
       })
       .catch(reportError);
   }, []);
-  const agentId =
-    agents.find((a) => a.id === defaults?.agentId)?.id ?? agents[0]?.id ?? "";
-  const asked = !defaults || known.some((k) => k.agentId === agentId);
+  const agent = agents.find((a) => a.id === defaults?.agentId) ?? agents[0];
+  const agentId = agent?.id ?? "";
+  const problem = unlisted[agentId];
+  const asked =
+    !defaults ||
+    problem !== undefined ||
+    known.some((k) => k.agentId === agentId);
   // An agent never run here is asked now; the server shares the answer with its own asking.
   useEffect(() => {
     if (asked || !agentId) {
@@ -1073,13 +1066,10 @@ export const ChatDefaultsGroup = () => {
   };
   // Another agent's models, efforts and modes are its own: they start from its defaults.
   const onAgent = (id: string) => save({ agentId: id });
-  const problem = unlisted[agentId];
   let modelDescription: string | undefined;
-  if (problem !== undefined) {
-    modelDescription = problem;
-  } else if (!listed) {
+  if (!listed && problem === undefined) {
     modelDescription = "Asking the agent for its models…";
-  } else if (models.length === 0) {
+  } else if (listed && models.length === 0) {
     modelDescription = "This agent has one model.";
   }
   const kept = { ...defaults, agentId };
@@ -1089,7 +1079,7 @@ export const ChatDefaultsGroup = () => {
   const mode = modes.find((m) => m.id === modeId);
   return (
     <Group
-      note="What a new chat in this project starts with. A chat can change each in its model menu."
+      note="Each chat can change these in its model menu."
       title="New chats"
     >
       <Row htmlFor="settings-chat-agent" setting="chat-agent" title="Agent">
@@ -1112,6 +1102,19 @@ export const ChatDefaultsGroup = () => {
       <Row
         description={modelDescription}
         htmlFor="settings-chat-model"
+        message={
+          problem === undefined || listed ? null : (
+            <AgentTrouble
+              details={problem}
+              hint={agent?.authHint}
+              onRetry={() =>
+                setUnlisted(({ [agentId]: _, ...others }) => others)
+              }
+            >
+              {agent?.name} didn’t list its models.
+            </AgentTrouble>
+          )
+        }
         setting="chat-model"
         title="Model"
       >
@@ -1120,11 +1123,7 @@ export const ChatDefaultsGroup = () => {
           disabled={models.length === 0}
           id="settings-chat-model"
           onChange={(model) => save({ ...kept, model })}
-          options={models.map((m) => ({
-            description: m.description,
-            label: m.name,
-            value: m.value,
-          }))}
+          options={models.map((m) => ({ label: m.name, value: m.value }))}
           // Unset, a thread starts with the first model the agent names.
           value={defaults.model ?? models[0]?.value ?? null}
         />
@@ -1424,37 +1423,93 @@ export const MachineAgentsGroup = () => {
   );
 };
 
+/** One of the server's agents: whether it has answered here, or the button that asks it. */
+const ServerAgentRow = ({
+  agent,
+  answered,
+}: {
+  agent: AgentConfig;
+  answered: boolean;
+}) => {
+  const [state, setState] = useState<
+    "answered" | "asking" | "unasked" | { problem: string }
+  >(answered ? "answered" : "unasked");
+  const ask = () => {
+    setState("asking");
+    api()
+      .request("agents.discover", { agentId: agent.id })
+      .then(() => setState("answered"))
+      .catch((error: unknown) => setState({ problem: messageOf(error) }));
+  };
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <AgentIcon agentId={agent.id} className="size-4.5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-body-semibold">{agent.name}</span>
+          <span className="truncate font-body-small text-muted-foreground">
+            {agent.package ?? agent.command}
+          </span>
+        </div>
+        {state === "answered" ? (
+          <Status tone="success">Ready</Status>
+        ) : (
+          <Button
+            disabled={state === "asking"}
+            onClick={ask}
+            variant="secondary"
+          >
+            {state === "asking" ? "Checking…" : "Check"}
+          </Button>
+        )}
+      </div>
+      {typeof state === "object" ? (
+        <div className="pl-11">
+          <AgentTrouble
+            details={state.problem}
+            hint={agent.authHint}
+            onRetry={ask}
+          >
+            {agent.name} didn’t answer.
+          </AgentTrouble>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 /**
  * In a browser there is no app to install or sign in agents: the server starts those it finds
  * on its computer, and says how to install one.
  */
 const ServerAgents = () => {
   const agents = useAgents((s) => s.agents);
+  /** The agents that have said what they offer, once the server is asked. */
+  const [answered, setAnswered] = useState<readonly string[] | null>(null);
   useEffect(() => {
     useAgents.getState().load();
+    api()
+      .request("agents.options", undefined)
+      .then((options) => setAnswered(options.map((o) => o.agentId)))
+      .catch((error: unknown) => {
+        setAnswered([]);
+        reportError(error);
+      });
   }, []);
+  if (!answered) {
+    return null;
+  }
   return (
     <section data-setting="machine-agents">
-      <Group note="The agents Ultrapaint starts on this computer. Install or sign in to one in a terminal, then start a new chat.">
+      <Group note="Install or sign in to an agent in a terminal, then start a new chat.">
         {agents.map((agent) => (
-          <div className="flex items-center gap-3 px-4 py-3" key={agent.id}>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <AgentIcon agentId={agent.id} className="size-4.5" />
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-body-semibold">{agent.name}</span>
-              <span className="truncate font-body-small text-muted-foreground">
-                {agent.package ? (
-                  <>
-                    <span className="text-foreground">{agent.package}</span>,
-                    run with npx when it isn’t installed
-                  </>
-                ) : (
-                  <span className="text-foreground">{agent.command}</span>
-                )}
-              </span>
-            </div>
-          </div>
+          <ServerAgentRow
+            agent={agent}
+            answered={answered.includes(agent.id)}
+            key={agent.id}
+          />
         ))}
       </Group>
     </section>

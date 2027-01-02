@@ -622,7 +622,6 @@ describe("the menus", () => {
           canvases: [],
           count: 1,
           implementation: "draft",
-          name: "Home",
           onCanvas: true,
           preset: null,
           statesFree: [],

@@ -47,6 +47,19 @@ describe("groupChats", () => {
     ]);
   });
 
+  it("by state, puts the chats that wait for the person before those only finished", () => {
+    const failed = chat("failed", { status: "error" });
+    const quiet = chat("quiet", { status: "unresponsive" });
+    const groups = groupChats([done, failed, quiet, asking, old], {
+      ...options,
+      grouping: "state",
+      unread: () => true,
+    });
+    expect(shape(groups)).toEqual([
+      [null, ["asking", "quiet", "failed", "done", "old"]],
+    ]);
+  });
+
   it("by day, says Today and Earlier, Settled last", () => {
     expect(shape(groupChats(all, { ...options, grouping: "day" }))).toEqual([
       ["Today", ["asking", "working", "reviewing", "done"]],

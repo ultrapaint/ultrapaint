@@ -1,9 +1,10 @@
 /**
  * Where an agent is working, on the canvas itself: the frame it is reading or editing is outlined
- * in that agent's colour and says what it is doing. Nothing here moves the canvas — following is
+ * in the agents' colour and says what it is doing. Nothing here moves the canvas — following is
  * asked for, in the strip under it.
  */
 import { useEffect, useRef } from "react";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { type AgentActivity, activityOnPage } from "../lib/agent-activity.ts";
 import { reveal } from "../lib/reveal.ts";
 import { useAgentActivityOf } from "../state/agent-activity.ts";
@@ -67,7 +68,7 @@ export const PresenceLabel = ({ pageId }: { pageId: string }) => {
         openMenuAt(e, { kind: "thread", threadId: here.threadId })
       }
     >
-      <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-agent-foreground motion-reduce:animate-none" />
+      <WorkingMark className="size-3 text-agent-foreground" />
       <span className="min-w-0 truncate">
         {here.name} · {VERBS[here.action]}
       </span>

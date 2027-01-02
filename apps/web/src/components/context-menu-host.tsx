@@ -1,107 +1,15 @@
 /**
  * Draws the context menu `state/context-menu.ts` asks for: the entries of its target, at the
- * pointer or against the element it was opened from. Mounted once, beside the dialogs.
+ * pointer or against the element it was opened from. Words and dividers alone, with no icon and no
+ * heading (ADR 0016). Mounted once, beside the dialogs.
  */
 
-import type { ViewportPreset } from "@ultrapaint/contracts/pages";
-import {
-  ArrowDown,
-  ArrowDownToLine,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpDown,
-  ArrowUpToLine,
-  Bot,
-  BotMessageSquare,
-  Brush,
-  Check,
-  CheckCheck,
-  Circle,
-  CircleCheck,
-  CircleDashed,
-  ClipboardCopy,
-  ClipboardPaste,
-  Code,
-  Columns3,
-  Command as CommandMark,
-  Component,
-  Copy,
-  CopyPlus,
-  CornerLeftUp,
-  Download,
-  Eye,
-  EyeOff,
-  FileCheck,
-  FileCode,
-  FilePlus2,
-  FileUp,
-  Focus,
-  FolderInput,
-  Frame,
-  Grid3x3,
-  Group,
-  Hand,
-  ImageIcon,
-  Import,
-  Keyboard,
-  Layers,
-  Link,
-  Link2Off,
-  Lock,
-  LockOpen,
-  type LucideIcon,
-  Maximize,
-  MessageCircle,
-  MessageSquare,
-  MessageSquarePlus,
-  MessagesSquare,
-  Monitor,
-  MonitorSmartphone,
-  MousePointer2,
-  PanelLeft,
-  PanelRight,
-  Pencil,
-  PencilRuler,
-  PenTool,
-  Play,
-  Plus,
-  Pointer,
-  Redo2,
-  RefreshCw,
-  RotateCcw,
-  Rows3,
-  Scan,
-  Scissors,
-  Send,
-  Settings,
-  Slash,
-  SlidersHorizontal,
-  Smartphone,
-  Sparkles,
-  Square,
-  SquareDashed,
-  SquareDashedMousePointer,
-  SquarePlus,
-  StickyNote,
-  Tablet,
-  TextCursorInput,
-  Trash2,
-  Type,
-  Undo2,
-  Ungroup,
-  Unlink,
-  Unplug,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { Check } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import {
   Menu,
   MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuSeparator,
   MenuShortcut,
@@ -116,7 +24,6 @@ import {
   menuFor,
   runMenuAction,
 } from "../lib/menu-actions.ts";
-import type { SubmenuId } from "../lib/menu-model.ts";
 import { useAgents } from "../state/agents.ts";
 import { useComments } from "../state/comments.ts";
 import {
@@ -128,164 +35,6 @@ import {
 import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { useProject } from "../state/project.ts";
-
-type ActKind = MenuAction["act"]["kind"];
-
-/** The icon of an item, by what it does; those that differ by their argument are told below. */
-const ICONS: Partial<Record<ActKind, LucideIcon>> = {
-  adopt: Import,
-  copy: Copy,
-  copyLink: Link,
-  copyName: Copy,
-  copyPng: ImageIcon,
-  copyRef: Copy,
-  copySvg: PenTool,
-  copyText: Copy,
-  cut: Scissors,
-  delete: Trash2,
-  detach: Unplug,
-  duplicate: CopyPlus,
-  duplicateWithAgent: Bot,
-  editComponent: PencilRuler,
-  editText: Pencil,
-  goTo: ArrowRight,
-  implement: Code,
-  insert: Plus,
-  insertCanvas: SquarePlus,
-  link: Link,
-  linkUrl: Link,
-  makeApp: Component,
-  markImplemented: FileCheck,
-  note: StickyNote,
-  open: MessageSquare,
-  openBoard: ArrowRight,
-  openCanvas: ArrowRight,
-  paste: ClipboardPaste,
-  ready: CheckCheck,
-  readyAll: CheckCheck,
-  removeUrl: Link2Off,
-  rename: TextCursorInput,
-  resetLook: RotateCcw,
-  saveSvg: Download,
-  selectElement: SquareDashedMousePointer,
-  selectParent: CornerLeftUp,
-  setUrl: Link,
-  state: CircleDashed,
-  stop: Square,
-  takeOver: Brush,
-  unlink: Unlink,
-  unwrap: Ungroup,
-  updateFromCode: RefreshCw,
-  viewCode: FileCode,
-  zoomTo: Focus,
-};
-
-const SUBMENU_ICONS: Partial<Record<SubmenuId, LucideIcon>> = {
-  arrange: ArrowUpDown,
-  code: Code,
-  copyAs: ClipboardCopy,
-  copyTo: Copy,
-  layers: Layers,
-  link: Link,
-  moveTo: FolderInput,
-  preset: MonitorSmartphone,
-  send: Send,
-  state: CircleDashed,
-  wrap: Group,
-};
-
-/** The commands' own, by their id in `commands.ts`: the menus' and the Actions bar's. */
-export const COMMAND_ICONS: Record<string, LucideIcon> = {
-  closeProject: X,
-  copy: Copy,
-  cut: Scissors,
-  grid: Grid3x3,
-  importFigma: FileUp,
-  newCanvas: SquarePlus,
-  newChat: Sparkles,
-  newPage: FilePlus2,
-  palette: CommandMark,
-  paste: ClipboardPaste,
-  redo: Redo2,
-  "right:code": Code,
-  "right:comments": MessageSquare,
-  "right:design": SlidersHorizontal,
-  settings: Settings,
-  shortcuts: Keyboard,
-  toggleAll: Maximize,
-  toggleComments: MessagesSquare,
-  toggleLeft: PanelLeft,
-  toggleRight: PanelRight,
-  "tool:comment": MessageCircle,
-  "tool:ellipse": Circle,
-  "tool:group": SquareDashed,
-  "tool:interact": Pointer,
-  "tool:line": Slash,
-  "tool:pan": Hand,
-  "tool:pen": PenTool,
-  "tool:rectangle": Square,
-  "tool:select": MousePointer2,
-  "tool:text": Type,
-  undo: Undo2,
-  "workspace:design": Frame,
-  "workspace:presentation": Play,
-  zoom100: Scan,
-  zoomFit: Maximize,
-  zoomIn: ZoomIn,
-  zoomOut: ZoomOut,
-  zoomSelection: Focus,
-};
-
-const WRAP_ICONS = { column: Rows3, group: Group, row: Columns3 } as const;
-
-const ARRANGE_ICONS = {
-  bottom: ArrowDownToLine,
-  down: ArrowDown,
-  top: ArrowUpToLine,
-  up: ArrowUp,
-} as const;
-
-const PRESET_ICONS: Partial<Record<ViewportPreset, LucideIcon>> = {
-  desktop: Monitor,
-  mobile: Smartphone,
-  tablet: Tablet,
-};
-
-export const iconOf = ({ act }: MenuAction): LucideIcon | undefined => {
-  switch (act.kind) {
-    case "ask":
-      return act.newChat ? BotMessageSquare : Bot;
-    case "variations":
-      return Sparkles;
-    case "comment":
-      return MessageSquarePlus;
-    case "wrap":
-      return WRAP_ICONS[act.in];
-    case "arrange":
-      return ARRANGE_ICONS[act.to];
-    case "preset":
-      return PRESET_ICONS[act.preset];
-    case "move":
-      return act.by < 0 ? ArrowUp : ArrowDown;
-    case "copyTo":
-      return act.move ? FolderInput : Copy;
-    // Items that say one thing or its opposite have an icon for each.
-    case "hide":
-      return act.hidden ? EyeOff : Eye;
-    case "follow":
-      return act.follow ? Eye : EyeOff;
-    case "lock":
-      return act.locked ? Lock : LockOpen;
-    case "resolve":
-      return act.resolved ? CircleCheck : Undo2;
-    case "send":
-      return act.threadId === null ? Bot : MessageSquarePlus;
-    case "command":
-      return COMMAND_ICONS[act.id];
-    default:
-      return ICONS[act.kind];
-  }
-};
 
 /**
  * An element keeps the menu against it while it moves, and where it last was once it is gone: a
@@ -320,17 +69,6 @@ const choose = (action: MenuAction) => {
   runMenuAction(action);
 };
 
-/** An entry's icon: an item's by what it does, a submenu's by what it gathers. */
-const entryIcon = (entry: MenuEntry): LucideIcon | undefined => {
-  if (entry.kind === "submenu") {
-    return SUBMENU_ICONS[entry.id];
-  }
-  return entry.kind === "item" ? iconOf(entry.action) : undefined;
-};
-
-/** An icon picked by what it stands for, drawn as its menu row sizes it. */
-export const Glyph = ({ icon: Icon }: { icon: LucideIcon }) => <Icon />;
-
 const isDestructive = (entry: MenuEntry) =>
   entry.kind === "item" && entry.destructive === true;
 
@@ -350,49 +88,21 @@ const groupsOf = (entries: readonly MenuEntry[]) => {
   const last = entries.filter(isDestructive);
   const rest = groups
     .map((g) => g.filter((e) => !isDestructive(e)))
-    .filter((g) => g.some((e) => e.kind !== "label"));
+    .filter((g) => g.length > 0);
   return last.length > 0 ? [...rest, last] : rest;
-};
-
-/**
- * A group shows its icons when every entry of it has one, icons being all or none, and they
- * differ: a submenu's choices (the canvases to copy to, the pages to link to) would all carry
- * the submenu's, which says nothing.
- */
-const iconsShown = (group: readonly MenuEntry[]) => {
-  const icons = group
-    .filter((e) => e.kind !== "label")
-    .map((e) => entryIcon(e));
-  return (
-    icons.length > 0 &&
-    icons.every((icon) => icon !== undefined) &&
-    (icons.length === 1 || new Set(icons).size > 1)
-  );
 };
 
 const Entry = ({
   entry,
-  icons,
   inset,
 }: {
   entry: MenuEntry;
-  /** Whether its group shows icons. */
-  icons: boolean;
-  /** Whether its words line up with those of a group that shows icons. */
+  /** Whether its words leave room on their left for a tick. */
   inset: boolean;
 }) => {
-  const icon = icons ? entryIcon(entry) : undefined;
   switch (entry.kind) {
     case "separator":
       return null;
-    case "label":
-      return (
-        <MenuGroup>
-          <MenuGroupLabel className="max-w-64 truncate">
-            {entry.label}
-          </MenuGroupLabel>
-        </MenuGroup>
-      );
     case "submenu":
       return (
         <MenuSub>
@@ -401,7 +111,6 @@ const Entry = ({
             // The primitive styles the attribute whatever its value: absent unless inset.
             inset={inset || undefined}
           >
-            {icon ? <Glyph icon={icon} /> : null}
             {entry.label}
           </MenuSubTrigger>
           <MenuSubContent alignOffset={4} className="min-w-40">
@@ -418,7 +127,6 @@ const Entry = ({
           onSelect={() => choose(entry.action)}
           variant={entry.destructive ? "destructive" : "default"}
         >
-          {icon ? <Glyph icon={icon} /> : null}
           <span className="truncate">{entry.label}</span>
           {entry.checked ? (
             // On the left, as a menu's check is, clear of the shortcut on the right.
@@ -440,8 +148,6 @@ const Entry = ({
 
 const Entries = ({ entries }: { entries: readonly MenuEntry[] }) => {
   const groups = groupsOf(entries);
-  const shown = groups.map(iconsShown);
-  const anyIcons = shown.some(Boolean);
   // A menu with a ticked row leaves room on the left of every row for the tick.
   const anyChecks = entries.some(
     (e) => e.kind === "item" && e.checked !== undefined
@@ -453,10 +159,7 @@ const Entries = ({ entries }: { entries: readonly MenuEntry[] }) => {
       {group.map((entry, i) => (
         <Entry
           entry={entry}
-          icons={shown[g] === true}
-          inset={
-            ((anyIcons && !shown[g]) || anyChecks) && entry.kind !== "label"
-          }
+          inset={anyChecks}
           // biome-ignore lint/suspicious/noArrayIndexKey: two items may share a label (two canvases of one name).
           key={`${entry.kind}-${i}`}
         />

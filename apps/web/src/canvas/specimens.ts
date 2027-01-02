@@ -1,6 +1,6 @@
 /**
  * Pictures of single nodes, drawn in a frame of the editor's page nobody sees (ADR 0008): the
- * Library's thumbnails, the threads' pictures, the toolbar's options and the screenshots
+ * Library's thumbnails, the toolbar's options and the screenshots
  * agents ask for. One node at a time, in the design's look and the system components as every
  * frame draws them (ADR 0015), then captured; for the review's picture, measured too (ADR 0020).
  */

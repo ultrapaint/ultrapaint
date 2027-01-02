@@ -242,20 +242,25 @@ interface Held {
   readonly holding: boolean;
 }
 
-const Picker = ({
+/** The picker itself, for a popup of its own (`ColorPick`) or a tab of a colour field's list. */
+export const Picker = ({
   label,
   onCancel,
   onPreview,
   onSet,
   opaque,
+  swatches = true,
   theme,
   value,
-}: Omit<ColorPickProps, "drawn">) => {
+}: Omit<ColorPickProps, "drawn"> & {
+  /** Whether it offers the design system's colours, which a list beside it may already. */
+  swatches?: boolean;
+}) => {
   // As saved: a token drawn while it is dragged does not redraw what is offered.
   const ds = useDesignSystem((s) => s.saved);
   const rows = useMemo(
-    () => (ds ? offersOf(ds, theme ?? defaultTheme(ds)) : []),
-    [ds, theme]
+    () => (ds && swatches ? offersOf(ds, theme ?? defaultTheme(ds)) : []),
+    [ds, swatches, theme]
   );
   const [held, setHeld] = useState<Held | null>(null);
   /** Takes back what is drawn and not yet set, should the picker close in the middle of a drag. */

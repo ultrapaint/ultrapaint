@@ -153,8 +153,8 @@ keeping withdrawn cards answerable as prompts (a prompt the agent did not ask fo
 
 A form's text field paired with a field of options is that question's answer in the person's own
 words, never a question of its own: `<id>:other` (the editor's), `<id>_custom` (Claude Code),
-`<id>_note` or a `_meta.codex` user note (Codex), `<id>__other`. Every question takes typing in
-the composer, a yes or no and a choice without a paired field included; a typed answer stands
+`<id>_note` or a `_meta.codex` user note (Codex), `<id>__other`. Every question takes typing on
+its card, a yes or no and a choice without a paired field included; a typed answer stands
 instead of the options picked. `ask_user` pairs an `<id>:other` field with every question.
 
 The cost: an MCP server's own form may get back a value outside its options, which a strict server

@@ -299,12 +299,16 @@ The editor's own colours are made the same way, by a colour system of its own on
 template (`apps/web/src/lib/editor-theme.ts`), once for each theme: the theme's background, its
 accent as the primary, the danger, warning and success statuses, and its contrast, from 20 to
 100. The three for light and the three for dark are a **colour preset**, picked under Colours in Settings ›
-Appearance: Paper (a warm off-white and ultramarine, 35, the default), Graphite, Moss, Clay and
+Appearance: Paper (a warm off-white and ultramarine, 30, the default), Graphite, Moss, Clay and
 Tide, or Custom, the person's own six, which starts as a copy of the preset they were on. An accent
-picked before presets existed, or Increase contrast turned on, is kept as a Custom preset on Paper's
-backgrounds. A preset is kept at one of three scopes, picked above the presets: **Me everywhere**, the
-person's in every project (`preferences.appearance`); **Me in this project**, the person's in one
-project (`editorColors:<repo>` in their profile's preferences); and **Everyone in this project**,
+picked before presets existed is kept as a Custom preset on Paper's backgrounds. How much contrast
+the person needs is not a colour of theirs: **Contrast** is a preference of its own, System (the
+computer's own setting), Standard (the preset's) or High, which raises both themes to at least 70
+(`EDITOR_CONTRAST`). A Custom of the person's own has a contrast for each theme, which wins, and
+Contrast is not offered beside it. A preset is kept at one of three scopes, picked above the presets: **For me, everywhere**, the
+person's in every project (`preferences.appearance`); **For me, in this project**, the person's in one
+project (`editorColors:<repo>` in their profile's preferences); and **For everyone in this
+project**,
 the project's for each person who opens it (`editorColors` in `ultrapaint.config.json`). The person's
 own for the project wins, then the project's, then the person's everywhere, then Paper
 (`colorPresetInForce`, `apps/web/src/state/project-color-presets.ts`). Each scope shows and edits
@@ -313,9 +317,15 @@ person changes them, and draws them over `apps/web/src/theme.css`, which holds P
 `pnpm --filter @ultrapaint/web theme` writes it, and a test keeps it equal to what the system makes.
 The browser keeps the last colours it drew and draws them again before the editor's code loads, so a
 reload starts in the person's colours. `styles.css` keeps only the canvas's own colours. The
-chrome's text has three levels, the foreground, `muted-foreground` and `faint-foreground`, each its
-role's colour rather than an opacity of another. A field's edge is a quiet neutral step at rest and
-the 3:1 step under the pointer. On a dark theme, the quiet steps stand past the raised surface, so a
+chrome's text has four levels: the foreground for names and values, `base-foreground` for what is
+read at length, `muted-foreground` for labels and what is not set, and `faint-foreground` for what
+is looked up (an age, a key, a count). Each is its role's colour, set by the ratio it has on the
+background (about 16, 10, 6 and 3.7 to 1 at the default contrast), never an opacity of another. A
+field that is typed in is told by its fill, a step off the surface under it: its edge is only there
+under the pointer, a quiet neutral step. A field that is chosen from, a select or a button that opens
+one, is told by an outline and its chevron, with no fill, so a column of them says which take the
+keys. The focus is the only edge that stands out: one pixel of the accent in an inspector
+(`--field-ring`), where thirty fields stand 8px apart, and two elsewhere. On a dark theme, the quiet steps stand past the raised surface, so a
 field or a hovered row on a card stands as far from the card as it does from a light page.
 
 Ruled out: a perceptual contrast model, since the checks the editor and agents run elsewhere are

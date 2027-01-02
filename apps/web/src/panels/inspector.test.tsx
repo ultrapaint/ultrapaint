@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useKeymap } from "../lib/keymap.ts";
 import { openBoard, useBoard } from "../state/board.ts";
 import { useComponents } from "../state/components.ts";
+import { closeMenu, useContextMenu } from "../state/context-menu.ts";
 import { useDesignSystem } from "../state/design-system.ts";
 import { editFrameAs, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -115,11 +116,11 @@ afterEach(() => {
 });
 
 describe("the inspector's sections", () => {
-  it("leave where a node leads, and a page's route, to the Presentation tab (ADR 0016)", () => {
+  it("leave where a node leads to the Presentation tab, and hold a page's route (ADR 0016)", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
     expect(container.textContent).not.toContain("Goes to");
     act(() => select({ frame: HOME, nodeId: "home" }));
-    expect(container.textContent).not.toContain("Route");
+    expect(container.textContent).toContain("Route");
     expect(container.textContent).toContain("Viewport");
   });
 
@@ -218,24 +219,21 @@ describe("a page's Theme (ADR 0011)", () => {
   });
 });
 
-/** The three Wrap buttons, by their name: "Wrap in a row", or why they cannot wrap. */
-const WRAP = /wrap/i;
-
-describe("the inspector's wrap actions", () => {
-  const wrapButtons = () =>
-    [...container.querySelectorAll("button")].filter((b) =>
-      WRAP.test(b.getAttribute("aria-label") ?? "")
-    );
-  const disabled = () => wrapButtons().map((b) => b.disabled);
-
-  it("follow the selection from siblings to nodes of two parents and back", () => {
+describe("the inspector's header", () => {
+  it("opens the selection's own menu, which holds what is done with it", () => {
     act(() => select({ frame: HOME, nodeId: "title" }));
-    act(() => toggleSelected({ frame: HOME, nodeId: "lede" }));
-    expect(disabled()).toEqual([false, false, false]);
-    act(() => toggleSelected({ frame: HOME, nodeId: "caption" }));
-    expect(disabled()).toEqual([true, true, true]);
-    act(() => toggleSelected({ frame: HOME, nodeId: "caption" }));
-    expect(disabled()).toEqual([false, false, false]);
+    const actions = container.querySelector<HTMLButtonElement>(
+      'button[aria-label^="Actions for"]'
+    );
+    expect(actions?.getAttribute("aria-expanded")).toBe("false");
+    act(() => actions?.click());
+    expect(useContextMenu.getState().request?.target).toEqual({
+      frame: HOME,
+      kind: "node",
+      nodeId: "title",
+    });
+    expect(actions?.getAttribute("aria-expanded")).toBe("true");
+    act(() => closeMenu());
   });
 });
 
@@ -1124,6 +1122,12 @@ describe("the Colours used section", () => {
     act(() => select({ frame: HOME, nodeId: "card" }));
     fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
     openField("#ffffff");
+    // A raw colour opens on Custom; the tokens are their own tab.
+    await act(async () =>
+      [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
+        .find((tab) => tab.textContent === "Tokens")
+        ?.click()
+    );
     pick("primary");
     await act(() => fakeApi.requested("documents.apply"));
     expect(applied()).toEqual({

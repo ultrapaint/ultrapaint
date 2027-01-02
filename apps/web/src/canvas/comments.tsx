@@ -6,7 +6,6 @@ import {
   CircleCheck,
   Cog,
   Ellipsis,
-  Pencil,
   Trash2,
   Undo2,
   X,
@@ -483,12 +482,8 @@ const Card = ({ comment }: { comment: Comment }) => {
               <TooltipContent>More</TooltipContent>
             </Tooltip>
             <MenuContent align="end" className="w-40">
-              <MenuItem onSelect={() => setEditing(true)}>
-                <Pencil />
-                Edit
-              </MenuItem>
+              <MenuItem onSelect={() => setEditing(true)}>Edit</MenuItem>
               <MenuItem onSelect={remove} variant="destructive">
-                <Trash2 />
                 Delete
               </MenuItem>
             </MenuContent>

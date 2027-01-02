@@ -1,6 +1,6 @@
 /**
  * How the chat list groups its chats (ADR 0019), by the person's Group chats setting: by state
- * (what needs them or finished on top, then Working, then Settled), by day, by page, or not at
+ * (what needs them on top, then what finished, then Working, then Settled), by day, by page, or not at
  * all. Settled chats are last in every grouping, in a group that folds.
  */
 import type { Thread } from "@ultrapaint/contracts/threads";
@@ -37,6 +37,14 @@ interface Options {
 const isToday = (at: number, now: number) =>
   new Date(at).toDateString() === new Date(now).toDateString();
 
+/** What waits for the person first: their answer, then an agent gone quiet, then a failure. */
+const URGENCY: Partial<Record<string, number>> = {
+  asks: 0,
+  stopped: 2,
+  unresponsive: 1,
+};
+const LEAST_URGENT = 3;
+
 const group = (
   key: string,
   label: string | null,
@@ -53,12 +61,17 @@ export const groupChats = (
   const listed = threads.filter((t) => t.settledAt === undefined);
   const groups: ChatGroup[] = [];
   if (grouping === "state") {
-    const working = (t: Thread) => rowState(t, unread(t))?.kind === "working";
+    const kindOf = (t: Thread) => rowState(t, unread(t))?.kind;
+    const working = (t: Thread) => kindOf(t) === "working";
+    const urgency = (t: Thread) => URGENCY[kindOf(t) ?? ""] ?? LEAST_URGENT;
     groups.push(
       group(
         "top",
         null,
-        listed.filter((t) => !working(t))
+        // A stable sort: chats of one urgency stay in the order given.
+        listed
+          .filter((t) => !working(t))
+          .sort((a, b) => urgency(a) - urgency(b))
       )
     );
     groups.push(group("working", "Working", listed.filter(working), true));

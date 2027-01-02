@@ -140,7 +140,7 @@ const stateOf = (
 /** What the agent hears of a chat: where it stands and, once its turn ended, what it said. */
 const reportOf = (thread: Thread, items: readonly ThreadItem[]): ChatReport => {
   const state = stateOf(thread, items);
-  // As the turn card counts them: a review round's findings and a prompt sent into the turn under
+  // As the chat counts them: a review round's findings and a prompt sent into the turn under
   // way started no turn.
   const asked = items.findLast(
     (i) => i.kind === "user" && i.review === undefined && i.steer !== true

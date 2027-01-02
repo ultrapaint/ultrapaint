@@ -12,12 +12,9 @@ import {
   CircleAlert,
   CircleCheck,
   Ellipsis,
-  EyeOff,
-  FileCode,
   RefreshCw,
   Sparkles,
   TriangleAlert,
-  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,10 +118,7 @@ const More = ({ problem }: { problem: Problem }) => {
       </MenuTrigger>
       <MenuContent align="start" className="w-52">
         {file ? (
-          <MenuItem onSelect={() => showInFile(file)}>
-            <FileCode />
-            Show in file
-          </MenuItem>
+          <MenuItem onSelect={() => showInFile(file)}>Show in file</MenuItem>
         ) : null}
         {file && leave ? <MenuSeparator /> : null}
         {leave ? (
@@ -132,13 +126,11 @@ const More = ({ problem }: { problem: Problem }) => {
             <MenuItem
               onSelect={() => setIgnored(problem.id, "me", true, present)}
             >
-              <EyeOff />
               Ignore for me
             </MenuItem>
             <MenuItem
               onSelect={() => setIgnored(problem.id, "project", true, present)}
             >
-              <Users />
               Ignore for the project
             </MenuItem>
           </>

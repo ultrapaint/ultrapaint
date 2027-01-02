@@ -19,8 +19,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
-  Trash2,
   Wand2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -198,14 +196,12 @@ const PatternRow = ({ item, open }: { item: SystemItem; open: boolean }) => (
       />
       <MenuContent align="end" className="w-52">
         <MenuItem onSelect={() => changePatternWithAgent(item.name)}>
-          <Sparkles />
           Change with an agent…
         </MenuItem>
         <MenuItem
           onSelect={() => deletePattern(item.name)}
           variant="destructive"
         >
-          <Trash2 />
           Delete
         </MenuItem>
       </MenuContent>

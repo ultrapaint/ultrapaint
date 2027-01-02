@@ -159,10 +159,32 @@ const rows = () => [
 /** Each row as it is read: a palette's by its name, a list row by its text. */
 const rowNames = () =>
   rows().map((row) => row.getAttribute("aria-label") ?? row.textContent);
-const LIST = [
-  "primarySemantic$color-primary",
-  "backgroundSemantic$color-background",
-];
+const LIST = ["primary", "background"];
+/** The names of the open list's tabs, the current one first. */
+const tabs = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      '[aria-label="Colours"] [role="tab"]'
+    ),
+  ]
+    .toSorted(
+      (a, b) =>
+        Number(b.getAttribute("aria-selected") === "true") -
+        Number(a.getAttribute("aria-selected") === "true")
+    )
+    .map((tab) => tab.textContent);
+/** Opens a tab of the list; the focus is back in the field a moment after. */
+const openTab = (name: string) =>
+  act(async () => {
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[aria-label="Colours"] [role="tab"]'
+      ),
+    ]
+      .find((tab) => tab.textContent === name)
+      ?.click();
+    await Promise.resolve();
+  });
 /** The swatches of a palette's row, by their names. */
 const swatchesOf = (name: string) =>
   [
@@ -211,10 +233,13 @@ const lastCall = (method: string) =>
   fakeApi.calls.findLast((c) => c.method === method)?.input;
 
 describe("a colour field's palettes (UP-136)", () => {
-  it("are rows of swatches, each named for its palette, under the semantic colours", () => {
+  it("are a tab of their own beside the semantic colours, rows of swatches each named for its palette", async () => {
     showing([box("$color-primary")]);
     openField("primary");
-    expect(rowNames()).toEqual([...LIST, "Blue", "Red", "Clear"]);
+    expect(tabs()).toEqual(["Tokens", "Palettes", "Custom"]);
+    expect(rowNames()).toEqual([...LIST, "Clear"]);
+    await openTab("Palettes");
+    expect(rowNames()).toEqual(["Blue", "Red", "Clear"]);
     expect(swatchesOf("Blue")).toEqual(ALL_STEPS.map((s) => `blue-${s}`));
     expect(swatchesOf("Red")).toEqual([
       "red-50",
@@ -228,12 +253,21 @@ describe("a colour field's palettes (UP-136)", () => {
     ]);
   });
 
+  it.each([
+    ["a semantic colour", "$color-primary", "primary", "Tokens"],
+    ["a shade", "$color-blue-300", "blue-300", "Palettes"],
+    ["a colour of its own", "#123456", "#123456", "Custom"],
+  ])("open at the tab %s is on", (_, fill, shown, tab) => {
+    showing([box(fill)]);
+    openField(shown);
+    expect(tabs()[0]).toBe(tab);
+  });
+
   /** Opens the box's field and goes down to the first palette's first swatch. */
-  const toTheFirstPalette = () => {
+  const toTheFirstPalette = async () => {
     openField("primary");
-    for (const _ of [1, 2, 3]) {
-      press("ArrowDown");
-    }
+    await openTab("Palettes");
+    press("ArrowDown");
   };
   const across = (times: number) => {
     for (const _ of Array.from({ length: times })) {
@@ -241,17 +275,17 @@ describe("a colour field's palettes (UP-136)", () => {
     }
   };
 
-  it("are gone along with the arrow keys, from the last list row down into the first palette", () => {
+  it("are gone along with the arrow keys, down into the first palette", async () => {
     showing([box("$color-primary")]);
-    toTheFirstPalette();
+    await toTheFirstPalette();
     expect(highlighted()).toBe("blue-50");
     across(6);
     expect(highlighted()).toBe("blue-600");
   });
 
-  it("are gone up and down at the same step", () => {
+  it("are gone up and down at the same step", async () => {
     showing([box("$color-primary")]);
-    toTheFirstPalette();
+    await toTheFirstPalette();
     across(6);
     press("ArrowDown");
     expect(highlighted()).toBe("red-600");
@@ -259,9 +293,9 @@ describe("a colour field's palettes (UP-136)", () => {
     expect(highlighted()).toBe("blue-600");
   });
 
-  it("read the swatch the keyboard is on under them", () => {
+  it("read the swatch the keyboard is on under them", async () => {
     showing([box("$color-primary")]);
-    toTheFirstPalette();
+    await toTheFirstPalette();
     across(6);
     expect(readout()).toBe("blue-600#666666");
   });
@@ -272,7 +306,7 @@ describe("a colour field's palettes (UP-136)", () => {
   ])("set the field to the swatch %s", async (_, take) => {
     showing([box("$color-primary")]);
     fakeApi.respond("documents.apply", () => ({ changes: [], created: [] }));
-    toTheFirstPalette();
+    await toTheFirstPalette();
     across(6);
     take();
     await act(() => fakeApi.requested("documents.apply"));
@@ -292,16 +326,16 @@ describe("a colour field's palettes (UP-136)", () => {
     ["the lower of two as near", 1, "red-50"],
   ])(
     "are gone down onto a palette missing the step at its nearest shade, %s",
-    (_, steps, landed) => {
+    async (_, steps, landed) => {
       showing([box("$color-primary")]);
-      toTheFirstPalette();
+      await toTheFirstPalette();
       across(steps);
       press("ArrowDown");
       expect(highlighted()).toBe(landed);
     }
   );
 
-  it("are gone down into from the list at a palette's first shade, whatever its step", () => {
+  it("are gone down into at a palette's first shade, whatever its step", async () => {
     showing([box("$color-primary")], {
       ...ds,
       colors: [
@@ -309,7 +343,7 @@ describe("a colour field's palettes (UP-136)", () => {
         palette("Green", "green", [100, 200, 300]),
       ],
     });
-    toTheFirstPalette();
+    await toTheFirstPalette();
     expect(highlighted()).toBe("green-100");
   });
 
@@ -331,9 +365,10 @@ describe("a colour field's palettes (UP-136)", () => {
       [...document.querySelectorAll('[role="option"]')].map(
         (o) => o.textContent
       )
-    ).toEqual(["blue-600Blue$color-blue-600", "Use arbitraryblue-6"]);
+    ).toEqual(["blue-600", "Use arbitraryblue-6"]);
+    expect(tabs()).toEqual([]);
     type("");
-    expect(rowNames()).toEqual([...LIST, "Blue", "Red", "Clear"]);
+    expect(rowNames()).toEqual([...LIST, "Clear"]);
   });
 
   it("are left out of a design system with none, its colours the list they were", () => {
@@ -355,22 +390,16 @@ describe("a colour field's palettes (UP-136)", () => {
     expect(rowNames()).toEqual(["Blue", "Red", "Clear"]);
   });
 
-  it("are gone down from a swatch that Use nearest offers too, as from any swatch", () => {
-    // Palettes only, so that the two ways are the list above them; `#555556` is nearest
-    // blue-500, the sixth swatch of Blue.
-    showing([box("#555556")], { ...ds, colors: ds.colors.slice(1) });
+  it("leave the ways onto the system to the picker's tab", () => {
+    // `#555556` is nearest blue-500.
+    showing([box("#555556")]);
     openField("#555556");
-    expect(rowNames().slice(0, 2)).toEqual([
-      "Use nearestblue-500#555555",
+    expect(tabs()[0]).toBe("Custom");
+    expect(rowNames()).toEqual([
+      "Use nearestblue-500",
       "New token from this value…",
+      "Clear",
     ]);
-    for (const _ of [1, 2, 3]) {
-      press("ArrowDown");
-    }
-    across(5);
-    expect(highlighted()).toBe("blue-500");
-    press("ArrowDown");
-    expect(highlighted()).toBe("red-600");
   });
 
   it.each([

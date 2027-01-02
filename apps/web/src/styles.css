@@ -77,8 +77,11 @@
   --spacing-control-lg: 2.25rem;
   /* A row's height, under a control's: a menu's item, a select's option, a list's row. */
   --spacing-row: 1.75rem;
-  --animate-ray: ray 1s ease-in-out infinite;
-  --animate-agent-sweep: agent-sweep 1.8s linear infinite;
+  /* The agent at work, as an icon: a drop that fills with paint and dries. A window rises over the
+     full one, which moves against it and so stays in place (work-paint.tsx). */
+  --animate-mark-level: mark-level 2.2s cubic-bezier(0.45, 0.05, 0.35, 1)
+    infinite;
+  --animate-mark-fill: mark-fill 2.2s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
   /* A task under way with no known end: a third of the track passes along it. */
   --animate-progress: progress 1.4s var(--ease-move) infinite;
   /* The splash's bar: the wet paint behind the brush shines, and the splash wipes away left to
@@ -101,15 +104,6 @@
   --leading-*: initial;
   --tracking-*: initial;
 
-  @keyframes agent-sweep {
-    from {
-      background-position: 100% 0;
-    }
-    to {
-      background-position: -150% 0;
-    }
-  }
-
   @keyframes progress {
     from {
       transform: translateX(-100%);
@@ -119,15 +113,31 @@
     }
   }
 
-  @keyframes ray {
-    0%,
-    100% {
-      opacity: 0.2;
+  @keyframes mark-level {
+    from {
+      transform: translateY(100%);
     }
-    50% {
+    55%,
+    75% {
       opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: none;
     }
   }
+
+  @keyframes mark-fill {
+    from {
+      transform: translateY(-100%);
+    }
+    55%,
+    to {
+      transform: none;
+    }
+  }
+
   @keyframes splash-wet {
     from {
       opacity: 0.12;
@@ -257,9 +267,9 @@
    control's is body-small-medium. */
 @utility font-control {
   font-family: var(--face-text);
-  font-size: calc(0.875rem * var(--text-scale, 1));
+  font-size: calc(var(--control-text, 0.875rem) * var(--text-scale, 1));
   font-weight: 500;
-  line-height: calc(1.25rem * var(--text-scale, 1));
+  line-height: calc(var(--control-line, 1.25rem) * var(--text-scale, 1));
   letter-spacing: 0;
 }
 
@@ -267,10 +277,29 @@
    body-small. */
 @utility font-field {
   font-family: var(--face-text);
-  font-size: calc(0.875rem * var(--text-scale, 1));
-  font-weight: 400;
-  line-height: calc(1.25rem * var(--text-scale, 1));
+  font-size: calc(var(--control-text, 0.875rem) * var(--text-scale, 1));
+  font-weight: var(--field-weight, 400);
+  line-height: calc(var(--control-line, 1.25rem) * var(--text-scale, 1));
   letter-spacing: 0;
+
+  /* The face stands taller than a line of 1rem, so an input draws it 1px low; on a line of the
+     field's own height it stands level with its label. */
+  &:is(input) {
+    line-height: calc(var(--spacing-control) - 2px);
+  }
+}
+
+/* An inspector and what opens from it (`components/ui/density.ts`): every control and row 24px
+   high, all its text 12px, and a value half a step heavier, which keeps its colour at that size. */
+@utility dense {
+  --spacing-control: 1.5rem;
+  --spacing-row: 1.5rem;
+  --radius-md: 0.3125rem;
+  --control-text: 0.75rem;
+  --control-line: 1rem;
+  --field-weight: 450;
+  /* A field's focus is its edge alone: thirty of them stand close, and focus moves nothing. */
+  --field-ring: 0px;
 }
 
 /* Bold in running text, a table's header. */
@@ -319,6 +348,130 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-floating);
+}
+
+/* The small bars over the canvas are glass: the design under them shows through as soft colour.
+   The filter brings what is under towards the bar's own lightness, so the words on it read over a
+   black page and a white one alike. Never a big card: a blur's cost is its area, paid on every
+   frame of a pan (ADR 0008). Beside `floating`, whose fill it takes the place of. */
+@utility glass {
+  @variant not-forced-colors {
+    @media (prefers-reduced-transparency: no-preference) {
+      :root:not([data-contrast="high"]) & {
+        background-color: color-mix(
+          in oklab,
+          var(--sidebar) var(--glass-fill),
+          transparent
+        );
+        backdrop-filter: var(--glass);
+      }
+    }
+  }
+}
+
+/* A paper grain on the frame the panels lie on: still, and faint enough to be felt, not read. */
+@utility grain {
+  :root:not([data-contrast="high"]) & {
+    background-image: var(--grain);
+    background-size: 160px 160px;
+  }
+}
+
+/*
+ * The paint of an agent's work (`WorkPaint`), in the colour of the text around it: drops of
+ * watercolour that fall on wet paper, spread and dry. A drop is a mask (`paint/drop.svg`), pale inside with its pigment gathered at an uneven rim, and moves by scale and opacity alone. Its size
+ * follows what it lies in, so it keeps its share of an element at any zoom.
+ */
+@utility work-paint {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Past the edge of what it lies in by 36px on screen (`--inv`, camera.ts), fading out over them. */
+@utility work-paint-past {
+  --past: calc(36px * var(--inv, 1));
+  inset: calc(var(--past) * -1);
+  mask-image:
+    linear-gradient(
+      to right,
+      transparent,
+      #000 var(--past) calc(100% - var(--past)),
+      transparent
+    ),
+    linear-gradient(
+      transparent,
+      #000 var(--past) calc(100% - var(--past)),
+      transparent
+    );
+  mask-composite: intersect;
+}
+
+/* A drop, its middle at its `left` and `top`. */
+@utility work-drop {
+  --drop: 90cqmax;
+  position: absolute;
+  width: var(--drop);
+  height: var(--drop);
+  margin: calc(var(--drop) / -2) 0 0 calc(var(--drop) / -2);
+  background: currentcolor;
+  mask: url("./paint/drop.svg") center / 100% 100% no-repeat;
+}
+
+/* While the agent works, one drop after another, each on its own spot. */
+@utility work-drop-falls {
+  animation: work-drop-falls 7.2s cubic-bezier(0.16, 0.7, 0.3, 1) infinite
+    backwards;
+}
+
+/* One drop that floods what it falls on: from the middle as a change lands, from Send as a message
+   goes. */
+@utility work-drop-floods {
+  --drop: 180cqmax;
+  animation: work-drop-floods 1.2s cubic-bezier(0.2, 0.6, 0.35, 1) both;
+}
+
+@utility work-paint-dry {
+  animation: work-paint-dry 1.4s cubic-bezier(0.7, 0, 0.6, 1) both;
+}
+
+@keyframes work-drop-falls {
+  from {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  10% {
+    opacity: 0.6;
+  }
+  45% {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes work-drop-floods {
+  from {
+    opacity: 0.6;
+    transform: scale(0.06);
+  }
+  to {
+    opacity: 0;
+    transform: none;
+  }
+}
+
+@keyframes work-paint-dry {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 /* The parts of a desktop window that move it when dragged, as its title bar would, and the
@@ -430,6 +583,7 @@ body,
   --color-component: var(--component);
   --color-agent: var(--agent);
   --color-agent-foreground: var(--agent-foreground);
+  --color-working: var(--working);
   --color-measure: var(--measure);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -442,6 +596,7 @@ body,
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-rail: var(--rail);
+  --color-rail-active: var(--rail-active);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -455,6 +610,7 @@ body,
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
+  --color-base-foreground: var(--base-foreground);
   --color-faint-foreground: var(--faint-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -493,12 +649,13 @@ body,
  * Two themes on one set of roles. The roles of the chrome are made from the editor's colour
  * system in theme.css: a warm white page, the accent as the primary, the one colour of the
  * chrome (the primary action, a checked control, the focus ring and what is current), and a
- * contrast; text in three levels plainly apart, the foreground at 15:1 or more, muted at about
- * 6.5:1 and faint at about 4:1. What follows are the canvas's own colours, and the chrome's
+ * contrast; text in four levels plainly apart, the foreground at about 16:1, base at 10:1, muted
+ * at 6:1 and faint at 3.7:1. What follows are the canvas's own colours, and the chrome's
  * surfaces that are a role under another name.
  */
 :root {
   --radius: 0.625rem;
+  --field-ring: 1px;
   --chart-1: oklch(0.53 0.21 263);
   --chart-2: oklch(0.7 0.13 200);
   --chart-3: oklch(0.65 0.15 330);
@@ -510,8 +667,13 @@ body,
      of an agent, whichever agent it is. The canvas's language, never the panels'. */
   --selection: #3d7bff;
   --component: #8b5cf6;
-  --agent: #ec4899;
+  /* The person's own accent, held to a middle lightness: it lies on the designs, so it has to
+     read over a white page and a black one alike, whatever the accent (ADR 0019). */
+  --agent: oklch(from var(--primary) clamp(0.5, l, 0.55) c h);
   --agent-foreground: #ffffff;
+  /* The same work shown in the chrome: the accent, dark enough here to be seen on a light panel,
+     and light enough in the dark theme. */
+  --working: oklch(from var(--primary) min(l, 0.55) c h);
   /* A distance measured on the canvas (ADR 0024), never an error: its hue (40) is away from
      --destructive's, and white 12px text on it reaches 4.6:1, so the dark theme keeps it. */
   --measure: oklch(0.58 0.18 40);
@@ -536,6 +698,7 @@ body,
   --specimen-dark: oklch(0.24 0.003 80);
   --sidebar: var(--card);
   --rail: var(--muted);
+  --rail-active: var(--sidebar);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -543,6 +706,9 @@ body,
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  --glass-fill: 78%;
+  --glass: blur(20px) contrast(0.5) brightness(1.35) saturate(2.4);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --shadow-floating:
     0 1px 2px oklch(0.3 0.02 60 / 6%), 0 8px 24px -8px oklch(0.3 0.02 60 / 16%);
   --shadow-overlay:
@@ -557,15 +723,22 @@ body,
   --chart-4: oklch(0.8 0.13 85);
   --chart-5: oklch(0.6 0.02 70);
   --selection: #4f8cff;
-  --canvas: oklch(0.165 0.004 70);
+  --working: oklch(from var(--primary) max(l, 0.68) c h);
+  /* The frame the panels lie on stands under them, as it does in light. */
+  --rail: oklch(from var(--background) calc(l - 0.015) c h);
+  --rail-active: var(--accent);
+  --canvas: oklch(0.145 0.003 70);
   --canvas-grid: oklch(1 0 0 / 7%);
-  --board: oklch(0.185 0.018 262);
+  --board: oklch(0.165 0.016 262);
   --board-grid: oklch(0.85 0.04 262 / 14%);
   --blueprint: oklch(0.22 0.06 257);
   --blueprint-ink: oklch(0.85 0.06 245 / 12%);
   --blueprint-line: oklch(0.88 0.07 245 / 80%);
   /* Dimmed, so a tile is never the brightest thing in the chrome. */
   --specimen: oklch(0.9 0.003 80);
+  --glass-fill: 72%;
+  --glass: blur(20px) contrast(0.7) brightness(0.5) saturate(2.2);
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .06 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --shadow-floating:
     0 1px 2px oklch(0 0 0 / 30%), 0 12px 32px -8px oklch(0 0 0 / 55%);
   --shadow-overlay:

@@ -16,7 +16,6 @@ import { useSlashCommands } from "../state/slash-commands.ts";
 import { fakeApi } from "../testing/fake-api.ts";
 import { promptIn, promptRead, typedOver } from "../testing/prompt.ts";
 import { Composer } from "./thread-composer.tsx";
-import { QueuedPrompts } from "./thread-queue.tsx";
 
 vi.mock("@/components/ui/toast", async (original) => ({
   ...(await original<typeof import("@/components/ui/toast")>()),
@@ -62,16 +61,9 @@ const running = (queued: readonly QueuedPrompt[]): Thread => ({
 let mounted: Root;
 let container: HTMLElement;
 
-/** The queue at the chat's end and the composer under it, as the chat draws them. */
+/** The composer, with the queue on its top edge. */
 const render = (thread: Thread) =>
-  act(() =>
-    mounted.render(
-      <>
-        <QueuedPrompts thread={thread} />
-        <Composer thread={thread} />
-      </>
-    )
-  );
+  act(() => mounted.render(<Composer thread={thread} />));
 
 const prompt = () => promptIn(container);
 
@@ -156,7 +148,7 @@ describe("a queued prompt (ADR 0019)", () => {
 
   it("reads that it waits to be read once sent into the turn, still to be edited or removed", () => {
     render(running([{ ...header, steering: true }]));
-    expect(row(0)?.textContent).toContain("Steer · waiting to be read");
+    expect(row(0)?.textContent).toContain("Sent");
     expect(button(row(0), "Send now")).toBeUndefined();
     expect(button(row(0), "Edit queued prompt")).toBeDefined();
     expect(button(row(0), "Remove queued prompt")).toBeDefined();
@@ -165,7 +157,7 @@ describe("a queued prompt (ADR 0019)", () => {
   it("held by an edit no window has open, can be let go or taken into this composer", async () => {
     fakeApi.respond("threads.editQueued", () => header);
     render(running([{ ...header, editing: true }]));
-    expect(row(0)?.textContent).toContain("Being edited");
+    expect(row(0)?.textContent).toContain("Editing");
     expect(button(row(0), "Send now")).toBeUndefined();
     expect(button(row(0), "Edit queued prompt")).toBeDefined();
     await act(async () => {
@@ -177,6 +169,45 @@ describe("a queued prompt (ADR 0019)", () => {
       id: "q1",
       threadId: "t1",
     });
+  });
+
+  it("hands the focus on: to the next prompt when one is removed, to the composer after the last", async () => {
+    render(running([header, queuedPrompt("q2", "Then the footer")]));
+    fakeApi.respond("threads.unqueue", () => header);
+    const remove = async (n: number) => {
+      const pressed = button(row(n), "Remove queued prompt");
+      act(() => pressed?.focus());
+      await act(async () => {
+        pressed?.click();
+        await vi.waitFor(() =>
+          expect(document.activeElement).not.toBe(pressed)
+        );
+      });
+    };
+    await remove(0);
+    expect(document.activeElement).toBe(button(row(1), "Edit queued prompt"));
+    expect(
+      container.querySelector("[role='status'].sr-only")?.textContent
+    ).toBe("Removed from the queue");
+    render(running([queuedPrompt("q2", "Then the footer")]));
+    await remove(0);
+    expect(document.activeElement).toBe(prompt());
+  });
+
+  it("never folds the prompt being edited, which holds the queue", () => {
+    render(
+      running([
+        header,
+        queuedPrompt("q2", "Two"),
+        queuedPrompt("q3", "Three"),
+        { ...queuedPrompt("q4", "Four"), editing: true },
+      ])
+    );
+    expect(container.textContent).not.toContain("Three");
+    expect(row(2)?.textContent).toContain("Four");
+    expect(row(2)?.getAttribute("aria-label")).toBe(
+      "Queued prompt 4 of 4, not sent"
+    );
   });
 
   it("shows the first two of four, and the rest on Show all", () => {
@@ -196,12 +227,18 @@ describe("a queued prompt (ADR 0019)", () => {
 });
 
 describe("reordering the queue", () => {
+  it("has no grip on a prompt with no other to pass", () => {
+    render(running([header]));
+    expect(button(row(0), "Move queued prompt 1 of 1")).toBeUndefined();
+  });
+
   const three = running([
     header,
     queuedPrompt("q2", "two"),
     queuedPrompt("q3", "three"),
   ]);
-  const grip = (n: number) => button(row(n), "Move queued prompt");
+  const grip = (n: number) =>
+    button(row(n), `Move queued prompt ${n + 1} of 3`);
 
   it("moves a prompt down a place on ⌥↓ on its grip, up on ⌥↑", async () => {
     render(three);
@@ -319,7 +356,7 @@ describe("editing a queued prompt", () => {
     await edit();
     expect(promptRead(container)).toBe("Make the header taller");
     expect(chipNames()).toEqual(["ref.png"]);
-    expect(row(0)?.textContent).toContain("Editing in the composer");
+    expect(row(0)?.textContent).toContain("Editing");
     type("Make the header taller, and bold");
     await act(async () => {
       button(container, "Update queued prompt")?.click();

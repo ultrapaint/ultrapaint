@@ -15,6 +15,13 @@ the bottom centre with the zoom at their end. The tools are centred on the windo
 the space between the cards, so they stay put as a panel comes and goes. What fits or centres
 itself on the canvas keeps to the part the cards leave.
 
+What is one bar tall over the canvas (the tools, the Actions field, a banner, the presentation's
+and the window's bars) is **glass** (`glass` in `styles.css`): the card's colour let through a
+little and what is under it blurred. Glass is paid for by its area on every frame of a pan (ADR
+0008), so the panels, the menus and every list stay solid. The left card's frame and the settings'
+navigation carry a **grain**, a faint noise tile that never lies under a field or a row. High
+contrast draws both solid; reduced transparency and forced colours draw the glass solid.
+
 On a Mac the desktop window draws no title bar: its buttons sit inside the left card, which with
 the other cards and the strip above the canvas drags the window; full screen gives the room back.
 The editor learns where the buttons are through `Platform.windowControls`, which a shell that
@@ -89,7 +96,8 @@ no Save (ADR 0013, ADR 0015).
 ## The right panel is drawn only while it has something to show
 
 The right panel is the selection's: **Design**, **Code** and **Presentation** tabs (`RightTab`),
-the last holding what the presentation follows for the selection, its route included (ADR 0012).
+the last holding what the presentation follows for the selection (ADR 0012). Design and
+Presentation open with the same header: the selection's name, typed over in place, and its ⋯.
 On a board view it is the item's inspector, with no tabs. It is drawn only while a layer or a page
 is selected, frames are picked, or a board is shown; with nothing selected the canvas has the
 whole width.
@@ -116,6 +124,34 @@ context menu item by item, the canvas's pages, the other canvases and the chats;
 menu is in the bar too. The bar offers every panel from every surface. Enter on a button, a link or a
 tab reached with the keyboard presses it, whatever the canvas's own Enter would do; after a click,
 Enter is the canvas's.
+
+## A menu is words in groups, the frequent first
+
+A context menu holds words, their keys and dividers: no icon, no heading over a group, no line
+under an item. A divider says where one kind of action ends, so a group is what a person looks for
+together. An item that never applies to the kind of thing clicked is left out; one that applies but
+not now (Paste with nothing copied, Move up on the first) is disabled in its place, but for Paste
+style, there only once a style is copied. An element's groups are the clipboard (Copy, Copy as,
+Paste, Duplicate), its name and content, its structure, its component, what is asked or said of it
+(a chat, variations, a comment), where it stands (its parent, the layers under the pointer, its
+code), its switches (Hide, Lock), and Delete alone at the end. What is alike sits together: Copy as
+follows Copy. A page's go in the same order: the clipboard, what is its own (name, route,
+viewport), what is drawn again from it, a chat, going to it, and what sends it elsewhere (another
+canvas, a file, code). With several pages picked, only what acts on all of them is there. A set of
+like choices is a submenu (Copy as, Wrap in, Arrange), one level deep; a submenu left with one
+choice is that choice.
+
+**A page or an element has the same controls wherever it is shown.** Its ⋯ (`TargetMenuButton`), in
+a row of Layers, Routes or Animations, over its frame and in the inspector's header, opens the menu
+a right-click there opens (`lib/menu-model.ts`), so there is one order to learn. Its name is typed
+over in place by a double-click in Layers and over the frame, and in the inspector's header; a page
+in a state has its page's name and is not renamed. The inspector's **Page** section (route,
+viewport, theme, views) is one, in Design as in Presentation.
+
+What acts on the whole document rather than on what was clicked is not in its menu: the tools are
+in the tools' row, and every command is in the Actions bar. The empty canvas's own menu holds what
+is the canvas's: pasting and commenting there, a new page, how much of it is in view, and whether
+its comments and its grid show.
 
 ## Search and ask are one field, in the tools' place
 

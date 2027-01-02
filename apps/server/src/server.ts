@@ -23,6 +23,7 @@ import {
   FontRoute,
   ProjectImageRoute,
   RemoteFileRoute,
+  SentPictureRoute,
 } from "./asset-route.ts";
 import { ApplicationLayer, ServerAdapters } from "./composition.ts";
 import {
@@ -426,6 +427,7 @@ const Routes = Layer.mergeAll(
   ProjectImageRoute,
   FontRoute,
   RemoteFileRoute,
+  SentPictureRoute,
   McpRoute,
   PngsRoute,
   ReferenceGatewayRoute,

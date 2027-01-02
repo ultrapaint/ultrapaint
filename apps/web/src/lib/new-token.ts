@@ -89,12 +89,10 @@ export const nearestRow = (
   return found.step === undefined
     ? {
         name: shortName(found.name),
-        shown: found.value,
         value: tokenRef(found.name),
       }
     : {
         name: found.name,
-        shown: found.value,
         value: String(found.step * spacingBasePx(ds.spacing.base)),
       };
 };

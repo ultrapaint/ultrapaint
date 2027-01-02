@@ -1,8 +1,8 @@
 /**
  * A design chat as turns (ADR 0019): each prompt of the person's, then what the agent did for it,
- * up to their next prompt. The chat draws a turn as its prompt, one card (the page it changed, the
- * run's progress, the review, the questions asked and the steps folded) and the agent's last
- * message; the steps are there for whoever opens them. Pure, so the grouping is tested without the stores.
+ * up to their next prompt. The chat draws a turn as its prompt, a line that folds what the agent
+ * did, the agent's latest message, and the question that waits for the person, where it was asked.
+ * Pure, so the grouping is tested without the stores.
  */
 import {
   editorToolOf,
@@ -10,7 +10,7 @@ import {
   type Thread,
   type ThreadItem,
 } from "@ultrapaint/contracts/threads";
-import { isOpenQuestion, type QuestionItem } from "./answers.ts";
+import { type QuestionItem, waitsForPerson } from "./answers.ts";
 import { isRunPlan, type ReviewItem } from "./design-run.ts";
 
 type ToolItem = Extract<ThreadItem, { kind: "tool" }>;
@@ -103,12 +103,16 @@ export const stepTitle = (tool: ToolItem, active: boolean): string => {
   return tool.title;
 };
 
-/** What a turn holds, as its card draws it. */
+/** What a turn holds, as the chat draws it. */
 export interface TurnParts {
-  /** The agent's last message, read under the card once the turn is over. */
+  /** The agent's latest message: its answer once the turn is over, how it goes until then. */
   readonly answer: AgentItem | undefined;
-  /** The questions no longer waiting, folded into one row of the card (ADR 0019). */
-  readonly asked: readonly QuestionItem[];
+  /**
+   * The questions asked before the answer, and after it: open or no longer waiting, each keeps the
+   * place it was asked in (ADR 0019).
+   */
+  readonly askedAfter: readonly QuestionItem[];
+  readonly askedBefore: readonly QuestionItem[];
   /** Files the turn's agent changed, each once. */
   readonly changed: readonly string[];
   /** When the turn's last part ended, once it is over. */
@@ -120,7 +124,7 @@ export interface TurnParts {
   readonly rounds: readonly ReviewItem[];
   /** The prompts the person sent into the turn while it ran, under its own (ADR 0019). */
   readonly steers: readonly UserItem[];
-  /** The steps folded in the card: tool calls, and the agent's words between them. */
+  /** The steps the turn's line opens: tool calls, and the agent's words between them. */
   readonly steps: readonly (ToolItem | AgentItem)[];
   /** How the last turn of the agent's ended, when it did not finish on its own. */
   readonly stopped: TurnEndItem | undefined;
@@ -130,7 +134,10 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
   const agents = turn.items.filter(
     (i): i is AgentItem => i.kind === "agent" && i.text.trim() !== ""
   );
-  const answer = over ? agents.at(-1) : undefined;
+  const answer = agents.at(-1);
+  const answeredAt = answer ? turn.items.indexOf(answer) : turn.items.length;
+  const questionsIn = (items: readonly ThreadItem[]) =>
+    items.filter((i): i is QuestionItem => i.kind === "question");
   const ends = turn.items.filter(
     (i): i is TurnEndItem => i.kind === "turn_end"
   );
@@ -141,9 +148,8 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
   );
   return {
     answer,
-    asked: turn.items.filter(
-      (i): i is QuestionItem => i.kind === "question" && !isOpenQuestion(i)
-    ),
+    askedAfter: questionsIn(turn.items.slice(answeredAt)),
+    askedBefore: questionsIn(turn.items.slice(0, answeredAt)),
     changed,
     endedAt: over ? (turn.items.at(-1)?.at ?? lastEnd?.at) : undefined,
     inline: turn.items.filter(
@@ -164,7 +170,7 @@ export const turnParts = (turn: Turn, over: boolean): TurnParts => {
 
 /** What the agent is doing now, in a few words, from the last thing it did. */
 export const nowDoing = (turn: Turn): string => {
-  if (turn.items.some((i) => i.kind === "question" && isOpenQuestion(i))) {
+  if (waitsForPerson(turn.items)) {
     return "Waiting for your answer";
   }
   const last = turn.items.findLast(
@@ -183,7 +189,7 @@ export const nowDoing = (turn: Turn): string => {
 /**
  * The chats a turn's agent started (ADR 0002): those `thread` started from the turn's prompt to
  * its end, oldest first. A chat the agent starts remembers who started it (`startedBy`), so the
- * card finds it whichever agent made the call.
+ * chat finds it whichever agent made the call.
  */
 export const chatsStartedIn = (
   turn: Turn,

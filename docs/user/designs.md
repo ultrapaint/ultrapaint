@@ -35,6 +35,7 @@ keys; in the layers they move the layer itself with Alt: up and down among its s
 the layer above it, left out of its parent. A layer is renamed with a double-click or Enter,
 selected from the keyboard with ⌘Enter (Ctrl+Enter), hidden with its eye and locked with its lock,
 so a click on the canvas passes it by; the field at the top finds layers by name, text or component.
+A page is renamed the same way, there, by its name on the canvas or at the top of the right panel.
 A canvas is renamed in the list of canvases the same way.
 
 Dragging on the empty canvas draws a selection box, as in Figma: the pages and the nodes placed on
@@ -49,6 +50,10 @@ The arrow keys move the page, the canvas node or everything picked by a pixel, a
 Shift; Enter steps into a page. Tab goes to the handles on the corners of what is selected, where
 the arrow keys resize it, by ten with Shift. However long a key is held, undo takes the page back in
 one step, and Escape before it is let go puts it back.
+
+A click in a field of the inspector selects its value, to type over or to edit. Enter or Tab sets
+what you typed, Tab going on to the next field, and Escape drops it. A sum works too: `125*2`,
+`100%/3`.
 
 Several elements selected at once are changed together everywhere, in the inspector (where the
 fields they differ on say "Mixed"), the menus, the selection's bar and the keys, as one undo step.
@@ -200,8 +205,8 @@ The design is what the UI looks like and which states it has; the code is what i
 ([ADR 0017](../adr/0017-a-design-is-linked-to-its-code.md)). The editor never runs your application
 (it only reads one when asked to check it), but it keeps the link between the two:
 
-- **Status.** A page is a draft, ready (**Mark ready to implement** in the Code tab's ⋯ menu, **Mark ready to
-  implement** in its menu), implemented, or changed since: the design, the code or both. The
+- **Status.** A page is a draft, ready (**Mark ready to implement**, in the Code tab's ⋯ menu or under
+  **Code** in the page's), implemented, or changed since: the design, the code or both. The
   Pages panel shows it as a dot, and the Code tab's **Implementation** section says which files implement
   the page and lists what changed in the design.
   `implementation.json` and the designs as they were implemented (`_implemented/`) live in the
@@ -225,8 +230,8 @@ The design is what the UI looks like and which states it has; the code is what i
   inspector), and they go to the code when it is implemented.
 - **Bringing a project in.** Pages built before the project came into the editor start as
   drafts. Pick several on the canvas and their menu marks them all ready to implement, or finds
-  their code with an agent (`/implement --adopt`; a canvas's menu has **Mark every page ready to
-  implement** and **Find the pages' code with an agent**): an agent finds the files that already
+  their code with an agent (`/implement --adopt`; a canvas's menu has **Mark every page ready**
+  and **Find their code with an agent** under **Code**): an agent finds the files that already
   draw each page and links them, changing no code.
 - **States.** **Draw a state** (in a page's menu) draws the page again in a state, empty,
   loading, with an error or a dialog open (`orders@empty.page.json`; **New state…** names a new

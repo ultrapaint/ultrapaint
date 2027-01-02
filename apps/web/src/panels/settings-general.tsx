@@ -48,7 +48,7 @@ const NotificationsRow = () => {
   };
   return (
     <Row
-      description="When an agent finishes or asks you something while the window is in the background."
+      description="While the window is in the background."
       htmlFor="settings-notifications"
       message={
         blocked ? (
@@ -78,13 +78,9 @@ const NotificationsRow = () => {
 };
 
 export const GeneralSection = () => (
-  <>
-    <Group>
-      <ProfileRow />
-      <NotificationsRow />
-    </Group>
-    <Group title="Your data">
-      <KeepFindingsRow />
-    </Group>
-  </>
+  <Group>
+    <ProfileRow />
+    <NotificationsRow />
+    <KeepFindingsRow />
+  </Group>
 );

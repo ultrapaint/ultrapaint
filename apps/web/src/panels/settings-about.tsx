@@ -284,11 +284,7 @@ export const AboutSection = ({ folders }: { folders?: React.ReactNode }) => {
         <Row setting="documentation" title="Documentation">
           <LinkButton href={REPOSITORY}>Open</LinkButton>
         </Row>
-        <Row
-          description="On GitHub. Say what you did and what happened."
-          setting="report"
-          title="Report a problem"
-        >
+        <Row setting="report" title="Report a problem">
           <LinkButton href={`${REPOSITORY}/issues/new`}>Open</LinkButton>
         </Row>
       </Group>

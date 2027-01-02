@@ -119,10 +119,15 @@ describe("a turn's parts", () => {
     ]);
   });
 
-  it("has no answer while the agent works: its words are steps", () => {
+  it("reads the agent's latest message as the answer while it works too", () => {
     const parts = turnParts(turn, false);
-    expect(parts.answer).toBeUndefined();
-    expect(parts.steps.at(-1)?.id).toBe("done");
+    expect(parts.answer?.id).toBe("done");
+    expect(parts.steps.map((step) => step.id)).toEqual([
+      "plan",
+      "c1",
+      "fixes",
+      "c2",
+    ]);
   });
 });
 
@@ -139,19 +144,33 @@ describe("the questions a turn asked (ADR 0019)", () => {
     ...rest,
   });
 
-  it("folds those no longer waiting into the card, leaving permissions and notices in the transcript", () => {
-    const parts = turnParts(
-      onlyTurn([
-        user("u1"),
-        question("answered", { answers: { q: "Pro" } }),
-        question("lapsed", { outcome: "cancelled" }),
-        question("open"),
-        { at: 0, id: "note", kind: "status", text: "Session restarted" },
-      ]),
-      false
+  it("keep the place they were asked in once they are answered, apart from permissions and notices", () => {
+    const placed = (last: ThreadItem) => {
+      const parts = turnParts(
+        onlyTurn([
+          user("u1"),
+          question("first", { answers: { q: "Pro" } }),
+          agent("a1", "One more thing."),
+          last,
+          { at: 0, id: "note", kind: "status", text: "Session restarted" },
+        ]),
+        false
+      );
+      return [parts.askedBefore, parts.askedAfter, parts.inline].map((all) =>
+        all.map((i) => i.id)
+      );
+    };
+    const where = [["first"], ["second"], ["note"]];
+    expect(placed(question("second"))).toEqual(where);
+    expect(placed(question("second", { answers: { q: "Free" } }))).toEqual(
+      where
     );
-    expect(parts.asked.map((i) => i.id)).toEqual(["answered", "lapsed"]);
-    expect(parts.inline.map((i) => i.id)).toEqual(["note"]);
+  });
+
+  it("make the agent wait only where it holds its turn for the answer", () => {
+    expect(nowDoing(onlyTurn([user("u1"), question("later")]))).toBe(
+      "Starting"
+    );
   });
 });
 
@@ -202,6 +221,7 @@ describe("a step in words", () => {
       {
         answers: null,
         at: 1,
+        elicitation: { message: "Where?" },
         id: "q1",
         kind: "question",
         questions: [{ id: "q", options: [], question: "Where?" }],

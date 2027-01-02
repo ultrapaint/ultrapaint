@@ -20,6 +20,14 @@ const paperAt = (contrast: number): ColorPreset => {
   };
 };
 
+/** The levels of text, from what is read first to what is found when looked for. */
+const TEXT_ROLES = [
+  "foreground",
+  "base-foreground",
+  "muted-foreground",
+  "faint-foreground",
+] as const;
+
 describe("the editor's colours", () => {
   it("are the stylesheet the colour system makes", () => {
     const written = readFileSync(
@@ -29,7 +37,7 @@ describe("the editor's colours", () => {
     expect(written).toBe(editorThemeCss());
   });
 
-  it("set their text in three levels plainly apart, in each theme, at every contrast", () => {
+  it("set their text in four levels plainly apart, in each theme, at every contrast", () => {
     for (const contrast of [
       EDITOR_CONTRAST.min,
       EDITOR_CONTRAST.default,
@@ -37,13 +45,13 @@ describe("the editor's colours", () => {
     ]) {
       for (const c of Object.values(editorColors(paperAt(contrast)))) {
         const on = (text: string) => contrastRatio(text, c.background) ?? 0;
-        expect(on(c.foreground)).toBeGreaterThanOrEqual(10);
-        expect(on(c["muted-foreground"])).toBeGreaterThanOrEqual(4.5);
-        expect(on(c["faint-foreground"])).toBeGreaterThanOrEqual(3);
-        expect(on(c["muted-foreground"])).toBeLessThan(on(c.foreground));
-        expect(on(c["faint-foreground"])).toBeLessThan(
-          on(c["muted-foreground"])
-        );
+        const levels = TEXT_ROLES.map((role) => on(c[role]));
+        for (const [i, least] of [14, 9, 4.5, 3].entries()) {
+          expect(levels[i]).toBeGreaterThanOrEqual(least);
+        }
+        for (const [i, level] of levels.slice(1).entries()) {
+          expect((levels[i] ?? 0) / level).toBeGreaterThan(1.25);
+        }
       }
     }
   });
@@ -72,11 +80,12 @@ describe("the editor's colours", () => {
     expect(css).toContain("html:root.dark {");
   });
 
-  it("make every colorPreset's text read in three levels, its accent the primary with its text readable on it", () => {
+  it("make every colorPreset's text read in four levels, its accent the primary with its text readable on it", () => {
     for (const { colorPreset } of COLOR_PRESETS) {
       for (const c of Object.values(editorColors(colorPreset))) {
         const on = (text: string) => contrastRatio(text, c.background) ?? 0;
-        expect(on(c.foreground)).toBeGreaterThanOrEqual(10);
+        expect(on(c.foreground)).toBeGreaterThanOrEqual(13);
+        expect(on(c["base-foreground"])).toBeGreaterThanOrEqual(9);
         expect(on(c["muted-foreground"])).toBeGreaterThanOrEqual(4.5);
         expect(on(c["faint-foreground"])).toBeGreaterThanOrEqual(3);
         expect(

@@ -22,7 +22,7 @@ import {
 } from "@ultrapaint/contracts/sources";
 import { tokensOfKind } from "@ultrapaint/contracts/token-table";
 import { plural } from "@ultrapaint/shared/text";
-import { FolderSearch, Search, Wand2, X } from "lucide-react";
+import { FolderSearch, Search, X } from "lucide-react";
 import type * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -158,8 +158,11 @@ const documentStatus = (
   };
 };
 
-/** The design system the agents and the inspector know, and DESIGN.md beside it. */
-const DesignSystemSummary = () => {
+/**
+ * The design system the agents and the inspector know, DESIGN.md beside it and the stylesheets
+ * it is read from (`children`), then the problems ignored.
+ */
+const DesignSystemGroups = ({ children }: { children: React.ReactNode }) => {
   const designSystem = useDesignSystem((s) => s.designSystem);
   const document = useDesignSystem((s) => s.document);
   const detecting = useDesignSystem((s) => s.detecting);
@@ -180,43 +183,37 @@ const DesignSystemSummary = () => {
   const doc = documentStatus(document, useProblems());
   return (
     <>
-      <div
-        className="flex @xl:flex-row flex-col @xl:items-center gap-3 rounded-lg bg-muted px-4 py-3"
-        data-setting="design-system"
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="font-body-semibold">
-            {designSystem ? "Design system" : "No design system yet"}
-          </span>
-          <span className="text-pretty font-body-small text-muted-foreground">
-            {designSystem
-              ? `${plural(tokensOfKind(designSystem, "color").length, "colour")} and ${plural(designSystem.typography.styles.length, "text style")}.`
-              : "Pages are drawn in the default look. An agent reads your theme and components, asks about the product, and writes one."}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {designSystem ? (
-            <Button onClick={open} variant="ghost">
-              Open
+      <Group>
+        <Row
+          description={
+            designSystem
+              ? `${plural(tokensOfKind(designSystem, "color").length, "colour")}, ${plural(designSystem.typography.styles.length, "text style")}`
+              : "Pages are drawn in the default look. An agent reads your theme and components, asks about the product, and writes one."
+          }
+          setting="design-system"
+          title={designSystem ? "Tokens" : "No design system yet"}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            {designSystem ? (
+              <Button onClick={open} variant="outline">
+                Open
+              </Button>
+            ) : (
+              <Button
+                disabled={detecting}
+                onClick={() => useDesignSystem.getState().detect()}
+                variant="outline"
+              >
+                {detecting ? <Spinner /> : null}
+                {detecting ? "Reading the code…" : "Read from the code"}
+              </Button>
+            )}
+            <Button onClick={init} variant="outline">
+              {designSystem ? "Update with an agent" : "Make one with an agent"}
             </Button>
-          ) : (
-            <Button
-              disabled={detecting}
-              onClick={() => useDesignSystem.getState().detect()}
-              variant="ghost"
-            >
-              {detecting ? <Spinner /> : null}
-              {detecting ? "Reading the code…" : "Read from the code"}
-            </Button>
-          )}
-          <Button onClick={init} variant="outline">
-            <Wand2 />
-            {designSystem ? "Update with an agent" : "Make one with an agent"}
-          </Button>
-        </div>
-      </div>
-      {designSystem ? (
-        <Group>
+          </div>
+        </Row>
+        {designSystem ? (
           <Row description={doc.line} setting="design-md" title="DESIGN.md">
             {document?.legacy || !document ? (
               <Button onClick={placeDocument} variant="outline">
@@ -226,8 +223,9 @@ const DesignSystemSummary = () => {
               doc.status
             )}
           </Row>
-        </Group>
-      ) : null}
+        ) : null}
+        {children}
+      </Group>
       <IgnoredProblems />
     </>
   );
@@ -241,10 +239,7 @@ const IgnoredProblems = () => {
   const ignored = useIgnoredProblems();
   const present = useProblemIds();
   return (
-    <Group
-      note="Warnings ignored from a problem’s menu. One that changes is listed again."
-      title="Ignored problems"
-    >
+    <Group title="Ignored problems">
       {ignored.length === 0 ? (
         <Row setting="ignored-problems" title="Nothing ignored" />
       ) : (
@@ -367,9 +362,9 @@ const showSetting = (page: HTMLElement | null, setting: string) => {
 
 /**
  * The dialog around a section: the sections down its whole side on the frame ({rail}), headed by
- * Settings and the search; beside them the page on {sidebar}, headed by the section's name, the
- * section's own action and the close button, the one way out, over a hairline the page scrolls under. No footer, as everything saves
- * as it changes (ADR 0004). Narrow, the sections are a select over the page.
+ * Settings and the search; beside them the page on {sidebar}, one column in its middle, headed by
+ * the section's name and the section's own action, which scroll with it; the close button, the one
+ * way out, stays in the corner. No footer, as everything saves as it changes (ADR 0004). Narrow, the sections are a select over the page.
  */
 const SettingsFrame = ({
   actions,
@@ -407,30 +402,31 @@ const SettingsFrame = ({
     }
   };
   return (
-    <div className="flex h-full min-w-0 flex-1 flex-col bg-rail md:flex-row">
+    <div className="grain flex h-full min-w-0 flex-1 flex-col bg-rail md:flex-row">
       <Sidebar onSelect={pick} section={section} shown={shown} />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar md:border-l">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b px-5">
-          {/* Wide, Settings heads the sections and the page names its section. Narrow, the
-              select of sections over the page names the one shown, and the page says Settings. */}
-          <h2 className="min-w-0 flex-1 truncate font-heading-xsmall">
-            <span className="md:hidden">Settings</span>
-            <span className="max-md:sr-only">{labelOf(section)}</span>
-          </h2>
-          {actions}
-          <IconButton
-            onClick={() => useProject.getState().openSettings(false)}
-            tooltip="Close"
-          >
-            <X />
-          </IconButton>
-        </header>
-        <div className="@container min-h-0 flex-1 overflow-y-auto" ref={page}>
-          <div className="flex max-w-3xl flex-col gap-8 p-5">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar md:border-l">
+        <div className="min-h-0 flex-1 overflow-y-auto" ref={page}>
+          <div className="@container mx-auto flex max-w-[45rem] flex-col gap-10 px-5 pt-8 pb-12 md:px-8">
+            {/* Wide, Settings heads the sections and the page names its section. Narrow, the
+                select of sections under it names the one shown, and the page says Settings. */}
+            <header className="-mb-4 flex min-h-control items-center gap-3 px-4 max-md:px-0 max-md:pr-8">
+              <h2 className="min-w-0 flex-1 truncate font-heading-medium">
+                <span className="md:hidden">Settings</span>
+                <span className="max-md:sr-only">{labelOf(section)}</span>
+              </h2>
+              {actions}
+            </header>
             <NarrowSections onSelect={pick} section={section} shown={shown} />
             {children}
           </div>
         </div>
+        <IconButton
+          className="absolute top-3 right-3 bg-sidebar"
+          onClick={() => useProject.getState().openSettings(false)}
+          tooltip="Close"
+        >
+          <X />
+        </IconButton>
       </div>
     </div>
   );
@@ -777,8 +773,8 @@ const Sidebar = ({
                       className={cn(
                         "flex h-row shrink-0 items-center gap-2 rounded-md px-2 text-left font-body-medium outline-none transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-rail",
                         active
-                          ? "bg-sidebar text-foreground not-focus-visible:ring-1 not-focus-visible:ring-border"
-                          : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+                          ? "bg-rail-active text-foreground not-focus-visible:ring-1 not-focus-visible:ring-border"
+                          : "text-base-foreground hover:bg-foreground/6 hover:text-foreground"
                       )}
                       data-section={id}
                       key={id}
@@ -787,7 +783,12 @@ const Sidebar = ({
                       tabIndex={active ? 0 : -1}
                       type="button"
                     >
-                      <Icon className="size-4 shrink-0" />
+                      <Icon
+                        className={cn(
+                          "size-4 shrink-0",
+                          !active && "text-muted-foreground"
+                        )}
+                      />
                       {label}
                     </button>
                   );
@@ -1223,7 +1224,6 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
         <ProjectFileRow />
         {repoFromFile ? null : (
           <Row
-            description="The repository the project opens."
             htmlFor="settings-repo"
             layout="field"
             message={
@@ -1249,11 +1249,7 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
       </Group>
       <Group title="Designs">
         <Row
-          description={
-            saved
-              ? `Pages, canvases and their pictures. ${plural(designs, "design")}.`
-              : "Pages, canvases and their pictures."
-          }
+          description={saved ? plural(designs, "design") : undefined}
           htmlFor="settings-designs"
           layout="field"
           message={messageAt(
@@ -1334,53 +1330,49 @@ const SettingsForm = ({ saved }: { saved: Settings | null }) => {
     </>
   );
 
-  const designSystem = (
-    <>
-      {saved ? <DesignSystemSummary /> : null}
-      <Group>
-        {draft.code.some(inRepository) ? (
-          <Row
-            description="The Tailwind entry and its fonts. Sync reads and writes their tokens."
-            htmlFor="settings-css"
-            layout="field"
-            message={
-              <>
-                <StylesNotice found={found} />
-                {messageAt("stylesheets")}
-              </>
-            }
-            setting="stylesheets"
-            title="Stylesheets"
-          >
-            <PathList
-              addLabel="Add a stylesheet"
-              id="settings-css"
-              onChange={(stylesheets) =>
-                change(
-                  {
-                    code: withRepositoryStylesheets(
-                      latest.current.code,
-                      stylesheets
-                    ),
-                  },
-                  "stylesheets",
-                  "later"
-                )
-              }
-              onLeave={saver.flush}
-              placeholder="src/index.css"
-              value={repositoryStylesheets(draft.code)}
-            />
-          </Row>
-        ) : (
-          <Row
-            description="The project has no code, so there is no stylesheet to read. Add the repository in Sources to read its own."
-            setting="stylesheets"
-            title="Stylesheets"
-          />
-        )}
-      </Group>
-    </>
+  const stylesheetsRow = draft.code.some(inRepository) ? (
+    <Row
+      description="The Tailwind entry and its fonts. Sync reads and writes their tokens."
+      htmlFor="settings-css"
+      layout="field"
+      message={
+        <>
+          <StylesNotice found={found} />
+          {messageAt("stylesheets")}
+        </>
+      }
+      setting="stylesheets"
+      title="Stylesheets"
+    >
+      <PathList
+        addLabel="Add a stylesheet"
+        id="settings-css"
+        onChange={(stylesheets) =>
+          change(
+            {
+              code: withRepositoryStylesheets(latest.current.code, stylesheets),
+            },
+            "stylesheets",
+            "later"
+          )
+        }
+        onLeave={saver.flush}
+        placeholder="src/index.css"
+        value={repositoryStylesheets(draft.code)}
+      />
+    </Row>
+  ) : (
+    <Row
+      description="The project has no code, so there is no stylesheet to read. Add the repository in Sources to read its own."
+      setting="stylesheets"
+      title="Stylesheets"
+    />
+  );
+
+  const designSystem = saved ? (
+    <DesignSystemGroups>{stylesheetsRow}</DesignSystemGroups>
+  ) : (
+    <Group>{stylesheetsRow}</Group>
   );
 
   const body: Record<SectionId, React.ReactNode> = {

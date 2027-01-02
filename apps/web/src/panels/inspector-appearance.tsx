@@ -262,6 +262,7 @@ const BorderSideRow = ({
           colors="border"
           kind="color"
           leading={<Swatch color={swatch} />}
+          live
           onChange={(value) =>
             setEach("Change the border", (n) => ({
               border: withBorderSides(n.border, [side], "color", value),
@@ -365,6 +366,7 @@ const BorderSection = ({ nodes }: { nodes: readonly DesignNode[] }) => {
               colors="border"
               kind="color"
               leading={<Swatch color={swatch} />}
+              live
               onChange={setBorder("color")}
               options={borderColors}
               title="Border colour"

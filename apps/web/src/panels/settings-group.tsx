@@ -15,7 +15,8 @@ import { IconButton } from "../components/icon-button.tsx";
  * would sit too close to the page's own tone to read. The group's name, when the rows do not say it themselves, is a title above it,
  * and a note that holds for every row sits under the title, at a reading measure. Both start
  * where the rows' words do; an action over the whole group sits at the title's end, or under the
- * note in a narrow window.
+ * note in a narrow window. The title is a size above its rows' names, so the page is scanned by
+ * its groups.
  */
 export const Group = ({
   action,
@@ -33,7 +34,7 @@ export const Group = ({
   note?: React.ReactNode;
   title?: string;
 }) => (
-  <section className="flex flex-col gap-2">
+  <section className="flex flex-col gap-3">
     {title || note || action ? (
       <div
         className={cn(
@@ -43,7 +44,7 @@ export const Group = ({
         )}
       >
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          {title ? <h3 className="font-heading-xsmall">{title}</h3> : null}
+          {title ? <h3 className="font-heading-small">{title}</h3> : null}
           {note ? (
             <p className="max-w-md text-pretty font-body-small text-muted-foreground">
               {note}
@@ -125,13 +126,16 @@ export const ResetButton = ({
 );
 
 /**
- * One setting: what it is on the left (its name and at most a muted line), its control on the
- * right, and what it says of itself (`message`, a RowMessage) under both. Below the container's
+ * One setting: its name on the left, its control on the right, and what it says of itself
+ * (`message`, a RowMessage) under both. A muted line under the name (`description`) is only for
+ * what someone would get wrong without it: a consequence, a limit, the record's own facts. What
+ * changes the whole row (`aside`: whose colours) sits at the name's end. Below the container's
  * width the control drops under the words instead of squeezing them. `setting` names the row for
  * the settings' search, which scrolls to it; `onReset`, given while the setting differs from its
  * default, draws the reset arrow.
  */
 export const Row = ({
+  aside,
   children,
   description,
   htmlFor,
@@ -141,6 +145,7 @@ export const Row = ({
   setting,
   title,
 }: {
+  aside?: React.ReactNode;
   children?: React.ReactNode;
   description?: React.ReactNode;
   htmlFor?: string;
@@ -155,6 +160,7 @@ export const Row = ({
     data-setting={setting}
   >
     <RowLine
+      aside={aside}
       description={description}
       htmlFor={htmlFor}
       layout={layout}
@@ -168,6 +174,7 @@ export const Row = ({
 );
 
 const RowLine = ({
+  aside,
   children,
   description,
   htmlFor,
@@ -175,6 +182,7 @@ const RowLine = ({
   onReset,
   title,
 }: {
+  aside?: React.ReactNode;
   children?: React.ReactNode;
   description?: React.ReactNode;
   htmlFor?: string;
@@ -192,24 +200,27 @@ const RowLine = ({
     <div
       className={cn(
         "flex min-w-0 flex-col gap-0.5",
-        // Every row's words share the field rows' column; a row with no control takes the width.
-        layout === "end" && (children ? "@xl:w-[36%] @xl:shrink-0" : "flex-1"),
+        // The words run up to the control at the row's end, at a reading measure.
+        layout === "end" && "@xl:flex-1",
         // The title's line sits on the field's: both 20px lines, the field's 4px in.
         layout === "field" && "@xl:w-[36%] @xl:shrink-0 @xl:pt-1"
       )}
     >
       <div className="flex min-h-5 items-center gap-1">
         {/* Label sets its line to the text's size; the title keeps its role's 20px line. */}
-        <Label htmlFor={htmlFor}>{title}</Label>
+        <Label className="font-body-medium" htmlFor={htmlFor}>
+          {title}
+        </Label>
         {onReset ? (
           <ResetButton
             label={typeof title === "string" ? title : "the setting"}
             onReset={onReset}
           />
         ) : null}
+        {aside ? <div className="ml-auto pl-3">{aside}</div> : null}
       </div>
       {description ? (
-        <div className="text-pretty font-body-small text-muted-foreground">
+        <div className="max-w-md text-pretty font-body-small text-muted-foreground">
           {description}
         </div>
       ) : null}
@@ -302,7 +313,7 @@ export const OptionList = <T extends string>({
           >
             <RadioMark className="mt-0.5" />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-center gap-2 font-body-semibold">
+              <span className="flex items-center gap-2 font-body-medium">
                 {o.label}
                 {o.tag ? (
                   <span className="rounded-full bg-accent px-1.5 font-body-small-medium text-muted-foreground">

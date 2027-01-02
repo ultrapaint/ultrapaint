@@ -310,8 +310,8 @@ describe("a field's name", () => {
   });
 });
 
-describe("the size of the selected node, in the right panel's header", () => {
-  it("is whole in its tooltip when the panel is too narrow for it", () => {
+describe("an element's size, which nothing sets", () => {
+  it("is what the canvas measured, the word for it at the field's end", () => {
     render(<Inspector />);
     act(() =>
       useEditor.getState().setRects(HOME, {
@@ -319,17 +319,19 @@ describe("the size of the selected node, in the right panel's header", () => {
       })
     );
     show(column({ name: "Card" }));
-    const size = [...container.querySelectorAll("span")].find(
-      (s) => s.childElementCount === 0 && s.textContent === "380 × 146"
-    );
-    // happy-dom lays nothing out, so the sizes are given.
-    Object.defineProperty(size, "scrollWidth", { value: 60 });
-    Object.defineProperty(size, "clientWidth", { value: 40 });
-    act(() => {
-      size?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    const field = (name: string) => {
+      const input = container.querySelector<HTMLInputElement>(
+        `input[aria-label="${name}"]`
+      );
+      return [
+        input?.value,
+        input?.dataset.unset,
+        input?.parentElement?.textContent,
+      ];
+    };
+    expect({ h: field("Height"), w: field("Width") }).toEqual({
+      h: ["146", "value", "HAuto"],
+      w: ["380", "value", "WAuto"],
     });
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]')?.textContent
-    ).toBe("380 × 146");
   });
 });

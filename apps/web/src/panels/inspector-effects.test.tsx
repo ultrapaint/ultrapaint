@@ -478,7 +478,7 @@ describe("the Effects section's blur behind", () => {
   const blurRow = () =>
     (container.querySelector("[data-blur] input") as HTMLInputElement | null)
       ?.value ?? null;
-  /** The options the open list offers, each its name, its value and its token. */
+  /** The options the open list offers, each its name and its value. */
   const offered = () =>
     [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
   /** Picks the option whose name is `name` from the open list. */
@@ -499,9 +499,7 @@ describe("the Effects section's blur behind", () => {
     addEffect("Blur behind");
     expect(blurRow()).toBe("");
     expect(document.activeElement?.getAttribute("aria-expanded")).toBe("true");
-    expect(offered()).toEqual(
-      expect.arrayContaining(["glass6px$blur-glass", "md12px$blur-md"])
-    );
+    expect(offered()).toEqual(expect.arrayContaining(["glass6px", "md12px"]));
     await pick("md");
     expect(edits()).toBe(1);
     expect(sets()).toEqual([{ backdropBlur: "$blur-md" }]);
@@ -516,7 +514,7 @@ describe("the Effects section's blur behind", () => {
       ["xl", "24px"],
       ["2xl", "40px"],
       ["3xl", "64px"],
-    ].map(([step, px]) => `${step}${px}$blur-${step}`);
+    ].map(([step, px]) => `${step}${px}`);
     for (const designSystem of [null, emptyDesignSystem()]) {
       useDesignSystem.setState({ designSystem });
       showWith({ box: { backdropBlur: "$blur-md" } });

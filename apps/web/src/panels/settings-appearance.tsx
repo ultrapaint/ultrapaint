@@ -5,7 +5,7 @@
  * colours may be kept for this project instead, the person's or everyone's. The designs keep their
  * own colours, and the canvas's behaviour is Settings › Canvas.
  */
-import { Check } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Label } from "@/components/ui/label";
 import { RadioCard, RadioGroup, RadioMark } from "@/components/ui/radio";
@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { ColorField } from "../components/color-field.tsx";
 import { NumberSlider } from "../components/number-slider.tsx";
 import { Segmented } from "../components/segmented.tsx";
+import { OptionSelect } from "../components/ui/select.tsx";
 import {
   COLOR_PRESETS,
   type ColorPreset,
@@ -26,11 +27,13 @@ import {
   type ColorPresetChoice,
   type ColorPresetScope,
   type ColorPresetSetting,
+  type Contrast,
   colorPresetInForce,
   colorPresetNow,
   DEFAULT_PREFERENCES,
   drawColors,
   type Motion,
+  ownContrast,
   type Preferences,
   preferencesNow,
   scopeInForce,
@@ -49,13 +52,16 @@ import { Group, Row } from "./settings-group.tsx";
  * the canvas, the first line of the left card the chosen row in the accent.
  */
 const Editor = ({
+  canvas,
   colors,
 }: {
+  /** What the panels float over: under them in both themes. */
+  canvas: string;
   colors: Readonly<Record<EditorColor, string>>;
 }) => (
   <div
     className="flex h-full min-w-0 flex-1 gap-1 p-1.5"
-    style={{ background: colors.muted }}
+    style={{ background: canvas }}
   >
     {[9, 6].map((width, i) => (
       <div
@@ -92,14 +98,18 @@ const Editor = ({
 /** The editor's colours in each theme, for the colour preset in force. */
 const useColorsInForce = () => {
   const colorPreset = usePreferences((s) => s.colorPreset);
+  const contrast = usePreferences((s) => s.contrast);
   const customColorPreset = usePreferences((s) => s.customColorPreset);
   const colorPresets = useProjectColorPresets();
   return useMemo(
     () =>
       editorColors(
-        colorPresetInForce({ colorPreset, customColorPreset }, colorPresets)
+        colorPresetInForce(
+          { colorPreset, contrast, customColorPreset },
+          colorPresets
+        )
       ),
-    [customColorPreset, colorPreset, colorPresets]
+    [contrast, customColorPreset, colorPreset, colorPresets]
   );
 };
 
@@ -133,8 +143,12 @@ const ThemeCards = () => {
         >
           <span className="flex h-24 overflow-hidden rounded-lg border p-0.5 transition-colors duration-100 group-hover/radio:border-input-hover group-data-checked/radio:border-primary group-data-checked/radio:ring-1 group-data-checked/radio:ring-primary">
             <span className="flex flex-1 overflow-hidden rounded-md">
-              {value === "dark" ? null : <Editor colors={colors.light} />}
-              {value === "light" ? null : <Editor colors={colors.dark} />}
+              {value === "dark" ? null : (
+                <Editor canvas={colors.light.muted} colors={colors.light} />
+              )}
+              {value === "light" ? null : (
+                <Editor canvas={colors.dark.background} colors={colors.dark} />
+              )}
             </span>
           </span>
           <span className="flex items-center gap-2 px-0.5 font-body-medium">
@@ -148,41 +162,45 @@ const ThemeCards = () => {
 };
 
 /**
- * A theme of a colour preset as a round swatch: its page, lit by its accent from one side, light from the
- * top right and dark from the bottom left, so the two read as a pair. Without a theme, an empty
- * circle: Custom before it has colours of its own.
+ * A colour preset as one tile: its light page beside its dark one, its accents a dot over the
+ * line between them. Without colours, a dashed tile: Custom before it has any.
  */
-const ColorPresetSwatch = ({
-  dark,
-  theme,
-}: {
-  dark: boolean;
-  theme: ColorPresetTheme | null;
-}) => {
-  if (theme === null) {
-    return (
-      <span className="size-11 rounded-full border border-input border-dashed" />
-    );
-  }
-  const at = dark ? "28% 78%" : "72% 22%";
-  return (
-    <span className="relative size-11 overflow-hidden rounded-full">
-      <span
-        className="absolute inset-0 scale-110 blur-[3px]"
-        style={{
-          background: `radial-gradient(circle at ${at} in oklab, ${theme.accent} 0%, color-mix(in oklab, ${theme.accent} 66%, transparent) 28%, transparent 60%), ${theme.background}`,
-        }}
-      />
-      <span className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-border ring-inset" />
-    </span>
-  );
-};
+const ColorPresetTile = ({ preset }: { preset: ColorPreset | null }) => (
+  <span
+    aria-hidden
+    className={cn(
+      "relative flex h-12 w-full overflow-hidden rounded-lg border transition-colors duration-100 group-hover/radio:border-input-hover group-data-checked/radio:border-primary group-data-checked/radio:ring-1 group-data-checked/radio:ring-primary",
+      preset === null && "border-input border-dashed"
+    )}
+  >
+    {preset ? (
+      <>
+        <span
+          className="flex-1"
+          style={{ background: preset.light.background }}
+        />
+        <span
+          className="flex-1"
+          style={{ background: preset.dark.background }}
+        />
+        <span
+          className="absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full"
+          style={{
+            background: `linear-gradient(90deg, ${preset.light.accent} 50%, ${preset.dark.accent} 50%)`,
+          }}
+        />
+      </>
+    ) : (
+      <Plus className="m-auto size-4 text-muted-foreground" />
+    )}
+  </span>
+);
 
 /** Where a colour preset is kept, as the picker names it. */
 const SCOPES: readonly { label: string; value: ColorPresetScope }[] = [
-  { label: "Me everywhere", value: "everywhere" },
-  { label: "Me in this project", value: "mine" },
-  { label: "Everyone in this project", value: "project" },
+  { label: "For me, everywhere", value: "everywhere" },
+  { label: "For me, in this project", value: "mine" },
+  { label: "For everyone in this project", value: "project" },
 ];
 
 /** Whose colour preset is drawn, as the line under the picker says it. */
@@ -206,8 +224,8 @@ const drawInForce = () =>
   );
 
 /**
- * The colour presets as cards, each its light and its dark swatch over its name, Custom the last: seen
- * before it is picked. None is chosen in a scope that holds no colour preset.
+ * The colour presets in one row, each a tile over its name, Custom the last: seen before it is
+ * picked. None is chosen in a scope that holds no colour preset.
  */
 const ColorPresetCards = ({
   custom,
@@ -230,7 +248,7 @@ const ColorPresetCards = ({
   return (
     <RadioGroup
       aria-label="Colours"
-      className="grid w-full grid-cols-3 gap-3"
+      className="grid w-full @md:grid-cols-6 grid-cols-3 gap-3"
       onValueChange={(next) => {
         const card = cards.find((c) => c.id === next);
         if (card) {
@@ -241,22 +259,13 @@ const ColorPresetCards = ({
     >
       {cards.map(({ id, label, colorPreset: shown }) => (
         <RadioCard
-          className="flex min-w-0 flex-col overflow-hidden border bg-card transition-colors duration-100 hover:border-input-hover data-checked:border-primary data-checked:ring-1 data-checked:ring-primary"
+          className="flex min-w-0 flex-col items-center gap-1.5 text-muted-foreground transition-colors duration-100 hover:text-foreground data-checked:text-foreground"
           key={id}
           value={id}
         >
-          <span aria-hidden className="flex h-18 items-center gap-2 px-3">
-            <ColorPresetSwatch dark={false} theme={shown?.light ?? null} />
-            <ColorPresetSwatch dark theme={shown?.dark ?? null} />
-          </span>
-          <span className="flex h-9 items-center justify-between gap-2 px-3 font-body-medium">
-            <span className="truncate">{label}</span>
-            <span
-              aria-hidden
-              className="hidden size-4 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground group-data-checked/radio:flex"
-            >
-              <Check className="size-3" strokeWidth={2.5} />
-            </span>
+          <ColorPresetTile preset={shown} />
+          <span className="max-w-full truncate font-body-small-medium">
+            {label}
           </span>
         </RadioCard>
       ))}
@@ -271,11 +280,14 @@ const THEME_LABELS = { dark: "Dark", light: "Light" } as const;
  * picked or dragged (where the colour preset is the one in force) and kept once it is let go.
  */
 const CustomTheme = ({
+  contrastHere,
   customColorPreset,
   drawn,
   onKeep,
   theme,
 }: {
+  /** Whether the contrast drawn is this one's, which the Contrast row leaves to it. */
+  contrastHere: boolean;
   customColorPreset: ColorPreset;
   /** Whether the colour preset is the one in force, so a change is drawn as it is made. */
   drawn: boolean;
@@ -299,7 +311,7 @@ const CustomTheme = ({
   return (
     <div className="grid @xl:grid-cols-3 gap-3">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Background</Label>
+        <Label className="text-muted-foreground">Background</Label>
         <div className="flex items-center gap-2">
           <ColorField
             label={`Background in ${name}`}
@@ -311,7 +323,7 @@ const CustomTheme = ({
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Accent</Label>
+        <Label className="text-muted-foreground">Accent</Label>
         <div className="flex items-center gap-2">
           <ColorField
             label={`Accent in ${name}`}
@@ -322,8 +334,12 @@ const CustomTheme = ({
           />
         </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <Label>Contrast</Label>
+      <div
+        className="flex min-w-0 flex-col gap-1.5"
+        // Searching Settings for the contrast comes here while its own row is away.
+        data-setting={contrastHere ? "contrast" : undefined}
+      >
+        <Label className="text-muted-foreground">Contrast</Label>
         <NumberSlider
           aria-label={`Contrast in ${name}`}
           className="h-control"
@@ -352,9 +368,10 @@ const CustomTheme = ({
 const ColourRows = () => {
   const colorPreset = usePreferences((s) => s.colorPreset);
   const customColorPreset = usePreferences((s) => s.customColorPreset);
+  const contrast = usePreferences((s) => s.contrast);
   const everywhere = useMemo(
-    () => ({ colorPreset, customColorPreset }),
-    [customColorPreset, colorPreset]
+    () => ({ colorPreset, contrast, customColorPreset }),
+    [contrast, customColorPreset, colorPreset]
   );
   const colorPresets = useProjectColorPresets();
   const hasProject = useProject((s) => s.settings !== null);
@@ -388,29 +405,33 @@ const ColourRows = () => {
   return (
     <>
       <Row
-        description="A background, an accent and a contrast for light and for dark."
+        aside={
+          hasProject ? (
+            <OptionSelect
+              aria-label="Colours for"
+              className="w-fit"
+              onChange={(next) => setPicked(next as ColorPresetScope)}
+              options={SCOPES}
+              size="sm"
+              value={scope}
+            />
+          ) : null
+        }
         layout="below"
         onReset={onReset}
         setting="color-preset"
         title="Colours"
       >
         <div className="flex w-full flex-col gap-3">
-          {hasProject ? (
-            <div className="flex flex-col items-start gap-1.5">
-              <Segmented<ColorPresetScope>
-                aria-label="Colours for"
-                onChange={setPicked}
-                options={SCOPES.map((s) => ({ ...s }))}
-                value={scope}
-              />
-              {scope === inForce ? null : (
-                <p className="text-muted-foreground" data-color-preset-in-force>
-                  {setting ? "" : "None picked here. "}In force here:{" "}
-                  {nameOf(inForceSetting)}, {IN_FORCE[inForce]}.
-                </p>
-              )}
-            </div>
-          ) : null}
+          {scope === inForce ? null : (
+            <p
+              className="font-body-small text-muted-foreground"
+              data-color-preset-in-force
+            >
+              {setting ? "" : "None picked here. "}In force here:{" "}
+              {nameOf(inForceSetting)}, {IN_FORCE[inForce]}.
+            </p>
+          )}
           <ColorPresetCards
             custom={setting?.customColorPreset ?? null}
             onPick={pick}
@@ -427,6 +448,9 @@ const ColourRows = () => {
               title={THEME_LABELS[theme]}
             >
               <CustomTheme
+                contrastHere={
+                  scope === inForce && ownContrast(everywhere, colorPresets)
+                }
                 customColorPreset={setting.customColorPreset ?? custom}
                 drawn={scope === inForce}
                 onKeep={keepCustom}
@@ -448,25 +472,50 @@ export const resetOf = <K extends keyof Preferences>(
     ? undefined
     : () => usePreferences.getState().reset(key);
 
+/**
+ * How far apart the colours stand: the preset's own, High, or whichever the computer asks for.
+ * A Custom set of the person's own keeps the contrast it was given, so the row leaves with it.
+ */
+const ContrastRow = () => {
+  const preferences = usePreferences();
+  const colorPresets = useProjectColorPresets();
+  if (ownContrast(preferences, colorPresets)) {
+    return null;
+  }
+  return (
+    <Row
+      onReset={resetOf("contrast", preferences.contrast)}
+      setting="contrast"
+      title="Contrast"
+    >
+      <Segmented<Contrast>
+        aria-label="Contrast"
+        onChange={(v) => preferences.set("contrast", v)}
+        options={[
+          { label: "System", value: "system" },
+          { label: "Standard", value: "standard" },
+          { label: "High", value: "high" },
+        ]}
+        value={preferences.contrast}
+      />
+    </Row>
+  );
+};
+
 export const AppearanceSection = () => {
   const preferences = usePreferences();
   const { set } = preferences;
   return (
     <>
       <Group>
-        <Row
-          description="The editor’s light and dark. Designs keep their own themes."
-          layout="below"
-          setting="theme"
-          title="Theme"
-        >
+        <Row layout="below" setting="theme" title="Theme">
           <ThemeCards />
         </Row>
         <ColourRows />
+        <ContrastRow />
       </Group>
       <Group>
         <Row
-          description="The panels’ text. The canvas keeps its own zoom."
           onReset={resetOf("textSize", preferences.textSize)}
           setting="text-size"
           title="Text size"
@@ -483,7 +532,6 @@ export const AppearanceSection = () => {
           />
         </Row>
         <Row
-          description="System follows your computer’s Reduce motion setting."
           onReset={resetOf("motion", preferences.motion)}
           setting="motion"
           title="Motion"
@@ -500,7 +548,6 @@ export const AppearanceSection = () => {
           />
         </Row>
         <Row
-          description="Calm marks what an agent is changing with a still outline."
           onReset={resetOf("agentsAtWork", preferences.agentsAtWork)}
           setting="agents-at-work"
           title="Agents at work"

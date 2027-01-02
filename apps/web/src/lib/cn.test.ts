@@ -32,7 +32,10 @@ describe("cn", () => {
 
   it("knows every height styles.css defines in its spacing, and no other", () => {
     const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-    const defined = [...css.matchAll(/--spacing-([\w-]+):/g)].map((m) => m[1]);
-    expect([...HEIGHTS].sort()).toEqual(defined.sort());
+    // Once each: `dense` gives some of them a second value.
+    const defined = new Set(
+      [...css.matchAll(/--spacing-([\w-]+):/g)].map((m) => m[1])
+    );
+    expect([...HEIGHTS].sort()).toEqual([...defined].sort());
   });
 });

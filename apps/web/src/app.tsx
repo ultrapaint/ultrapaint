@@ -47,6 +47,7 @@ import {
   RightTabsList,
   TitleRow,
 } from "./components/title-bar.tsx";
+import { DenseContext } from "./components/ui/density.ts";
 import { deferred } from "./lib/deferred.ts";
 import { editOwnConnection } from "./lib/edit-connection.ts";
 import { sendFirstPrompt } from "./lib/first-prompt.ts";
@@ -510,7 +511,7 @@ const LeftCard = () => {
   return (
     <div
       className={cn(
-        "floating pointer-events-auto flex flex-col overflow-hidden bg-rail",
+        "floating grain pointer-events-auto flex flex-col overflow-hidden bg-rail",
         hidden ? "self-start" : "min-h-0 flex-1"
       )}
       data-canvas-cover="left"
@@ -545,12 +546,14 @@ const RightPanel = () => {
   if (surface.rightPanel === "inspector" && board) {
     return (
       <aside
-        className="floating pointer-events-auto relative flex min-h-0 flex-1 flex-col"
+        className="floating dense pointer-events-auto relative flex min-h-0 flex-1 flex-col"
         data-canvas-cover="right"
       >
-        <Suspense fallback={<PanelLoading />}>
-          <BoardInspector open={board} />
-        </Suspense>
+        <DenseContext value>
+          <Suspense fallback={<PanelLoading />}>
+            <BoardInspector open={board} />
+          </Suspense>
+        </DenseContext>
       </aside>
     );
   }
@@ -569,15 +572,20 @@ const RightPanel = () => {
           <RightPanelToggle />
         </div>
         {/* Only the open tab is mounted: the code is written out only while it is read. */}
-        <TabsPanel className="min-h-0 overflow-auto" value="design">
-          <Inspector />
-        </TabsPanel>
-        <TabsPanel className="min-h-0 overflow-auto" value="code">
-          <CodePanel />
-        </TabsPanel>
-        <TabsPanel className="min-h-0 overflow-auto" value="presentation">
-          <PresentationInspector />
-        </TabsPanel>
+        <DenseContext value>
+          <TabsPanel className="dense min-h-0 overflow-auto" value="design">
+            <Inspector />
+          </TabsPanel>
+          <TabsPanel className="dense min-h-0 overflow-auto" value="code">
+            <CodePanel />
+          </TabsPanel>
+          <TabsPanel
+            className="dense min-h-0 overflow-auto"
+            value="presentation"
+          >
+            <PresentationInspector />
+          </TabsPanel>
+        </DenseContext>
       </Tabs>
     </aside>
   );
@@ -667,14 +675,20 @@ const SettingsDialog = () => {
       open={open}
     >
       <DialogContent
-        className="flex h-[min(100%-4rem,46rem)] w-[min(100%-4rem,60rem)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
+        className="flex h-[min(100%-4rem,48rem)] w-[min(100%-4rem,64rem)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none"
         // Nothing is ringed at rest; Tab then lands on the section shown, the one section the
         // sidebar lets Tab reach.
         initialFocus="content"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>
-        <Suspense fallback={<PanelLoading />}>
+        <Suspense
+          fallback={
+            <div className="flex-1">
+              <PanelLoading />
+            </div>
+          }
+        >
           <SettingsPage />
         </Suspense>
       </DialogContent>

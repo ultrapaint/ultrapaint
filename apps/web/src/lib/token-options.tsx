@@ -29,8 +29,16 @@ export const Swatch = ({ color }: { color: string | undefined }) => (
   />
 );
 
+/** A token's option, with what it comes to after its name: a size, a weight, a font. */
 const tokenOption = (token: Token): StyleOption => ({
   description: token.value,
+  label: shortName(token.name),
+  value: tokenRef(token.name),
+});
+
+/** One whose value says nothing to a reader, a shadow's or a colour's: searched, not shown. */
+const namedOption = (token: Token): StyleOption => ({
+  keywords: token.value,
   label: shortName(token.name),
   value: tokenRef(token.name),
 });
@@ -66,7 +74,7 @@ export const colorGroups = (ds: DesignSystem | null) =>
       options: group.tokens.map((t, i) => {
         const step = steps[i];
         return {
-          ...tokenOption(t),
+          ...namedOption(t),
           swatch: t.value,
           ...(palette &&
             step !== undefined && {
@@ -114,6 +122,61 @@ export const splitPalettes = (
   return { list, palettes };
 };
 
+/** What the fields of a text's type offer while the design system has no token of the kind. */
+const USUAL: Partial<Record<FieldTokenKind, readonly StyleOption[]>> = {
+  fontSize: [12, 14, 16, 18, 20, 24, 30, 36, 48, 64].map((px) => ({
+    label: String(px),
+    usual: true,
+    value: String(px),
+  })),
+  fontWeight: [
+    ["Regular", 400],
+    ["Medium", 500],
+    ["Semibold", 600],
+    ["Bold", 700],
+  ].map(([label, weight]) => ({
+    description: String(weight),
+    label: String(label),
+    usual: true,
+    value: String(weight),
+  })),
+  leading: ["1", "1.2", "1.35", "1.5", "1.65"].map((value) => ({
+    label: value,
+    usual: true,
+    value,
+  })),
+  tracking: ["-0.04em", "-0.02em", "0em", "0.02em", "0.05em"].map((value) => ({
+    label: value,
+    usual: true,
+    value,
+  })),
+};
+
+/** What a value of a kind is usually called: a weight of 600 is Semibold. */
+export const usualName = (kind: FieldTokenKind, value: string) =>
+  USUAL[kind]?.find((option) => option.value === value)?.label ?? value;
+
+const QUOTES = /["']/g;
+const LENGTH = /^(-?[\d.]+)(px|rem|em|%)?$/;
+
+/** A token's length in pixels, to be put in order by; null for one that is no plain length. */
+const lengthOf = (token: Token) => {
+  const length: RegExpExecArray | null = LENGTH.exec(token.value.trim());
+  return length
+    ? Number(length[1]) * (length[2] === "rem" || length[2] === "em" ? 16 : 1)
+    : null;
+};
+
+/** Tokens from the smallest, where each is a plain length; in the system's own order otherwise. */
+const bySize = (tokens: readonly Token[]) => {
+  const sized = tokens.map((token) => ({ length: lengthOf(token), token }));
+  return sized.some((t) => t.length === null)
+    ? tokens
+    : sized
+        .toSorted((a, b) => (a.length ?? 0) - (b.length ?? 0))
+        .map((t) => t.token);
+};
+
 /** A kind's options: its tokens by their short names, spacing first as the scale's named steps. */
 export const tokenOptions = (
   ds: DesignSystem | null,
@@ -123,7 +186,7 @@ export const tokenOptions = (
     const base = spacingBasePx(ds?.spacing.base);
     return [
       ...SPACING_STEPS.map((step) => ({
-        description: spacingStepName(step),
+        keywords: spacingStepName(step),
         label: String(step * base),
         value: String(step * base),
       })),
@@ -134,25 +197,28 @@ export const tokenOptions = (
     return blursOf(ds).map(tokenOption);
   }
   if (kind === "color") {
-    // A colour says which group it is of.
+    // The list draws a line between two groups, and finds a colour by its group's name.
     return colorGroups(ds).flatMap((group) =>
       group.options.map(
         ({ swatch, ...option }): StyleOption => ({
           ...option,
-          description: group.name,
+          group: group.name,
           preview: <Swatch color={swatch} />,
         })
       )
     );
   }
-  return tokensOfKind(ds, kind).map((t) =>
-    kind === "font"
-      ? {
-          ...tokenOption(t),
-          description: t.value.split(",")[0]?.replaceAll('"', ""),
-        }
-      : tokenOption(t)
-  );
+  if (kind === "shadow") {
+    return tokensOfKind(ds, kind).map(namedOption);
+  }
+  if (kind === "font") {
+    return tokensOfKind(ds, kind).map((t) => ({
+      ...tokenOption(t),
+      description: t.value.split(",")[0]?.replaceAll(QUOTES, ""),
+    }));
+  }
+  const tokens = bySize(tokensOfKind(ds, kind));
+  return tokens.length > 0 ? tokens.map(tokenOption) : [...(USUAL[kind] ?? [])];
 };
 
 export const useTokenOptions = (kind: FieldTokenKind) =>

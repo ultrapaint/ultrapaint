@@ -82,14 +82,11 @@ afterEach(() => {
 });
 
 describe("the display name", () => {
-  it("is empty when none is set, showing git's name as its placeholder and saying where it is from", async () => {
+  it("is empty when none is set, showing git's name as its placeholder", async () => {
     fakeApi.respond("profile.get", () => ({}));
     await render();
     expect(field()?.value).toBe("");
     expect(field()?.placeholder).toBe("Ada Lovelace");
-    expect(container.textContent).toContain(
-      "Left empty, your name from git is used."
-    );
   });
 
   it("saves the name when the field is left", async () => {
@@ -117,9 +114,6 @@ describe("the display name", () => {
     expect(fakeApi.calls.filter((c) => c.method === "profile.set")).toEqual([
       { input: { displayName: "Ada" }, method: "profile.set" },
     ]);
-    expect(container.textContent).toContain(
-      "Signs your comments and draws your avatar."
-    );
   });
 
   it("never writes a save's answer into what is typed after it", async () => {

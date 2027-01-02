@@ -41,7 +41,7 @@ const level = (name: string) =>
 const pressed = () =>
   [...container.querySelectorAll("[role=radio][aria-checked=true]")].map(
     (b) =>
-      b.querySelector(".font-body-semibold")?.firstChild?.textContent ??
+      b.querySelector(".font-body-medium")?.firstChild?.textContent ??
       b.textContent
   );
 
@@ -72,7 +72,7 @@ describe("Settings › Review", () => {
     render(undefined);
     expect(pressed()).toEqual(["Standard"]);
     expect(container.textContent).toContain(
-      "One model looks, in turn; then all check the fixes."
+      "One model reviews each round, then all check the fixes."
     );
     expect(container.textContent).toContain(
       "Your first review model looks, then checks the fixes."

@@ -52,7 +52,6 @@ export const NameAndIconSection = ({
   return (
     <Group>
       <Row
-        description="On the tab and in the sidebar. Left empty, the folder’s name."
         htmlFor="settings-project-name"
         layout="field"
         message={message("name")}

@@ -13,7 +13,6 @@ import {
   Circle,
   CircleDashed,
   MessagesSquare,
-  Paperclip,
   Square,
   X,
 } from "lucide-react";
@@ -26,7 +25,6 @@ import {
 } from "@/components/ui/collapsible";
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Message, MessageContent } from "@/components/ui/message";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Tooltip,
   TooltipContent,
@@ -37,7 +35,7 @@ import { CutPath } from "../components/cut-path.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { Markdown } from "../components/markdown.tsx";
 import { ShimmerText } from "../components/shimmer-text.tsx";
-import { isOpenQuestion } from "../lib/answers.ts";
+import { WorkingMark } from "../components/work-paint.tsx";
 import { isRunPlan } from "../lib/design-run.ts";
 import {
   type DiffRow,
@@ -55,7 +53,14 @@ import {
 } from "../lib/thread-work.ts";
 import { terminalKey, useAgents } from "../state/agents.ts";
 import { showLeftPanel } from "../state/panels.ts";
-import { Permission, QuestionRecord } from "./thread-questions.tsx";
+import {
+  CopyMessage,
+  MessageActions,
+  MessageTime,
+} from "./message-actions.tsx";
+import { SentAttachments } from "./sent-attachments.tsx";
+import { QuestionCard } from "./thread-question-card.tsx";
+import { Permission } from "./thread-questions.tsx";
 import {
   inRunCard,
   ReviewRound,
@@ -102,7 +107,7 @@ export const Entry = ({
       return <TurnEnd item={entry.item} since={entry.since} />;
     default:
       return (
-        <Item
+        <EntryItem
           item={entry.item}
           streaming={running && entry.item === last}
           threadId={threadId}
@@ -155,6 +160,30 @@ const WorkGroup = ({
         </div>
       </CollapsiblePanel>
     </Collapsible>
+  );
+};
+
+/** An item on its own: a message of the agent's has its actions and its time under it once it is whole. */
+const EntryItem = ({
+  item,
+  streaming,
+  threadId,
+}: {
+  item: ThreadItem;
+  streaming: boolean;
+  threadId: string;
+}) => {
+  const shown = <Item item={item} streaming={streaming} threadId={threadId} />;
+  return item.kind === "agent" && !streaming ? (
+    <div className="group/message flex flex-col gap-1.5">
+      {shown}
+      <MessageActions className="-ml-1.5">
+        <CopyMessage text={item.text} />
+        <MessageTime at={item.at} />
+      </MessageActions>
+    </div>
+  ) : (
+    shown
   );
 };
 
@@ -392,7 +421,7 @@ const ToolStatus = ({ status }: { status: ToolItem["status"] }) => {
     case "failed":
       return <X aria-label="Failed" className="text-destructive" />;
     case "in_progress":
-      return <Spinner aria-label="Running" className="text-muted-foreground" />;
+      return <WorkingMark label="Running" />;
     default:
       return <CircleDashed aria-label="Waiting" />;
   }
@@ -486,13 +515,13 @@ const Plan = ({ item }: { item: PlanItem }) => (
 );
 
 /**
- * A line across the thread: an agent switched to, or a chat started from this one (a Fresh
+ * A notice between turns, centred and quiet: an agent switched to, or a chat started from this one (a Fresh
  * round's, ADR 0021), which the line opens while the chat is there.
  */
 const StatusLine = ({ chat, text }: { chat?: string; text: string }) => {
   const known = useAgents((s) => s.threads.some((t) => t.id === chat));
   return (
-    <Marker className="py-1" variant="separator">
+    <Marker className="justify-center text-center">
       <MarkerContent>
         {chat !== undefined && known ? (
           <button
@@ -535,6 +564,27 @@ const SentBy = ({ from }: { from: ChatSender }) => {
   );
 };
 
+/** A question where it was asked: the card to answer it in while it waits, then what came of it. */
+const Question = ({
+  item,
+  threadId,
+}: {
+  item: Extract<ThreadItem, { kind: "question" }>;
+  threadId: string;
+}) => {
+  const thread = useAgents((s) => s.threads.find((t) => t.id === threadId));
+  // Nothing of the person's came after it: they have not gone on without answering.
+  const last = useAgents(
+    (s) =>
+      s.items[threadId]?.findLast(
+        (i) => i.id === item.id || (i.kind === "user" && i.steer !== true)
+      )?.id === item.id
+  );
+  return thread ? (
+    <QuestionCard item={item} last={last} thread={thread} />
+  ) : null;
+};
+
 export const Item = ({
   item,
   streaming,
@@ -556,8 +606,9 @@ export const Item = ({
       // from, so the person never takes them for their own.
       return (
         <Message align="end" className="pl-8">
-          <MessageContent className="gap-1">
+          <MessageContent className="gap-1.5">
             {item.from ? <SentBy from={item.from} /> : null}
+            <SentAttachments item={item} threadId={threadId} />
             <Bubble
               align="end"
               className="max-w-full"
@@ -567,27 +618,23 @@ export const Item = ({
                 {item.text}
               </BubbleContent>
             </Bubble>
-            {item.attachments.length > 0 && (
-              <span className="flex min-w-0 items-center justify-end gap-1 font-body-small text-muted-foreground">
-                <Paperclip className="size-3 shrink-0" />
-                <CutText className="truncate">
-                  {item.attachments.join(", ")}
-                </CutText>
-              </span>
-            )}
-            {/* Sent into the turn under way rather than starting one (ADR 0019). */}
-            {item.steer ? (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="self-end font-body-small text-muted-foreground" />
-                  }
-                >
-                  Steer
-                </TooltipTrigger>
-                <TooltipContent>Sent into the running turn</TooltipContent>
-              </Tooltip>
-            ) : null}
+            <MessageActions className="-mb-4 self-end">
+              {/* Sent into the turn under way rather than starting one (ADR 0019). */}
+              {item.steer ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <span className="px-1 font-body-small text-muted-foreground" />
+                    }
+                  >
+                    Steer
+                  </TooltipTrigger>
+                  <TooltipContent>Sent into the running turn</TooltipContent>
+                </Tooltip>
+              ) : null}
+              <MessageTime at={item.at} />
+              <CopyMessage text={item.text} />
+            </MessageActions>
           </MessageContent>
         </Message>
       );
@@ -596,7 +643,7 @@ export const Item = ({
         <Message>
           <MessageContent>
             <Bubble variant="ghost">
-              <BubbleContent className="select-text">
+              <BubbleContent className="select-text text-base-foreground">
                 <Markdown streaming={streaming}>{item.text}</Markdown>
               </BubbleContent>
             </Bubble>
@@ -623,9 +670,8 @@ export const Item = ({
       return <RoundItem item={item} />;
     case "permission":
       return <Permission item={item} threadId={threadId} />;
-    // A question still waiting sits over the composer; the thread keeps what came of it.
     case "question":
-      return isOpenQuestion(item) ? null : <QuestionRecord item={item} />;
+      return <Question item={item} threadId={threadId} />;
     case "status":
       return <StatusLine chat={item.chat} text={item.text} />;
     // The end of a turn is laid out by the thread, which knows when the turn began.

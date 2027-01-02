@@ -39,7 +39,9 @@ browser the server starts on its own: your Chrome or Chromium, or a headless Chr
 once. It can also ask which layers are at a point of the
 last screenshot it took, with their tokens, so it finds the node it sees without reading the page.
 When a decision is yours it asks you on a card
-in the chat, and waits for your answers in the same turn; you can also decline. Any MCP server the
+in the chat, where it stays, and waits for your answers in the same turn: pick, or write your own
+answer in the card's last row. You can also **Skip** it, or send a message instead, and the agent
+goes on. Any MCP server the
 agent uses can ask you the same way.
 
 It saves the agent from reading the repository to find out what the editor already knows. On four
@@ -91,28 +93,41 @@ it again.
 
 ## Chats
 
-While it works, what it changes shows on the canvas: the elements take the agents' pink, with its
-name and what it is doing on their edge, and the text it is rewriting turns to placeholders until
-it is done. A selection is blue, or purple when it is a component.
+While it works, what it changes shows on the canvas: drops of paint in your accent colour
+spread over the elements, with its name and what it is doing on their edge, and the text it is
+rewriting turns to placeholders until it is done. When it is, one last drop floods them and the paint
+dries away. The same paint falls on the message box, and a small drop that fills stands beside the
+chat's name, while an agent works. **Settings › Appearance › Agents at work** keeps it still.
 
-**Agents**, on the rail, lists your chats, each with a picture of what it works on, its last
-line, and whether it is working or waiting for you; a search and a filter (**All chats**,
-**Working**, **On this page**) narrow it. The selected element keeps a tag on the canvas with its
-name and the agent's ✦ button, **Add to chat** (with ⌘ or Ctrl held, **Add to a new chat**). Its
-controls are in the bar above the tools: what your design system offers for it, a component's
-own variants, the text styles, the colour, radius, spacing and shadow tokens. Shift-click or draw
-a marquee to select several, and set what they share at once.
+In the chat, one line at the bottom says what the agent is doing and for how long; press it to see
+the steps so far. Once it is over, **Took 5m · 9 steps · review 88–90** above the answer opens the same steps, then
+the review. When the agent stops with an error, the chat says why, with **Go on** or **Try again**.
+Under a message, with the pointer on it, are when it was sent or received and **Copy**; under an
+answer that changed pages, also **Show on the canvas** and its changes.
 
-The composer's **Attach** (+) attaches the selection or the page, a **Screenshot of the page**,
-and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer goes
-with your next message too. What you send while an agent works is queued and goes when its turn
-ends; after a turn that was stopped or failed, the queue waits for **Send now**. **Edit** on a
-queued prompt takes it off the queue and puts its text in the composer, above what you had typed.
+**Agents**, on the rail, lists your chats, those waiting for you first. Each says what matters now:
+the question it asks you, why it stopped, what its agent is doing or said last, or the draft you
+left in it; a search and a filter (**All chats**, **Working**, **On this page**) narrow it. With
+the pointer over what is selected on the canvas, the agent's ✦ beside it asks for a change in a new
+chat; **Add to chat**, in its right-click menu, attaches it to the current chat or a new one.
+Shift-click or draw a marquee to select several, and set what they share at once in the right
+panel.
 
-Right-click an element or a page's name to copy a link to it (**Copy link to element**, **Copy
-link to page**; ⌘K, **Copy link to the selection**): it opens the editor on it, and an agent takes
+The composer's **Attach** (the paperclip) attaches the selection or the page, a **Screenshot of the
+page**, and **Add pictures or files…**; a picture or a text file pasted or dropped into the composer
+goes with your next message too. The pictures you send stay in the chat: press one to see it large.
+What you send while an agent works is queued and goes when its turn ends; after a turn that was
+stopped or failed, the queue waits for **Send now**. The queue stands on the composer's top edge:
+drag a prompt to reorder it, and **Edit** opens its text in the composer.
+
+The menu on the agent's name, beside Send, sets the agent, its model, its permissions, and this
+chat's **Skills** and **Review**. When a chat's skills or review aren't the project's, the composer
+says so beside **Attach**.
+
+Right-click an element or a page's name and pick **Copy as** › **Link** (⌘K, **Copy link to the
+selection**): it opens the editor on it, and an agent takes
 it to find it, in the editor's chat or outside it, where the editor's MCP tools take it too.
-**Copy element ID** (`/orders#c_8x2k1q`) does the same in fewer characters.
+**Copy as** › **Element ID** (`/orders#c_8x2k1q`) does the same in fewer characters.
 
 ## Designs are reviewed
 
@@ -139,8 +154,8 @@ How much review a design gets is its **review level**:
 
 **Settings** › **Agents** › **Review** sets the project's level and its review models, in the order
 they take turns; with none chosen, the strongest model of each agent signed in reviews. The
-composer's **Review** chip sets this design's own level on a slider, a dot saying it differs from
-the project's; **Use project default** puts it back.
+composer's model menu has **Review**, which sets this chat's own level; the one marked **Default** puts the
+project's back.
 
 **Keep findings**, in **Settings** › **Preferences**, saves what review models find, in every
 project, to `~/.ultrapaint/findings` on this computer

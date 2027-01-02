@@ -22,7 +22,7 @@ export const fieldBoxClass = `${fadedClass} flex h-control w-full min-w-0 items-
 
 /** The text field in such a box: the box draws its fill, its edge and its ring. */
 export const fieldBoxInputClass =
-  "h-full w-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed";
+  "h-full w-full min-w-0 flex-1 bg-transparent px-2 font-field outline-none placeholder:text-faint-foreground disabled:cursor-not-allowed";
 
 /** An icon button at the end of a field's box. */
 export const fieldBoxButtonClass =
@@ -83,7 +83,7 @@ export const barTrackClass =
 
 /** One part of a date or a time typed in a field's box: its placeholder is muted, as is the text between two parts. */
 export const segmentClass =
-  "min-w-0 rounded-xs bg-transparent text-center tabular-nums outline-none [field-sizing:content] focus:bg-ring/25 data-[type=literal]:whitespace-pre data-[type=literal]:px-px data-empty:text-muted-foreground data-[type=literal]:text-muted-foreground";
+  "min-w-0 rounded-xs bg-transparent text-center tabular-nums outline-none [field-sizing:content] focus:bg-ring/25 data-[type=literal]:whitespace-pre data-[type=literal]:px-px data-empty:text-faint-foreground data-[type=literal]:text-muted-foreground";
 
 /** A link in the editor's text. */
 export const linkClass = `${ringOffClass} rounded-xs text-foreground underline decoration-foreground/30 underline-offset-3 transition-colors hover:decoration-foreground`;

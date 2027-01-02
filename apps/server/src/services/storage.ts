@@ -9,6 +9,9 @@ import { runGit } from "./git.ts";
 /** Where in the state directory the pages' PNGs kept on this computer are (ADR 0009). */
 export const PAGE_PNGS_DIR = "page-pngs";
 
+/** Where in the state directory the pictures sent with chats' prompts are (ADR 0019). */
+export const SENT_PICTURES_DIR = "sent-pictures";
+
 /** What moves with the state when an unsaved session is saved: directories, and the run file. */
 const STATE_SUBDIRS = [
   "threads",
@@ -16,6 +19,7 @@ const STATE_SUBDIRS = [
   "thumbnails",
   "imports",
   PAGE_PNGS_DIR,
+  SENT_PICTURES_DIR,
   "design-system-setup",
   "design-system-sync",
   "store",

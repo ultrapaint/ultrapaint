@@ -1,6 +1,6 @@
 import "../testing/fake-browser.ts";
 import { describe, expect, it, vi } from "vitest";
-import { hintsOf, itemsFor, matches } from "./style-combobox.tsx";
+import { hintOf, itemsFor, matches } from "./style-combobox.tsx";
 import {
   isOutsideDesignSystem,
   typedValue,
@@ -95,7 +95,7 @@ describe("a field's Clear option", () => {
 
   it("shows nothing after its label, and is found by its label, never by its internal value", () => {
     const clear = withClear(options, "16").at(-1);
-    expect(clear && hintsOf(clear)).toEqual([]);
+    expect(clear && hintOf(clear)).toBeUndefined();
     expect(clear && matches(clear, "clear")).toBe(true);
     expect(clear && matches(clear, "unset")).toBe(false);
   });
@@ -121,15 +121,28 @@ describe("a field's Clear option", () => {
     expect(typedValue("12px")).toBe("12px");
   });
 
-  it("leaves the other options' hints as they were: the description, then a value that says more", () => {
+  it("leaves the other options one fact each, never their value nor what the label says", () => {
+    expect(hintOf({ description: "spacing-4", label: "16", value: "16" })).toBe(
+      "spacing-4"
+    );
     expect(
-      hintsOf({ description: "spacing-4", label: "16", value: "16" })
-    ).toEqual(["spacing-4", "16"]);
+      hintOf({ description: "Fill", label: "Fill", value: "fill" })
+    ).toBeUndefined();
     expect(
-      hintsOf({ description: "fill", label: "Fill", value: "fill" })
-    ).toEqual(["fill"]);
-    expect(hintsOf({ label: "primary", value: "$color-primary" })).toEqual([
-      "$color-primary",
-    ]);
+      hintOf({ label: "primary", value: "$color-primary" })
+    ).toBeUndefined();
+  });
+
+  it("finds an option by its value, its group and its other words, which it does not show", () => {
+    const option = {
+      group: "Semantic",
+      keywords: "brand",
+      label: "primary",
+      value: "$color-primary",
+    };
+    for (const query of ["$color", "semantic", "brand", "prim"]) {
+      expect(matches(option, query)).toBe(true);
+    }
+    expect(matches(option, "danger")).toBe(false);
   });
 });

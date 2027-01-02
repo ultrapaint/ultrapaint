@@ -4,10 +4,11 @@ import {
   type AnswerDraft,
   answeredWell,
   answerOf,
-  askedSummary,
-  openQuestionOf,
+  endOf,
+  holdingQuestionOf,
   type QuestionItem,
   type QuestionOf,
+  waitsForPerson,
 } from "./answers.ts";
 
 const draft = (d: Partial<AnswerDraft> = {}): AnswerDraft => ({
@@ -36,38 +37,29 @@ const card = (id: string, rest: Partial<QuestionItem> = {}): QuestionItem => ({
   ...rest,
 });
 
-describe("the card the composer answers", () => {
-  it("is the oldest one still waiting", () => {
-    const items: ThreadItem[] = [
-      card("answered", { answers: { q: "a" } }),
-      card("declined", { outcome: "declined" }),
-      card("first"),
-      card("second"),
-    ];
-    expect(openQuestionOf(items)?.id).toBe("first");
-  });
+const asked = { elicitation: { message: "The agent asks" } };
 
-  it("is the copy the agent asked last, once the older one reads no longer asked (ADR 0003)", () => {
+describe("the questions an agent holds its turn for (ADR 0003)", () => {
+  it("are the oldest still waiting, whatever was answered or let go before", () => {
     const items: ThreadItem[] = [
-      card("older", {
-        elicitation: { message: "The agent asks" },
+      card("answered", { ...asked, answers: { q: "a" } }),
+      card("declined", { ...asked, outcome: "declined" }),
+      card("repeated", {
+        ...asked,
         outcome: "cancelled",
         settled: { at: 2, how: "repeated" },
       }),
-      card("live", { elicitation: { message: "The agent asks" } }),
+      card("live", asked),
+      card("later", asked),
     ];
-    expect(openQuestionOf(items)?.id).toBe("live");
+    expect(holdingQuestionOf(items)?.id).toBe("live");
   });
 
-  it("is never one whose answers could not be delivered", () => {
-    const items: ThreadItem[] = [
-      card("lost", { answers: { q: "a" }, outcome: "undelivered" }),
-    ];
-    expect(openQuestionOf(items)).toBeNull();
-  });
-
-  it("is none once every card is answered", () => {
-    expect(openQuestionOf([card("done", { answers: {} })])).toBeNull();
+  it("are none whose answers go as a prompt: asked past the turn, or let go by a restart", () => {
+    expect(holdingQuestionOf([card("prompt")])).toBeNull();
+    expect(
+      holdingQuestionOf([card("restarted", { ...asked, restartedAt: 2 })])
+    ).toBeNull();
   });
 });
 
@@ -102,46 +94,38 @@ describe("a question's answer", () => {
   });
 });
 
-describe("what a turn's questions come to, once they no longer wait (ADR 0019)", () => {
-  const two: QuestionOf = { ...choice, id: "r", optional: true };
-
-  it("reads the answers given, in the order asked, and how many went unanswered", () => {
-    const summary = askedSummary([
-      card("c1", { answers: { q: "b" } }),
-      card("c2", {
-        answers: { q: ["a", "b"] },
-        questions: [{ ...choice, multiple: true }, two],
-      }),
-    ]);
-    expect(summary.answers).toEqual(["B", "A, B"]);
-    expect(summary.unanswered).toBe(1);
-    expect(summary.lost).toBe(false);
+describe("how questions without an answer ended (ADR 0019)", () => {
+  it("is Skipped when the person sent or let them go without one", () => {
+    expect(endOf(card("c1", { answers: {} }))).toBe("Skipped");
+    expect(endOf(card("c2", { outcome: "declined" }))).toBe("Skipped");
   });
 
-  it("says once how the cards without answers ended", () => {
-    const summary = askedSummary([
-      card("c1", { outcome: "cancelled" }),
-      card("c2", { outcome: "cancelled" }),
-      card("c3", { outcome: "declined" }),
-    ]);
-    expect(summary.answers).toEqual([]);
-    expect(summary.ends).toEqual(["No longer asked", "Declined"]);
-    expect(summary.unanswered).toBe(3);
+  it("is No longer asked when the agent let them go", () => {
+    expect(endOf(card("c1", { outcome: "cancelled" }))).toBe("No longer asked");
+  });
+});
+
+describe("an agent that holds its turn for the person", () => {
+  const permission = (decision: string | null): ThreadItem => ({
+    at: 0,
+    decision,
+    id: "p",
+    kind: "permission",
+    options: [],
+    requestId: "p",
+    title: "Edit home",
   });
 
-  it("says a card sent with every question skipped was skipped", () => {
-    const summary = askedSummary([
-      card("c1", { answers: {}, questions: [{ ...choice, optional: true }] }),
-    ]);
-    expect(summary.answers).toEqual([]);
-    expect(summary.ends).toEqual(["Skipped"]);
+  it("waits on a permission until it is given, and on a question until it is answered", () => {
+    expect(waitsForPerson([permission(null)])).toBe(true);
+    expect(waitsForPerson([permission("allow")])).toBe(false);
+    expect(waitsForPerson([card("q", asked)])).toBe(true);
+    expect(waitsForPerson([card("q", { ...asked, answers: { q: "a" } })])).toBe(
+      false
+    );
   });
 
-  it("knows when answers may not have reached the agent", () => {
-    expect(
-      askedSummary([
-        card("c1", { answers: { q: "a" }, outcome: "undelivered" }),
-      ]).lost
-    ).toBe(true);
+  it("does not wait on a question left for after the turn", () => {
+    expect(waitsForPerson([card("q")])).toBe(false);
   });
 });

@@ -8,6 +8,7 @@
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { asTokenValue } from "@ultrapaint/contracts/nearest-token";
+import { parseColor } from "@ultrapaint/contracts/token-value";
 import {
   isOffSystem,
   type OffSystemKind,
@@ -20,10 +21,13 @@ import {
   useWaysOnto,
   type WaysOnto,
 } from "../lib/new-token.ts";
-import type { FieldTokenKind } from "../lib/token-options.tsx";
+import { sumOf } from "../lib/sum.ts";
+import { type FieldTokenKind, useColorOf } from "../lib/token-options.tsx";
 import { displayOf, type ValueWriting } from "../lib/value-writing.ts";
 import { makeTokenFor } from "../state/design-system.ts";
+import { endTrial, settleEdits, tryEdits } from "../state/documents.ts";
 import { ensureEditable } from "../state/setup.ts";
+import { Picker } from "./color-pick.tsx";
 import { NewTokenPopover } from "./new-token-popover.tsx";
 import { StyleCombobox, type StyleOption } from "./style-combobox.tsx";
 
@@ -120,7 +124,35 @@ export const isOutsideDesignSystem = (
   }
   const value = optionOf(parsed);
   return (
-    value !== "" && !isToken(value) && !options.some((o) => o.value === value)
+    value !== "" &&
+    !isToken(value) &&
+    !options.some((o) => o.value === value && !o.usual)
+  );
+};
+
+/**
+ * The Custom tab of a colour field's list: the colour the field comes to, a token's too, to pick
+ * another from. One it cannot read (`currentColor`, a gradient) starts it at its own.
+ */
+const CustomColor = ({
+  onPreview,
+  onSet,
+  value,
+}: {
+  onPreview: (color: string | undefined) => void;
+  onSet: (color: string) => void;
+  value: JsonValue | undefined;
+}) => {
+  const css = useColorOf(value)?.trim();
+  return (
+    <Picker
+      label="Custom colour"
+      onCancel={() => onPreview(undefined)}
+      onPreview={onPreview}
+      onSet={onSet}
+      swatches={false}
+      value={css && parseColor(css) ? css : undefined}
+    />
   );
 };
 
@@ -130,6 +162,7 @@ export const ValueField = ({
   clearable = true,
   colors,
   kind,
+  live = false,
   value,
   options,
   onChange,
@@ -140,6 +173,8 @@ export const ValueField = ({
   accept,
   className,
   name,
+  byName,
+  rest,
   title,
   writing,
 }: {
@@ -159,6 +194,11 @@ export const ValueField = ({
    * token and a new token made from it (ADR 0013), and a spacing is on the system as the checks say.
    */
   kind?: FieldTokenKind;
+  /**
+   * Its changes are edits of nodes and nothing else, so a colour is drawn on the canvas while it is
+   * dragged in the picker, before it is set.
+   */
+  live?: boolean;
   value: JsonValue | undefined;
   options: readonly StyleOption[];
   onChange: (value: JsonValue) => void;
@@ -177,14 +217,22 @@ export const ValueField = ({
   className?: string;
   /** What a screen reader calls it, where the title says more than its name. */
   name?: string;
+  /** Its value is picked by name, not typed: its chevron shows at rest. */
+  byName?: boolean;
+  /** What it shows while it is not typed in: the size a Hug comes to, and the word beside it. */
+  rest?: React.ComponentProps<typeof StyleCombobox>["rest"];
   /** What the system tooltip over it shows: its name, unless `name` says it. */
   title?: string;
   /** How it writes and reads its values, where they are not shown as they are saved. */
   writing?: ValueWriting;
 }) => {
   const current = optionOf(value);
-  const custom = (query: string) =>
+  const read = (query: string) =>
     writing ? optionOf(writing.read(query)) || null : typedValue(query, accept);
+  const custom = (query: string) => {
+    const sum = sumOf(query);
+    return read(query) ?? (sum === null ? null : read(sum));
+  };
   const shown =
     writing && value !== undefined && value !== null
       ? writing.text(value)
@@ -210,10 +258,29 @@ export const ValueField = ({
       () => onChange(tokenRef(token))
     );
   };
+  const previewColor = (color: string | undefined) => {
+    if (live) {
+      if (color === undefined) {
+        endTrial();
+      } else {
+        tryEdits(() => onChange(color));
+      }
+    }
+    onPreview?.(color);
+  };
+  const setColor = (color: string) => {
+    if (live) {
+      settleEdits(() => onChange(color));
+      return;
+    }
+    onChange(color);
+    onPreview?.(undefined);
+  };
   return (
     <>
       <StyleCombobox
         autoOpen={autoOpen}
+        byName={byName}
         className={className}
         current={current}
         custom={custom}
@@ -244,8 +311,21 @@ export const ValueField = ({
         outside={(option) =>
           !plainPixels && isOutsideDesignSystem(option, options, ways?.field)
         }
+        picker={
+          kind === "color"
+            ? () => (
+                <CustomColor
+                  onPreview={previewColor}
+                  onSet={setColor}
+                  value={value}
+                />
+              )
+            : undefined
+        }
+        rest={rest}
         textOf={writing && ((option) => writing.text(parseValue(option)))}
         title={title}
+        unset={!shown}
       />
       {naming && ways ? (
         <NewTokenPopover

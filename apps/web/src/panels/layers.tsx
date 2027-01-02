@@ -26,7 +26,6 @@ import {
   ListChevronsUpDown,
   Lock,
   LockOpen,
-  MoreHorizontal,
   Plus,
   Search,
   Unlink,
@@ -89,6 +88,10 @@ import { NodeIcon } from "../components/node-icon.tsx";
 import { PanelEmpty, PanelFailed } from "../components/panel.tsx";
 import { CommandKeys } from "../components/shortcut-sheet.tsx";
 import { PanelLoading } from "../components/splash.tsx";
+import {
+  ROW_MENU,
+  TargetMenuButton,
+} from "../components/target-menu-button.tsx";
 import { newCanvas } from "../lib/canvas-actions.ts";
 import { scopeKeyDown } from "../lib/keymap.ts";
 import { describeLink } from "../lib/links.ts";
@@ -113,12 +116,7 @@ import {
   holdsChildren,
   useComponents,
 } from "../state/components.ts";
-import {
-  type MenuTarget,
-  openMenuAt,
-  showMenu,
-  useContextMenu,
-} from "../state/context-menu.ts";
+import { type MenuTarget, openMenuAt } from "../state/context-menu.ts";
 import { canvasNodes, useDocuments } from "../state/documents.ts";
 import { type Selection, useEditor } from "../state/editor.ts";
 import { nodeFrameOf, ownFrameOf } from "../state/frame-ref.ts";
@@ -152,7 +150,6 @@ import {
   oneLevelOpen,
   pageKey,
   revealed,
-  startsPageGroup,
   stepOf,
   type VisibleRow,
   visibleRows,
@@ -448,12 +445,6 @@ const StageScope = () => {
 const PAGE_ROW = 28;
 /** The room an invalid page's message takes until it is measured: three lines and its padding. */
 const PROBLEM_GUESS = 84;
-/**
- * The room above a page whose row follows the layers of the page before, or the message of an
- * invalid page, and above an invalid page's own row: the pages' groups stand three times as far
- * apart as their rows' text (8px), an invalid page with its message one of them.
- */
-const PAGE_GAP = 16;
 const NODE_ROW = 28;
 /** The heading over the nodes on the canvas: a section's title, its group set apart three times
  * as far as the rows inside it are from each other. */
@@ -495,14 +486,14 @@ const emptyOf = (canvas: string | null, count: number) => {
 };
 
 /**
- * The rows drawn while the layers are read: two pages and their layers, in their places, the
- * second page's group set apart as it will be, and a layer's name after its icon's room.
+ * The rows drawn while the layers are read: two pages and their layers, in their places, and a
+ * layer's name after its icon's room.
  */
-const SKELETON: readonly { level: 0 | 1; spaced?: true; width: number }[] = [
+const SKELETON: readonly { level: 0 | 1; width: number }[] = [
   { level: 0, width: 72 },
   { level: 1, width: 56 },
   { level: 1, width: 88 },
-  { level: 0, spaced: true, width: 64 },
+  { level: 0, width: 64 },
   { level: 1, width: 48 },
   { level: 1, width: 80 },
 ];
@@ -520,10 +511,7 @@ const LayersLoading = () => (
         className="mx-2 flex h-row items-center gap-1"
         // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list that never changes.
         key={i}
-        style={{
-          marginTop: row.spaced ? PAGE_GAP : 0,
-          paddingLeft: ROW_PAD + row.level * INDENT,
-        }}
+        style={{ paddingLeft: ROW_PAD + row.level * INDENT }}
       >
         <span className="size-4 shrink-0" />
         {/* A layer's icon and the 8px after it, as its row has them. */}
@@ -559,7 +547,7 @@ const LayersUnloaded = ({ canvas }: { canvas: string }) =>
  */
 type Line =
   | { kind: "heading"; text: string }
-  | { kind: "row"; row: VisibleRow; spaced: boolean };
+  | { kind: "row"; row: VisibleRow };
 
 /** A row asked for: it is scrolled to once it is a line of the list. */
 interface Asked {
@@ -705,26 +693,19 @@ const LayerList = () => {
     const drawn: Line[] = [];
     const heights: VirtualRow[] = [];
     let headed = false;
-    for (const [index, row] of rows.entries()) {
+    for (const row of rows) {
       if (!headed && row.level === 1 && !row.item.page) {
         headed = true;
         drawn.push({ kind: "heading", text: heading });
         heights.push({ key: "heading", size: HEADING });
       }
-      const spaced = startsPageGroup(
-        rows,
-        index,
-        (page) =>
-          page.item.page !== undefined &&
-          docs[page.item.frame]?.problem !== undefined
-      );
-      drawn.push({ kind: "row", row, spaced });
+      drawn.push({ kind: "row", row });
       let size = NODE_ROW;
       if (row.item.page) {
         const problem = docs[row.item.frame]?.problem
           ? (problemHeights[row.item.frame] ?? PROBLEM_GUESS)
           : 0;
-        size = PAGE_ROW + problem + (spaced ? PAGE_GAP : 0);
+        size = PAGE_ROW + problem;
       }
       heights.push({ key: row.key, size });
     }
@@ -783,7 +764,11 @@ const LayerList = () => {
   // A row the filter hides is shown again to be renamed.
   // While the panel is on screen, Rename from a menu types the new name into the row.
   useRequest("rename", (target) => {
-    const key = layerKey(target.frame, target.nodeId);
+    const { docs: read } = useDocuments.getState();
+    const key =
+      read[target.frame]?.root?.id === target.nodeId
+        ? pageKey(target.frame)
+        : layerKey(target.frame, target.nodeId);
     if (findItem(shown, key) === null) {
       setFolds((f) => withQuery(f, ""));
     }
@@ -1004,14 +989,13 @@ const LayerList = () => {
                 </div>
               );
             }
-            const { row, spaced } = line;
+            const { row } = line;
             const renaming = editing === row.key;
             return row.item.page ? (
               <PageRow
                 renaming={renaming}
                 row={row}
                 shared={shared}
-                spaced={spaced}
                 tabStop={tabStop === row.key}
               />
             ) : (
@@ -1038,9 +1022,12 @@ interface Shared {
   toggle: (key: string) => void;
 }
 
-/** Opens the field on a row's name; a layer of an instance is named in its main component (ADR 0015). */
+/**
+ * Opens the field on a row's name. A layer of an instance is named in its main component (ADR
+ * 0015), and a page in a state after its page.
+ */
 const startRename = (edit: Edit, item: LayerItem) => {
-  if (!item.layer) {
+  if (!item.layer && item.page?.state === undefined) {
     edit.start(item.key);
   }
 };
@@ -1096,9 +1083,8 @@ const RowName = ({
  * The element of a row that is its treeitem: what the keyboard focuses. The tree is flat, each
  * row saying its level and its place among its siblings, so only the rows on screen are drawn.
  * What the row shows is its child, so that the focus ring and the selection colour are its alone.
- * A page's row that starts a group of its own has the group's room above it (`PAGE_GAP`). While
- * the keyboard's focus is on it, its name shows itself whole when cut (`RowFocus`): a press's
- * focus does not.
+ * While the keyboard's focus is on it, its name shows itself whole when cut (`RowFocus`): a
+ * press's focus does not.
  */
 const RowItem = ({
   children,
@@ -1106,7 +1092,6 @@ const RowItem = ({
   label,
   onContextMenu,
   row,
-  spaced = false,
   tabStop,
 }: {
   children: ReactNode;
@@ -1116,7 +1101,6 @@ const RowItem = ({
   label: string;
   onContextMenu: (e: MouseEvent) => void;
   row: VisibleRow;
-  spaced?: boolean;
   tabStop: boolean;
 }) => {
   const [focused, setFocused] = useState(false);
@@ -1146,7 +1130,6 @@ const RowItem = ({
           setFocused(e.currentTarget.matches(":focus-visible"));
         }
       }}
-      style={spaced ? { paddingTop: PAGE_GAP } : undefined}
       tabStop={tabStop}
       value={row.key}
     >
@@ -1222,13 +1205,11 @@ const PageRow = memo(
     renaming,
     row: line,
     shared,
-    spaced,
     tabStop,
   }: {
     renaming: boolean;
     row: VisibleRow;
     shared: Shared;
-    spaced: boolean;
     /** Tab reaches this row. */
     tabStop: boolean;
   }) => {
@@ -1277,7 +1258,13 @@ const PageRow = memo(
         {renaming ? null : (
           <>
             <span className="ml-1 min-w-0 flex-1" />
-            <RowMenu label={page.name} onOpen={selectThePage} target={target} />
+            <TargetMenuButton
+              className={ROW_MENU}
+              name={page.name}
+              onOpen={selectThePage}
+              tabIndex={-1}
+              target={target}
+            />
           </>
         )}
       </div>
@@ -1288,7 +1275,6 @@ const PageRow = memo(
         label={page.name}
         onContextMenu={onContextMenu}
         row={line}
-        spaced={spaced}
         tabStop={tabStop}
       >
         {row}
@@ -1321,7 +1307,7 @@ const Chevron = ({
 }) => (
   <IconButton
     className={cn(
-      "-mx-1 shrink-0 text-muted-foreground",
+      "-mx-1 shrink-0 text-faint-foreground",
       hidden && "invisible"
     )}
     onClick={(e: MouseEvent) => {
@@ -1357,54 +1343,6 @@ const DepthGuides = ({ ancestors }: { ancestors: readonly string[] }) => (
     ))}
   </>
 );
-
-/** The menu a target opens, to tell whether the menu open is this row's. */
-const menuKey = (target: MenuTarget) => {
-  if (target.kind === "node") {
-    return layerKey(target.frame, target.nodeId);
-  }
-  // A view's menu is its page's (ADR 0011): the page's row is the one it marks.
-  return target.kind === "page" ? pageKey(ownFrameOf(target.pageId)) : null;
-};
-
-/**
- * The row's context menu, for a pointer that does not right-click, on a page's row as on a
- * layer's, shown at rest so every row shows it has actions. Opening it selects the row, so the canvas shows what the actions — and the shortcuts
- * they name — are about to touch.
- */
-const RowMenu = ({
-  label,
-  onOpen,
-  target,
-}: {
-  label: string;
-  onOpen: () => void;
-  target: MenuTarget;
-}) => {
-  const key = menuKey(target);
-  const open = useContextMenu(
-    (s) => s.open && s.request !== null && menuKey(s.request.target) === key
-  );
-  const onClick = (e: MouseEvent<HTMLElement>) => {
-    e.stopPropagation();
-    onOpen();
-    showMenu(target, e.currentTarget);
-  };
-  return (
-    <IconButton
-      aria-expanded={open}
-      aria-haspopup="menu"
-      className="shrink-0 text-muted-foreground"
-      label={`Actions for ${label}`}
-      onClick={onClick}
-      size="icon-sm"
-      tabIndex={-1}
-      tooltip="Actions"
-    >
-      <MoreHorizontal />
-    </IconButton>
-  );
-};
 
 /**
  * The eye or the lock of a row, as in Figma: shown while the pointer is over the row, and for
@@ -1485,9 +1423,11 @@ const RowControls = ({
           {node.hidden ? <EyeOff /> : <Eye />}
         </RowToggle>
       ) : null}
-      <RowMenu
-        label={nodeLabel(named)}
+      <TargetMenuButton
+        className={ROW_MENU}
+        name={nodeLabel(named)}
         onOpen={() => select(target)}
+        tabIndex={-1}
         target={{ ...target, kind: "node" }}
       />
     </>
@@ -1543,7 +1483,8 @@ const LayerRow = memo(
       <div
         className={cn(
           ROW,
-          "font-body-medium text-foreground",
+          "font-body",
+          selected ? "text-foreground" : "text-base-foreground",
           rowTone(selected, hovered),
           landing && landingClass[landing],
           FOCUS_RING
@@ -1569,11 +1510,14 @@ const LayerRow = memo(
           )}
         >
           <NodeIcon
-            className="size-3.5 shrink-0 text-muted-foreground"
+            className={cn(
+              "size-3.5 shrink-0",
+              selected ? "text-muted-foreground" : "text-faint-foreground"
+            )}
             node={node}
           />
           <RowName
-            className="font-body-medium"
+            className="font-body"
             edit={shared.edit}
             item={item}
             label={label}

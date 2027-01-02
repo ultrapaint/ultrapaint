@@ -13,6 +13,7 @@ import {
   lookSystem,
 } from "@ultrapaint/design-document/look-dials";
 import { describe, expect, it, vi } from "vitest";
+import { isOutsideDesignSystem } from "../components/value-field.tsx";
 import {
   FIELD_TOKEN_KINDS,
   splitPalettes,
@@ -34,6 +35,18 @@ const ds = addTokens(
 );
 
 describe("the pickers' options", () => {
+  it("offer the usual sizes and weights while the system has none, each outside it", () => {
+    const weights = tokenOptions(null, "fontWeight");
+    expect(weights.map((o) => o.label)).toEqual([
+      "Regular",
+      "Medium",
+      "Semibold",
+      "Bold",
+    ]);
+    expect(isOutsideDesignSystem("600", weights)).toBe(true);
+    expect(tokenOptions(ds, "fontWeight").map((o) => o.label)).toEqual(["x"]);
+  });
+
   it.each(FIELD_TOKEN_KINDS.map((kind) => [kind] as const))(
     "offer the %s tokens by their short names",
     (kind) => {
@@ -47,16 +60,16 @@ describe("the pickers' options", () => {
   it("offer spacing as the scale's named steps over the base in pixels, then the named spacings", () => {
     const options = tokenOptions(ds, "spacing");
     expect(options.slice(0, 3)).toEqual([
-      { description: "spacing-0", label: "0", value: "0" },
-      { description: "spacing-0.5", label: "4", value: "4" },
-      { description: "spacing-1", label: "8", value: "8" },
+      { keywords: "spacing-0", label: "0", value: "0" },
+      { keywords: "spacing-0.5", label: "4", value: "4" },
+      { keywords: "spacing-1", label: "8", value: "8" },
     ]);
     expect(options).toHaveLength(SPACING_STEPS.length + 1);
     expect(tokenOptions(null, "spacing")[2]?.value).toBe("4");
   });
 
   it("say which group a colour is of and the family a font is", () => {
-    expect(tokenOptions(ds, "color")[0]?.description).toBe("Colors");
+    expect(tokenOptions(ds, "color")[0]?.group).toBe("Colors");
     expect(tokenOptions(ds, "font")[0]?.description).toBe("Inter");
     expect(tokenOptions(null, "radius")).toEqual([]);
   });
@@ -197,7 +210,7 @@ describe("a colour field's palettes", () => {
       ],
     };
     const { list, palettes } = splitPalettes(tokenOptions(colors, "color"));
-    expect(new Set(list.map((o) => o.description))).toEqual(
+    expect(new Set(list.map((o) => o.group))).toEqual(
       new Set(["Text", "Background", "Border"])
     );
     expect(palettes.map((p) => p.name)).toEqual(["Teal"]);

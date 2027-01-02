@@ -25,8 +25,8 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/cn";
+import { WorkingMark } from "../components/work-paint.tsx";
 import {
   endLine,
   type ReviewItem,
@@ -110,7 +110,7 @@ const ReviewerLine = ({ reviewer }: { reviewer: RoundReviewer }) => (
       </span>
       {reviewer.status === "looking" ? (
         <span className="flex items-center gap-1.5 font-body-small text-muted-foreground">
-          <Spinner className="size-3" />
+          <WorkingMark className="size-3" />
           Looking
         </span>
       ) : null}

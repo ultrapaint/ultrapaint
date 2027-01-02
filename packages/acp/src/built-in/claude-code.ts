@@ -56,8 +56,7 @@ export const claudeCode: BuiltInAgent<"claude-code"> = {
   },
   id: "claude-code",
   launch: {
-    authHint:
-      "Uses your Claude Code login (`claude` CLI). Run `claude` once to sign in.",
+    authHint: "Run `claude` once in a terminal to sign in.",
     env: {
       // Its shell goes back to the repository after every command, so it never has to `cd` there.
       CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: "1",

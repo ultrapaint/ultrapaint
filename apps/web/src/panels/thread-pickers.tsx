@@ -1,6 +1,7 @@
 /**
  * The composer's model menu: the agent, its model, effort and options, and what it may do without
- * asking (its session mode, "Permissions"), as the agent offers them (ADR 0020).
+ * asking (its session mode, "Permissions"), as the agent offers them (ADR 0020), then the design skills it is
+ * told and how much its design is reviewed.
  */
 import {
   type ConfigOption,
@@ -13,20 +14,8 @@ import {
   type Thread,
   withNamedChoices,
 } from "@ultrapaint/contracts/threads";
-import {
-  ChevronDown,
-  Eye,
-  FilePen,
-  FolderPen,
-  type LucideIcon,
-  NotebookPen,
-  Shield,
-  ShieldCheck,
-  ShieldOff,
-  ShieldQuestion,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useEffect } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -38,17 +27,19 @@ import {
   MenuSeparator,
   MenuSub,
   MenuSubContent,
-  MenuSubTrigger,
   MenuTrigger,
 } from "@/components/ui/menu";
 import { SwitchMark } from "@/components/ui/switch";
-import { cn } from "@/lib/cn";
 import { AgentIcon } from "../components/agent-icon.tsx";
 import { quietTrigger } from "../components/composer-style.ts";
+import { CutText } from "../components/cut-text.tsx";
+import { ValueSubTrigger } from "../components/value-sub-trigger.tsx";
 import { useAgents } from "../state/agents.ts";
 import { api } from "../state/connection.ts";
 import { readiness, useMachineAgents } from "../state/machine-agents.ts";
 import { reportError } from "../state/project.ts";
+import { ReviewSub } from "./review-level.tsx";
+import { SkillsSub } from "./thread-skills.tsx";
 
 const ON_OFF = [
   ["on", "off"],
@@ -130,12 +121,7 @@ const SelectOptionSub = ({
   const fallback = defaultChoice(option);
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">{option.name}</span>
-        <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
-          {currentName(option)}
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name={option.name} value={currentName(option)} />
       <MenuSubContent className="max-h-80 min-w-52">
         <MenuRadioGroup
           onValueChange={onValueChange}
@@ -143,17 +129,12 @@ const SelectOptionSub = ({
         >
           {namedChoices(option).map((o) => (
             <MenuRadioItem key={o.value} value={o.value}>
-              <span className="flex min-w-0 flex-1 flex-col py-0.5">
-                <span className="flex items-center gap-2">
-                  {o.name}
-                  {o.value === fallback ? <Badge>Default</Badge> : null}
+              {o.name}
+              {o.value === fallback ? (
+                <span className="ml-auto pl-4 font-body-small text-muted-foreground">
+                  Default
                 </span>
-                {o.description ? (
-                  <span className="max-w-64 whitespace-normal font-body-small text-muted-foreground">
-                    {o.description}
-                  </span>
-                ) : null}
-              </span>
+              ) : null}
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
@@ -162,7 +143,7 @@ const SelectOptionSub = ({
   );
 };
 
-/** The agent a thread's next prompt goes to, with its mark by each one. */
+/** The agent a thread's next prompt goes to, by its name. */
 const AgentSub = ({ thread }: { thread: Thread }) => {
   const agents = useAgents((s) => s.agents);
   // Which are installed and signed in on this computer, where the shell can tell (Platform).
@@ -184,13 +165,7 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
   };
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">Agent</span>
-        <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 font-body-small text-muted-foreground">
-          <AgentIcon agentId={thread.agentId} className="size-3" />
-          <span className="truncate">{agent?.name ?? thread.agentId}</span>
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name="Agent" value={agent?.name ?? thread.agentId} />
       <MenuSubContent className="min-w-52">
         <MenuGroup>
           <MenuRadioGroup onValueChange={onAgentChange} value={thread.agentId}>
@@ -201,7 +176,6 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
                 key={a.id}
                 value={a.id}
               >
-                <AgentIcon agentId={a.id} />
                 {a.name}
                 {readiness(machine[a.id]) ? (
                   <span className="ml-auto pl-2 font-body-small text-muted-foreground">
@@ -218,8 +192,7 @@ const AgentSub = ({ thread }: { thread: Thread }) => {
 };
 
 /**
- * What the agent may do without asking: its session modes, each with its icon and what it lets
- * the agent do. Changed on the live session when there is one, else for the next.
+ * What the agent may do without asking: its session modes, each with what it lets the agent do. Changed on the live session when there is one, else for the next.
  */
 const PermissionsSub = ({ thread }: { thread: Thread }) => {
   const modes = thread.modes ?? [];
@@ -233,12 +206,7 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
       .catch(reportError);
   return (
     <MenuSub>
-      <MenuSubTrigger>
-        <span className="shrink-0">Permissions</span>
-        <span className="min-w-0 flex-1 truncate text-right font-body-small text-muted-foreground">
-          {current?.name}
-        </span>
-      </MenuSubTrigger>
+      <ValueSubTrigger name="Permissions" value={current?.name} />
       <MenuSubContent className="w-72">
         <MenuRadioGroup
           onValueChange={onValueChange}
@@ -246,9 +214,6 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
         >
           {modes.map((m) => (
             <MenuRadioItem className="items-start" key={m.id} value={m.id}>
-              <span className="flex h-5 items-center">
-                <ModeIcon modeId={m.id} />
-              </span>
               <span className="flex min-w-0 flex-col py-0.5">
                 <span>{m.name}</span>
                 {m.description ? (
@@ -267,7 +232,7 @@ const PermissionsSub = ({ thread }: { thread: Thread }) => {
 
 /**
  * Agent, model, effort, permissions and the agent's other options in one menu below the prompt,
- * beside Send; its switches below a divider. The trigger names the model and effort, led by the
+ * beside Send; its switches below a divider, the skills and the review below another. The trigger names the model and effort, led by the
  * agent's mark; the permission mode is the menu's to show.
  * Before the thread's session exists the options are the ones the agent offered last time, applied
  * when it starts.
@@ -322,9 +287,9 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
         {/* The agent's mark leads, as nothing else in the chat names it (ADR 0019). */}
         <AgentIcon agentId={thread.agentId} className="size-3.5 shrink-0" />
         {/* The value is read first, in the foreground; what qualifies it stays muted. */}
-        <span className="truncate text-foreground">
+        <CutText className="min-w-0 truncate text-foreground">
           {modelName ?? agentName}
-        </span>
+        </CutText>
         {effortName ? (
           // The menu names it; a narrow composer keeps the model and the review legible.
           <span className="@max-sm:hidden shrink-0 opacity-70">
@@ -362,36 +327,17 @@ export const ModelPicker = ({ thread }: { thread: Thread }) => {
             </MenuGroup>
           </>
         )}
+        {/* A thread that writes the code is told no design skill and reviewed by no one. */}
+        {thread.purpose === "implement" ? null : (
+          <>
+            <MenuSeparator />
+            <MenuGroup>
+              <SkillsSub thread={thread} />
+              <ReviewSub thread={thread} />
+            </MenuGroup>
+          </>
+        )}
       </MenuContent>
     </Menu>
-  );
-};
-
-/** What each agent's modes let it do, drawn small enough to stand for the mode alone. */
-const MODE_ICONS: Record<string, LucideIcon> = {
-  acceptEdits: FilePen,
-  agent: ShieldCheck,
-  "agent-full-access": ShieldOff,
-  auto: ShieldCheck,
-  bypassPermissions: ShieldOff,
-  default: ShieldQuestion,
-  plan: NotebookPen,
-  "read-only": Eye,
-  "workspace-write": FolderPen,
-};
-
-const ModeIcon = ({
-  className,
-  modeId,
-}: {
-  className?: string;
-  modeId: string | undefined;
-}) => {
-  const Icon = (modeId && MODE_ICONS[modeId]) || Shield;
-  return (
-    <Icon
-      aria-hidden
-      className={cn("size-4 shrink-0 text-muted-foreground", className)}
-    />
   );
 };

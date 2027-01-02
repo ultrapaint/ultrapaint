@@ -21,9 +21,7 @@ import {
   pageItem,
   pageKey,
   revealed,
-  startsPageGroup,
   stepOf,
-  type VisibleRow,
   visibleRows,
   withQuery,
 } from "./layer-tree.ts";
@@ -259,76 +257,6 @@ describe("one level at a time", () => {
       openUnless(new Set(["home#hero", "home#footer"]))
     );
     expect(oneLevelFolded(less)).toEqual(["home#page"]);
-  });
-});
-
-describe("page groups", () => {
-  const pageNamed = (id: string): Page => ({
-    canvas: "",
-    file: `designs/${id}.page.json`,
-    id,
-    name: id,
-    path: `${id}.page.json`,
-  });
-  const pages = [
-    pageItem(pageNamed("a"), column("page", [text("a1", "One")])),
-    pageItem(pageNamed("b"), column("page", [text("b1", "Two")])),
-    pageItem(pageNamed("c"), column("page", [text("c1", "Three")])),
-  ];
-
-  it("sets a page apart from the layers of the page above it", () => {
-    const rows = visibleRows(pages, openUnless(new Set([pageKey("b")])));
-    expect(rows.map((r) => r.key)).toEqual([
-      pageKey("a"),
-      "a#a1",
-      pageKey("b"),
-      pageKey("c"),
-      "c#c1",
-    ]);
-    expect(rows.map((_, i) => startsPageGroup(rows, i))).toEqual([
-      false,
-      false,
-      true,
-      false,
-      false,
-    ]);
-  });
-
-  it("sets a page apart from a page above it that draws its message under its row", () => {
-    const rows = visibleRows(pages, openUnless(new Set([pageKey("a")])));
-    const invalid = (row: VisibleRow) => row.key === pageKey("a");
-    expect(rows.map((r) => r.key)).toEqual([
-      pageKey("a"),
-      pageKey("b"),
-      "b#b1",
-      pageKey("c"),
-      "c#c1",
-    ]);
-    expect(rows.map((_, i) => startsPageGroup(rows, i, invalid))).toEqual([
-      false,
-      true,
-      false,
-      true,
-      false,
-    ]);
-  });
-
-  it("sets a page that draws its message under its row apart from a folded page above it", () => {
-    const rows = visibleRows(
-      pages,
-      openUnless(new Set([pageKey("a"), pageKey("b"), pageKey("c")]))
-    );
-    const invalid = (row: VisibleRow) => row.key === pageKey("b");
-    expect(rows.map((r) => r.key)).toEqual([
-      pageKey("a"),
-      pageKey("b"),
-      pageKey("c"),
-    ]);
-    expect(rows.map((_, i) => startsPageGroup(rows, i, invalid))).toEqual([
-      false,
-      true,
-      true,
-    ]);
   });
 });
 

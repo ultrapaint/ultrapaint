@@ -44,11 +44,6 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { ChipTag } from "../components/chip.tsx";
-import {
-  COMMAND_ICONS,
-  Glyph,
-  iconOf,
-} from "../components/context-menu-host.tsx";
 import { CutText } from "../components/cut-text.tsx";
 import { railItems } from "../components/rail.tsx";
 import {
@@ -83,6 +78,7 @@ import { type LeftTab, type Selection, useEditor } from "../state/editor.ts";
 import { usePanels } from "../state/panels.ts";
 import { useRecentComponents } from "../state/recent-components.ts";
 import { isComposing } from "../state/send-key.ts";
+import { COMMAND_ICONS, iconOf } from "./action-icons.ts";
 import { askWithChips } from "./ask-agent.tsx";
 
 /** A key on a row or in the legend: a cap with a hairline, which holds on a filled row too. */
@@ -169,6 +165,9 @@ const Row = ({
     {children}
   </div>
 );
+
+/** An icon picked by what it stands for, drawn as its row sizes it. */
+const Glyph = ({ icon: Icon }: { icon: LucideIcon }) => <Icon />;
 
 const CommandRow = ({
   command,
@@ -714,7 +713,7 @@ export const ActionsBar = () => {
         </div>
         <Legend current={current} />
       </div>
-      <div className="floating flex flex-col gap-1 p-1.5">
+      <div className="floating glass flex flex-col gap-1 p-1.5">
         <SelectionChip
           chips={chips}
           onRemove={() => {

@@ -960,15 +960,14 @@ export const LookInspector = ({
         {placeFields(false)}
         <div className="flex flex-col items-start gap-3 border-b px-3 py-3">
           <p className="font-body-small text-muted-foreground">
-            {name} is drawn in its default look, over your tokens. Take the look
-            over to change any part of it.
+            {name} has its default look, drawn from your tokens.
           </p>
           <Button
             disabled={!fallback}
             onClick={() => takeOverLook(name)}
             size="sm"
           >
-            Take the look over
+            Edit its look
           </Button>
         </div>
         <UsageSection name={name} usage={undefined} />

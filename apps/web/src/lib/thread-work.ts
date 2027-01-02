@@ -121,13 +121,24 @@ export const hasOpenCall = (items: readonly ThreadItem[]) =>
       (i.status === "pending" || i.status === "in_progress")
   );
 
-/** "12s", "1m 4s": how long something took, to the second. */
+/** "12s", "1m 4s", "1h 2m": how long something took, to the second until it reaches an hour. */
 export const formatDuration = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
-  return seconds < 60
-    ? `${seconds}s`
-    : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes === 0) {
+    return `${seconds}s`;
+  }
+  return minutes < 60
+    ? `${minutes}m ${seconds % 60}s`
+    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };
+
+/** The zero seconds, or minutes, a duration ends in. */
+const ZERO_END = /(?<=[mh]) 0[sm]$/;
+
+/** How long a turn that is over took: as `formatDuration`, without seconds that are none. */
+export const formatTook = (ms: number) =>
+  formatDuration(ms).replace(ZERO_END, "");
 
 /**
  * Why a turn stopped, in words, when it was not the agent finishing on its own. ACP names the

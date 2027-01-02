@@ -148,13 +148,12 @@ export const LinkField = ({
     { label: "Nowhere", value: NOWHERE },
     ...routed.map((p) => ({
       // A page in a state (ADR 0017) serves its page's route: a link names its file.
-      description: p.state === undefined ? (p.route ?? "") : "state",
+      description: p.state === undefined ? (p.route ?? "") : undefined,
       group: "Routes",
       label: p.state === undefined ? p.name : `${p.name} · ${p.state}`,
       value: address ? (p.route ?? "") : linkToPage(p),
     })),
     ...drafts.map((p) => ({
-      description: "no route",
       group: "Drafts",
       label: p.name,
       value: linkToPage(p),
@@ -240,7 +239,7 @@ export const LinkField = ({
         <InputGroup className="w-full min-w-0">
           <ComboboxInput
             aria-label="Goes to"
-            className="h-full min-w-0 flex-1 cursor-default truncate bg-transparent px-2 font-field outline-none placeholder:text-muted-foreground focus:cursor-text"
+            className="min-w-0 flex-1 cursor-default truncate bg-transparent px-2 font-field outline-none placeholder:text-faint-foreground focus:cursor-text"
             data-name="input-group-control"
             onFocus={(e) => e.target.select()}
             placeholder={shown}

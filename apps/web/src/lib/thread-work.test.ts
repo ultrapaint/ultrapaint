@@ -2,6 +2,7 @@ import type { ThreadItem, ToolKind } from "@ultrapaint/contracts/threads";
 import { describe, expect, it } from "vitest";
 import {
   formatDuration,
+  formatTook,
   groupWork,
   hasOpenCall,
   stopNote,
@@ -98,9 +99,10 @@ describe("groupWork", () => {
 });
 
 describe("formatDuration", () => {
-  it("says seconds, then minutes and seconds", () => {
+  it("says seconds, then minutes and seconds, then hours and minutes", () => {
     expect(formatDuration(12_400)).toBe("12s");
     expect(formatDuration(64_000)).toBe("1m 4s");
+    expect(formatDuration(3_720_000)).toBe("1h 2m");
     expect(formatDuration(-5)).toBe("0s");
   });
 });
@@ -144,5 +146,14 @@ describe("hasOpenCall", () => {
   it("is true while a tool call has not finished", () => {
     expect(hasOpenCall([tool("a", "read")])).toBe(false);
     expect(hasOpenCall([tool("a", "read", "in_progress")])).toBe(true);
+  });
+});
+
+describe("how long a turn took", () => {
+  it("leaves out the seconds, or minutes, that are none", () => {
+    expect(formatTook(180_000)).toBe("3m");
+    expect(formatTook(190_000)).toBe("3m 10s");
+    expect(formatTook(3_600_000)).toBe("1h");
+    expect(formatTook(0)).toBe(formatDuration(0));
   });
 });

@@ -2026,6 +2026,11 @@ describe("sending a queued prompt now (ADR 0019)", () => {
       });
       const steered = yield* turn.steered;
       assert.isTrue(steered.some((block) => block.type === "image"));
+      const { items } = yield* threadWhen(threadId, (_, all) =>
+        prompts(all).includes("like this (steer)")
+      );
+      const prompt = items.findLast((i) => i.kind === "user");
+      assert.lengthOf(prompt?.pictures ?? [], 1);
     }));
 
   test("goes into the turn at once from the composer when nothing runs", () =>

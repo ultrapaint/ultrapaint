@@ -3,7 +3,7 @@ import { isInstanceLayer } from "@ultrapaint/design-document/instance-layers";
 
 /**
  * What a selection is, which decides its colour: a component of the library (purple), or a plain
- * element (blue). The agents' pink is not a selection's: it is their work on it.
+ * element (blue). An agent's colour is not a selection's: it is its work on it.
  */
 type SelectionKind = "component" | "element";
 

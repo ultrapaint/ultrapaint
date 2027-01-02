@@ -11,10 +11,12 @@ import { confirmDialog, promptDialog } from "../components/dialogs.tsx";
 
 import { clearCanvasPicks, useCanvasPicks } from "../state/canvas-picks.ts";
 import { api } from "../state/connection.ts";
+import { useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
 import { frameRefOf } from "../state/frame-ref.ts";
 import { goTo } from "../state/location.ts";
 import { setPreset } from "../state/page-layout.ts";
+import { leftPanelShows, showLeftPanel } from "../state/panels.ts";
 import { reportError, useProject } from "../state/project.ts";
 import { ensureEditable } from "../state/setup.ts";
 import { deleteNodes } from "./node-actions.ts";
@@ -109,17 +111,17 @@ export const editPageUrl = async (page: Page): Promise<string | null> => {
     return null;
   }
   const to = await promptDialog({
-    confirmLabel: page.route === undefined ? "Set URL" : "Change",
+    confirmLabel: page.route === undefined ? "Give route" : "Change",
     defaultValue: page.route ?? `/${slugOf(page.name)}`,
     description:
       page.route === undefined
-        ? "Its route in the presentation, and where a link leads to reach it. A page without one is a draft, which the presentation does not show."
-        : "Links to the page keep leading to it, a navigation menu's items too, unless the new URL asks for a parameter they do not have. Leave it empty for no URL: links still reach the page, a menu's items do not.",
+        ? "Its address in the presentation, and where a link leads to reach it. A page without one is a draft, which the presentation does not show."
+        : "Links to the page keep leading to it, a navigation menu's items too, unless the new route asks for a parameter they do not have. Leave it empty for no route: links still reach the page, a menu's items do not.",
     placeholder: "/settings/billing",
     title:
       page.route === undefined
-        ? `Set a URL for ${page.name}`
-        : `Change the URL of ${page.name}`,
+        ? `Give ${page.name} a route`
+        : `Change the route of ${page.name}`,
   });
   if (to === null) {
     return page.route ?? null;
@@ -127,7 +129,7 @@ export const editPageUrl = async (page: Page): Promise<string | null> => {
   return (await setPageUrl(page, to)) ? typedUrl(to) : null;
 };
 
-/** Renames the page; its file follows the name, and its URL and every link to it stay. */
+/** Renames the page to a name typed; its file follows the name, and its URL and every link to it stay. */
 export const renamePageTo = async (page: Page, name: string) => {
   const trimmed = name.trim();
   if (trimmed === "" || trimmed === page.name || !ensureEditable()) {
@@ -148,15 +150,24 @@ export const renamePageTo = async (page: Page, name: string) => {
   }
 };
 
+/**
+ * Asks for the page's new name as for an element's (`renameNode`): in its row of the layers panel
+ * when the panel is on screen, and in a dialog when it is not.
+ */
 export const renamePage = async (page: Page) => {
   if (!ensureEditable()) {
+    return;
+  }
+  const root = useDocuments.getState().docs[page.id]?.root;
+  if (root && leftPanelShows("layers")) {
+    showLeftPanel({ layers: { rename: { frame: page.id, nodeId: root.id } } });
     return;
   }
   const to = await promptDialog({
     confirmLabel: "Rename",
     defaultValue: page.name,
     description:
-      "Its file takes the new name; its URL and the links to it stay.",
+      "Its file takes the new name; its route and the links to it stay.",
     title: `Rename ${page.name}`,
   });
   if (to !== null) {

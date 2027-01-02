@@ -98,49 +98,57 @@ afterEach(() => {
 });
 
 describe("a row of the chat list", () => {
-  it("says where each chat stands, what needs the person first", async () => {
+  /** What a row says under its title: the words its state turns on, then where it works. */
+  const detail = (title: string) =>
+    row(title)?.children[1]?.textContent ?? null;
+  const said = { since: NOW - 9 * MINUTE, text: "Done.", waiting: false };
+
+  it("says at its title where the chat stands, and under it the words that state turns on", async () => {
     const asked = {
       since: NOW - 4 * MINUTE,
       text: "Which hero?",
       waiting: true,
     };
-    const said = { since: NOW - 9 * MINUTE, text: "Done.", waiting: false };
     await show(
       [
         chat("t1", "Signup form", "running", said),
         chat("t2", "Pricing hero", "running", asked),
         chat("t3", "Onboarding copy", "idle", said),
-        chat("t4", "Billing table", "error", said),
+        { ...chat("t4", "Billing table", "error", said), error: "Rate limit" },
         chat("t5", "Footer links", "idle", said, NOW - 3 * 60 * MINUTE),
       ],
       // The footer's chat was opened since its turn ended; the others were not.
       { t5: NOW }
     );
-    expect(row("Signup form")?.textContent).toContain("Working 9m");
-    expect(row("Pricing hero")?.textContent).toContain("Your turn");
-    expect(row("Onboarding copy")?.textContent).toContain("Done");
-    expect(row("Billing table")?.textContent).toContain("Stopped");
-    expect(row("Footer links")?.textContent).toContain("3h");
-    // The agent's last line is no longer in the row.
-    expect(container.textContent).not.toContain("Which hero?");
+    const first = (title: string) => row(title)?.children[0]?.textContent;
+    expect(first("Signup form")).toBe("Signup formWorking9m");
+    expect(first("Pricing hero")).toBe("Pricing heroYour turn1m");
+    expect(detail("Pricing hero")).toBe("Which hero?");
+    expect(first("Onboarding copy")).toBe("Onboarding copyDone1m");
+    expect(detail("Onboarding copy")).toBe("Done.");
+    expect(first("Billing table")).toBe("Billing tableStopped1m");
+    expect(detail("Billing table")).toBe("Rate limit");
+    expect(first("Footer links")).toBe("Footer links3h");
   });
 
-  it("shows a pen before the title while the chat's composer holds a draft", async () => {
-    useDrafts.setState({ byThread: { t1: "Also check the" } });
-    const said = { since: NOW - MINUTE, text: "Done.", waiting: false };
+  it("says a draft that waits in the chat's composer, but never over a question", async () => {
+    useDrafts.setState({ byThread: { t1: "Also check the", t2: "The dark" } });
+    const asked = { since: NOW - MINUTE, text: "Which hero?", waiting: true };
     await show([
-      chat("t1", "Signup form", "running", said),
-      chat("t2", "Pricing hero", "idle", said),
+      chat("t1", "Signup form", "idle", said),
+      chat("t2", "Pricing hero", "running", asked),
     ]);
-    expect(
-      row("Signup form")?.querySelector("[aria-label='Draft not sent']")
-    ).not.toBeNull();
-    expect(
-      row("Pricing hero")?.querySelector("[aria-label='Draft not sent']")
-    ).toBeNull();
+    expect(detail("Signup form")).toBe("Draft Also check the");
+    expect(detail("Pricing hero")).toBe("Which hero?");
   });
 
-  it("says where a chat works under its title", async () => {
+  it("does not say its title again, as the first prompt of a new chat would", async () => {
+    const first = { ...said, text: "Signup form with a password" };
+    await show([chat("t1", "Signup form", "idle", first)]);
+    expect(row("Signup form")?.textContent).toBe("Signup formDone1m");
+  });
+
+  it("names the page the chat works on at its right, and none where it works on no page", async () => {
     useProject.setState({
       pages: [
         {
@@ -152,7 +160,7 @@ describe("a row of the chat list", () => {
       ] as never,
     });
     const thread = {
-      ...chat("t1", "Signup form", "idle", undefined),
+      ...chat("t1", "Signup form", "idle", said),
       scope: {
         count: 1,
         file: "pricing.page.json",
@@ -160,9 +168,22 @@ describe("a row of the chat list", () => {
         nodeId: "c_1",
       },
     };
-    await show([thread, chat("t2", "Pricing hero", "idle", undefined)]);
-    expect(row("Signup form")?.textContent).toContain("Questions? · /pricing");
-    expect(row("Pricing hero")?.textContent).toContain("Nothing attached");
+    await show([thread, chat("t2", "Pricing hero", "idle", said)]);
+    expect(detail("Signup form")).toBe("Done./pricing");
+    expect(detail("Pricing hero")).toBe("Done.");
+    // A question has the whole line.
+    const asked = { since: NOW - MINUTE, text: "Which hero?", waiting: true };
+    await show([{ ...thread, status: "running", summary: asked }]);
+    expect(detail("Signup form")).toBe("Which hero?");
+  });
+
+  it("is its title and its age alone once settled", async () => {
+    useChatListFolds.setState({ closed: {} });
+    await show(
+      [{ ...chat("t1", "Signup form", "idle", said), settledAt: NOW }],
+      { t1: NOW }
+    );
+    expect(row("Signup form")?.textContent).toBe("Signup form1m");
   });
 });
 
@@ -174,7 +195,7 @@ describe("the search", () => {
   });
   afterEach(() => stop());
 
-  it("finds a chat by the line its agent streams, which the row does not show", async () => {
+  it("finds a chat by the line its agent streams", async () => {
     const said: ThreadItem = {
       at: 1,
       id: "1",
@@ -195,7 +216,6 @@ describe("the search", () => {
         type: "itemText",
       });
     });
-    expect(row("Signup form")?.textContent).not.toContain("checkout");
     const search = container.querySelector<HTMLInputElement>("input");
     act(() => typeInto(search, "checkout"));
     expect(row("Signup form")).toBeDefined();
@@ -312,9 +332,9 @@ describe("the chat list's actions (ADR 0019)", () => {
 
   it("marks a chat unread: it reads Done again until it is opened", async () => {
     await show([chat("t1", "Pricing hero", "idle", ended)], { t1: NOW });
-    expect(row("Pricing hero")?.textContent).not.toContain("Done");
+    expect(row("Pricing hero")?.textContent).toBe("Pricing hero1mDone.");
     act(() => markUnread("t1"));
-    expect(row("Pricing hero")?.textContent).toContain("Done");
+    expect(row("Pricing hero")?.textContent).toBe("Pricing heroDone1mDone.");
   });
 
   it("groups the chats as the person chose, Working by state and Today by day", async () => {

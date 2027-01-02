@@ -1,51 +1,53 @@
 /* Made from the editor's colour system by lib/editor-theme.ts: `pnpm --filter @ultrapaint/web theme` writes it again. */
 
 :root {
-  --accent: oklch(91.4% 0.002 75);
-  --accent-foreground: oklch(27.7% 0.002 75);
+  --accent: oklch(92.5% 0.002 75);
+  --accent-foreground: oklch(25% 0.002 75);
   --background: oklch(99% 0.002 75);
-  --border: oklch(87.3% 0.002 75);
+  --base-foreground: oklch(36.8% 0.002 75);
+  --border: oklch(89% 0.002 75);
   --card: oklch(100% 0 0);
-  --card-foreground: oklch(27.7% 0.002 75);
+  --card-foreground: oklch(25% 0.002 75);
   --destructive: oklch(55% 0.21 27);
-  --faint-foreground: oklch(58.8% 0.002 75);
-  --foreground: oklch(27.7% 0.002 75);
-  --input: oklch(80.3% 0.002 75);
-  --input-hover: oklch(58.8% 0.002 75);
-  --muted: oklch(96.1% 0.002 75);
-  --muted-foreground: oklch(48.3% 0.002 75);
+  --faint-foreground: oklch(61.6% 0.002 75);
+  --foreground: oklch(25% 0.002 75);
+  --input: oklch(89% 0.002 75);
+  --input-hover: oklch(83% 0.002 75);
+  --muted: oklch(94.5% 0.002 75);
+  --muted-foreground: oklch(49.2% 0.002 75);
   --popover: oklch(100% 0 0);
-  --popover-foreground: oklch(27.7% 0.002 75);
+  --popover-foreground: oklch(25% 0.002 75);
   --primary: oklch(53% 0.21 263);
   --primary-foreground: oklch(100% 0 0);
   --ring: oklch(53% 0.21 263);
-  --secondary: oklch(93.7% 0.002 75);
-  --secondary-foreground: oklch(27.7% 0.002 75);
+  --secondary: oklch(94.5% 0.002 75);
+  --secondary-foreground: oklch(25% 0.002 75);
   --success: oklch(51.4% 0.142 150);
   --warning: oklch(54.8% 0.114 80);
 }
 
 .dark {
-  --accent: oklch(28.6% 0.002 75);
-  --accent-foreground: oklch(92.4% 0.002 75);
-  --background: oklch(17.5% 0.002 75);
-  --border: oklch(32.7% 0.002 75);
-  --card: oklch(21% 0.002 75);
-  --card-foreground: oklch(92.4% 0.002 75);
-  --destructive: oklch(64% 0.21 27);
-  --faint-foreground: oklch(57% 0.002 75);
-  --foreground: oklch(92.4% 0.002 75);
-  --input: oklch(39.7% 0.002 75);
-  --input-hover: oklch(57% 0.002 75);
-  --muted: oklch(23.9% 0.002 75);
-  --muted-foreground: oklch(68.2% 0.002 75);
-  --popover: oklch(21% 0.002 75);
-  --popover-foreground: oklch(92.4% 0.002 75);
+  --accent: oklch(23.5% 0.002 75);
+  --accent-foreground: oklch(94% 0.002 75);
+  --background: oklch(14% 0.002 75);
+  --base-foreground: oklch(80.8% 0.002 75);
+  --border: oklch(27% 0.002 75);
+  --card: oklch(17% 0.002 75);
+  --card-foreground: oklch(94% 0.002 75);
+  --destructive: oklch(62.2% 0.21 27);
+  --faint-foreground: oklch(53.6% 0.002 75);
+  --foreground: oklch(94% 0.002 75);
+  --input: oklch(27% 0.002 75);
+  --input-hover: oklch(33% 0.002 75);
+  --muted: oklch(21.5% 0.002 75);
+  --muted-foreground: oklch(66.3% 0.002 75);
+  --popover: oklch(17% 0.002 75);
+  --popover-foreground: oklch(94% 0.002 75);
   --primary: oklch(53% 0.21 263);
   --primary-foreground: oklch(100% 0 0);
   --ring: oklch(53% 0.21 263);
-  --secondary: oklch(26.2% 0.002 75);
-  --secondary-foreground: oklch(92.4% 0.002 75);
-  --success: oklch(60.3% 0.16 150);
-  --warning: oklch(64.5% 0.133 80);
+  --secondary: oklch(21.5% 0.002 75);
+  --secondary-foreground: oklch(94% 0.002 75);
+  --success: oklch(58.5% 0.16 150);
+  --warning: oklch(62.2% 0.129 80);
 }

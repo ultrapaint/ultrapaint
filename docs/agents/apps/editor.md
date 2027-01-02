@@ -80,7 +80,7 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | Make a page | **Layers** → **New page** (the +), a name, **Create** | The page is in Layers and on the canvas, also after a reload | It is a draft, without a route: its address has `page=`, not `route=` |
 | Duplicate, rename or delete a page | The page's **⋯** in Layers | Layers shows it, also after a reload | Delete asks nothing: **Undo** brings the page back |
 | Change a page's route | The page's **⋯** → **Change route…** | The page opens at its new `route=` | |
-| Mark a page ready to implement | The page's **⋯** → **Mark ready to implement** | After a reload the menu offers **Mark not ready** | |
+| Mark a page ready to implement | The page's **⋯** → **Code** → **Mark ready to implement** | After a reload the menu offers **Mark not ready** | |
 | Export a page's screens | The page's **⋯** → **Export screens…** | A notice says "Exported 1 screen" | |
 | Make, duplicate, rename or delete a canvas | The canvas's name, over the rail → **New canvas**; right-click one for the rest | The list of canvases, also after a reload | Delete asks nothing: **Undo** brings the canvas back |
 | Place text, a shape or a path | The toolbar's **Text**, **Shape**, **Pen**, then a click in a page | The node is drawn and in Layers, also after a reload; what is typed right after placing a text, in a page or on the empty canvas, is its words | |
@@ -105,7 +105,7 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | Real agents | **Settings** → **Agents** | | **Not driven**: they are switched off, since they cost money |
 | Make the design system from the code or by hand | **Design system** → **Make it from the code**, **Other ways** | | **Not driven**: an agent does the first, and Stand-in only plays its script; of the second only its menu was opened |
 | Patterns, Guidelines and Sync of the design system | **Design system** | | **Not driven**: `shop` has no design system of its own, so there is none to open |
-| A page's states, and its link to code | The page's **⋯** → **Draw a state**, **Copy page to canvas**, **Mark implemented…** | | **Not driven**: only the menu was opened |
+| A page's states, and its link to code | The page's **⋯** → **Draw a state**, **Copy to canvas**, **Code** | | **Not driven**: only the menu was opened |
 | Review of a chat, queued messages, and asking an agent from the canvas | A chat; a selected node | | **Not driven**: each needs an agent that does the work |
 | Edit motion in the Stage | **Animations** → an animation | | **Not driven**: only opening the Stage was |
 | Resize a page by a corner | The pointer over a page → drag a corner's handle | The page's size follows the pointer, and an undo gives the old one back | |
@@ -118,5 +118,6 @@ How agents run and use this app. Read before using it. `/up-verify` keeps it tru
 | The rail lists the same places in the same order on every surface, and the presentation has no rail | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | Of the buttons of `nav[aria-label="Panels"]`, compare only Agents, Layers, Components, Design system, Animations, Comments, Changes and Settings: all are there, in that order. The others (Problems, a new release, the git user) come and go by design. With `mode=presentation` there is no such `nav`, nor is there one while the left panel is put away | With Comments off the rail while Components is open, 24 December 2026 |
 | A board or a Stage has its way back, and nothing else has | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | A button "Back to canvas" is there exactly when the address has `view=` and no `mode=presentation`. A load has 5 seconds to get there, the check's own limit; from then on the two never disagree | With the button on the page canvas and not on the Library's boards, 27 December 2026 |
 | Two pages of a canvas never serve one route | [ADR 0011](../../adr/0011-canvases-hold-pages-routes-and-views.md) | In the presentation's **Routes** panel (the `aside` whose `h2` is "Routes") no route is there twice. A route is the first `span` of a button, where its text starts with `/`: the other rows are states, whose names may repeat | With the first route listed twice, 24 December 2026 |
+| A context menu has words, keys and dividers: no icon and no heading over a group | [ADR 0016](../../adr/0016-the-editors-surfaces-one-rail-places-and-boards.md) | Right-click a node, a page's name and a canvas in the list: in the open `[role="menu"]` no item starts with an `svg` (a submenu's chevron ends it), and there is no `[role="presentation"]` with words | With icons before the items and a heading over each group, 27 December 2026 |
 
 Broken today: none.

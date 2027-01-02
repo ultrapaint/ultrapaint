@@ -120,11 +120,11 @@ export const commandGroups = [
   "Selection",
   "Layers",
   "Agents",
-  "Panels",
   "Tools",
   "Edit",
   "View",
   "Go to",
+  "Panels",
   "Project",
 ] as const;
 export type CommandGroup = (typeof commandGroups)[number];
@@ -443,7 +443,10 @@ const panelCommands = (): CommandSpec[] => [
       group: "Panels",
       id: `panel:${p.tab}`,
       ...(p.keywords ? { keywords: p.keywords } : {}),
-      offered: onCanvas,
+      // Not the panel already in view, which showing would leave as it is.
+      offered: () =>
+        onCanvas() &&
+        (usePanels.getState().left || useEditor.getState().leftTab !== p.tab),
       run: () => showLeftPanel(p.tab),
       title: `Show ${p.title}`,
     })

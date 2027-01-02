@@ -352,7 +352,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   carry, its **warnings**. The editor's paste reads the clipboard for it in the web's
   `paste-markup`: its own nodes first, image files left to the canvas, then `text/plain` that is
   markup, then `text/html`. _Avoid_: HTML parser, converter.
-- **Copy as code**: an element's code put on the clipboard from its menu, under Copy as › Code
+- **Copy as code**: an element's code put on the clipboard from its menu, under Copy as
   (the web's `copy-code`, ADR 0010), as JSX, the Code tab's without its imports, or as **HTML**: the same
   tree with the same classes, written by design-document's `toHtml`, every app component's
   instance as its layers, in the styles the canvas draws it with (design-document's
@@ -360,8 +360,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   rest** (closed, unhovered, in the instance's variant; system-components' `restingMarkupOf`),
   each part with its look's classes. _Avoid_: export (a format of the whole project), static
   markup alone.
-- **Copy as PNG**: an element's picture put on the clipboard from its menu, under Copy as › PNG
-  1×–4× (the web's `copy-png`, ADR 0010), or a whole page from the page's menu: its frame's own
+- **Copy as PNG**: an element's picture put on the clipboard from its menu, under Copy as ›
+  PNG 1×–4× (the web's `copy-png`, ADR 0010), or a whole page from the page's menu: its frame's own
   picture on the canvas at the scale chosen, several elements as one crop of the smallest box
   holding them, its size in pixels said and its undrawn images named. _Avoid_: screenshot (an
   agent's or the composer's picture), export (Export screens…, files of whole pages).
@@ -517,7 +517,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   put aside (`settledAt`, ADR 0019), in the list's Settled group until it is un-settled or needs
   them again; how the list groups the rest is their **Group chats** preference (`chatGrouping`).
 - **Queue**: the prompts sent while the agent works, in the thread's `queued` list in the order
-  the person keeps (ADR 0019). The turn's end sends the first, unless the turn was stopped
+  the person keeps, docked on the composer's top edge (ADR 0019). The turn's end sends the first, unless the turn was stopped
   or failed, or a queued prompt is **being edited** (`editing`, `threads.editQueued`): then the
   queue waits. **Send now** (`threads.sendQueued`, `ThreadSession.sendNow`, the web's `sendNow`)
   sends one at once.
@@ -537,6 +537,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   read by the web's `attach-files` (`readFiles`, `admit` for a prompt's limits) into an image chip
   or a **text attachment** (`kind: "text"`, at most `TEXT_ATTACHMENT_LIMIT`), which the agent gets
   in the prompt's text; any other file is refused with what to do instead.
+- **Sent picture**: a picture that went with a prompt, kept as a file with its chat
+  (`SentPictures`, ADR 0019) and drawn in the transcript; the prompt's item names it in `pictures`.
 - **A turn's files**: the files the folder's stamps found changed during a turn (ADR 0005), told
   apart by its **witness** (`turn-witness`), which hears who each file was written for
   (`DesignFiles.writes`) and the files the agent's tool calls edit. When nothing else changed files
@@ -841,8 +843,8 @@ The file is longer than one read, so search it for a term's bold name or read it
   whose tree the turns it covers changed, a page only moved, renamed or copied left out, and is told
   the **touched nodes** on each (design-document's `touchedNodes`), which a first look judges, and
   the **fixes asked for before** on them, not to be undone (`fixedBeforeOf`, ADR 0020). Set per
-  project in Settings › Settings › Review and per design by the **Review chip** in the composer's
-  tray.
+  project in Settings › Settings › Review and per design by **Review** in the composer's
+  model menu.
 - **Design run**: a design thread's work from the person's prompt to the design approved: its
   plan as **Outline** and **Build** steps and the **review rounds** (`review` items) the editor's
   review loop adds, shown together as the **run card** (`apps/web/src/lib/design-run.ts`). A round
@@ -865,12 +867,17 @@ The file is longer than one read, so search it for a term's bold name or read it
   first ("Keep it as it is") and the fix second (ADR 0020). One the person keeps is **decided by**
   them (contracts' `DecidedBy`, written `Declined by the user:`), on the round's finding and in
   the findings log; any other decline, a check's always, is the designer's.
-- **Turn card**: how a design chat shows a turn (ADR 0019, `apps/web/src/lib/thread-turns.ts`): the
-  prompt, one card (the page the turn works on, the run's steps while it goes or its review waits
-  for the answers, the review's line, the chats it **started**, each with its row state and Open,
-  ADR 0002, the questions it **asked** that no longer wait as one row, ADR 0019, the agent's
-  **steps** folded
-  and named in words) and the agent's last message, its **answer**.
+- **Work paint**: how an agent at work is shown wherever it is, in the person's accent (ADR 0019):
+  drops of watercolour that fall on what it changes while it works, and one that floods as a message
+  is sent or a change lands (`WorkPaint`); a drop that fills as an icon (`WorkingMark`).
+  `components/work-paint.tsx`. The **splash paint** is the pointer's, on the opening.
+  _Avoid_: spinner, sweep, stroke.
+- **Turn**: a prompt of the person's and all that came of it, as a chat shows it (ADR 0019,
+  `apps/web/src/lib/thread-turns.ts`): the prompt, the agent's **steps** folded under one line and
+  named in words, the run's progress, the review's line, the chats it **started**, each with its
+  row state and Open (ADR 0002), its questions, each where it was asked, and the agent's last
+  message, its **answer**. While the agent works its last line is the **working row**: a mark that
+  moves, what the agent does now and for how long. _Avoid_: turn card.
   **Show every step** (the person's `everyStep`) shows the transcript as the agent reported it.
 - **Prompt token**: a name in the composer's text that is moved, copied and deleted as one piece
   (ADR 0019, `apps/web/src/lib/prompt-tokens.ts`): a place chosen with `@` or `#`, which is one of
@@ -881,9 +888,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   and deleted as one piece (ADR 0015). The component's `value` holds it as text,
   `[@Ada Lovelace](person:ada)`: its label, its kind and what it stands for.
   _Avoid_: token (alone), which is the design system's; a prompt token, which is the composer's.
-- **Composer tray**: the strip hung under a design chat's composer with its **Skills** picker and
-  its Review chip. A chat's **skills** are the design skills its briefing tells (`Thread.skills`,
-  the project's defaults when absent, none for **No design skill**); `toldSkills` is what was told.
+- **Chat's skills**: set, like its review, in the composer's model menu, and named beside Attach only
+  when they differ from the project's (`ChangedSkills`, `ChangedReview`, ADR 0019). They are the design skills its briefing tells (`Thread.skills`,
+  the project's defaults when absent, none for **No skills**); `toldSkills` is what was told.
 - **General check**: a rule written once for every screen that code decides on the document or
   the rendered page, with a threshold (ADR 0020): values **off the system** (design-document's
   `offSystemValues`: spacing off the base's steps, a raw radius, colour or type size where a
@@ -1336,7 +1343,7 @@ The file is longer than one read, so search it for a term's bold name or read it
   _Avoid_: prototype, its name before ADR 0012.
 - **Presentation tab**: the right panel's third tab, beside Design and Code (ADR 0016;
   `apps/web/src/panels/inspector-presentation.tsx`): what the presentation follows for the
-  selection, a page's **route** or where the elements selected go when pressed ("Goes to"), and
+  selection, a page's **Page** section, the one Design has (its **route** in it), or where the elements selected go when pressed ("Goes to"), and
   otherwise what to select. Not on a board view, whose right panel is its inspector.
 - **Animations**: the rail's place where motion is designed (ADR 0012; `leftTab` `"animations"`,
   `apps/web/src/animations/`): its panel lists the canvas's **animations**, for each page its
@@ -1396,12 +1403,13 @@ The file is longer than one read, so search it for a term's bold name or read it
   the root as data attributes (ADR 0004; `apps/web/src/state/preferences.ts`): the **colour preset**
   (a background, an accent and a **contrast** from 20 to 100 for light and three for dark, which
   make the chrome's colours, drawn as a stylesheet, ADR 0013; Paper, Graphite, Moss, Clay, Tide, or
-  the person's own, **Custom**; kept at a **scope**: Me everywhere, Me in this project or
-  Everyone in this project, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
-  component's or the Look page's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
+  the person's own, **Custom**; kept at a **scope**: _For me, everywhere_, _For me,
+  in this project_ or _For everyone in this project_, `apps/web/src/state/project-color-presets.ts`; _Avoid_: look, which is a
+  component's or the Look page's), the **contrast** (System, Standard or High, which raises a
+  preset's), the **text size**, **motion**, the **scroll wheel**, **clicking a component**
   (ADR 0016; not drawn on the root, the Library reads it), **notifications** and
-  **agents at work** (Animated, a light passing through what an agent changes, or Calm, a still
-  outline; read by the canvas's overlays, not drawn on the root, ADR 0019). The chrome only,
+  **agents at work** (Animated, the **work paint** moving wherever an agent works, or Calm, the paint
+  still; read by `WorkPaint`, not drawn on the root, ADR 0019). The chrome only,
   never a design. With the theme, the send key, the grid and comments shown and the
   person's keys, they are kept in the profile (`profile.json`'s `preferences`,
   `apps/web/src/state/person-preferences.ts`), which carries them from one project's page to the

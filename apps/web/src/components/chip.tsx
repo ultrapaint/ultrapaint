@@ -15,7 +15,7 @@ import type { TextChip } from "../lib/file-chips.ts";
 
 /** The chips' look: a raised neutral tag in the composer's well; dashed when only implied. */
 export const chipClass =
-  "flex h-6 min-w-0 items-center gap-1 rounded-md pl-1.5 font-body-small [&_svg]:size-3.5 [&_svg]:shrink-0";
+  "flex h-7 min-w-0 items-center gap-1.5 rounded-md pl-2 font-body [&_svg]:size-3.5 [&_svg]:shrink-0";
 
 /** A chip's ×, muted until the pointer is on it, a target as tall as the chip. */
 export const ChipRemove = ({
@@ -30,7 +30,7 @@ export const ChipRemove = ({
       render={
         <button
           aria-label={`Remove ${name}`}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-100 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3"
           onClick={onRemove}
           type="button"
         />
@@ -62,7 +62,7 @@ export const ChipTag = ({
     <Tooltip>
       <TooltipTrigger
         render={
-          <span className="flex min-w-0 items-center gap-1 [&>svg]:text-muted-foreground" />
+          <span className="flex min-w-0 items-center gap-1.5 [&>svg]:text-muted-foreground" />
         }
       >
         {icon}

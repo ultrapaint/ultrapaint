@@ -347,7 +347,7 @@ export type FollowUp = typeof FollowUp.Type;
 
 /**
  * What a thread works on, from its first prompt: the node attached to it, or the page when no node
- * was. The chat shows a picture of it, so the thread is found by sight.
+ * was: what the chats' list finds a page's threads by.
  */
 export const ThreadScope = Schema.Struct({
   /** Whether the node is an instance of a component, which gives it the component colour. */
@@ -852,6 +852,18 @@ export type CardEnd = typeof CardEnd.Type;
  */
 const CardSettled = Schema.Struct({ at: Schema.Number, how: CardEnd });
 
+/** `GET /api/sent-picture?thread=&file=`: a picture sent with a prompt (ADR 0019). */
+export const SENT_PICTURE_ROUTE = "/api/sent-picture";
+
+/** A picture sent with a prompt, kept to be shown with it (ADR 0019). */
+export const SentPicture = Schema.Struct({
+  /** Which of the prompt's attachments it is, by its place among them. */
+  attachment: Schema.Number,
+  /** Its file among the chat's pictures, which `SENT_PICTURE_ROUTE` answers with. */
+  file: Schema.String,
+});
+export type SentPicture = typeof SentPicture.Type;
+
 export const ThreadItem = Schema.Union([
   Schema.Struct({
     at: Schema.Number,
@@ -860,6 +872,11 @@ export const ThreadItem = Schema.Union([
     from: Schema.optional(ChatSender),
     id: Schema.String,
     kind: Schema.Literal("user"),
+    /**
+     * The pictures among the attachments that were kept; a prompt sent before pictures were kept
+     * only names them.
+     */
+    pictures: Schema.optional(Schema.Array(SentPicture)),
     /**
      * The prompt carries a review round's findings to the designer, sent by the editor (ADR 0020):
      * the id of that round's item, which shows them, so the transcript doesn't.
@@ -883,7 +900,7 @@ export const ThreadItem = Schema.Union([
   }),
   Schema.Struct({
     /**
-     * The call is the editor's `set_frame` moving a frame, read from its input: the turn card
+     * The call is the editor's `set_frame` moving a frame, read from its input: the chat
      * says it arranges the canvas, not that it sizes a page. Absent or false for any other call.
      */
     arranges: Schema.optional(Schema.Boolean),

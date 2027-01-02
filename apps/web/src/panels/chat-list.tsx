@@ -1,27 +1,13 @@
-/**
- * The chat's list of threads (ADR 0019): each a row of its title, where it stands and where it
- * works, grouped as the person chose and with Settle and Discard draft on hover (ADR 0019).
- * Opening one gives the thread; the list is where the chat opens.
- */
-import type { Thread } from "@ultrapaint/contracts/threads";
 import {
-  Check,
   ChevronDown,
   ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  Hourglass,
   ListFilter,
-  MessageCircleQuestion,
-  PenLine,
   Plus,
   Search,
   SquareDashedMousePointer,
   SquarePen,
-  Undo2,
-  X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,323 +17,26 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { Spinner } from "@/components/ui/spinner";
-import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
-import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
 import { PanelEmpty } from "../components/panel.tsx";
 import { type ChatGroup, groupChats } from "../lib/chat-groups.ts";
 import { useMinuteClock } from "../lib/minute-clock.ts";
 import { createThread, startTask } from "../lib/start-thread.ts";
-import { rowState, threadView } from "../lib/thread-view.ts";
+import { threadView } from "../lib/thread-view.ts";
 import { isUnread, lineOf, useAgents } from "../state/agents.ts";
 import { useChatListFolds } from "../state/chat-list-folds.ts";
-import { useChatRename } from "../state/chat-rename.ts";
-import { api } from "../state/connection.ts";
-import { openMenuAt } from "../state/context-menu.ts";
-import { setDraft, useDraft } from "../state/drafts.ts";
 import { useEditor } from "../state/editor.ts";
 import { usePreferences } from "../state/preferences.ts";
-import { reportError, useProject } from "../state/project.ts";
-import { isComposing } from "../state/send-key.ts";
+import { useProject } from "../state/project.ts";
+import { ThreadRow } from "./chat-row.tsx";
 
 type Filter = "all" | "running" | "page";
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-/** How long ago, in the fewest characters: now, 12m, 3h, 2d, 3w, 4mo. */
-const ago = (at: number, now: number): string => {
-  const d = Math.max(0, now - at);
-  if (d < MINUTE) {
-    return "now";
-  }
-  if (d < HOUR) {
-    return `${Math.floor(d / MINUTE)}m`;
-  }
-  if (d < DAY) {
-    return `${Math.floor(d / HOUR)}h`;
-  }
-  if (d < 7 * DAY) {
-    return `${Math.floor(d / DAY)}d`;
-  }
-  if (d < 30 * DAY) {
-    return `${Math.floor(d / (7 * DAY))}w`;
-  }
-  return `${Math.floor(d / (30 * DAY))}mo`;
-};
-
-/** Where a thread's scope is: its page's URL, or its name when it has none, or the canvas. */
-const useScopeLabel = (thread: Thread) =>
-  useProject((s) => {
-    const { scope } = thread;
-    if (!scope) {
-      return null;
-    }
-    const page = s.pages.find((p) => p.file === scope.file);
-    const where = page ? (page.route ?? page.name) : "Canvas";
-    return scope.nodeId === undefined ? where : `${scope.name} · ${where}`;
-  });
-
-const ICON = "size-3.5 shrink-0";
-
-/**
- * Where a thread stands, at the row's right: a word with its icon, or its age when there is
- * nothing to say. Only what needs the person takes a colour, on its icon: a question the warning,
- * a failure the destructive one. Working is muted, as the age is: nothing to do about it.
- */
-export const RowStatus = ({
-  now,
-  thread,
-  unread,
-}: {
-  now: number;
-  thread: Thread;
-  unread: boolean;
-}) => {
-  const state = rowState(thread, unread);
-  if (state === null) {
-    return (
-      <span className="shrink-0 font-body-small text-muted-foreground tabular-nums">
-        {ago(thread.updatedAt, now)}
-      </span>
-    );
-  }
-  const working = state.kind === "working";
-  const since =
-    working && state.since !== undefined ? ago(state.since, now) : "now";
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center gap-1 font-body-small tabular-nums",
-        working ? "text-muted-foreground" : "text-foreground"
-      )}
-    >
-      {working ? (
-        <Spinner aria-hidden className={ICON} role="presentation" />
-      ) : null}
-      {state.kind === "asks" ? (
-        <MessageCircleQuestion
-          aria-hidden
-          className={cn(ICON, "text-warning")}
-        />
-      ) : null}
-      {state.kind === "unresponsive" ? (
-        <Hourglass aria-hidden className={ICON} />
-      ) : null}
-      {state.kind === "stopped" ? (
-        <CircleAlert aria-hidden className={cn(ICON, "text-destructive")} />
-      ) : null}
-      {state.kind === "done" ? (
-        <CircleCheck aria-hidden className={ICON} />
-      ) : null}
-      {/* How long the turn has run, past its first minute: "Working 9m". */}
-      {since === "now" ? state.label : `${state.label} ${since}`}
-    </span>
-  );
-};
-
-/** A pen before the title while the chat's composer holds something not sent. */
-const DraftMark = ({ threadId }: { threadId: string }) => {
-  const draft = useDraft(threadId);
-  if (!draft) {
-    return null;
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            aria-label="Draft not sent"
-            className="flex shrink-0 text-muted-foreground"
-            role="img"
-          />
-        }
-      >
-        <PenLine className={ICON} />
-      </TooltipTrigger>
-      <TooltipContent>Draft not sent</TooltipContent>
-    </Tooltip>
-  );
-};
-
-/** Settles a chat from the list, or brings it back (ADR 0019). */
-const settle = (threadId: string, settled: boolean) =>
-  api().request("threads.settle", { settled, threadId }).catch(reportError);
-
-/** Throws a chat's draft away, with Undo in a toast that puts it back. */
-const discardDraft = (threadId: string, draft: string) => {
-  setDraft(threadId, "");
-  toast("Draft discarded", {
-    // Back only into an empty composer: a draft written since is not thrown away for it.
-    action: {
-      label: "Undo",
-      onAction: () =>
-        setDraft(threadId, (current) => (current === "" ? draft : current)),
-    },
-  });
-};
-
-const ACTION =
-  "flex h-6 shrink-0 items-center gap-1 rounded-sm px-1.5 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:bg-foreground/8 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
-
-/**
- * What a row offers on hover, or once the keyboard reaches it, in its state's place: Discard
- * draft while its composer holds one, then Settle, or Un-settle on a settled chat.
- */
-const RowActions = ({ thread }: { thread: Thread }) => {
-  const draft = useDraft(thread.id);
-  const settled = thread.settledAt !== undefined;
-  return (
-    <span className="absolute top-1 right-1 hidden items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex">
-      {draft ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                aria-label="Discard draft"
-                className={cn(ACTION, "w-6 justify-center px-0")}
-                onClick={() => discardDraft(thread.id, draft)}
-                type="button"
-              />
-            }
-          >
-            <X className={ICON} />
-          </TooltipTrigger>
-          <TooltipContent>Discard draft</TooltipContent>
-        </Tooltip>
-      ) : null}
-      <button
-        className={ACTION}
-        onClick={() => settle(thread.id, !settled)}
-        type="button"
-      >
-        {settled ? <Undo2 className={ICON} /> : <Check className={ICON} />}
-        {settled ? "Un-settle" : "Settle"}
-      </button>
-    </span>
-  );
-};
-
-/** The title edited in place, from Rename… in the row's menu: Enter sends it, Escape keeps it. */
-const TitleField = ({ thread }: { thread: Thread }) => {
-  const done = useChatRename((s) => s.done);
-  const [title, setTitle] = useState(thread.title);
-  // Ended by Enter or Escape: the blur as the field goes is not a second ending.
-  const ended = useRef<boolean>(false);
-  const end = (byKey: boolean) => {
-    ended.current = true;
-    done(byKey);
-  };
-  const send = (byKey: boolean) => {
-    if (ended.current) {
-      return;
-    }
-    const given = title.trim();
-    end(byKey);
-    if (given && given !== thread.title) {
-      api()
-        .request("threads.rename", { threadId: thread.id, title: given })
-        .catch(reportError);
-    }
-  };
-  return (
-    <input
-      aria-label="Chat title"
-      autoFocus
-      className="min-w-0 flex-1 rounded-sm bg-background px-1 font-body-medium text-foreground outline-none ring-2 ring-ring"
-      onBlur={() => send(false)}
-      onChange={(e) => setTitle(e.target.value)}
-      onFocus={(e) => e.target.select()}
-      onKeyDown={(e) => {
-        // Enter confirming a word an input method composes is not the title's.
-        if (isComposing(e)) {
-          return;
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          send(true);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          end(true);
-        }
-      }}
-      value={title}
-    />
-  );
-};
-
-const ThreadRow = ({
-  now,
-  thread,
-  unread,
-}: {
-  now: number;
-  thread: Thread;
-  unread: boolean;
-}) => {
-  const scopeLabel = useScopeLabel(thread);
-  const renaming = useChatRename((s) => s.threadId === thread.id);
-  const refocus = useChatRename((s) => s.refocus === thread.id);
-  const button = useRef<HTMLButtonElement>(null);
-  // Back from its title by Enter or Escape: the keyboard is on the row again.
-  useEffect(() => {
-    if (refocus && button.current) {
-      button.current.focus();
-      useChatRename.setState({ refocus: null });
-    }
-  }, [refocus]);
-  const open = () => useAgents.getState().open(thread.id);
-  const where = (
-    <span className="truncate font-body-small text-muted-foreground">
-      {scopeLabel ?? "Nothing attached"}
-    </span>
-  );
-  if (renaming) {
-    return (
-      <div className="flex w-full min-w-0 flex-col rounded-md px-2 py-1.5">
-        <span className="flex min-w-0 items-center gap-2">
-          <TitleField thread={thread} />
-        </span>
-        {where}
-      </div>
-    );
-  }
-  return (
-    <div className="group/row relative">
-      <button
-        className="flex w-full min-w-0 flex-col rounded-md px-2 py-1.5 text-left outline-none transition-colors duration-100 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring group-hover/row:bg-accent"
-        onClick={open}
-        onContextMenu={(e) =>
-          openMenuAt(e, { inList: true, kind: "thread", threadId: thread.id })
-        }
-        ref={button}
-        type="button"
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <DraftMark threadId={thread.id} />
-          <CutText className="min-w-0 flex-1 truncate font-body-medium text-foreground">
-            {thread.title}
-          </CutText>
-          {/* Kept in place under the actions, so the title does not move on hover. */}
-          <span className="flex shrink-0 group-focus-within/row:invisible group-hover/row:invisible">
-            <RowStatus now={now} thread={thread} unread={unread} />
-          </span>
-        </span>
-        {where}
-      </button>
-      <RowActions thread={thread} />
-    </div>
-  );
-};
 
 const FILTERS: readonly { label: string; value: Filter }[] = [
   { label: "All chats", value: "all" },
@@ -394,7 +83,7 @@ const FilterMenu = ({
           <MenuRadioItem closeOnSelect key={f.value} value={f.value}>
             <span className="flex-1">{f.label}</span>
             {counts[f.value] === undefined ? null : (
-              <span className="font-body-small text-muted-foreground tabular-nums">
+              <span className="font-body-small text-faint-foreground tabular-nums">
                 {counts[f.value]}
               </span>
             )}
@@ -420,23 +109,23 @@ const SectionHeading = ({
   }
   if (!group.folds) {
     return (
-      <h3 className="px-2 pt-3 pb-1 font-body-small text-muted-foreground">
+      <h3 className="mt-8 px-2 pb-1.5 font-body-small text-muted-foreground">
         {group.label}
       </h3>
     );
   }
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <h3>
+    <h3 className="mt-7">
       <button
         aria-expanded={open}
-        className="flex w-full items-center gap-1 rounded-sm px-2 pt-3 pb-1 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-center gap-1 rounded-sm px-2 py-1.5 font-body-small text-muted-foreground outline-none transition-colors duration-100 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onToggle}
         type="button"
       >
         <span className="flex-1 text-left">{group.label}</span>
         <span className="tabular-nums">{group.threads.length}</span>
-        <Chevron className={ICON} />
+        <Chevron className="size-3.5 shrink-0" />
       </button>
     </h3>
   );
@@ -461,7 +150,7 @@ const Section = ({
   const toggle = useChatListFolds((s) => s.toggle);
   const open = !(group.folds && closed) || searching;
   return (
-    <section className="flex flex-col gap-1">
+    <section className="flex flex-col gap-0.5">
       <SectionHeading
         group={group}
         onToggle={() => toggle(group.key)}
@@ -534,8 +223,8 @@ export const ThreadList = () => {
       : null
   );
   const [query, setQuery] = useState("");
-  // Each chat's last line, which the rows no longer show (ADR 0019), is read only for a search
-  // that finds a chat by it: the list is not drawn again for every word an agent streams.
+  // Each chat's last line is read here only for a search that finds a chat by it: a row reads its
+  // own, and the list is not drawn again for every word an agent streams.
   const lines = useAgents(
     useShallow((s) =>
       query.trim()
@@ -602,7 +291,7 @@ export const ThreadList = () => {
                 <Search className="size-3.5 shrink-0" />
                 <input
                   aria-label="Search chats"
-                  className="min-w-0 flex-1 bg-transparent font-field text-foreground outline-none placeholder:text-muted-foreground"
+                  className="min-w-0 flex-1 bg-transparent font-field text-foreground outline-none placeholder:text-faint-foreground"
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Escape" && query) {
@@ -621,7 +310,7 @@ export const ThreadList = () => {
               />
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto px-2 pb-2">
+          <div className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-2">
             {shown.length === 0 ? (
               <PanelEmpty
                 action={

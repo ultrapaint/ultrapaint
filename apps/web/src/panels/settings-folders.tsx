@@ -153,11 +153,10 @@ export const FoldersGroup = () => {
         <Row
           description={
             shell ? (
-              "Your name, review findings and chat preferences, in every project."
+              "For every project."
             ) : (
               <>
-                Your name, review findings and chat preferences, in every
-                project. To move it, start Ultrapaint with{" "}
+                For every project. To move it, start Ultrapaint with{" "}
                 <span className="text-foreground">ULTRAPAINT_USER_DIR</span>{" "}
                 set.
               </>
@@ -188,12 +187,7 @@ export const FoldersGroup = () => {
         </Row>
       ) : null}
       {shell && current ? (
-        <Row
-          description="Where the start screen makes a new project."
-          layout="field"
-          message={said("newProjects")}
-          title="New projects"
-        >
+        <Row layout="field" message={said("newProjects")} title="New projects">
           <PathLine path={current.newProjects}>
             <Button onClick={changeNewProjects} variant="outline">
               Change…
@@ -203,7 +197,6 @@ export const FoldersGroup = () => {
       ) : null}
       {served?.project ? (
         <Row
-          description="Its chats, design history and caches."
           layout="field"
           message={said("project")}
           title="This project’s data"

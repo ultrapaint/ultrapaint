@@ -16,9 +16,11 @@ import {
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { isNothing } from "@/lib/shared-value";
 import { quietTrigger, trayTrigger } from "../composer-style.ts";
 import { CutText } from "../cut-text.tsx";
 import { buttonVariants } from "./button.tsx";
+import { useDense } from "./density.ts";
 import { overlayContainer, WINDOW_EDGE } from "./overlay-container.ts";
 import type { Styled } from "./styled.ts";
 
@@ -41,9 +43,12 @@ function SelectValue({ className, ...props }: Styled<typeof ValuePrimitive>) {
   );
 }
 
-/** The trigger's look, for a control that opens something else as a select would (a popover). */
+/**
+ * The trigger's look: an outline, as something is chosen here, where a fill says something is typed.
+ * For a select, and for a control that opens something else as a select would (a popover).
+ */
 const selectTriggerClass =
-  "flex h-control w-fit items-center justify-between gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-muted px-2 py-1.5 font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
+  "flex h-control w-fit items-center justify-between gap-1.5 whitespace-nowrap rounded-md border bg-transparent px-2 py-1.5 font-field outline-none transition-colors hover:border-input-hover focus-visible:border-ring focus-visible:ring-(length:--field-ring) focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-placeholder:text-muted-foreground *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
 /** How a select is drawn: a field, or one of the two a composer's row of text and its tray hold. */
 type SelectLook = "field" | "quiet" | "tray";
@@ -100,11 +105,13 @@ function SelectContent({
   alignItemWithTrigger = true,
   ...props
 }: Styled<typeof ContentPrimitive>) {
+  const dense = useDense();
   return (
     <ContentPrimitive
       align={align}
       alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
+        dense,
         "data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 relative flex max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) flex-col overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-overlay ring-1 ring-border transition-none duration-150 ease-enter data-[align-trigger=true]:animate-none data-closed:animate-out data-open:animate-in",
         className
       )}
@@ -184,6 +191,8 @@ interface SelectOption {
   group?: string;
   label: string;
   preview?: ReactNode;
+  /** Nothing is set while it is chosen ("None"): the field shows it a step quieter than a value. */
+  unset?: boolean;
   value: string;
 }
 
@@ -285,7 +294,8 @@ function OptionSelect<T extends string = string>({
   placeholder?: string;
   value: T | null;
 } & SelectName) {
-  const chosen = options.find((o) => o.value === value)?.label;
+  const option = options.find((o) => o.value === value);
+  const chosen = option?.label;
   const overField = look === "field";
   const onValueChange = (next: string | null) => {
     const action = actions.find((a) => actionValue(a.label) === next);
@@ -316,7 +326,12 @@ function OptionSelect<T extends string = string>({
           className={cn(
             "truncate",
             !overField && "block min-w-0",
-            look === "tray" && "text-foreground"
+            look === "tray" && "text-foreground",
+            overField &&
+              (option === undefined || option.unset) &&
+              (isNothing(chosen ?? placeholder)
+                ? "text-muted-foreground"
+                : "text-base-foreground")
           )}
         >
           {chosen ?? placeholder}

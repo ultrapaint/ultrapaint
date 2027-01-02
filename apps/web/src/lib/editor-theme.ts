@@ -4,17 +4,18 @@
  * dark one each their own three: one of the colour presets the editor offers, or the person's own, from
  * Settings › Appearance, made in the browser as they change (`state/preferences.ts`). `theme.css`
  * holds the default colour preset, written by `pnpm --filter @ultrapaint/web theme`; a test holds the two
- * equal. The canvas's own colours (a selection, an agent, the boards) are not made here: they are
- * the canvas's language, never the panels'.
+ * equal. The canvas's own colours (a selection, a component, the boards) are not made here: they are
+ * the canvas's language, never the panels'. An agent's is the accent, worked out in `styles.css`.
  */
 import type {
   ColorFamily,
   ColorSystem,
 } from "@ultrapaint/contracts/color-system";
 import type { Token } from "@ultrapaint/contracts/design-system";
-import { parseColor } from "@ultrapaint/contracts/token-value";
+import { contrastRatio, parseColor } from "@ultrapaint/contracts/token-value";
 import {
   cssOf,
+  oklchOf,
   type PaletteStep,
 } from "@ultrapaint/design-document/color-palettes";
 import {
@@ -23,12 +24,32 @@ import {
 } from "@ultrapaint/design-document/color-system";
 
 /**
- * How far surfaces, edges and text stand from the page, between `min` and `max`. At the default
- * the foreground reads about 14:1, muted text 6.3:1 and faint text 4:1; at `min`, 11:1, 5.3:1
- * and 3.5:1, the lowest at which muted text still reads at 4.5:1 and faint at 3:1, with the edges
- * still drawn.
+ * How far surfaces, edges and text stand from the page, between `min` and `max`: `default` is
+ * Linear's own for its light and its dark theme, `high` what a high-contrast setup is drawn at.
  */
-export const EDITOR_CONTRAST = { default: 35, max: 100, min: 20 } as const;
+export const EDITOR_CONTRAST = {
+  default: 30,
+  high: 70,
+  max: 100,
+  min: 20,
+} as const;
+
+/**
+ * What each level of text reads at on a panel, at the default contrast and at the most. The
+ * levels are set by what they read at, not by a step of the scale, so four stay plainly apart
+ * whatever the page's colour: the foreground for what is read first, base for the running text
+ * and the names under it, muted for what qualifies them, faint for what is found when looked for.
+ */
+const TEXT_LEVELS = {
+  "base-foreground": { default: 10.5, max: 11.5 },
+  "faint-foreground": { default: 3.7, max: 6.5 },
+  foreground: { default: 16, max: 21 },
+  "muted-foreground": { default: 6.2, max: 9 },
+} as const satisfies Readonly<
+  Record<string, { readonly default: number; readonly max: number }>
+>;
+
+type TextLevel = keyof typeof TEXT_LEVELS;
 
 /** A contrast the editor takes: a whole number from `min` to `max`, else none. */
 const contrastOf = (value: unknown): number | null =>
@@ -77,7 +98,7 @@ export const COLOR_PRESETS: readonly {
         background: "oklch(99% 0.002 75)",
         contrast: EDITOR_CONTRAST.default,
       },
-      { accent: ULTRAMARINE, background: "oklch(17.5% 0.002 75)" }
+      { accent: ULTRAMARINE, background: "oklch(14% 0.002 75)" }
     ),
     id: "paper",
     label: "Paper",
@@ -89,7 +110,7 @@ export const COLOR_PRESETS: readonly {
         background: "oklch(98.5% 0 0)",
         contrast: 45,
       },
-      { accent: "oklch(93% 0.003 80)", background: "oklch(16% 0 0)" }
+      { accent: "oklch(93% 0.003 80)", background: "oklch(12% 0 0)" }
     ),
     id: "graphite",
     label: "Graphite",
@@ -186,44 +207,82 @@ export const editorColorSystem = (t: ColorPresetTheme): ColorSystem => ({
 
 /**
  * Each of the editor's colour variables and the role it takes. A status is one colour for its
- * text, its edge and its fill, so it takes the role read as text on the page.
+ * text, its edge and its fill, so it takes the role read as text on the page. The muted fill is
+ * the secondary's: a field has no edge at rest, so its fill alone says where it is.
  */
 const ROLES = {
   accent: "color-accent",
-  "accent-foreground": "color-accent-foreground",
   background: "color-background",
   border: "color-border",
   card: "color-card",
-  "card-foreground": "color-card-foreground",
   destructive: "color-destructive-text",
-  "faint-foreground": "color-faint-foreground",
-  foreground: "color-foreground",
-  muted: "color-muted",
-  "muted-foreground": "color-muted-foreground",
+  muted: "color-secondary",
   popover: "color-popover",
-  "popover-foreground": "color-popover-foreground",
   primary: "color-primary",
   "primary-foreground": "color-primary-foreground",
   ring: "color-ring",
   secondary: "color-secondary",
-  "secondary-foreground": "color-secondary-foreground",
   success: "color-success-text",
   warning: "color-warning-text",
 } as const satisfies Readonly<Record<string, string>>;
 
+/** The text on each surface that has a pair of its own: the foreground, on every one. */
+const FOREGROUND_PAIRS = [
+  "accent-foreground",
+  "card-foreground",
+  "popover-foreground",
+  "secondary-foreground",
+] as const;
+
 /**
- * A field's edge is a quiet line at rest, a step past the rules, and reaches the role's edge,
- * which reads at 3:1, only under the pointer: the fill, the value and the chevron say it is a
- * field.
+ * A field's edge is a quiet line, drawn under the pointer: the fill says where the field is at
+ * rest, and the focus ring alone is loud.
  */
 const NEUTRAL_STEPS = {
-  input: 500,
-  "input-hover": 600,
+  input: 400,
+  "input-hover": 500,
 } as const satisfies Readonly<Record<string, PaletteStep>>;
 
 /** A colour variable of the editor: `--background`, `--muted-foreground`. */
-export type EditorColor = keyof typeof ROLES | keyof typeof NEUTRAL_STEPS;
+export type EditorColor =
+  | keyof typeof ROLES
+  | keyof typeof NEUTRAL_STEPS
+  | (typeof FOREGROUND_PAIRS)[number]
+  | TextLevel;
 type EditorColors = Readonly<Record<EditorColor, string>>;
+
+/** What a level of text reads at, at a contrast: along the line through its two values. */
+const readsAt = (level: TextLevel, contrast: number) => {
+  const { default: base, max } = TEXT_LEVELS[level];
+  const along =
+    (contrast - EDITOR_CONTRAST.default) /
+    (EDITOR_CONTRAST.max - EDITOR_CONTRAST.default);
+  return base + (max - base) * along;
+};
+
+/** The most colour a text takes from the page: a tint, never a hue read as a meaning. */
+const TEXT_CHROMA = 0.02;
+
+/**
+ * The text that reads at a ratio on a surface: the page's hue, as far from the surface as it
+ * takes, or as far as there is.
+ */
+const textOn = (surface: string, page: string, ratio: number, theme: Theme) => {
+  const { c, h } = oklchOf(page) ?? { c: 0, h: 0 };
+  const at = (l: number) => cssOf({ c: Math.min(c, TEXT_CHROMA), h, l });
+  // From where it reads least to where it reads most.
+  let near = theme === "dark" ? 0.3 : 0.9;
+  let far = theme === "dark" ? 1 : 0;
+  for (let i = 0; i < 16; i += 1) {
+    const middle = (near + far) / 2;
+    if ((contrastRatio(at(middle), surface) ?? 0) < ratio) {
+      near = middle;
+    } else {
+      far = middle;
+    }
+  }
+  return at(far);
+};
 
 /** One theme's colours, made once per visit for each theme's three choices. */
 const made = new Map<string, EditorColors>();
@@ -252,7 +311,15 @@ const colorsIn = (t: ColorPresetTheme, theme: Theme): EditorColors => {
       theme === "dark" ? (token?.values?.dark ?? token?.value) : token?.value;
     return typeof value === "string" ? value : "";
   };
-  // Every key of both tables, each with its colour.
+  const textAt = (level: TextLevel) =>
+    textOn(
+      colorOfRole(ROLES.card),
+      colorOfRole(ROLES.background),
+      readsAt(level, t.contrast),
+      theme
+    );
+  const foreground = textAt("foreground");
+  // Every key of the tables, each with its colour.
   const colors = {
     ...Object.fromEntries(
       Object.entries(ROLES).map(([name, role]) => [name, colorOfRole(role)])
@@ -263,6 +330,11 @@ const colorsIn = (t: ColorPresetTheme, theme: Theme): EditorColors => {
         neutral ? cssOf(neutral[theme][step]) : "",
       ])
     ),
+    ...Object.fromEntries(FOREGROUND_PAIRS.map((name) => [name, foreground])),
+    "base-foreground": textAt("base-foreground"),
+    "faint-foreground": textAt("faint-foreground"),
+    foreground,
+    "muted-foreground": textAt("muted-foreground"),
   } as Record<EditorColor, string>;
   made.set(key, colors);
   return colors;

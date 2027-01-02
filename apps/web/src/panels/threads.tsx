@@ -5,9 +5,8 @@ import {
   type Thread,
   type ThreadItem,
 } from "@ultrapaint/contracts/threads";
-import { ChevronLeft, CircleAlert, Ellipsis } from "lucide-react";
+import { ChevronLeft, Ellipsis, SquarePen } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +34,9 @@ import { IconButton } from "../components/icon-button.tsx";
 import { NoFolder } from "../components/no-folder.tsx";
 import { PanelFailed } from "../components/panel.tsx";
 import { PanelLoading } from "../components/splash.tsx";
+import { waitsForPerson } from "../lib/answers.ts";
 import { roundsByPlan, stoppedRuns, waitingRun } from "../lib/design-run.ts";
+import { createThread } from "../lib/start-thread.ts";
 import { deleteThread } from "../lib/thread-actions.ts";
 import { splitTurns } from "../lib/thread-turns.ts";
 import { threadView } from "../lib/thread-view.ts";
@@ -50,7 +51,7 @@ import { ChatStarters } from "./chat-starters.tsx";
 import { SetupStepBar, SetupStepIntro } from "./design-system-setup.tsx";
 import { LEVEL_NAMES } from "./review-level.tsx";
 import { Composer } from "./thread-composer.tsx";
-import { QueuedPrompts } from "./thread-queue.tsx";
+import { TurnFailed } from "./thread-failed.tsx";
 import {
   inRunCard,
   type RunContext,
@@ -58,7 +59,7 @@ import {
 } from "./thread-review.tsx";
 import { Entry, keyOfEntry } from "./thread-transcript.tsx";
 import { TurnView } from "./thread-turn.tsx";
-import { WorkingIndicator } from "./thread-work.tsx";
+import { WorkingRow } from "./thread-work.tsx";
 
 export const Threads = () => {
   const configured = useProject((s) => s.info.configured);
@@ -104,7 +105,7 @@ export const Threads = () => {
 
 /**
  * Back to the list, the thread's name, and its menu (ADR 0019). Who works on it is the composer's
- * model picker's; following and showing its page are its turn's card's, where they apply.
+ * model picker's; following and showing its page are its turn's, where they apply.
  */
 const ThreadHeader = ({ thread }: { thread: Thread }) => {
   const everyStep = usePreferences((s) => s.everyStep);
@@ -134,6 +135,9 @@ const ThreadHeader = ({ thread }: { thread: Thread }) => {
           </Tooltip>
         ) : null}
       </h2>
+      <IconButton onClick={() => createThread()} tooltip="New chat">
+        <SquarePen />
+      </IconButton>
       <Menu>
         <Tooltip>
           <TooltipTrigger
@@ -254,10 +258,15 @@ const EveryStep = ({
   const { busy } = threadView(thread);
   const last = items.at(-1);
   const reviewing = thread.status === "reviewing";
+  const waiting = waitsForPerson(items);
+  let label = reviewing ? "Reviewing" : "Working";
+  if (waiting) {
+    label = "Waiting for your answer";
+  }
   return (
     <>
       {shown.map((entry) => (
-        <ScrollAreaItem key={keyOfEntry(entry)}>
+        <ScrollAreaItem className="pb-4" key={keyOfEntry(entry)}>
           <Entry
             entry={entry}
             last={last}
@@ -268,20 +277,21 @@ const EveryStep = ({
       ))}
       {/* While a turn runs, the agent's start included, or is being stopped. */}
       {busy ? (
-        <WorkingIndicator
-          label={reviewing ? "Reviewing…" : "Working…"}
+        <WorkingRow
+          label={label}
           since={
             reviewing
               ? items.findLast((i) => i.kind === "review")?.at
               : items.findLast((i) => i.kind === "user")?.at
           }
+          waiting={waiting}
         />
       ) : null}
     </>
   );
 };
 
-/** Each prompt and what came of it, as a card (ADR 0019). */
+/** Each prompt and what came of it (ADR 0019). */
 const Turns = ({
   items,
   thread,
@@ -292,7 +302,7 @@ const Turns = ({
   const turns = useMemo(() => splitTurns(items), [items]);
   const { busy } = threadView(thread);
   return turns.map((turn, i) => (
-    <ScrollAreaItem key={turn.id}>
+    <ScrollAreaItem className="pb-3" key={turn.id}>
       <TurnView
         last={i === turns.length - 1}
         running={busy}
@@ -329,23 +339,15 @@ const ThreadView = ({
         <RunContextValue.Provider key={`scroller:${thread.id}`} value={run}>
           <ScrollArea className="flex-1" stickToEnd>
             <ScrollAreaViewport>
-              <ScrollAreaContent className="gap-3 px-3 pt-3 pb-4">
+              {/* The space after an item is the item's own: a message's hidden actions sit in it,
+                  and an item draws nothing outside itself. */}
+              <ScrollAreaContent className="gap-0 px-3 pt-3 pb-1">
                 {everyStep ? (
                   <EveryStep items={items} run={run} thread={thread} />
                 ) : (
                   <Turns items={items} thread={thread} />
                 )}
-                {/* What waits to be sent, last: the chat's next words (ADR 0019). */}
-                <QueuedPrompts thread={thread} />
-                {failed ? (
-                  <Alert variant="destructive">
-                    <CircleAlert />
-                    <AlertTitle>The agent stopped</AlertTitle>
-                    <AlertDescription className="whitespace-pre-wrap">
-                      {thread.error}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
+                {failed ? <TurnFailed items={items} thread={thread} /> : null}
               </ScrollAreaContent>
             </ScrollAreaViewport>
             <ScrollAreaScrollToEnd />

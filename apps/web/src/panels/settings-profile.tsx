@@ -25,15 +25,6 @@ type Status =
   | { kind: "failed"; message: string };
 
 /**
- * What the name does, and, while the field is empty, what stands in for it: git's name, which
- * the field shows as its placeholder (the person's choice), so the words only say where it is from.
- */
-const describe = (gitName: string | undefined, typed: boolean) =>
-  gitName && !typed
-    ? "Signs your comments. Left empty, your name from git is used."
-    : "Signs your comments and draws your avatar.";
-
-/**
  * Who the user is to the tool. The name is the user's, not the project's: kept in the user's own
  * directory, the same in every project, and saved as it is typed (ADR 0004), after a pause or when
  * the field is left. A save never writes into the field; under the row, why the name could not be
@@ -110,7 +101,6 @@ export const ProfileRow = () => {
     status.kind === "failed" || status.kind === "unread" ? status : null;
   return (
     <Row
-      description={describe(gitName, name.trim() !== "")}
       htmlFor="settings-display-name"
       message={
         problem ? (
@@ -246,7 +236,7 @@ const writeKeepFindings = (on: boolean): UserProfile => ({
  */
 export const KeepFindingsRow = () => (
   <ProfileSwitchRow
-    description="Saves what review models find in ~/.ultrapaint/findings."
+    description="In ~/.ultrapaint/findings"
     id="settings-keep-findings"
     read={keepsFindings}
     setting="keep-findings"
@@ -298,7 +288,7 @@ export const SandboxRow = () => {
   }, []);
   return (
     <ProfileSwitchRow
-      description="Agents reach only this project, their own files and the tools they need. Off, they can read and change anything you can. Agents already running stay as they started."
+      description="Off, agents can read and change anything you can. Running ones stay as they started."
       id="settings-sandbox"
       read={sandboxed}
       setting="sandbox"

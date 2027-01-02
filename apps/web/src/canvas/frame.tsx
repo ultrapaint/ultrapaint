@@ -15,6 +15,7 @@ import { findNode, nodeLabel } from "@ultrapaint/design-document/tree";
 import type { Preview } from "@ultrapaint/preview-core/preview";
 import { X } from "lucide-react";
 import {
+  type ComponentProps,
   type CSSProperties,
   memo,
   type MouseEvent as ReactMouseEvent,
@@ -28,6 +29,7 @@ import {
   useState,
 } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { InlineEditInput, useInlineEdit } from "@/components/ui/inline-edit";
 import {
   Tooltip,
   TooltipContent,
@@ -36,13 +38,15 @@ import {
 import { cn } from "@/lib/cn";
 import { CutText } from "../components/cut-text.tsx";
 import { IconButton } from "../components/icon-button.tsx";
+import { TargetMenuButton } from "../components/target-menu-button.tsx";
 import { focusLink } from "../lib/links.ts";
-import { updateNodes } from "../lib/node-actions.ts";
+import { renameNodeTo, updateNodes } from "../lib/node-actions.ts";
+import { renamePageTo } from "../lib/page-actions.ts";
 import { kindColor } from "../lib/selection-kind.ts";
 import { isPicked, useCanvasPicks } from "../state/canvas-picks.ts";
 import { holdsCard, useComments } from "../state/comments.ts";
 import { appComponentOf, useComponents } from "../state/components.ts";
-import { openMenuAt } from "../state/context-menu.ts";
+import { type MenuTarget, openMenuAt } from "../state/context-menu.ts";
 import { useDesignSystem, useThemes } from "../state/design-system.ts";
 import { drawnRootOf, rootOfFrame, useDocuments } from "../state/documents.ts";
 import { useEditor } from "../state/editor.ts";
@@ -54,6 +58,7 @@ import {
   themeToSay,
   useFrameDefaults,
 } from "../state/page-layout.ts";
+import { useProject } from "../state/project.ts";
 import {
   select,
   selectPage,
@@ -750,9 +755,21 @@ const useFrameSelected = (
         : ownFrameOf(s.selection.frame) === ownFrameOf(frameId))
   );
 
+/** Whose menu a frame's is: the page's, or its root's for a node's frame. */
+const frameMenu = (
+  frameId: string,
+  isNode: boolean,
+  root: DesignNode | null
+): MenuTarget | null => {
+  if (!isNode) {
+    return { kind: "page", pageId: frameId };
+  }
+  return root ? { frame: frameId, kind: "node", nodeId: root.id } : null;
+};
+
 /**
- * Selects the frame and opens its menu where the pointer is: the page's, or its root's for a node's
- * frame. A right-click on its name or a corner's handle opens it.
+ * Selects the frame and opens its menu where the pointer is. A right-click on its name or a
+ * corner's handle opens it.
  */
 const openFrameMenu = (
   e: ReactMouseEvent,
@@ -760,13 +777,16 @@ const openFrameMenu = (
   isNode: boolean,
   root: DesignNode | null
 ) => {
-  if (!isNode) {
-    selectPage(frameId);
-    openMenuAt(e, { kind: "page", pageId: frameId });
-  } else if (root) {
-    select({ frame: frameId, nodeId: root.id });
-    openMenuAt(e, { frame: frameId, kind: "node", nodeId: root.id });
+  const menu = frameMenu(frameId, isNode, root);
+  if (!menu) {
+    return;
   }
+  if (menu.kind === "node") {
+    select({ frame: menu.frame, nodeId: menu.nodeId });
+  } else {
+    selectPage(frameId);
+  }
+  openMenuAt(e, menu);
 };
 
 /**
@@ -850,10 +870,81 @@ export const FrameHeader = ({
   </div>
 );
 
+/** How soon a second press on a name makes the two a double one, in milliseconds. */
+const DOUBLE_PRESS = 500;
+
 /**
- * The name above the frame, with the breakpoint while the page has views, and the frame's
- * selection outline. The route is the Presentation tab's and the size the inspector's (ADR 0016), and a page's notes its
- * toolbar's (ADR 0024): nothing else on the header can be caught by a drag meant for the frame.
+ * The frame's name, a press on which selects the frame and a drag moves it. A double-click types it
+ * over in place, as a row of the layers panel does: a page's and a placed element's, never that of
+ * a page in a state, which is named after its page.
+ */
+const FrameName = ({
+  className,
+  frameId,
+  name,
+  onPointerDown,
+  root,
+  ...props
+}: Pick<Props, "frameId"> & {
+  name: string;
+  root: DesignNode | null;
+} & Omit<ComponentProps<"button">, "name" | "ref" | "type">) => {
+  const page = useProject((s) =>
+    s.pages.find((p) => p.id === ownFrameOf(frameId))
+  );
+  const { edit, editing } = useInlineEdit({
+    onSave: (_, typed) => {
+      if (page) {
+        renamePageTo(page, typed);
+      } else if (root) {
+        renameNodeTo(typed, { frame: frameId, nodeId: root.id });
+      }
+    },
+    textOf: () => name,
+  });
+  const hand = useHand();
+  const pressedAt = useRef(Number.NEGATIVE_INFINITY);
+  // The canvas takes the pointer from the first press, to move the frame, and the double click
+  // with it: the second press is told here.
+  const press = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const twice = e.timeStamp - pressedAt.current < DOUBLE_PRESS;
+    pressedAt.current = twice ? Number.NEGATIVE_INFINITY : e.timeStamp;
+    if (twice && e.button === 0 && !hand && page?.state === undefined) {
+      e.preventDefault();
+      e.stopPropagation();
+      edit.start(frameId);
+      return;
+    }
+    onPointerDown?.(e);
+  };
+  if (editing !== null) {
+    return (
+      <InlineEditInput
+        aria-label={`Name of ${name}`}
+        className="field-sizing-content -ml-1 h-6 w-auto min-w-16 max-w-full px-1"
+        edit={edit}
+        // A press in the field places the caret: it neither moves the frame nor pans.
+        onPointerDown={(e) => e.stopPropagation()}
+      />
+    );
+  }
+  return (
+    <button
+      {...props}
+      className={cn(HEADER_NAME, className)}
+      onPointerDown={press}
+      ref={edit.returnFocusTo}
+      type="button"
+    >
+      <CutText className="block truncate">{name}</CutText>
+    </button>
+  );
+};
+
+/**
+ * The name above the frame with its ⋯ under the pointer, the menu every list of pages has, the
+ * breakpoint while the page has views, and the frame's selection outline. The route and the size
+ * are the inspector's (ADR 0016), and a page's notes its toolbar's (ADR 0024).
  */
 export const FrameChrome = ({
   frameId,
@@ -874,6 +965,8 @@ export const FrameChrome = ({
   // One of several frames picked together by a marquee: outlined and lit, as a selected one.
   const picked = useCanvasPicks((s) => isPicked(s.ids, frameId));
   const lit = isSelected || picked;
+  const hand = useHand();
+  const menu = frameMenu(frameId, isNode, root);
   const selectFrame = (e?: ReactMouseEvent) => {
     // The click after a press that moved the picked frames together, or added this one to them or
     // took it out (Shift or ⌘/Ctrl), keeps what is picked, the keys let go of by then or not. A
@@ -892,9 +985,8 @@ export const FrameChrome = ({
   return (
     <>
       <FrameHeader width={frame.width}>
-        <button
+        <FrameName
           className={cn(
-            HEADER_NAME,
             // The arrow, and no hover of its own: a name, not a link (styles.css gives a button
             // the pointer).
             "cursor-default select-none rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -902,20 +994,33 @@ export const FrameChrome = ({
             !lit &&
               (holdsSelection ? "text-foreground" : "text-muted-foreground")
           )}
+          frameId={frameId}
+          name={name}
           onClick={selectFrame}
           onContextMenu={onContextMenu}
           onPointerDown={(e) => onDragStart(e, frameId, "move")}
-          type="button"
-        >
-          <CutText className="block truncate">{name}</CutText>
-        </button>
-        {isNode ? null : (
-          // The header's right end: an agent at work on the page, then the breakpoint.
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
-            <PresenceLabel pageId={frameId} />
-            <ViewBadge frameId={frameId} />
-          </div>
-        )}
+          root={root}
+        />
+        {/* The header's right end: an agent at work on the page, its menu, then the breakpoint. */}
+        <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
+          {isNode ? null : <PresenceLabel pageId={frameId} />}
+          {menu ? (
+            <TargetMenuButton
+              className={cn(
+                "opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100",
+                // Not there for the hand: a press on it pans, and opens nothing unseen.
+                hand
+                  ? "pointer-events-none"
+                  : "pointer-coarse:opacity-100 group-hover/frame:opacity-100"
+              )}
+              name={name}
+              onOpen={() => selectFrame()}
+              size="icon-xs"
+              target={menu}
+            />
+          ) : null}
+          {isNode ? null : <ViewBadge frameId={frameId} />}
+        </div>
       </FrameHeader>
       {lit ? (
         <div

@@ -1,4 +1,3 @@
-import { CopyIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { Button } from "../../components/ui/button.tsx";
 import {
   Menu,
@@ -6,7 +5,6 @@ import {
   MenuContent,
   MenuContextTrigger,
   MenuGroup,
-  MenuGroupLabel,
   MenuItem,
   MenuRadioGroup,
   MenuRadioItem,
@@ -28,14 +26,10 @@ export default () => (
         <MenuTrigger render={<Button variant="outline" />}>Page</MenuTrigger>
         <MenuContent>
           <MenuItem onSelect={noop}>
-            <PencilIcon />
             Rename
             <MenuShortcut>F2</MenuShortcut>
           </MenuItem>
-          <MenuItem disabled>
-            <CopyIcon />
-            Duplicate
-          </MenuItem>
+          <MenuItem disabled>Duplicate</MenuItem>
           <MenuSub>
             <MenuSubTrigger inset>Move to</MenuSubTrigger>
             <MenuSubContent>
@@ -44,10 +38,7 @@ export default () => (
             </MenuSubContent>
           </MenuSub>
           <MenuSeparator />
-          <MenuItem variant="destructive">
-            <Trash2Icon />
-            Delete
-          </MenuItem>
+          <MenuItem variant="destructive">Delete</MenuItem>
         </MenuContent>
       </Menu>
     </Specimen>
@@ -58,8 +49,7 @@ export default () => (
           <MenuCheckboxItem defaultChecked>Grid</MenuCheckboxItem>
           <MenuCheckboxItem>Rulers</MenuCheckboxItem>
           <MenuSeparator />
-          <MenuGroup>
-            <MenuGroupLabel inset>Zoom</MenuGroupLabel>
+          <MenuGroup aria-label="Zoom">
             <MenuRadioGroup defaultValue="fit">
               <MenuRadioItem value="fit">Fit</MenuRadioItem>
               <MenuRadioItem value="100">100%</MenuRadioItem>
