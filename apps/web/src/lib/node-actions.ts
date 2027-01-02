@@ -21,7 +21,6 @@ import type {
   DocumentEdit,
   UpdateOp,
 } from "@ultrapaint/contracts/document";
-import { detachedOf } from "@ultrapaint/design-document/app-components";
 import { isBorderSides } from "@ultrapaint/design-document/border";
 import {
   type Visibility,
@@ -40,7 +39,9 @@ import {
   isLayerOf,
   throughProperties,
 } from "@ultrapaint/design-document/instance-layers";
+import { detachedOf } from "@ultrapaint/design-document/instance-place";
 import { foldOps, wrapperOf } from "@ultrapaint/design-document/page-root";
+import { parentPlaceOf } from "@ultrapaint/design-document/parent-place";
 import {
   COMBINE_LABELS,
   canvasDocOf,
@@ -62,6 +63,7 @@ import {
   holdsChildren,
   useComponents,
 } from "../state/components.ts";
+import { currentBreakpoints } from "../state/design-system.ts";
 import {
   appFileOf,
   applyEdits,
@@ -864,13 +866,16 @@ export const nodesOf = (targets: readonly Selection[]) => {
 };
 
 /**
- * Instances of app components detached (ADR 0015), each where it was: the nodes its component
- * draws, with its property values and its slots' contents, plain nodes of the page from now on.
+ * Instances of app components detached (ADR 0015), each where it was, with the size it was drawn
+ * at there at every breakpoint: the nodes its component draws, with its property values and its
+ * slots' contents, plain nodes of the page from now on.
  */
 export const detachInstances = (target?: Selection) => {
   const { docs } = useDocuments.getState();
   const { canvas } = useEditor.getState();
-  const { components } = useComponents.getState();
+  const { catalogue, components } = useComponents.getState();
+  const breakpoints = currentBreakpoints();
+  const sources = { breakpoints, catalogue, fileOf: appFileOf };
   const byDoc = new Map<string, DocOp[]>();
   for (const { doc, frame, node } of nodesOf(outermost(actedOn(target)))) {
     const file =
@@ -882,9 +887,14 @@ export const detachInstances = (target?: Selection) => {
     }
     const root = rootOfFrame(docs, canvas, frame);
     const next = makeIdGenerator(root ? idsOf(root) : []);
+    const place = parentPlaceOf(
+      pathIn(docs, canvas, frame, node.id) ?? [node],
+      sources
+    );
+    const detached = detachedOf(file, node, next, { breakpoints, place });
     byDoc.set(doc, [
       ...(byDoc.get(doc) ?? []),
-      { ids: [node.id], node: detachedOf(file, node, next), op: "replace" },
+      { ids: [node.id], node: detached, op: "replace" },
     ]);
   }
   const edits = [...byDoc].map(([doc, ops]) => ({ doc, ops }));

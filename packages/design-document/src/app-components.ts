@@ -296,7 +296,7 @@ export const expandAppInstance = (
  * What a node says of where it sits on its page, and what it is called there: what the instance
  * made of nodes keeps of them, and the nodes detached from an instance keep of it.
  */
-const PLACEMENT = [
+export const PLACEMENT = [
   "height",
   "hidden",
   "link",
@@ -313,28 +313,6 @@ const PLACEMENT = [
   "x",
   "y",
 ] as const;
-
-/**
- * An instance detached from its component (ADR 0015): the tree it draws, with its property values,
- * its choices' overrides and its slots' contents baked in, its nodes given new ids by `next`, and
- * its root where the instance was at every breakpoint. Nested components stay instances.
- */
-export const detachedOf = (
-  file: AppComponentFile,
-  instance: InstanceNode,
-  next: IdGenerator
-): DesignNode => {
-  const types = new Map<string, string>();
-  const visit = (node: DesignNode) => {
-    types.set(node.id, node.type);
-    childrenOf(node).forEach(visit);
-  };
-  visit(file.tree);
-  const { tree } = expandAppInstance(file, instance, (id) =>
-    next(idPrefix(types.get(id) ?? "n"))
-  );
-  return treeInPlaceOf(tree, instance);
-};
 
 /** A node's fields that `keep` takes, its own and each of its `at`'s; one left with none is out. */
 const fieldsWhere = (node: DesignNode, keep: (key: string) => boolean) => {
@@ -365,7 +343,7 @@ export const placementOf = (
   fieldsWhere(node, isPlacement);
 
 /** A node without where it sits at any width: what a component's tree keeps of it. */
-const unplaced = (node: DesignNode): DesignNode =>
+export const unplaced = (node: DesignNode): DesignNode =>
   fieldsWhere(node, (key) => !isPlacement(key)) as unknown as DesignNode;
 
 /**

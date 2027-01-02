@@ -273,11 +273,23 @@ component's tree. The split takes the node's own values and each breakpoint's al
 drawn as before at every width, and another instance takes none of the first one's place. Several
 layers made one component each keep their size inside it.
 
-Detaching puts the two back together (`treeInPlaceOf`), the instance's place over the tree's at each
-breakpoint. Leaving a node's whole `at` on one side was turned down: in the tree, it gives every
-other instance the first one's size, and on the instance it takes the look's breakpoints out of the
-component. The cost: a root given a size at a breakpoint in its main component has two places that
-set one, and a detached instance takes the root's where it sets none at that breakpoint itself.
+A root may still set a size, a margin or `hidden` of its own, at any breakpoint. The canvas lays the
+instance's styles over the root's, each as it resolves at the breakpoint drawn, and that is the
+reference. So what the instance sets from a breakpoint holds at the larger ones too, whatever the
+root sets there, except where its styles leave the root's in force: a fixed width under an instance
+that fills across a column or along a row that hugs, the other sides of a margin, a root that is
+hidden. The copied HTML writes those same styles, and detaching (`detachedOf`) gives the one node
+that comes closest to them at every breakpoint. Both read what stays of the root's off the two styles (`leftInForce`), so no
+second list says which fields of `PLACEMENT` a root may hold. Laying the two together breakpoint by
+breakpoint on the canvas was turned down: it would redraw pages made before.
+
+Leaving a node's whole `at` on one side was turned down: in the tree, it gives every other instance
+the first one's size, and on the instance it takes the look's breakpoints out of the component. The
+cost: a detached node has one size where the canvas had two styles. A root that fills, or has a size
+along its row, under an instance that sets none there is drawn at that size and gives way in a tight
+row; the node detached from it shares the row, or keeps its size, as any layer does. One that fills
+across a parent that centres its children, over a root with a width of its own, is drawn at the
+parent's start; the node detached from it is centred.
 
 ## An instance's layers are changed on the page, for that instance alone
 

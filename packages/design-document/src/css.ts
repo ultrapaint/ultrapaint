@@ -18,6 +18,7 @@ import {
   type DesignNode,
   type Origin,
   type Padding,
+  type Sides,
   type TextNode,
 } from "@ultrapaint/contracts/document";
 import type {
@@ -53,6 +54,8 @@ export type ParentLayout = "row" | "column" | "group" | "block" | "free";
 export interface ParentPlace {
   /** How the parent places its children across it (`crossAlign`); it stretches them left out. */
   readonly across?: CrossAlign | undefined;
+  /** It is a row whose width follows its content, so a child's own width makes it wider. */
+  readonly hugs?: boolean | undefined;
   /**
    * The parent's layout: a row, a column, a group, another block (an instance), or free (the root
    * of a render).
@@ -158,11 +161,32 @@ const isTall = (node: DesignNode, own: ParentPlace): boolean => {
   }
 };
 
+/**
+ * Whether a node is a row whose width follows its content, as far as where it sits says: one with
+ * a minimum or a maximum of its own stops following it there.
+ */
+const isHuggingRow = (node: DesignNode, own: ParentPlace): boolean => {
+  const { maxWidth, minWidth } = node;
+  if (node.type !== "row" || (maxWidth ?? minWidth) !== undefined) {
+    return false;
+  }
+  if (node.width !== undefined) {
+    return node.width === "hug";
+  }
+  const isStretched = own.across === undefined || own.across === "stretch";
+  return (
+    own.parent === "row" ||
+    (own.parent === "column" &&
+      !(isStretched && !marginsAlong("width", node.margin).includes("auto")))
+  );
+};
+
 /** Where a node's children sit, given where it sits itself (`own`). */
 export const placeOf = (node: DesignNode, own: ParentPlace): ParentPlace => ({
   parent: layoutOf(node),
   ...("crossAlign" in node &&
     node.crossAlign !== undefined && { across: node.crossAlign }),
+  ...(isHuggingRow(node, own) && { hugs: true }),
   ...(isTall(node, own) && { tall: true }),
   ...("wrap" in node && node.wrap && { wraps: true }),
 });
@@ -283,6 +307,21 @@ const sidesDeclared = (
   return out;
 };
 
+/** Padding or margin side by side, one value to four read as CSS reads them. */
+export const sidesOf = (value: Padding): Sides => {
+  if (typeof value === "number") {
+    return { bottom: value, left: value, right: value, top: value };
+  }
+  if (typeof value === "string") {
+    const [top = value, right = top, bottom = top, left = right] = splitTop(
+      value,
+      " "
+    );
+    return { bottom, left, right, top };
+  }
+  return value;
+};
+
 /** The two margins of a node along an axis. */
 const marginsAlong = (
   axis: "width" | "height",
@@ -291,24 +330,10 @@ const marginsAlong = (
   if (margin === undefined) {
     return [];
   }
-  if (typeof margin === "number") {
-    return [margin, margin];
-  }
-  let sides: readonly (DeclaredValue | undefined)[];
-  if (typeof margin === "string") {
-    // As CSS reads one value to four: top, right, bottom, left.
-    const [top, right = top, bottom = top, left = right] = splitTop(
-      margin,
-      " "
-    );
-    sides = axis === "width" ? [left, right] : [top, bottom];
-  } else {
-    sides =
-      axis === "width"
-        ? [margin.left, margin.right]
-        : [margin.top, margin.bottom];
-  }
-  return sides.filter((side) => side !== undefined);
+  const { bottom, left, right, top } = sidesOf(margin);
+  return (axis === "width" ? [left, right] : [top, bottom]).filter(
+    (side) => side !== undefined
+  );
 };
 
 /** The whole of a parent along an axis but for the node's own margins, as stretching leaves it. */
