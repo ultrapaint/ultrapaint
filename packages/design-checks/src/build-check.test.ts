@@ -893,6 +893,220 @@ describe.skipIf(CHROME === undefined)("what is drawn and read nowhere", () => {
     BROWSER_TIMEOUT
   );
 
+  const AROUND = "position:absolute;inset:0;background:#2563eb";
+  const LOOKS = { fill: "#2563eb", radius: 8 };
+  it.each([
+    [
+      "behind it, in an element of its own layer",
+      styled(`${AROUND};z-index:-1;border-radius:8px`, "isolation:isolate"),
+      LOOKS,
+    ],
+    [
+      "under words laid over it",
+      styled(`${AROUND};border-radius:8px`).replace(
+        "Paid",
+        '<i style="position:relative">Paid</i>'
+      ),
+      LOOKS,
+    ],
+    [
+      "cut by the element's corners",
+      styled(
+        `${AROUND};z-index:-1`,
+        "isolation:isolate;border-radius:8px;overflow:hidden"
+      ),
+      LOOKS,
+    ],
+    [
+      "inside the element's line, in its corners",
+      styled(
+        `${AROUND};z-index:-1;border-radius:6px`,
+        "isolation:isolate;border:1px solid #18181b;border-radius:8px"
+      ),
+      { ...LOOKS, border: "1 #18181b" },
+    ],
+    [
+      "over the element's line, which is not seen",
+      styled(
+        `${AROUND};inset:-1px;z-index:-1;border-radius:8px`,
+        "isolation:isolate;border:1px solid #18181b;border-radius:8px"
+      ),
+      LOOKS,
+    ],
+    [
+      "over the element's line, which cuts it",
+      styled(
+        `${AROUND};inset:-1px;z-index:-1`,
+        "isolation:isolate;border:1px solid #18181b;border-radius:8px;overflow:hidden"
+      ),
+      { ...LOOKS, border: "1 #18181b" },
+    ],
+    [
+      "over a square one in its colour, seen at the corners",
+      `<style>b::after { content:""; ${AROUND};z-index:-2 }</style>${styled(`${AROUND};z-index:-1;border-radius:8px`, "isolation:isolate")}`,
+      { ...LOOKS, radius: 0 },
+    ],
+    [
+      "square, out of the element's round line",
+      styled(
+        `${AROUND};z-index:-1`,
+        "isolation:isolate;border:1px solid #18181b;border-radius:8px"
+      ),
+      { border: "1 #18181b", fill: "#2563eb", radius: 0 },
+    ],
+    [
+      "around words in a line",
+      `<p>${styled(`${AROUND};z-index:-1;border-radius:4px`, "display:inline;isolation:isolate")}</p>`,
+      { ...LOOKS, radius: 4 },
+    ],
+    [
+      "on a page that is painted",
+      `<style>body { background:#ffffff }</style>${styled(`${AROUND};z-index:-1;border-radius:8px`)}`,
+      LOOKS,
+    ],
+    [
+      "under a child that is not shown",
+      styled(`${AROUND};z-index:0;border-radius:8px`).replace(
+        "Paid",
+        '<i style="position:relative">Paid</i><i style="visibility:hidden;position:absolute">New</i>'
+      ),
+      LOOKS,
+    ],
+    [
+      "with a line of its own",
+      styled(
+        `${AROUND};z-index:-1;border:1px solid #18181b;border-radius:8px`,
+        "isolation:isolate"
+      ),
+      { ...LOOKS, border: "1 #18181b" },
+    ],
+    [
+      "faded",
+      styled(
+        `${AROUND};z-index:-1;border-radius:8px;background:#000000;opacity:.5`,
+        "isolation:isolate"
+      ),
+      { fill: "#00000080", radius: 8 },
+    ],
+  ])(
+    "is no part of an element whose fill it is: %s",
+    async (_, html, looks) => {
+      const page = await recorded(
+        `<body class="ed-host">${html}</body>`,
+        undefined
+      );
+      const own = page.filter(({ tag }) => tag === "b");
+      assert.deepStrictEqual(
+        own.map(({ border, fill, radius }) => ({ border, fill, radius })),
+        [{ border: undefined, ...looks }]
+      );
+      assert.deepStrictEqual(
+        page.flatMap(({ styled: drawn, unread }) => [
+          ...(drawn ?? []),
+          ...(unread ?? []),
+        ]),
+        []
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a stripe", styled(`${AROUND};right:auto;width:4px`), undefined],
+    [
+      "one set in from the edge",
+      styled(`${AROUND};inset:4px;z-index:-1`, "isolation:isolate"),
+      undefined,
+    ],
+    [
+      "one that leaves a gap inside the line, as a radio's dot",
+      styled(
+        `${AROUND};inset:1px;z-index:-1;border-radius:999px`,
+        "isolation:isolate;border:1px solid #18181b;border-radius:999px"
+      ),
+      undefined,
+    ],
+    ["one over the words", styled(AROUND), undefined],
+    [
+      "one behind what holds the element",
+      `<div style="background:#ffffff">${styled(`${AROUND};z-index:-1`)}</div>`,
+      undefined,
+    ],
+    [
+      "one not seen until the pointer is there",
+      styled(`${AROUND};z-index:-1;opacity:0`, "isolation:isolate"),
+      undefined,
+    ],
+    [
+      "one over the element's own",
+      styled(
+        `${AROUND};z-index:-1`,
+        "isolation:isolate;background-color:#f4f4f5"
+      ),
+      "#f4f4f5",
+    ],
+    [
+      "a gradient",
+      styled(
+        `${AROUND};z-index:-1;background:linear-gradient(#2563eb,#ffffff)`,
+        "isolation:isolate"
+      ),
+      undefined,
+    ],
+    [
+      "one over a square one in another colour, seen at the corners",
+      `<style>b::after { content:""; ${AROUND};z-index:-2;background:#dc2626 }</style>${styled(`${AROUND};z-index:-1;border-radius:8px`, "isolation:isolate")}`,
+      undefined,
+    ],
+    [
+      "one in another colour by its filter",
+      styled(
+        `${AROUND};z-index:-1;filter:hue-rotate(90deg)`,
+        "isolation:isolate"
+      ),
+      undefined,
+    ],
+    [
+      "one under a shadow in it that is all over it",
+      styled(
+        `${AROUND};z-index:-1;box-shadow:inset 0 0 0 100px #dc2626`,
+        "isolation:isolate"
+      ),
+      undefined,
+    ],
+  ])(
+    "is not the fill of its element: %s",
+    async (_, html, fill) => {
+      const page = await recorded(
+        `<body class="ed-host">${html}</body>`,
+        undefined
+      );
+      const own = page.filter(({ tag }) => tag === "b");
+      assert.deepStrictEqual(
+        own.map((one) => one.fill),
+        [fill]
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is a divider's line only along the side that has it",
+    async () => {
+      const line = (css: string) =>
+        `<div data-ed-node="line" style="position:absolute;left:20px;top:20px;box-sizing:border-box;width:200px;${css}"></div>`;
+      const filled = `<style>div::before { content:""; ${AROUND};background:#d4d4d8 }</style>${line("height:1px")}`;
+      const along = line("height:0;border-top:1px solid #d4d4d8");
+      assert.deepStrictEqual((await against(along, filled)).slice(1), []);
+      const across = line("height:1px;border-left:1px solid #d4d4d8");
+      assert.include(
+        (await against(across, filled)).join("\n"),
+        "fill none → #d4d4d8"
+      );
+    },
+    BROWSER_TIMEOUT
+  );
+
   it.each([
     ["the page's", `<style>html { background:url("${SAIL}") }</style>`, "body"],
     [
