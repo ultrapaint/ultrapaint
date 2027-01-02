@@ -2,13 +2,14 @@
  * Where a node sits (`ParentPlace`), read off the nodes around it: in the way down to it, in a
  * slot, inside a component as its instance draws it, and at each breakpoint. The code of a node
  * written on its own takes it from here (the Code tab, Copy as code), as does a component's in
- * JSX, so each places a child as the canvas does.
+ * JSX, so each places a child as the canvas does, and so does a detached instance, in the variants
+ * of the component it is in as well (`parentPlaceHolding`).
  */
 import type { Catalogue } from "@ultrapaint/contracts/catalogue";
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { treeInPlaceOf } from "./app-components.ts";
-import { type Breakpoint, resolveAtBreakpoint, upTo } from "./breakpoints.ts";
+import { type Breakpoint, resolveHolding, upTo } from "./breakpoints.ts";
 import { type ParentPlace, placeOf } from "./css.ts";
 import { type AppFileOf, instanceLayers } from "./instance-layers.ts";
 import { slotPlaceOf } from "./slots.ts";
@@ -37,7 +38,7 @@ export const placeAt = (
   holding.map((name) => place.at?.[name]).findLast((p) => p !== undefined) ??
   place;
 
-/** Where each child of one node sits at a breakpoint. */
+/** Where each child of one node sits at a level. */
 type ChildPlace = (child: DesignNode) => ParentPlace;
 
 /** A layer of an instance, and where its own children sit once one has asked. */
@@ -47,15 +48,15 @@ interface Layer {
   readonly parent: Layer | undefined;
 }
 
-/** A node as it is drawn at a breakpoint, and where it sits there. */
+/** A node as it is drawn at a level, and where it sits there. */
 interface Placed {
   readonly node: DesignNode;
   readonly place: ParentPlace;
 }
 
 /**
- * The layers an app component's instance draws at a breakpoint, by id, those its children fill
- * its slots with among them, the instance being where `own` says. The instance is read once,
+ * The layers an app component's instance draws where these keys hold, by id, those its children
+ * fill its slots with among them, the instance being where `own` says. The instance is read once,
  * whatever is asked of it. None for any other instance, for one whose file is not known, and for a
  * component inside itself (`drawing` names those around it), which is not drawn.
  */
@@ -63,14 +64,10 @@ const layersOf = (
   instance: InstanceNode,
   own: ParentPlace,
   sources: PlaceSources,
-  name: string | null,
+  holding: readonly string[],
   drawing: readonly string[] = []
 ): ((id: string) => Placed | undefined) => {
-  const at = resolveAtBreakpoint(
-    instance,
-    sources.breakpoints,
-    name
-  ) as InstanceNode;
+  const at = resolveHolding(instance, holding) as InstanceNode;
   const file =
     at.from === APP_FROM && !drawing.includes(at.component)
       ? sources.fileOf(at.component)
@@ -78,9 +75,9 @@ const layersOf = (
   if (!file) {
     return () => undefined;
   }
-  // The tree at the breakpoint, then the instance's size over it, as the canvas draws it.
+  // The tree at that level, then the instance's size over it, as the canvas draws it.
   const root = treeInPlaceOf(
-    resolveAtBreakpoint(instanceLayers(file, at), sources.breakpoints, name),
+    resolveHolding(instanceLayers(file, at), holding),
     at
   );
   const layers = new Map<string, Layer>();
@@ -102,7 +99,7 @@ const layersOf = (
       parent.node,
       placeOfLayer(parent),
       sources,
-      name,
+      holding,
       [...drawing, at.component]
     );
     return parent.childPlace(node);
@@ -117,18 +114,18 @@ const layersOf = (
 const slotPlaceAt = (
   instance: InstanceNode,
   child: DesignNode,
-  { breakpoints, catalogue }: PlaceSources,
-  name: string | null
+  { catalogue }: PlaceSources,
+  holding: readonly string[]
 ): ParentPlace =>
   slotPlaceOf(
-    resolveAtBreakpoint(instance, breakpoints, name) as InstanceNode,
+    resolveHolding(instance, holding) as InstanceNode,
     child.slot,
     catalogue,
-    upTo(breakpoints, name)
+    holding
   );
 
 /**
- * Where the children of a node sit at a breakpoint, the node being where `own` says. An
+ * Where the children of a node sit where these keys hold, the node being where `own` says. An
  * instance's sit among its layers as it draws them; in a system component, or one whose file is
  * not known, in the slot each fills, as the catalogue says.
  */
@@ -136,32 +133,30 @@ const childPlaceOf = (
   parent: DesignNode,
   own: ParentPlace,
   sources: PlaceSources,
-  name: string | null,
+  holding: readonly string[],
   drawing?: readonly string[]
 ): ChildPlace => {
   if (parent.id === CANVAS_ROOT_ID) {
     return () => own;
   }
   if (parent.type !== "instance") {
-    const place = placeOf(
-      resolveAtBreakpoint(parent, sources.breakpoints, name),
-      own
-    );
+    const place = placeOf(resolveHolding(parent, holding), own);
     return () => place;
   }
-  const layers = layersOf(parent, own, sources, name, drawing);
+  const layers = layersOf(parent, own, sources, holding, drawing);
   return (child) =>
-    layers(child.id)?.place ?? slotPlaceAt(parent, child, sources, name);
+    layers(child.id)?.place ?? slotPlaceAt(parent, child, sources, holding);
 };
 
 /**
- * Where the last node of a path sits at a breakpoint, the first being on its own. The layers of
- * an instance on the way are those it draws there, which a property set at a breakpoint changes.
+ * Where the last node of a path sits where these keys hold, laid in this order: a breakpoint and
+ * those below it, variants of the component it is in, or both. The first is on its own. The
+ * layers of an instance on the way are those it draws there, which a property set there changes.
  */
-const placeAlong = (
+export const parentPlaceHolding = (
   path: readonly DesignNode[],
   sources: PlaceSources,
-  name: string | null
+  holding: readonly string[]
 ): ParentPlace => {
   const [root, ...rest] = path;
   if (!root) {
@@ -177,13 +172,13 @@ const placeAlong = (
     }
     const { node: parent, place: own } = last;
     if (parent.type === "instance") {
-      layers = layersOf(parent, own, sources, name);
+      layers = layersOf(parent, own, sources, holding);
       last = layers(node.id) ?? {
         node,
-        place: slotPlaceAt(parent, node, sources, name),
+        place: slotPlaceAt(parent, node, sources, holding),
       };
     } else {
-      last = { node, place: childPlaceOf(parent, own, sources, name)(node) };
+      last = { node, place: childPlaceOf(parent, own, sources, holding)(node) };
     }
   }
   return last.place;
@@ -215,7 +210,15 @@ export const placesInInstance = (
   ): ParentPlace => {
     let known = read.get(name);
     if (!(known && isSamePlace(known.own, own))) {
-      known = { own, places: childPlaceOf(instance, own, sources, name) };
+      known = {
+        own,
+        places: childPlaceOf(
+          instance,
+          own,
+          sources,
+          upTo(sources.breakpoints, name)
+        ),
+      };
       read.set(name, known);
     }
     return known.places(child);
@@ -231,11 +234,15 @@ export const parentPlaceOf = (
   path: readonly DesignNode[],
   sources: PlaceSources
 ): PlaceByBreakpoint => {
-  const base = placeAlong(path, sources, null);
+  const base = parentPlaceHolding(path, sources, []);
   const at: Record<string, ParentPlace> = {};
   let below = base;
   for (const { name } of sources.breakpoints) {
-    const place = placeAlong(path, sources, name);
+    const place = parentPlaceHolding(
+      path,
+      sources,
+      upTo(sources.breakpoints, name)
+    );
     if (!isSamePlace(place, below)) {
       at[name] = place;
       below = place;

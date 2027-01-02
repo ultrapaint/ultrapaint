@@ -13,7 +13,10 @@
  */
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import { APP_FROM } from "@ultrapaint/contracts/component-names";
+import {
+  APP_FROM,
+  componentOfDoc,
+} from "@ultrapaint/contracts/component-names";
 import type {
   CombineOperation,
   DesignNode,
@@ -41,7 +44,7 @@ import {
 } from "@ultrapaint/design-document/instance-layers";
 import { detachedOf } from "@ultrapaint/design-document/instance-place";
 import { foldOps, wrapperOf } from "@ultrapaint/design-document/page-root";
-import { parentPlaceOf } from "@ultrapaint/design-document/parent-place";
+import { parentPlaceHolding } from "@ultrapaint/design-document/parent-place";
 import {
   COMBINE_LABELS,
   canvasDocOf,
@@ -867,8 +870,9 @@ export const nodesOf = (targets: readonly Selection[]) => {
 
 /**
  * Instances of app components detached (ADR 0015), each where it was, with the size it was drawn
- * at there at every breakpoint: the nodes its component draws, with its property values and its
- * slots' contents, plain nodes of the page from now on.
+ * at there at every breakpoint and in every variant of the component it is in: the nodes its
+ * component draws, with its property values and its slots' contents, plain nodes of the page, or of
+ * that component, from now on.
  */
 export const detachInstances = (target?: Selection) => {
   const { docs } = useDocuments.getState();
@@ -887,11 +891,15 @@ export const detachInstances = (target?: Selection) => {
     }
     const root = rootOfFrame(docs, canvas, frame);
     const next = makeIdGenerator(root ? idsOf(root) : []);
-    const place = parentPlaceOf(
-      pathIn(docs, canvas, frame, node.id) ?? [node],
-      sources
-    );
-    const detached = detachedOf(file, node, next, { breakpoints, place });
+    const path = pathIn(docs, canvas, frame, node.id) ?? [node];
+    const around = componentOfDoc(doc);
+    const within =
+      around === null ? undefined : appComponentOf(components, around);
+    const detached = detachedOf(file, node, next, {
+      breakpoints,
+      placeAt: (holding) => parentPlaceHolding(path, sources, holding),
+      within,
+    });
     byDoc.set(doc, [
       ...(byDoc.get(doc) ?? []),
       { ids: [node.id], node: detached, op: "replace" },

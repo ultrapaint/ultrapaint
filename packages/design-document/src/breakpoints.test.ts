@@ -14,6 +14,7 @@ import {
   breakpointsUsed,
   DEFAULT_BREAKPOINTS,
   resolveAtBreakpoint,
+  resolveHolding,
   sourceOf,
   visibilityOf,
   withVisibility,
@@ -117,6 +118,17 @@ describe("breakpoints", () => {
     expect(resolveAtBreakpoint(node, DEFAULT_BREAKPOINTS, "md")).toMatchObject({
       props: { size: "lg", variant: "outline" },
     });
+  });
+
+  it("tells two keys that hold from one key with a space in it", () => {
+    const node = {
+      at: { lg: { gap: 8 }, md: { gap: 16 }, "md lg": { gap: 4 } },
+      children: [],
+      id: "s",
+      type: "row",
+    } as unknown as StackNode;
+    expect(resolveHolding(node, ["md", "lg"])).toMatchObject({ gap: 8 });
+    expect(resolveHolding(node, ["md lg"])).toMatchObject({ gap: 4 });
   });
 
   it("says where a value comes from and which breakpoints a tree sets anything at", () => {
