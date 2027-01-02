@@ -31,7 +31,10 @@ import {
   type UploadAssetInput,
 } from "@ultrapaint/contracts/pages";
 import { variationsFileOf } from "@ultrapaint/contracts/variations";
-import { breakpointsOf } from "@ultrapaint/design-document/breakpoints";
+import {
+  type Breakpoint,
+  breakpointsOf,
+} from "@ultrapaint/design-document/breakpoints";
 import { serialiseDocument } from "@ultrapaint/design-document/format";
 import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import {
@@ -149,6 +152,8 @@ export interface ApplyStep {
     tree: DesignNode,
     ops: readonly DocOp[]
   ) => Effect.Effect<OpsApplied, EditFailure>;
+  /** The design system's breakpoints, smallest first. */
+  readonly breakpoints: Effect.Effect<readonly Breakpoint[], EditFailure>;
   /**
    * Follows a change in every document the designs hold (ADR 0015): its variations not in use
    * are written, and what its tree takes is answered as the edits to add to the step. A file
@@ -942,6 +947,21 @@ export class DocumentService extends Context.Service<
           { discard: true }
         );
 
+      /** The design system's files as they are in the step. */
+      const designSystemIn = Effect.fnUntraced(function* (tx: EditTransaction) {
+        return readDesignSystem(
+          {
+            system: yield* tx.read(
+              paths.relative(path.join(root, DESIGN_SYSTEM_FILE))
+            ),
+            tokens: yield* tx.read(
+              paths.relative(path.join(root, DESIGN_TOKENS_FILE))
+            ),
+          },
+          (yield* code.tokens).byName
+        );
+      });
+
       /**
        * What an edit that detached instances inside app components (`moved`) takes of every other
        * document (ADR 0015): the instance overrides that reached into them go on with the layers
@@ -957,17 +977,7 @@ export class DocumentService extends Context.Service<
       ) {
         const moved = movedIn(edits);
         const gone = [...moved.values()].flat();
-        const system = readDesignSystem(
-          {
-            system: yield* tx.read(
-              paths.relative(path.join(root, DESIGN_SYSTEM_FILE))
-            ),
-            tokens: yield* tx.read(
-              paths.relative(path.join(root, DESIGN_TOKENS_FILE))
-            ),
-          },
-          (yield* code.tokens).byName
-        );
+        const system = yield* designSystemIn(tx);
         const follow = overridesFollowing({
           after: appFileAmong(yield* componentFilesIn(tx)),
           before: appFileAmong(before),
@@ -1070,6 +1080,9 @@ export class DocumentService extends Context.Service<
             const more = alongside
               ? yield* alongside({
                   applyTo: applyToIn(tx, options),
+                  breakpoints: Effect.map(designSystemIn(tx), (system) =>
+                    breakpointsOf(system.designSystem)
+                  ),
                   follow: follows(tx),
                   get: stateIn,
                   tx,

@@ -13,7 +13,7 @@ import { makeIdGenerator } from "./ids.ts";
 import type { AppFileOf } from "./instance-layers.ts";
 import { detachedOf } from "./instance-place.ts";
 import { applyOps } from "./ops.ts";
-import { overridesFollowing } from "./overrides-following.ts";
+import { layerNamed, overridesFollowing } from "./overrides-following.ts";
 import { FREE, parentPlaceHolding } from "./parent-place.ts";
 import { withPartsMoved } from "./properties-around.ts";
 import { childrenOf, findNode, findPath, idsOf, walk } from "./tree.ts";
@@ -555,5 +555,41 @@ describe("overridesFollowing", () => {
         )
       )
     ).toEqual({ ops: [], unread: ["Section"] });
+  });
+});
+
+describe("layerNamed", () => {
+  const files = among([ICON, BUTTON, cardWith(), sectionWith()]);
+  const named = (key: string, overrides: object = {}) => {
+    const layer = layerNamed(
+      placing("Section", "mine", { overrides }),
+      key,
+      files
+    );
+    return layer?.type === "instance" ? layer.component : (layer?.id ?? null);
+  };
+
+  it("is the layer a key ends at, at each depth", () => {
+    expect(named("card")).toBe("Card");
+    expect(named("card/button")).toBe("Button");
+    expect(named("card/button/icon")).toBe("Icon");
+    expect(named("card/button/label")).toBe("label");
+  });
+
+  it("is what a swapped instance draws, and the component it was swapped for", () => {
+    const swap = (component_: string) => ({
+      card: { component: component_, from: "#app" },
+    });
+    expect(named("card", swap("Button"))).toBe("Button");
+    expect(named("card/icon", swap("Button"))).toBe("Icon");
+    expect(named("card/button", swap("Button"))).toBeNull();
+  });
+
+  it("is none where a component on the way has no file, or the layer is not there", () => {
+    expect(
+      named("card/button", { card: { component: "Gone", from: "#app" } })
+    ).toBeNull();
+    expect(named("button")).toBeNull();
+    expect(named("title/button")).toBeNull();
   });
 });

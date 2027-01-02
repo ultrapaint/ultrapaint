@@ -982,11 +982,12 @@ The file is longer than one read, so search it for a term's bold name or read it
   component's look — a part's style at a place, an optional part left out, a slot's content, the
   item template — or a note added or taken out) is made by `ComponentService.change` on the file
   as it is in the step, a rename followed into the variants its tree and its variations keep
-  (`variantsFollowed`) and every instance's props (`instanceOps`), in every document and its
-  variations not in use as they are in the step (`ApplyStep.follow`), in one undo step: from the
-  editor, and from an agent through `handoff`'s "change" (ADR 0017). A system component with no
-  file is changed from its default look, its file started in the same step. Every write of a
-  component's file reads it inside the step.
+  (`variantsFollowed`), the properties of the components around an instance that set it
+  (`settersFollowed`) and what every instance is given, in its props or in an instance override
+  (`documentFollowed`), in every document and its variations not in use as they are in the step
+  (`ApplyStep.follow`), in one undo step: from the editor, and from an agent through `handoff`'s
+  "change" (ADR 0017). A system component with no file is changed from its default look, its file
+  started in the same step. Every write of a component's file reads it inside the step.
 - **Usage**: when the product reaches for a component (ADR 0015), its file's `usage`: `use`,
   `avoid` (each with what instead) and `defaults`, short lines `get_component` returns and a
   `setUsage` change saves; written by `/usage` and `/init`, shown in the component's inspector.

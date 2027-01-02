@@ -435,13 +435,33 @@ is made by `ComponentService.change` on the file as it is, under the journal, so
 the Library and an agent never lose each other's changes. A property, or a choice's member, renamed
 or taken out is followed inside its undo step by every instance that sets it in its own props, at
 its base and at each breakpoint (`instanceOps`): on every page, in a state too, on every canvas, in
-the other app components, and in the variations not in use of each (ADR 0021). What an instance
-override sets of a nested instance's props, and a property that sets a nested instance's, keep the
-name they were written with. The variants of a choice's members follow in the component's tree and
-in its own variations (`variantsFollowed`). `ApplyStep.follow` takes the change to the documents as
-they are in the step, and a detach reads and writes them the same way. Only a file the change
-reaches is written. One that cannot be read is left as it is and the change goes ahead: its values
-of a property renamed draw the default until they are set again.
+the other app components, and in the variations not in use of each (ADR 0021). An instance override
+that sets a nested instance's props follows by the same rules, where the layer its key ends at is an
+instance of the component. A swapped instance on the way is read through the component it was
+swapped for (`layerNamed`). The variants of a choice's members follow in the component's tree and
+in its own variations (`variantsFollowed`).
+
+A property of another component that sets the nested instance's goes on setting it by its new name.
+Once the nested one is taken out it no longer sets it, and the outer property itself stays
+(`settersFollowed`). A choice that does so passes its own member's name on, and its words are its
+component's own: a nested member renamed does not rename them. The nested instance then keeps what
+the choice passed as its variants (`at["mood=loud"]`, `passedAsVariants`) and the choice no longer
+targets it, so each of its members draws what it drew. Of a member taken out nothing is left to draw: the choice goes on passing its
+own, and the nested instance draws its default. _Rejected:_ renaming the outer member too, which
+changes a word that every page placing the outer component uses, and leaving the target, which draws
+the nested default.
+
+A document may have swapped the nested instance for another component, which the outer properties
+then reach by the names the first one had. That component is not changed, so the swapped layer goes
+on being given what it was: what no longer reaches it is written in the document's instance
+override, and what would reach it only now is taken out there (`swapsKept`). It no longer follows
+the outer property from then on.
+
+`ApplyStep.follow` takes the change to the documents as they are in the step, and a detach reads
+and writes them the same way. Only a file the change reaches is written. One that cannot be read is
+left as it is and the change goes ahead, and so is an instance override reached through a component
+that cannot be read: the values there of a property renamed draw the default until they are set
+again.
 
 A change to any document reaches editors as a `DocumentPatch` against the state the server last
 published (`from`): the nodes new or changed (`changedNodes`), a node no one names gone. The
