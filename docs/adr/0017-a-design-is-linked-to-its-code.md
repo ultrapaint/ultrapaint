@@ -433,13 +433,21 @@ picture is drawn from).
   element's, but for a corner that stands out of it. A box with a border too gives both, and one that
   is over the element's border hides it, unless the element cuts the box inside that border. Of two
   such boxes the fill is that of the one seen, where the upper hides the lower, and else the lower's;
-  a lower one seen at the corners of a rounder one in its colour gives the corners. A divider no
-  thicker than a line, filled so, is the same as one drawn by a border along it. Read as what they are, and not as the element's fill, are a stripe, a dot
-  or a sheen that leaves a gap at an edge, a box over what the element holds or behind what is around
-  it, one that is not seen, as a fill shown under the pointer, one that moves without end over an
-  element that shows more than it, one cut by its `clip-path`, masked, blended or filtered, one
-  in another colour than its fill by a shadow all over it, one of two whose lower shows in another
-  colour at the corners of the upper, and a gradient or a picture.
+  a lower one seen at the corners of a rounder one in its colour gives the corners. Read as what
+  they are, and not as the element's fill, are a stripe, a dot or a sheen that leaves a gap at an
+  edge, a box over what the element holds or behind what is around it, one that is not seen, as a
+  fill shown under the pointer, one that moves without end over an element that shows more than it,
+  one cut by its `clip-path`, masked, blended or filtered, one in another colour than its fill by a
+  shadow all over it, one of two whose lower shows in another colour at the corners of the upper,
+  and a gradient or a picture.
+
+  A **divider** shows the same as a fill and as a border, its own or one drawn before or after it.
+  Where one side fills it with a plain colour and the other draws it as a border along one side, the
+  two are compared as one line, by its thickness, no less than the pixel a border takes, and by its
+  colour, as faded as it is seen where one side fades it more. It is a divider where it is up to 4
+  px thick, the border runs along it, and the line is all that is seen of it on both sides: no
+  second line on it or around it, no shadow, and nothing in it that shows, as the bar in a track.
+  One drawn in the same way on both sides is compared as any other element is.
 
   A ring beside a border, as the one around the card that is chosen, is a second line of the box:
   its **halo**. So is a ring that a **gap** sets off from its box, whether the box has a border or

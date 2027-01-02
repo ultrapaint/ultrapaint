@@ -1190,6 +1190,94 @@ const reported = (
 const against = async (drawn: string, built: string, layers?: DesignLayers) =>
   reported(await recordedWith(drawn), await recordedWith(built), layers);
 
+describe.skipIf(CHROME === undefined)("a divider", () => {
+  it(
+    "is found as the divider it is, filled or as a border, where the words beside it changed",
+    async () => {
+      const bar = (words: string, line: string) =>
+        `<div data-ed-node="bar" style="display:flex;align-items:center;gap:8px;height:40px;font:14px/20px Arial">${[words, "Cut 2", "Cut 3"].map((text, at) => `<button data-ed-node="cut${at}" style="border:0;border-radius:6px;padding:6px 12px;background:#f4f4f5;font:inherit">${text}</button>`).join(`<div style="height:24px;${line}"></div>`)}</div>`;
+      const fill = "width:1px;background:#d4d4d8";
+      const design = bar("Cut 1", fill);
+      const filled = await against(design, bar("Other berth", fill));
+      assert.include(filled, '1. Text "Cut 1" → "Other berth" (cut0)');
+      const edge = "border-left:1px solid #d4d4d8";
+      const bordered = await against(design, bar("Other berth", edge));
+      assert.deepStrictEqual(bordered, filled);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is the line of an `<hr>`, and told once in another colour and thickness",
+    async () => {
+      const rule = (css: string) =>
+        `<hr data-ed-node="line" style="width:200px;margin:0;border:0;${css}">`;
+      const filled = rule("height:1px;background:#d4d4d8");
+      const same = rule("border-top:1px solid #d4d4d8");
+      assert.deepStrictEqual((await against(filled, same)).slice(1), []);
+      const other = rule("border-top:3px solid #dc2626");
+      const lines = (await against(filled, other)).join("\n");
+      assert.include(lines, "(line): border 1 #d4d4d8 → 3 #dc2626");
+      assert.notInclude(lines, "fill");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is compared as faded as it is seen, and as no thinner than a border is drawn",
+    async () => {
+      const line = (css: string) =>
+        `<div data-ed-node="line" style="position:absolute;left:20px;top:20px;box-sizing:border-box;width:200px;${css}"></div>`;
+      const faded = line("height:1px;background:#111827;opacity:.1");
+      const seeThrough = line("border-top:1px solid #1118271a");
+      assert.deepStrictEqual((await against(faded, seeThrough)).slice(1), []);
+      const solid = line("border-top:1px solid #111827");
+      assert.include(
+        (await against(faded, solid)).join("\n"),
+        "border 1 #1118271a → 1 #111827"
+      );
+      const squeezed = line("height:0.3px;background:#111827");
+      assert.deepStrictEqual((await against(squeezed, solid)).slice(1), []);
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it(
+    "is none where it holds a part that shows, as a track does",
+    async () => {
+      const track = (css: string) =>
+        `<div data-ed-node="track" style="position:absolute;left:20px;top:20px;box-sizing:border-box;width:200px;height:4px;${css}"><div data-ed-node="bar" style="width:80px;height:4px;background:#2563eb"></div></div>`;
+      const lines = await against(
+        track("background:#d4d4d8"),
+        track("border-top:4px solid #d4d4d8")
+      );
+      assert.include(lines.join("\n"), "fill #d4d4d8 → none");
+    },
+    BROWSER_TIMEOUT
+  );
+
+  it.each([
+    ["a shadow", "box-shadow:0 2px 6px #00000066"],
+    [
+      "a line set off around it",
+      "outline:1px solid #2563eb;outline-offset:3px",
+    ],
+    ["a line on another side too", "border-bottom:1px solid #2563eb"],
+  ])(
+    "is none where %s is seen of it too",
+    async (_, more) => {
+      const line = (css: string) =>
+        `<div data-ed-node="line" style="position:absolute;left:20px;top:20px;box-sizing:border-box;width:200px;height:3px;${css};${more}"></div>`;
+      const lines = await against(
+        line("background:#d4d4d8"),
+        line("border-top:3px solid #d4d4d8")
+      );
+      assert.include(lines.join("\n"), "fill #d4d4d8 → none");
+    },
+    BROWSER_TIMEOUT
+  );
+});
+
 describe.skipIf(CHROME === undefined)("a field the design labels", () => {
   it(
     "is a build's bare field",
