@@ -239,7 +239,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   own, whether it wraps. `placeOf` gives it for a node's children, `slotPlaceOf` for what fills a
   system component's slot, `placesInInstance` for what fills an app component's slots, as the
   instance draws them, and `parentPlaceOf` for a node or a layer on its own, at the base and at
-  each breakpoint that changes it. The parent places a child across it, whatever way the child's size is given (ADR 0009).
+  each breakpoint that changes it; `parentPlaceHolding` gives that one where chosen breakpoints
+  and variants of the component it is in hold at once. The parent places a child across it,
+  whatever way the child's size is given (ADR 0009).
 - **Style fields**: the fields of a node that are its look, per type (design-document's
   `style-fields`): a box's fill, border, radius, shadow, opacity, padding and backdrop blur; a
   row's or column's gap, alignment, alignment across and wrap; a text's text style and its own
@@ -447,8 +449,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   one undo step per request: insert, remove, move, update, set props, wrap, unwrap, duplicate,
   and **replace**, which puts a node where sibling nodes were (an instance drawn as now, detached
   from its component by `instance-place`'s `detachedOf`, which keeps its look and its layers at every
-  breakpoint too, or made one of nodes by `appComponentFrom`, both keeping one list of where a node
-  sits, at every breakpoint). A **document change** is how the editors are
+  breakpoint and in every variant of the component it is in, each one a **level** the layers are worked
+  out at (`across-levels`), or made one of nodes by `appComponentFrom`, both keeping one list of
+  where a node sits, at every breakpoint). A **document change** is how the editors are
   told of one (ADR 0015): a **patch** of the nodes it made new or changed since the **version** they have (`from`),
   each with its children by id (`changedNodes`, put into a copy by `withChangedNodes`), or the
   whole document when it cannot be said; a copy at another version reads the document again. The

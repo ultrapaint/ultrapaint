@@ -1,14 +1,30 @@
+import { isVariantKey } from "@ultrapaint/contracts/component-names";
 import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import { appComponentFrom, expandAppInstance } from "./app-components.ts";
-import { DEFAULT_BREAKPOINTS, resolveAtBreakpoint } from "./breakpoints.ts";
+import {
+  DEFAULT_BREAKPOINTS,
+  resolveAtBreakpoint,
+  resolveHolding,
+  upTo,
+} from "./breakpoints.ts";
 import { makeStyleContext, nodeStyle, type ParentPlace } from "./css.ts";
 import { makeIdGenerator } from "./ids.ts";
 import { detachedOf } from "./instance-place.ts";
-import { FREE, type PlaceByBreakpoint } from "./parent-place.ts";
+import {
+  FREE,
+  type PlaceByBreakpoint,
+  parentPlaceHolding,
+  placeAt,
+} from "./parent-place.ts";
 import { childrenOf, walk } from "./tree.ts";
 
+const SOURCES = {
+  breakpoints: DEFAULT_BREAKPOINTS,
+  catalogue: [],
+  fileOf: () => undefined,
+};
 const IN_COLUMN: PlaceByBreakpoint = { parent: "column" };
 const IN_ROW: PlaceByBreakpoint = { parent: "row" };
 
@@ -35,7 +51,11 @@ const detach = (
   node: InstanceNode,
   place = IN_COLUMN,
   breakpoints = DEFAULT_BREAKPOINTS
-) => detachedOf(file, node, makeIdGenerator(), { breakpoints, place });
+) =>
+  detachedOf(file, node, makeIdGenerator(), {
+    breakpoints,
+    placeAt: (holding) => placeAt(place, holding),
+  });
 
 const styleAt = (node: DesignNode, place: ParentPlace, name: string | null) =>
   nodeStyle(resolveAtBreakpoint(node, DEFAULT_BREAKPOINTS, name), {
@@ -68,6 +88,16 @@ const layersShown = (trees: readonly DesignNode[]) =>
         "props" in node ? node.props : undefined,
       ])
   );
+
+const withoutIds = (tree: DesignNode): unknown =>
+  JSON.parse(JSON.stringify(tree, (key, v) => (key === "id" ? undefined : v)));
+
+/** A tree inside another node, for `layersShown` to show its root too. */
+const aroundRoot = (root: DesignNode): DesignNode => ({
+  children: [root],
+  id: "around",
+  type: "column",
+});
 
 /** The layers of an instance as the canvas draws them: with its properties' values there. */
 const layersOnCanvas = (file: AppComponentFile, node: InstanceNode) =>
@@ -756,6 +786,265 @@ describe("detachedOf", () => {
     expect(button?.at).toEqual({
       lg: { shadow: "none" },
       md: { fill: "red", padding: 8, radius: 4, shadow: "0 1px 2px black" },
+    });
+  });
+
+  /** A component with two choices, which a tile is inside. */
+  const panel: AppComponentFile = {
+    ...componentOf({}),
+    name: "Panel",
+    properties: [
+      { default: "sm", kind: "choice", members: ["sm", "lg"], name: "size" },
+      {
+        default: "quiet",
+        kind: "choice",
+        members: ["quiet", "loud"],
+        name: "tone",
+      },
+    ],
+  };
+
+  const detachInside = (
+    file: AppComponentFile,
+    node: InstanceNode,
+    within = panel,
+    around: object = { type: "column" }
+  ) => {
+    const parent = {
+      children: [node],
+      id: "panel",
+      ...around,
+    } as unknown as DesignNode;
+    return detachedOf(file, node, makeIdGenerator(), {
+      breakpoints: DEFAULT_BREAKPOINTS,
+      placeAt: (holding) =>
+        parentPlaceHolding([parent, node], SOURCES, holding),
+      within,
+    });
+  };
+
+  /** Every variant of the panel at the base and each breakpoint, as the canvas lays them. */
+  const IN_PANEL = ["size=sm", "size=lg"].flatMap((size) =>
+    ["tone=quiet", "tone=loud"].flatMap((tone) =>
+      LEVELS.map((name) => [size, tone, ...upTo(DEFAULT_BREAKPOINTS, name)])
+    )
+  );
+
+  /** The root and the layers of a tile as the canvas draws them in every variant of the panel. */
+  const inPanelOnCanvas = (file: AppComponentFile, node: InstanceNode) =>
+    layersShown(
+      IN_PANEL.map((holds) => {
+        const placed = resolveHolding(node, holds) as InstanceNode;
+        const { tree } = expandAppInstance(file, placed);
+        return aroundRoot(
+          resolveHolding(
+            tree,
+            holds.filter((key) => !isVariantKey(key))
+          )
+        );
+      })
+    );
+
+  const inPanelDetached = (tree: DesignNode) =>
+    layersShown(
+      IN_PANEL.map((holds) => aroundRoot(resolveHolding(tree, holds)))
+    );
+
+  it("keeps each layer's look where the component around it gives it another variant in one of its own", () => {
+    const placed = instance({ at: { "size=lg": { props: { size: "lg" } } } });
+    const tree = detachInside(sized, placed);
+    expect(tree).toMatchObject({
+      at: { lg: { fill: "white" }, "size=lg": { gap: 16, padding: 24 } },
+      children: [
+        { at: { "size=lg": { size: 24 }, xl: { color: "gray" } }, size: 14 },
+        {},
+        {},
+        {},
+      ],
+      gap: 4,
+    });
+    expect(inPanelDetached(tree)).toEqual(inPanelOnCanvas(sized, placed));
+  });
+
+  it("changes a text, a picture, a layer shown and a nested instance in a variant of the component around it", () => {
+    const placed = instance({
+      at: {
+        "size=lg": { props: { photo: "big.png", title: "Longer" } },
+        "tone=loud": { props: { badge: true, tone: "loud" } },
+      },
+    });
+    const tree = detachInside(sized, placed);
+    const [title, badge, photo, button] = childrenOf(tree);
+    expect(title).toMatchObject({
+      at: { "size=lg": { text: "Longer" } },
+      text: "Title",
+    });
+    expect(badge).toMatchObject({
+      at: { "tone=loud": { hidden: false } },
+      hidden: true,
+    });
+    expect(photo?.at).toEqual({ "size=lg": { src: "big.png" } });
+    expect(button).toMatchObject({
+      at: { "tone=loud": { props: { tone: "loud" } } },
+      component: "Button",
+      props: { label: "Go", tone: "quiet" },
+      type: "instance",
+    });
+    expect(inPanelDetached(tree)).toEqual(inPanelOnCanvas(sized, placed));
+  });
+
+  it("holds a breakpoint's value over a variant's, where the base has the breakpoint's already", () => {
+    const placed = instance({
+      at: {
+        md: { props: { size: "sm", title: "Title" } },
+        "size=lg": { props: { size: "lg", title: "Longer" } },
+      },
+    });
+    const file = {
+      ...sized,
+      tree: { ...sized.tree, padding: 0 } as DesignNode,
+    };
+    const tree = detachInside(file, placed);
+    expect(childrenOf(tree)[0]?.at).toEqual({
+      md: { size: 14, text: "Title" },
+      "size=lg": { size: 24, text: "Longer" },
+      xl: { color: "gray" },
+    });
+    expect(inPanelDetached(tree)).toEqual(inPanelOnCanvas(file, placed));
+  });
+
+  it("lays one property's variant over another's in the order the component around it has them", () => {
+    const placed = instance({
+      // The other way round from the component's.
+      at: Object.fromEntries([
+        ["tone=loud", { props: { title: "Loud" } }],
+        ["tone=quiet", { props: { title: "Title" } }],
+        ["size=lg", { props: { title: "Large" } }],
+      ]),
+    });
+    const tree = detachInside(sized, placed);
+    expect(inPanelDetached(tree)).toEqual(inPanelOnCanvas(sized, placed));
+  });
+
+  it("sets what draws as none in a variant where a field no longer holds", () => {
+    const file: AppComponentFile = {
+      ...componentOf({
+        at: { "size=sm": { maxWidth: 200, opacity: 0.5, padding: 8 } },
+        children: [
+          {
+            at: { "size=sm": { props: { icon: "plus" } } },
+            component: "Button",
+            from: "#app",
+            id: "button",
+            type: "instance",
+          },
+          {
+            alt: "",
+            at: { "size=sm": { maxWidth: 20 } },
+            id: "logo",
+            src: "logo.svg",
+            tint: "red",
+            type: "image",
+          },
+        ],
+      }),
+      properties: [
+        { default: "sm", kind: "choice", members: ["sm", "lg"], name: "size" },
+      ],
+    };
+    const tree = detachInside(
+      file,
+      instance({ at: { "size=lg": { props: { size: "lg" } } } })
+    );
+    expect(tree.at).toEqual({
+      "size=lg": { maxWidth: "none", opacity: 1, padding: 0 },
+    });
+    expect(childrenOf(tree).map(({ at }) => at)).toEqual([
+      { "size=lg": { props: { icon: null } } },
+      { "size=lg": { maxWidth: "100%" } },
+    ]);
+  });
+
+  it("leaves out a property set in a variant that one of the component around it sets in all", () => {
+    const placed = instance({
+      at: { "size=lg": { props: { title: "Longer" } } },
+    });
+    const within: AppComponentFile = {
+      ...panel,
+      properties: [
+        ...panel.properties,
+        {
+          default: "Title",
+          kind: "text",
+          name: "heading",
+          targets: [{ node: "i1", prop: "title" }],
+        },
+      ],
+    };
+    const [title] = childrenOf(detachInside(sized, placed, within));
+    expect(title).toMatchObject({ text: "Title" });
+    expect(title?.at).toEqual({ xl: { color: "gray" } });
+  });
+
+  it("writes only its place and look in a variant that sets no property, or the same value", () => {
+    const own = {
+      "size=lg": { opacity: 0.5, width: "fill" },
+      "tone=loud": { padding: 8 },
+    } as const;
+    const plain = detachInside(sized, instance({ at: own }));
+    expect(plain.at).toEqual({ lg: { fill: "white" }, ...own });
+    const same = detachInside(
+      sized,
+      instance({
+        at: {
+          "size=lg": { ...own["size=lg"], props: { title: "Title" } },
+          "tone=loud": { ...own["tone=loud"], props: { size: "sm" } },
+        },
+      })
+    );
+    expect(withoutIds(same)).toEqual(withoutIds(plain));
+  });
+
+  it("is sized against the parent the component around it draws in each variant", () => {
+    const file: AppComponentFile = {
+      ...sized,
+      tree: {
+        at: { "size=sm": { width: 200 } },
+        children: [],
+        id: "root",
+        type: "row",
+      },
+    };
+    const placed = instance({ at: { "size=lg": { props: { size: "lg" } } } });
+    const detachIn = (at: object) =>
+      detachInside(file, placed, panel, { at, type: "column" }).at;
+    // Where a column stretches its children, one without a width fills it.
+    expect(detachIn({})).toEqual({ "size=lg": { width: "fill" } });
+    expect(detachIn({ "size=lg": { crossAlign: "center" } })).toEqual({
+      "size=lg": { width: "hug" },
+    });
+  });
+
+  it("keeps its width where a later variant or a breakpoint gives the parent its direction back", () => {
+    const file = componentOf({ width: 200 });
+    const placed = instance({
+      at: {
+        "size=lg": { props: { title: "Large" } },
+        "tone=loud": { props: { title: "Loud" } },
+      },
+      width: "fill",
+    });
+    const detachIn = (at: object) =>
+      detachInside(file, placed, panel, { at, type: "column" }).at;
+    const row = { type: "row" };
+    const column = { type: "column" };
+    expect(detachIn({ "size=lg": row, "tone=loud": column })).toMatchObject({
+      "size=lg": { width: "fill" },
+      "tone=loud": { width: 200 },
+    });
+    expect(detachIn({ md: column, "size=lg": row })).toMatchObject({
+      md: { width: 200 },
+      "size=lg": { width: "fill" },
     });
   });
 });

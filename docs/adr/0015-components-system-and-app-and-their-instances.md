@@ -292,21 +292,36 @@ row; the node detached from it shares the row, or keeps its size, as any layer d
 across a parent that centres its children, over a root with a width of its own, is drawn at the
 parent's start; the node detached from it is centred.
 
-## A detached instance keeps its look and its layers, at every breakpoint
+## A detached instance keeps its look and its layers, at every breakpoint and in every variant around it
 
-Detaching leaves the page drawn as it was, as near as one set of layers comes, so `detachedOf` works the component's layers out with the
-property values at each breakpoint, as the canvas and the copied HTML do, and makes one tree of them
-(`treeAcross`). A field is written at a breakpoint only where it changes from the smaller width, so
-an instance that sets neither a look nor a property detaches into the component's own layers as they
-are. A layer that shows only from a breakpoint is there once, hidden at the other widths. The look the
-instance sets itself (its opacity, padding, fill and the like) goes onto the root over the root's own,
-from the breakpoints where the instance sets it; one inside another component keeps what it sets in
-that one's variants. One copy of the layers per breakpoint, the others
-hidden, was turned down: every later edit would have to be made in each.
+Detaching leaves the page, or the component the instance is in, drawn as it was, as near as one set
+of layers comes. `detachedOf` works the component's layers out with the property values at each
+breakpoint and, inside another component, in each of that one's variants the instance sets a
+property in, as the canvas and the copied HTML do, and makes one tree of them (`treeAcross`). A
+field of a layer is written at a breakpoint only where it changes from the smaller width, and in a
+variant only where it changes from the base, so an instance that sets neither a look nor a property
+detaches into the component's own layers as they are. A layer that shows only from a breakpoint, or
+in one variant, is there once, hidden elsewhere. The look the instance sets itself (its opacity,
+padding, fill and the like) goes onto the root over the root's own, from the breakpoints and in the
+variants where the instance sets it, as where it sits does. One copy of the layers per breakpoint or
+variant, the others hidden, was turned down: every later edit would have to be made in each.
 
-A breakpoint can replace a field, never take it away. Where a smaller width's value no longer holds,
-the value that draws the same as none is written: no border, an opacity of 1, a size that hugs. Where
-there is none, the smaller width's value stays:
+Each variant is worked out by itself, for a key of `at` names one. Where a variant meets one of
+another property, or a breakpoint, a field both change has the value of the later in the canvas's
+order; the later writes its value even where that is the base's, or the earlier one's would show
+through. This is what the canvas draws, except where the two together give what the later alone does
+not:
+
+- the component has a shadow for a large and loud instance, and one variant around it makes it large
+  and another loud: the detached layer has no shadow;
+- the instance is white in one variant, and its properties in a later one make the component's root
+  red: the canvas lays the instance's white over the red, and the detached layer is red;
+- the instance has a least width in one variant, and in a later one fills its row, which gives a
+  least width of its own: the detached layer has the later one's.
+
+A breakpoint or a variant can replace a field, never take it away. Where the value below no longer
+holds, the one that draws the same as none is written: no border, an opacity of 1, a size that hugs.
+Where there is none, the value below stays:
 
 - a text style, a tint and, under a text style, the text's own size, weight, font, line height and
   tracking;

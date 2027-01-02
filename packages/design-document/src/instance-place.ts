@@ -5,8 +5,13 @@
  * HTML writes that (`declarationsOver`), and a detached instance is the one node that comes
  * closest to it at every breakpoint (`detachedOf`), both reading what stays of the root's off the
  * same styles (`leftInForce`). The detached node has the instance's look too, and its layers what
- * the instance's properties give them at each breakpoint.
+ * the instance's properties give them at each breakpoint and, inside another component, in each of
+ * that one's variants the instance sets a property in.
  */
+import {
+  isVariantKey,
+  variantKey,
+} from "@ultrapaint/contracts/component-names";
 import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import {
   type BoxBorder,
@@ -16,11 +21,12 @@ import {
 } from "@ultrapaint/contracts/document";
 import type { Declarations } from "@ultrapaint/contracts/node-style";
 import {
-  asNone,
+  fieldAcross,
   type LayerAt,
+  type Level,
   setAcross,
   treeAcross,
-} from "./across-breakpoints.ts";
+} from "./across-levels.ts";
 import {
   expandAppInstance,
   isPlacement,
@@ -29,7 +35,7 @@ import {
   unplaced,
 } from "./app-components.ts";
 import { borderOfSides, borderSidesOf, isBorderSides } from "./border.ts";
-import { type Breakpoint, resolveAtBreakpoint, upTo } from "./breakpoints.ts";
+import { type Breakpoint, resolveHolding, upTo } from "./breakpoints.ts";
 import {
   declarationsOf,
   makeStyleContext,
@@ -38,7 +44,7 @@ import {
   sidesOf,
 } from "./css.ts";
 import { type IdGenerator, idPrefix } from "./ids.ts";
-import { FREE, type PlaceByBreakpoint, placeAt } from "./parent-place.ts";
+import { FREE } from "./parent-place.ts";
 import { sameJson, walk } from "./tree.ts";
 
 type Fields = Record<string, unknown>;
@@ -135,7 +141,7 @@ const fieldInForce = (
   return stays ? root : instance;
 };
 
-/** Where a detached instance sits at one breakpoint, a field that says nothing left undefined. */
+/** Where a detached instance sits at one level, a field that says nothing left undefined. */
 const placementInForce = (
   root: DesignNode,
   instance: DesignNode,
@@ -156,18 +162,21 @@ const placementInForce = (
   );
 };
 
-/** The design system's breakpoints, and where an instance sits at each. */
+/** What an instance is among: the design system's breakpoints, and where it sits. */
 export interface InstancePlace {
   readonly breakpoints: readonly Breakpoint[];
-  readonly place: PlaceByBreakpoint;
+  /** Where it sits where these keys of `at` hold, laid in this order (`parentPlaceHolding`). */
+  readonly placeAt: (holding: readonly string[]) => ParentPlace;
+  /** The component whose tree the instance is in, whose variants it may set properties in. */
+  readonly within?: AppComponentFile | undefined;
 }
 
-/** An instance and its component's root (`node`), each as it is at one width. */
+/** An instance and its component's root (`node`), each as it is at one level. */
 interface DrawnAt extends LayerAt {
   readonly instance: InstanceNode;
 }
 
-/** The look an instance has of its own: all it sets at a breakpoint but its place and contents. */
+/** The look an instance has of its own: all its `at` can set but its place and contents. */
 const LOOK = Array.from(NODE_FIELDS.instance.at).filter(
   (field) => !(isPlacement(field) || field === "props" || field === "text")
 );
@@ -220,11 +229,14 @@ const looksInForce = (root: Fields, instance: Fields): Fields =>
     })
   );
 
-/** The names in a node's `at` that no level has: another system's breakpoint, or a variant. */
+/**
+ * The names in a node's `at` that no level has: another system's breakpoint, or a variant the
+ * instance sets no property in.
+ */
 const namesApart = (at: object, drawn: readonly DrawnAt[]) =>
   Object.keys(at).filter((name) => !drawn.some((level) => level.name === name));
 
-/** A tree with the look its instance sets itself over its own, at every breakpoint. */
+/** A tree with the look its instance sets itself over its own, at every level. */
 const lookOver = (
   tree: DesignNode,
   instance: InstanceNode,
@@ -244,9 +256,12 @@ const lookOver = (
       ),
     ])
   );
-  const out = setAcross(tree, fields, drawn);
-  // An instance inside a component sets its look in that one's variants too, over the base's.
   const instanceAt = (instance.at ?? {}) as Record<string, Fields>;
+  // An instance inside a component says its look in that one's variants, whatever the base's is.
+  const said = (field: string, name: string) =>
+    isVariantKey(name) &&
+    field in looksInForce(drawn[0]?.node as never, instanceAt[name] ?? {});
+  const out = setAcross(tree, fields, drawn, said);
   const at: Record<string, Fields> = { ...out.at };
   for (const name of namesApart(instanceAt, drawn)) {
     const root = { ...drawn[0]?.node, ...at[name] };
@@ -259,27 +274,8 @@ const lookOver = (
 };
 
 /**
- * Where a detached instance sits at a breakpoint, over where it sits below it (`below`): a field
- * that no longer holds is set to none, for a breakpoint cannot take it away.
- */
-const placementOver = (
-  below: Fields,
-  { instance, node, place }: DrawnAt
-): Fields => {
-  const inForce = placementInForce(node, instance, place);
-  const sitting = { ...node, ...inForce } as DesignNode;
-  const held = (field: string) =>
-    below[field] === undefined
-      ? undefined
-      : (asNone(field, sitting, place) ?? below[field]);
-  return Object.fromEntries(
-    PLACEMENT.map((field) => [field, inForce[field] ?? held(field)])
-  );
-};
-
-/**
  * The tree an instance draws, put where the instance sits: each field of `PLACEMENT` worked out
- * at every breakpoint from what the canvas draws the two with (`fieldInForce`), and set where it
+ * at every level from what the canvas draws the two with (`fieldInForce`), and set where it
  * changes, or where the instance itself sets it.
  */
 const placedOver = (
@@ -296,53 +292,153 @@ const placedOver = (
   const setAt = (name: string, fields: Fields) => {
     at[name] = { ...at[name], ...fields };
   };
-  // What is set for a width the design system does not name, or in a variant, is kept.
+  // What is set under a name that no level has is kept.
   for (const name of namesApart({ ...ofTree, ...ofInstance }, drawn)) {
     setAt(name, { ...ofTree[name], ...ofInstance[name] });
   }
-  let base: Fields = {};
-  let below: Fields = {};
-  for (const level of drawn) {
-    const sits = placementOver(below, level);
-    const { name } = level;
-    if (name === null) {
-      base = sits;
-    } else {
-      for (const field of PLACEMENT) {
-        const value = sits[field];
-        const isSaid = sameJson(ofInstance[name]?.[field], value);
-        if (value !== undefined && (isSaid || !sameJson(below[field], value))) {
-          setAt(name, { [field]: value });
-        }
-      }
+  const sitting = drawn.map((level) => {
+    const inForce = placementInForce(level.node, level.instance, level.place);
+    return {
+      ...level,
+      inForce,
+      node: { ...level.node, ...inForce } as DesignNode,
+    };
+  });
+  const settings = PLACEMENT.map((field) => {
+    const values = sitting.map(({ inForce }) => inForce[field]);
+    const said = (_: string, name: string, value: unknown) =>
+      sameJson(ofInstance[name]?.[field], value);
+    return [field, fieldAcross(field, values, sitting, said)] as const;
+  });
+  const setUnder = (name: string | null): Fields =>
+    Object.fromEntries(
+      settings.flatMap(([field, set]) =>
+        set.has(name) ? [[field, set.get(name)]] : []
+      )
+    );
+  for (const { name } of drawn) {
+    if (typeof name !== "string") {
+      continue;
     }
-    below = sits;
+    const fields = setUnder(name);
+    if (Object.keys(fields).length > 0) {
+      setAt(name, fields);
+    }
   }
   return {
     ...own,
-    ...Object.fromEntries(
-      Object.entries(base).filter(([, value]) => value !== undefined)
-    ),
+    ...setUnder(null),
     ...(Object.keys(at).length > 0 && { at }),
   } as DesignNode;
 };
 
 /**
- * An instance detached from its component (ADR 0015): the tree it draws at every breakpoint, with
- * its property values there, its choices' overrides and its slots' contents baked in, its nodes
- * given new ids by `next`, and its root with the instance's own look and where the instance was, as
- * close to how it was drawn there as one node comes. Nested components stay instances.
+ * An instance without the props the canvas never draws from a variant's key: those that a property
+ * of the component it is in sets (`targets`), which are the property's in every variant.
+ */
+const withoutTargeted = (
+  instance: InstanceNode,
+  within: AppComponentFile | undefined
+): InstanceNode => {
+  const targeted = new Set(
+    (within?.properties ?? []).flatMap(({ targets = [] }) =>
+      targets.flatMap(({ node, prop }) =>
+        node === instance.id && prop !== undefined ? [prop] : []
+      )
+    )
+  );
+  if (targeted.size === 0) {
+    return instance;
+  }
+  const at = Object.fromEntries(
+    Object.entries((instance.at ?? {}) as Record<string, Fields>).map(
+      ([name, set]) => [
+        name,
+        isVariantKey(name) && set.props !== undefined
+          ? {
+              ...set,
+              props: Object.fromEntries(
+                Object.entries(set.props as Fields).filter(
+                  ([prop]) => !targeted.has(prop)
+                )
+              ),
+            }
+          : set,
+      ]
+    )
+  );
+  return { ...instance, at } as InstanceNode;
+};
+
+/** A variant of the component an instance is in: its key in `at`, and the property it is of. */
+interface Variant {
+  readonly key: string;
+  readonly property: string;
+}
+
+/**
+ * The variants of the component an instance is in that it sets properties in, as the canvas lays
+ * them: one property's after another's.
+ */
+const variantsSet = (
+  { at = {} }: InstanceNode,
+  within: AppComponentFile | undefined
+): readonly Variant[] => {
+  const set = at as Record<string, { readonly props?: object } | undefined>;
+  return (within?.properties ?? [])
+    .flatMap(({ members = [], name }) =>
+      members.map((member) => ({
+        key: variantKey(name, member),
+        property: name,
+      }))
+    )
+    .filter(({ key }) => Object.keys(set[key]?.props ?? {}).length > 0);
+};
+
+/**
+ * What an instance is drawn at: the base, each variant it sets properties in, and each breakpoint,
+ * in the order the canvas lays them. After each come the two at once it is the later of: with
+ * a variant of another property, or a breakpoint with a variant.
+ */
+const levelsOf = (
+  breakpoints: readonly Breakpoint[],
+  variants: readonly Variant[]
+): readonly [Omit<Level, "place">, ...Omit<Level, "place">[]] => [
+  { holds: [], name: null },
+  ...variants.flatMap(({ key: name, property }, i) => [
+    { holds: [name], name },
+    ...variants
+      .slice(0, i)
+      .filter((other) => other.property !== property)
+      .map(({ key }) => ({ holds: [key, name] })),
+  ]),
+  ...breakpoints.flatMap(({ name }) => {
+    const holds = upTo(breakpoints, name);
+    return [
+      { holds, name },
+      ...variants.map(({ key }) => ({ holds: [key, ...holds] })),
+    ];
+  }),
+];
+
+/**
+ * An instance detached from its component (ADR 0015): the tree it draws at every breakpoint, and in
+ * every variant of the component it is in that it sets a property in, with its property values
+ * there, its choices' overrides and its slots' contents baked in, its nodes given new ids by
+ * `next`, and its root with the instance's own look and where the instance was, as close to how it
+ * was drawn there as one node comes. Nested components stay instances.
  */
 export const detachedOf = (
   file: AppComponentFile,
-  instance: InstanceNode,
+  placed: InstanceNode,
   next: IdGenerator,
-  { breakpoints, place }: InstancePlace
+  { breakpoints, placeAt, within }: InstancePlace
 ): DesignNode => {
+  const instance = withoutTargeted(placed, within);
   const types = new Map(
     Array.from(walk(file.tree), (node) => [node.id, node.type] as const)
   );
-  // The layers come in one order at every breakpoint, and each keeps its one id: a file made by
+  // The layers come in one order at every level, and each keeps its one id: a file made by
   // hand may say the same id twice, so it is the order that tells them.
   const ids: string[] = [];
   const drawnWith = (props: InstanceNode["props"]) => {
@@ -354,28 +450,22 @@ export const detachedOf = (
       return given;
     }).tree;
   };
-  const versionAt = (name: string | null): DrawnAt => {
-    const drawn = resolveAtBreakpoint(
-      instance,
-      breakpoints,
-      name
-    ) as InstanceNode;
+  const versionAt = (level: Omit<Level, "place">): DrawnAt => {
+    const drawn = resolveHolding(instance, level.holds) as InstanceNode;
     return {
+      ...level,
       instance: drawn,
-      name,
       node: drawnWith(drawn.props),
-      place: placeAt(place, upTo(breakpoints, name)),
+      place: placeAt(level.holds),
     };
   };
-  const versions = [
-    versionAt(null),
-    ...breakpoints.map(({ name }) => versionAt(name)),
-  ] as const;
+  const [base, ...over] = levelsOf(breakpoints, variantsSet(instance, within));
+  const versions = [versionAt(base), ...over.map(versionAt)] as const;
   const drawn = versions.map((version) => ({
     ...version,
-    node: resolveAtBreakpoint(version.node, breakpoints, version.name),
+    node: resolveHolding(version.node, version.holds),
   }));
-  const tree = lookOver(treeAcross(versions, breakpoints), instance, drawn);
+  const tree = lookOver(treeAcross(versions), instance, drawn);
   return placedOver(
     instance.animation === undefined
       ? tree

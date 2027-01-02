@@ -2,7 +2,11 @@ import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { describe, expect, it } from "vitest";
 import { layerPath } from "./instance-layers.ts";
-import { type PlaceSources, parentPlaceOf } from "./parent-place.ts";
+import {
+  type PlaceSources,
+  parentPlaceHolding,
+  parentPlaceOf,
+} from "./parent-place.ts";
 import { canvasRoot } from "./tree.ts";
 
 const sources = (files: readonly AppComponentFile[] = []): PlaceSources => ({
@@ -168,6 +172,28 @@ describe("the place of a node in an app component's instance (ADR 0015)", () => 
       type: "instance",
       ...fields,
     }) as DesignNode;
+
+  it("is read where several keys hold at once, the later laid over the earlier", () => {
+    const path = [
+      box("root", {
+        at: {
+          md: { type: "column" },
+          "size=lg": { type: "row" },
+          "tone=loud": { crossAlign: "center" },
+        },
+      }),
+      dot(),
+    ];
+    const held = (...keys: string[]) =>
+      parentPlaceHolding(path, sources(), keys);
+    expect(held()).toEqual({ parent: "column" });
+    expect(held("size=lg")).toEqual({ parent: "row" });
+    expect(held("size=lg", "tone=loud")).toEqual({
+      across: "center",
+      parent: "row",
+    });
+    expect(held("size=lg", "md")).toEqual({ parent: "column" });
+  });
 
   it("is its slot's as the instance draws it: its height, its wrap and what the instance overrides", () => {
     expect(placeIn(instance(), "dot", [board])).toEqual({

@@ -130,6 +130,12 @@ const resolveWith = (
   return out;
 };
 
+/** The tree as it is where these keys of `at` hold, laid in this order, and no `at` left. */
+export const resolveHolding = (
+  node: DesignNode,
+  holding: readonly string[]
+): DesignNode => resolveWith(node, holding, JSON.stringify(holding));
+
 /**
  * The tree as it is at a breakpoint (null for the base): every node's fields with those of each
  * breakpoint up to it laid over them, smallest first, and no `at` left. A tree without `at` is
@@ -139,10 +145,7 @@ export const resolveAtBreakpoint = (
   node: DesignNode,
   breakpoints: readonly Breakpoint[],
   name: string | null
-): DesignNode => {
-  const holding = upTo(breakpoints, name);
-  return resolveWith(node, holding, holding.join(" "));
-};
+): DesignNode => resolveHolding(node, upTo(breakpoints, name));
 
 /** The breakpoints an instance's overrides set anything at, in their own `at` (ADR 0015). */
 const overrideBreakpoints = (node: InstanceNode): string[] =>

@@ -1,6 +1,9 @@
 import "../testing/fake-browser.ts";
 import type { JsonValue } from "@ultrapaint/contracts/base";
-import { SYSTEM_FROM } from "@ultrapaint/contracts/component-names";
+import {
+  componentDocOf,
+  SYSTEM_FROM,
+} from "@ultrapaint/contracts/component-names";
 import type {
   AppliedChanges,
   ApplyInput,
@@ -1354,6 +1357,73 @@ describe("detaching an instance (ADR 0015)", () => {
     expect(useDocuments.getState().docs[ABOUT]?.root).toMatchObject({
       children: [
         { at: { md: { gap: 16 } }, gap: 4, opacity: 0.5, type: "row" },
+      ],
+    });
+  });
+
+  it("keeps what its properties give in each variant of the component it is in, in one step", async () => {
+    const size = {
+      default: "sm",
+      kind: "choice" as const,
+      members: ["sm", "lg"],
+      name: "size",
+    };
+    const panel = componentDocOf("Panel");
+    const root = {
+      at: { "size=lg": { crossAlign: "center" } },
+      children: [
+        {
+          at: { "size=lg": { props: { size: "lg" } } },
+          component: "Tile",
+          from: "#app",
+          id: "tile",
+          type: "instance",
+        },
+      ],
+      id: "panel",
+      type: "column",
+    } as DesignNode;
+    useComponents.setState({
+      components: [
+        {
+          name: "Tile",
+          origin: "app",
+          properties: [size],
+          slots: [],
+          tree: {
+            at: { "size=lg": { gap: 16 }, "size=sm": { width: 200 } },
+            children: [],
+            gap: 4,
+            id: "root",
+            type: "row",
+          },
+          version: 1,
+        },
+        {
+          name: "Panel",
+          origin: "app",
+          properties: [size],
+          slots: [],
+          tree: root,
+          version: 1,
+        },
+      ],
+    });
+    useDocuments.setState((state) => ({
+      docs: { ...state.docs, [panel]: stateOf(panel, root) },
+    }));
+    select({ frame: panel, nodeId: "tile" });
+    await detachInstances();
+    expect(applied()).toHaveLength(1);
+    expect(useDocuments.getState().docs[panel]?.root).toMatchObject({
+      children: [
+        // Where the panel centres its children, one without a width hugs.
+        {
+          at: { "size=lg": { gap: 16, width: "hug" } },
+          gap: 4,
+          type: "row",
+          width: 200,
+        },
       ],
     });
   });
