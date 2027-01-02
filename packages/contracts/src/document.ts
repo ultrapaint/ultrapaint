@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { Animations, PageChange } from "./animation.ts";
 import { Json, type JsonValue } from "./base.ts";
 import { APP_FROM, SYSTEM_FROM } from "./component-names.ts";
+import { PartsMoved } from "./component-parts.ts";
 
 /**
  * A length: pixels as a number, a design token (`"$spacing-4"`, `"$radius-lg"`) or plain CSS
@@ -990,6 +991,8 @@ export const DocumentEdit = Schema.Struct({
   doc: DocRef,
   /** Content hash the caller last saw; a mismatch is refused as stale. */
   expectedHash: Schema.optional(Schema.String),
+  /** In an app component's tree, what its properties and slots name of each instance `ops` detach. */
+  moved: Schema.optional(Schema.Array(PartsMoved)),
   ops: Schema.Array(DocOp),
 });
 export type DocumentEdit = typeof DocumentEdit.Type;

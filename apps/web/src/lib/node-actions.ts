@@ -17,6 +17,7 @@ import {
   APP_FROM,
   componentOfDoc,
 } from "@ultrapaint/contracts/component-names";
+import type { PartsMoved } from "@ultrapaint/contracts/component-parts";
 import type {
   CombineOperation,
   DesignNode,
@@ -872,7 +873,7 @@ export const nodesOf = (targets: readonly Selection[]) => {
  * Instances of app components detached (ADR 0015), each where it was, with the size it was drawn
  * at there at every breakpoint and in every variant of the component it is in: the nodes its
  * component draws, with its property values and its slots' contents, plain nodes of the page, or of
- * that component, from now on.
+ * that component, from now on, where its properties and slots go on with the nodes.
  */
 export const detachInstances = (target?: Selection) => {
   const { docs } = useDocuments.getState();
@@ -880,7 +881,7 @@ export const detachInstances = (target?: Selection) => {
   const { catalogue, components } = useComponents.getState();
   const breakpoints = currentBreakpoints();
   const sources = { breakpoints, catalogue, fileOf: appFileOf };
-  const byDoc = new Map<string, DocOp[]>();
+  const byDoc = new Map<string, { moved: PartsMoved[]; ops: DocOp[] }>();
   for (const { doc, frame, node } of nodesOf(outermost(actedOn(target)))) {
     const file =
       node.type === "instance" && node.from === APP_FROM
@@ -895,17 +896,21 @@ export const detachInstances = (target?: Selection) => {
     const around = componentOfDoc(doc);
     const within =
       around === null ? undefined : appComponentOf(components, around);
-    const detached = detachedOf(file, node, next, {
+    const { moved, tree } = detachedOf(file, node, next, {
       breakpoints,
       placeAt: (holding) => parentPlaceHolding(path, sources, holding),
       within,
     });
-    byDoc.set(doc, [
-      ...(byDoc.get(doc) ?? []),
-      { ids: [node.id], node: detached, op: "replace" },
-    ]);
+    const edit = byDoc.get(doc) ?? { moved: [], ops: [] };
+    edit.ops.push({ ids: [node.id], node: tree, op: "replace" });
+    edit.moved.push(...(moved ? [moved] : []));
+    byDoc.set(doc, edit);
   }
-  const edits = [...byDoc].map(([doc, ops]) => ({ doc, ops }));
+  const edits = [...byDoc].map(([doc, { moved, ops }]) => ({
+    doc,
+    ops,
+    ...(moved.length > 0 && { moved }),
+  }));
   return edits.length > 0
     ? applyEdits(edits, "Detach from the component")
     : Promise.resolve(null);

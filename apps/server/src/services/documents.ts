@@ -1,4 +1,5 @@
 import { APP_FROM } from "@ultrapaint/contracts/component-names";
+import type { PartsMoved } from "@ultrapaint/contracts/component-parts";
 import {
   type AppComponentFile,
   COMPONENT_EXTENSION,
@@ -45,6 +46,7 @@ import {
   type Found,
 } from "@ultrapaint/design-document/ops";
 import { changedNodes } from "@ultrapaint/design-document/patch";
+import { withPartsMoved } from "@ultrapaint/design-document/properties-around";
 import {
   canvasDocOf,
   canvasOfDoc,
@@ -541,18 +543,20 @@ export class DocumentService extends Context.Service<
       /**
        * An app component's file with its tree edited, or why it cannot be: wrong among the others
        * where it was not before (`problemOf`), or, with `keepParts`, a slot or a property's node
-       * taken out.
+       * taken out. `moved` says what its slots and properties name of an instance detached.
        */
       const componentEdited = Effect.fnUntraced(function* (
         tx: EditTransaction,
         file: AppComponentFile,
         tree: DesignNode,
-        options: ApplyOptions
+        options: ApplyOptions,
+        moved: readonly PartsMoved[]
       ) {
-        const next = withTree(file, tree);
+        const placed = withPartsMoved(file, moved, tree);
+        const next = withTree(placed, tree);
         const others = yield* componentFilesIn(tx);
         const problem =
-          (options.keepParts ? partDroppedBy(tree, file) : undefined) ??
+          (options.keepParts ? partDroppedBy(tree, placed) : undefined) ??
           (problemOf(file, others) === undefined
             ? problemOf(next, others)
             : undefined);
@@ -570,7 +574,8 @@ export class DocumentService extends Context.Service<
         doc: string,
         loaded: Loaded,
         edited: DesignNode,
-        options: ApplyOptions
+        options: ApplyOptions,
+        moved: readonly PartsMoved[] = []
       ) {
         const invalid = (error: { message: string }) =>
           new BadRequest({
@@ -594,7 +599,7 @@ export class DocumentService extends Context.Service<
           yield* tx.write(
             yield* fileOf(doc),
             componentText(
-              yield* componentEdited(tx, read.component, tree, options)
+              yield* componentEdited(tx, read.component, tree, options, moved)
             )
           );
         } else if (canvas === null) {
@@ -843,7 +848,14 @@ export class DocumentService extends Context.Service<
               loaded.root,
               change.ops
             );
-            yield* writeDocument(tx, change.doc, loaded, result.root, options);
+            yield* writeDocument(
+              tx,
+              change.doc,
+              loaded,
+              result.root,
+              options,
+              change.moved
+            );
             // By its file: two spellings of one page are one document.
             finalRoots.set(yield* fileOf(change.doc), {
               doc: change.doc,

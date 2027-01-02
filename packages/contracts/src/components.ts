@@ -14,6 +14,7 @@ import {
   COMPONENT_STATES,
   COMPONENTS_DIR,
 } from "./component-names.ts";
+import { PropertyTarget } from "./component-parts.ts";
 import {
   Border,
   Color,
@@ -240,17 +241,6 @@ export const PropertyKind = Schema.Literals([
   "image",
 ]);
 export type PropertyKind = typeof PropertyKind.Type;
-
-/**
- * Where a property's value goes in an app component's tree: a node's own field for the
- * property's kind (a text's text, an instance's text, a node's visibility, an image's source),
- * or, with `prop`, a property of the component instance the node is.
- */
-export const PropertyTarget = Schema.Struct({
-  node: Schema.String,
-  prop: Schema.optional(Schema.String),
-});
-export type PropertyTarget = typeof PropertyTarget.Type;
 
 /**
  * A property an app component's instance sets (`props`, by the property's name). A choice picks

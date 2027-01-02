@@ -18,6 +18,7 @@ import {
   parentPlaceHolding,
   placeAt,
 } from "./parent-place.ts";
+import { withPartsMoved } from "./properties-around.ts";
 import { childrenOf, walk } from "./tree.ts";
 
 const SOURCES = {
@@ -55,7 +56,7 @@ const detach = (
   detachedOf(file, node, makeIdGenerator(), {
     breakpoints,
     placeAt: (holding) => placeAt(place, holding),
-  });
+  }).tree;
 
 const styleAt = (node: DesignNode, place: ParentPlace, name: string | null) =>
   nodeStyle(resolveAtBreakpoint(node, DEFAULT_BREAKPOINTS, name), {
@@ -820,7 +821,7 @@ describe("detachedOf", () => {
       placeAt: (holding) =>
         parentPlaceHolding([parent, node], SOURCES, holding),
       within,
-    });
+    }).tree;
   };
 
   /** Every variant of the panel at the base and each breakpoint, as the canvas lays them. */
@@ -1046,5 +1047,378 @@ describe("detachedOf", () => {
       md: { width: 200 },
       "size=lg": { width: "fill" },
     });
+  });
+});
+
+describe("the properties of the component around a detached instance", () => {
+  const text = (id: string, fields: object = {}) => ({
+    id,
+    role: "paragraph",
+    text: id,
+    type: "text",
+    ...fields,
+  });
+
+  /** A button in a card: a label, a picture, a badge shown or not, a tone, and an icon inside it. */
+  const button: AppComponentFile = {
+    name: "Button",
+    origin: "app",
+    properties: [
+      {
+        default: "Label",
+        kind: "text",
+        name: "label",
+        targets: [{ node: "label" }],
+      },
+      {
+        default: "plain.png",
+        kind: "image",
+        name: "picture",
+        targets: [{ node: "picture" }],
+      },
+      {
+        default: false,
+        kind: "boolean",
+        name: "isNew",
+        targets: [{ node: "badge" }],
+      },
+      {
+        default: "quiet",
+        kind: "choice",
+        members: ["quiet", "loud", "plain"],
+        name: "tone",
+        targets: [{ node: "icon", prop: "tone" }],
+      },
+      {
+        default: "star",
+        kind: "text",
+        name: "glyph",
+        targets: [{ node: "icon", prop: "glyph" }],
+      },
+    ],
+    slots: [{ default: true, name: "extra", node: "extra" }],
+    tree: {
+      at: { md: { gap: 12 }, "tone=loud": { fill: "red", padding: 8 } },
+      children: [
+        text("label", {
+          at: { "tone=loud": { size: 20 }, "tone=plain": { size: 12 } },
+          size: 14,
+        }),
+        { alt: "", id: "picture", src: "none.png", type: "image" },
+        text("badge"),
+        { component: "Icon", from: "#app", id: "icon", type: "instance" },
+        { children: [], id: "extra", type: "row" },
+      ],
+      fill: "white",
+      gap: 4,
+      id: "root",
+      padding: 4,
+      type: "row",
+    } as unknown as DesignNode,
+    version: 1,
+  };
+  const icon: AppComponentFile = {
+    name: "Icon",
+    origin: "app",
+    properties: [
+      {
+        default: "dot",
+        kind: "text",
+        name: "glyph",
+        targets: [{ node: "glyph" }],
+      },
+      {
+        default: "plain",
+        kind: "choice",
+        members: ["quiet", "loud", "plain"],
+        name: "tone",
+      },
+    ],
+    slots: [],
+    tree: text("glyph", {
+      at: { "tone=loud": { color: "white" }, "tone=quiet": { color: "gray" } },
+    }) as unknown as DesignNode,
+    version: 1,
+  };
+
+  /** A card with a button in it and these properties. */
+  const cardWith = (
+    properties: AppComponentFile["properties"],
+    nested: object = {},
+    slots: AppComponentFile["slots"] = []
+  ): AppComponentFile => ({
+    name: "Card",
+    origin: "app",
+    properties,
+    slots,
+    tree: {
+      children: [
+        text("heading"),
+        {
+          component: "Button",
+          from: "#app",
+          id: "button",
+          type: "instance",
+          ...nested,
+        },
+      ],
+      id: "card",
+      type: "column",
+    } as unknown as DesignNode,
+    version: 1,
+  });
+
+  const setting = (
+    name: string,
+    kind: "boolean" | "image" | "text",
+    first: boolean | string,
+    ...targets: readonly { readonly node: string; readonly prop?: string }[]
+  ) => ({ default: first, kind, name, targets });
+  const choosing = (
+    name: string,
+    members: readonly string[],
+    prop: string
+  ) => ({
+    default: members[0] ?? "",
+    kind: "choice" as const,
+    members,
+    name,
+    targets: [{ node: "button", prop }],
+  });
+
+  /** The card's file after its button is detached, as the server writes it. */
+  const afterDetach = (card: AppComponentFile): AppComponentFile => {
+    const placed = childrenOf(card.tree)[1] as InstanceNode;
+    const { moved, tree: detached } = detachedOf(
+      button,
+      placed,
+      makeIdGenerator(),
+      {
+        breakpoints: DEFAULT_BREAKPOINTS,
+        placeAt: (holding) =>
+          parentPlaceHolding([card.tree, placed], SOURCES, holding),
+        within: card,
+      }
+    );
+    const tree = {
+      ...card.tree,
+      children: [childrenOf(card.tree)[0], detached],
+    } as DesignNode;
+    return { ...withPartsMoved(card, moved ? [moved] : [], tree), tree };
+  };
+
+  /** What is drawn of a tree at a breakpoint, its components too: each layer's style and contents. */
+  const drawnAt = (node: DesignNode, name: string | null): unknown[] => {
+    const at = resolveAtBreakpoint(node, DEFAULT_BREAKPOINTS, name);
+    const file =
+      at.type === "instance"
+        ? [button, icon].find((f) => f.name === at.component)
+        : undefined;
+    if (at.hidden === true) {
+      return ["hidden"];
+    }
+    if (file) {
+      return drawnAt(expandAppInstance(file, at as InstanceNode).tree, name);
+    }
+    return [
+      nodeStyle(at, { ...makeStyleContext(null), ...FREE }),
+      "text" in at ? at.text : undefined,
+      "src" in at ? at.src : undefined,
+      ...childrenOf(node).map((child) => drawnAt(child, name)),
+    ];
+  };
+
+  /** A page's card with these values, as it is drawn at every breakpoint. */
+  const onPage = (card: AppComponentFile, props: InstanceNode["props"]) =>
+    LEVELS.map((name) =>
+      drawnAt(
+        expandAppInstance(card, {
+          component: "Card",
+          from: "#app",
+          id: "mine",
+          props,
+          type: "instance",
+        }).tree,
+        name
+      )
+    );
+
+  /** A card with its button detached, and each card with these values, drawn before and now. */
+  const detachedIn = (
+    card: AppComponentFile,
+    values: readonly NonNullable<InstanceNode["props"]>[]
+  ) => {
+    const after = afterDetach(card);
+    const all = [{}, ...values];
+    return {
+      after,
+      before: all.map((props) => onPage(card, props)),
+      now: all.map((props) => onPage(after, props)),
+    };
+  };
+
+  const targetsOf = (card: AppComponentFile, name: string) =>
+    card.properties.find((p) => p.name === name)?.targets;
+  const layersOf = (card: AppComponentFile) =>
+    childrenOf(childrenOf(card.tree)[1] as DesignNode);
+
+  it("goes on giving every card its own text, over the one the button had", () => {
+    const { after, before, now } = detachedIn(
+      cardWith(
+        [setting("action", "text", "Open", { node: "button", prop: "label" })],
+        { props: { label: "Own words" } }
+      ),
+      [{ action: "Book a table" }, { action: "" }]
+    );
+    expect(now).toEqual(before);
+    const [label] = layersOf(after);
+    expect(label).toMatchObject({ text: "Open" });
+    expect(targetsOf(after, "action")).toEqual([{ node: label?.id }]);
+  });
+
+  it("goes on setting its other layers, in the order it had them", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([
+        setting(
+          "action",
+          "text",
+          "Open",
+          { node: "button", prop: "label" },
+          { node: "heading" }
+        ),
+      ]),
+      [{ action: "Book" }]
+    );
+    expect(now).toEqual(before);
+    expect(targetsOf(after, "action")).toEqual([
+      { node: layersOf(after)[0]?.id },
+      { node: "heading" },
+    ]);
+  });
+
+  it("goes on showing a layer, hiding the button and giving a picture", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([
+        setting("marked", "boolean", true, { node: "button", prop: "isNew" }),
+        setting("button shown", "boolean", true, { node: "button" }),
+        // The editor makes a property of a nested picture a text.
+        setting("photo", "text", "a.png", { node: "button", prop: "picture" }),
+      ]),
+      [
+        { marked: false },
+        { "button shown": false },
+        { "button shown": false, marked: false, photo: "b.png" },
+      ]
+    );
+    expect(now).toEqual(before);
+    expect(after.properties.find((p) => p.name === "photo")?.kind).toBe(
+      "image"
+    );
+  });
+
+  it("makes a choice of the button's look one of the card's variants", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([choosing("emphasis", ["quiet", "loud", "plain"], "tone")], {
+        at: { "emphasis=loud": { props: { label: "Loud" } } },
+        props: { tone: "plain" },
+      }),
+      [{ emphasis: "loud" }, { emphasis: "plain" }]
+    );
+    expect(now).toEqual(before);
+    expect(childrenOf(after.tree)[1]?.at).toEqual({
+      "emphasis=loud": { fill: "red", padding: 8 },
+      md: { gap: 12 },
+    });
+  });
+
+  it("goes on setting a component nested deeper, which stays an instance", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([
+        choosing("emphasis", ["quiet", "loud"], "tone"),
+        setting("glyph", "text", "sun", { node: "button", prop: "glyph" }),
+      ]),
+      [{ emphasis: "loud" }, { emphasis: "loud", glyph: "moon" }]
+    );
+    expect(now).toEqual(before);
+    const [, , , inner] = layersOf(after);
+    expect(inner).toMatchObject({
+      props: { glyph: "sun", tone: "quiet" },
+      type: "instance",
+    });
+    expect(inner).not.toHaveProperty("at");
+    expect(targetsOf(after, "glyph")).toEqual([
+      { node: inner?.id, prop: "glyph" },
+    ]);
+    expect(targetsOf(after, "emphasis")).toEqual([
+      { node: inner?.id, prop: "tone" },
+    ]);
+  });
+
+  it("keeps a breakpoint's value over every card's own, though it is the default", () => {
+    const { after, before, now } = detachedIn(
+      cardWith(
+        [
+          setting("action", "text", "Open", { node: "button", prop: "label" }),
+          setting("marked", "boolean", false, {
+            node: "button",
+            prop: "isNew",
+          }),
+          choosing("emphasis", ["quiet", "loud"], "tone"),
+        ],
+        {
+          at: {
+            lg: { props: { isNew: null } },
+            md: { props: { label: "Open", tone: "quiet" } },
+            xl: { props: { label: null } },
+          },
+        }
+      ),
+      [
+        { action: "Book" },
+        { action: "Book", emphasis: "loud", marked: true },
+        { emphasis: "loud" },
+      ]
+    );
+    expect(now).toEqual(before);
+    expect(layersOf(after)[0]?.at).toMatchObject({
+      md: { text: "Open" },
+      xl: { text: "Label" },
+    });
+  });
+
+  it("draws the last of two properties that set the button alike, and lets go of the other", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([
+        setting("first", "text", "One", { node: "button", prop: "label" }),
+        setting("last", "text", "Two", { node: "button", prop: "label" }),
+      ]),
+      [{ first: "Mine" }, { last: "Mine" }]
+    );
+    expect(now).toEqual(before);
+    expect(after.properties.map(({ targets }) => targets?.length)).toEqual([
+      1, 1,
+    ]);
+  });
+
+  it("lets go of a property that what the button changes of its layer wins over", () => {
+    const { after, before, now } = detachedIn(
+      cardWith(
+        [setting("action", "text", "Open", { node: "button", prop: "label" })],
+        { overrides: { label: { text: "Always" } } }
+      ),
+      [{ action: "Book" }]
+    );
+    expect(now).toEqual(before);
+    expect(layersOf(after)[0]).toMatchObject({ text: "Always" });
+  });
+
+  it("keeps the slot the button was, as the one in its layers", () => {
+    const card = cardWith([], { children: [text("inside")] }, [
+      { name: "action", node: "button" },
+    ]);
+    const after = afterDetach(card);
+    expect(after.slots).toEqual([
+      { name: "action", node: layersOf(after)[4]?.id },
+    ]);
   });
 });

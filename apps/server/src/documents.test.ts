@@ -1,5 +1,6 @@
 import path from "node:path";
 import { assert, describe } from "@effect/vitest";
+import { componentDocOf } from "@ultrapaint/contracts/component-names";
 import { childrenOf } from "@ultrapaint/design-document/tree";
 import { Effect, FileSystem } from "effect";
 import { OpenProject, type ProjectServices } from "./project.ts";
@@ -238,6 +239,91 @@ describe("an app component's instance on a page (ADR 0015)", () => {
               "designs/promo.page.json": PAGE,
             },
           })
+        ),
+        Effect.scoped
+      )
+  );
+});
+
+describe("an instance detached in an app component's tree (ADR 0015)", () => {
+  /** A banner whose headline sets its button's label, and whose slot is the button. */
+  const BANNER = {
+    name: "Banner",
+    origin: "app",
+    properties: [
+      {
+        default: "Open",
+        kind: "text",
+        name: "headline",
+        targets: [{ node: "title" }, { node: "button", prop: "label" }],
+      },
+    ],
+    slots: [{ default: true, name: "body", node: "button" }],
+    tree: {
+      children: [
+        { id: "title", role: "heading", text: "Open", type: "text" },
+        { component: "Button", from: "#app", id: "button", type: "instance" },
+      ],
+      id: "root",
+      type: "column",
+    },
+    version: 1,
+  };
+  const LAYERS = {
+    children: [{ id: "label", role: "paragraph", text: "Open", type: "text" }],
+    id: "layers",
+    type: "row",
+  } as const;
+  const FILE = "designs/components/Banner.component.json";
+
+  it.effect(
+    "leaves the component's properties and slots on its layers, and one undo takes both back",
+    () =>
+      Effect.gen(function* () {
+        const { repo } = yield* ProjectFixture;
+        const fs = yield* FileSystem.FileSystem;
+        const saved = Effect.map(
+          fs.readFileString(path.join(repo, FILE)),
+          (text): typeof BANNER => JSON.parse(text)
+        );
+        yield* project(
+          Effect.flatMap(DocumentService, (d) =>
+            d.apply({
+              edits: [
+                {
+                  doc: componentDocOf("Banner"),
+                  moved: [
+                    {
+                      node: "button",
+                      slot: "layers",
+                      targets: [
+                        { property: "headline", to: [{ node: "label" }] },
+                      ],
+                    },
+                  ],
+                  ops: [{ ids: ["button"], node: LAYERS, op: "replace" }],
+                },
+              ],
+            })
+          )
+        );
+        const detached = yield* saved;
+        assert.deepStrictEqual(detached.properties, [
+          {
+            default: "Open",
+            kind: "text",
+            name: "headline",
+            targets: [{ node: "title" }, { node: "label" }],
+          },
+        ]);
+        assert.deepStrictEqual(detached.slots, [
+          { default: true, name: "body", node: "layers" },
+        ]);
+        yield* project(Effect.flatMap(EditService, (e) => e.undo));
+        assert.deepStrictEqual(yield* saved, BANNER);
+      }).pipe(
+        Effect.provide(
+          ProjectTest({ files: { [FILE]: `${JSON.stringify(BANNER)}\n` } })
         ),
         Effect.scoped
       )

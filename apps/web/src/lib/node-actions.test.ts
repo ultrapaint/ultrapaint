@@ -12,7 +12,11 @@ import type {
   InstanceNode,
 } from "@ultrapaint/contracts/document";
 import { applyOps } from "@ultrapaint/design-document/ops";
-import { canvasDocOf, canvasOfDoc } from "@ultrapaint/design-document/tree";
+import {
+  canvasDocOf,
+  canvasOfDoc,
+  walk,
+} from "@ultrapaint/design-document/tree";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { endDrag, useDrag } from "../canvas/drag.ts";
 import { useCanvasPicks } from "../state/canvas-picks.ts";
@@ -1426,5 +1430,84 @@ describe("detaching an instance (ADR 0015)", () => {
         },
       ],
     });
+  });
+
+  it("gives the properties of the component it is in to its layers, in the same step", async () => {
+    const card = componentDocOf("Card");
+    const root = {
+      children: [
+        {
+          component: "Tile",
+          from: "#app",
+          id: "tile",
+          props: { title: "Own words" },
+          type: "instance",
+        },
+      ],
+      id: "card",
+      type: "column",
+    } as DesignNode;
+    useComponents.setState({
+      components: [
+        {
+          name: "Tile",
+          origin: "app",
+          properties: [
+            {
+              default: "Title",
+              kind: "text",
+              name: "title",
+              targets: [{ node: "title" }],
+            },
+          ],
+          slots: [],
+          tree: {
+            children: [text("title")],
+            id: "root",
+            type: "row",
+          },
+          version: 1,
+        },
+        {
+          name: "Card",
+          origin: "app",
+          properties: [
+            {
+              default: "Open",
+              kind: "text",
+              name: "action",
+              targets: [{ node: "tile", prop: "title" }],
+            },
+          ],
+          slots: [],
+          tree: root,
+          version: 1,
+        },
+      ],
+    });
+    useDocuments.setState((state) => ({
+      docs: { ...state.docs, [card]: stateOf(card, root) },
+    }));
+    select({ frame: card, nodeId: "tile" });
+    await detachInstances();
+    const [step, ...others] = applied();
+    expect(others).toEqual([]);
+    const now = useDocuments.getState().docs[card]?.root;
+    const label = Array.from(now ? walk(now) : []).find(
+      (node) => node.type === "text" && node.text === "Open"
+    );
+    expect(label).toBeDefined();
+    expect(step?.edits).toMatchObject([
+      {
+        doc: card,
+        moved: [
+          {
+            node: "tile",
+            targets: [{ property: "action", to: [{ node: label?.id }] }],
+          },
+        ],
+        ops: [{ ids: ["tile"], op: "replace" }],
+      },
+    ]);
   });
 });
