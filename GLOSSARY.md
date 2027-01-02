@@ -981,8 +981,9 @@ The file is longer than one read, so search it for a term's bold name or read it
   out, a member renamed, a slot added, taken out or made the default, one thing of a system
   component's look — a part's style at a place, an optional part left out, a slot's content, the
   item template — or a note added or taken out) is made by `ComponentService.change` on the file
-  as it is in the step, a rename followed into the variants its tree keeps and every instance's
-  props (`instanceOps`, of the documents as they are in the step), in one undo step: from the
+  as it is in the step, a rename followed into the variants its tree and its variations keep
+  (`variantsFollowed`) and every instance's props (`instanceOps`), in every document and its
+  variations not in use as they are in the step (`ApplyStep.follow`), in one undo step: from the
   editor, and from an agent through `handoff`'s "change" (ADR 0017). A system component with no
   file is changed from its default look, its file started in the same step. Every write of a
   component's file reads it inside the step.

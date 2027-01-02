@@ -432,9 +432,16 @@ and `from`, since a nested instance's component is a field, not structure (`layO
 
 Every change the editor makes to a component's file (properties, slots, a look, a note, `usage`)
 is made by `ComponentService.change` on the file as it is, under the journal, so the inspector,
-the Library and an agent never lose each other's changes. `DocumentService.apply`'s `alongside`
-reads the documents as they are in the step (`ApplyStep`), so a rename's instance edits are made
-inside its undo step.
+the Library and an agent never lose each other's changes. A property, or a choice's member, renamed
+or taken out is followed inside its undo step by every instance that sets it in its own props, at
+its base and at each breakpoint (`instanceOps`): on every page, in a state too, on every canvas, in
+the other app components, and in the variations not in use of each (ADR 0021). What an instance
+override sets of a nested instance's props, and a property that sets a nested instance's, keep the
+name they were written with. The variants of a choice's members follow in the component's tree and
+in its own variations (`variantsFollowed`). `ApplyStep.follow` takes the change to the documents as
+they are in the step, and a detach reads and writes them the same way. Only a file the change
+reaches is written. One that cannot be read is left as it is and the change goes ahead: its values
+of a property renamed draw the default until they are set again.
 
 A change to any document reaches editors as a `DocumentPatch` against the state the server last
 published (`from`): the nodes new or changed (`changedNodes`), a node no one names gone. The

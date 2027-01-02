@@ -18,11 +18,16 @@ import {
   VariationsFile,
   variationsFileOf,
 } from "@ultrapaint/contracts/variations";
+import { makeIdGenerator } from "@ultrapaint/design-document/ids";
 import { LAYER_SEPARATOR } from "@ultrapaint/design-document/instance-layers";
+import { applyOps } from "@ultrapaint/design-document/ops";
+import type { Follow } from "@ultrapaint/design-document/overrides-following";
+import { mapTree } from "@ultrapaint/design-document/properties-around";
 import {
   childrenOf,
   idsOf,
   PAGE_EXTENSION,
+  sameJson,
   walk,
 } from "@ultrapaint/design-document/tree";
 import { CANVAS_FILE } from "@ultrapaint/shared/canvas";
@@ -262,6 +267,74 @@ export const drawnWith = (
   };
   const drawn = swap(root);
   return found ? drawn : null;
+};
+
+/**
+ * The document drawn with a variation's tree in its node's place, where each id of the tree names
+ * the tree's own node: a node moved out of the thing on the page since is in both, and there it
+ * takes another id. The tree alone where the document does not draw its node.
+ */
+const inItsPlace = (root: DesignNode | null, tree: DesignNode): DesignNode => {
+  if (root === null) {
+    return tree;
+  }
+  const own = new Set(idsOf(tree));
+  const apart = mapTree(root, (node) =>
+    node.id !== tree.id && own.has(node.id)
+      ? { ...node, id: `${node.id}~` }
+      : node
+  );
+  return drawnWith(apart, tree) ?? tree;
+};
+
+/** The sets with each variation not in use as `change` leaves its tree: the same sets where none changes. */
+export const withTrees = (
+  sets: VariationSets,
+  change: (tree: DesignNode) => DesignNode
+): VariationSets => {
+  let changed = false;
+  const next = Object.entries(sets).map(
+    ([id, set]): readonly [string, VariationSet] => [
+      id,
+      {
+        ...set,
+        variations: set.variations.map((variation) => {
+          const tree = variation.tree && change(variation.tree);
+          if (!tree || sameJson(tree, variation.tree)) {
+            return variation;
+          }
+          changed = true;
+          return { ...variation, tree };
+        }),
+      },
+    ]
+  );
+  return changed ? Object.fromEntries(next) : sets;
+};
+
+/**
+ * A document's variations not in use with a change followed in them (ADR 0015), each in its
+ * node's place, where its layers sit as they would with it in use; with what could not be read.
+ * Throws where a tree to change is one no edit would leave, as `applyOps` does.
+ */
+export const setsFollowed = (
+  sets: VariationSets,
+  root: DesignNode | null,
+  follow: Follow
+): { readonly sets: VariationSets; readonly unread: readonly string[] } => {
+  const unreadable = new Set<string>();
+  const followed = withTrees(sets, (tree) => {
+    const { ops, unread } = follow(inItsPlace(root, tree));
+    for (const name of unread) {
+      unreadable.add(name);
+    }
+    const ids = new Set(idsOf(tree));
+    const own = ops.filter((op) => "id" in op && ids.has(op.id));
+    return own.length === 0
+      ? tree
+      : applyOps(tree, own, { canvas: false, next: makeIdGenerator() }).root;
+  });
+  return { sets: followed, unread: [...unreadable] };
 };
 
 /**
