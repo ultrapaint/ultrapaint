@@ -63,14 +63,15 @@ describe("detachedOf", () => {
   it("gives back the layer a component was made of, its breakpoints too", () => {
     const row: DesignNode = {
       at: {
-        lg: { gap: 16, hidden: false, minHeight: 44, width: 400 },
-        md: { margin: { top: 8 } },
+        lg: { gap: 16, hidden: false, minHeight: 44, order: 0, width: 400 },
+        md: { margin: { top: 8 }, order: -1 },
         xl: { gap: 24 },
       },
       children: [{ id: "c", role: "paragraph", text: "Done", type: "text" }],
       gap: 8,
       id: "r1",
       minHeight: 60,
+      order: 2,
       type: "row",
       width: "fill",
     };
@@ -249,6 +250,15 @@ describe("detachedOf", () => {
       at: { lg: { hidden: true }, md: { hidden: false } },
       hidden: true,
     });
+  });
+
+  it("keeps the instance's order over the root's, and the root's where it sets none", () => {
+    const file = componentOf({ at: { lg: { order: 3 } }, order: 2 });
+    const placed = instance({ at: { md: { order: 0 } } });
+    const tree = detach(file, placed, IN_ROW);
+    expect(tree).toMatchObject({ at: { md: { order: 0 } }, order: 2 });
+    expect(tree.at).not.toHaveProperty("lg");
+    expect(asDetached(tree, IN_ROW)).toEqual(onCanvas(file, placed, IN_ROW));
   });
 
   it("leaves out a position of the root's own", () => {

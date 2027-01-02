@@ -1,10 +1,10 @@
 /**
  * An app component's instance and its component's root, which are one box on the page (ADR 0015):
- * the instance says where it sits, and the root may set a size, a margin or `hidden` of its own.
- * The canvas lays the instance's style over the root's, each at the breakpoint drawn. The HTML
- * writes that (`declarationsOver`), and a detached instance is the one node that comes closest to
- * it at every breakpoint (`detachedOf`), both reading what stays of the root's off the same styles
- * (`leftInForce`).
+ * the instance says where it sits, and the root may set a size, a margin, an order or `hidden` of
+ * its own. The canvas lays the instance's style over the root's, each at the breakpoint drawn. The
+ * HTML writes that (`declarationsOver`), and a detached instance is the one node that comes
+ * closest to it at every breakpoint (`detachedOf`), both reading what stays of the root's off the
+ * same styles (`leftInForce`).
  */
 import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import type { DesignNode, InstanceNode } from "@ultrapaint/contracts/document";

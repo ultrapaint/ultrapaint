@@ -268,20 +268,21 @@ drawn on it.
 ## An instance keeps where its layer sat, at every breakpoint
 
 Making a component of a layer splits it in two (`appComponentFrom`): where it sits (the fields of
-`PLACEMENT`, such as its size, margin and `hidden`) stays on the instance, and its look goes to the
-component's tree. The split takes the node's own values and each breakpoint's alike, so the page is
-drawn as before at every width, and another instance takes none of the first one's place. Several
-layers made one component each keep their size inside it.
+`PLACEMENT`, such as its size, margin, `order` and `hidden`) stays on the instance, and its look
+goes to the component's tree. The split takes the node's own values and each breakpoint's alike, so
+the page is drawn as before at every width, and another instance takes none of the first one's
+place. Several layers made one component each keep their size and order inside it.
 
-A root may still set a size, a margin or `hidden` of its own, at any breakpoint. The canvas lays the
-instance's styles over the root's, each as it resolves at the breakpoint drawn, and that is the
-reference. So what the instance sets from a breakpoint holds at the larger ones too, whatever the
-root sets there, except where its styles leave the root's in force: a fixed width under an instance
-that fills across a column or along a row that hugs, the other sides of a margin, a root that is
-hidden. The copied HTML writes those same styles, and detaching (`detachedOf`) gives the one node
-that comes closest to them at every breakpoint. Both read what stays of the root's off the two styles (`leftInForce`), so no
-second list says which fields of `PLACEMENT` a root may hold. Laying the two together breakpoint by
-breakpoint on the canvas was turned down: it would redraw pages made before.
+A root may still set a size, a margin, an order or `hidden` of its own, at any breakpoint. The
+canvas lays the instance's styles over the root's, each as it resolves at the breakpoint drawn, and
+that is the reference. So what the instance sets from a breakpoint holds at the larger ones too,
+whatever the root sets there, except where its styles leave the root's in force: a fixed width
+under an instance that fills across a column or along a row that hugs, the other sides of a margin,
+a root that is hidden. The copied HTML writes those same styles, and detaching (`detachedOf`) gives
+the one node that comes closest to them at every breakpoint. Both read what stays of the root's off
+the two styles (`leftInForce`), so no second list says which fields of `PLACEMENT` a root may hold.
+Laying the two together breakpoint by breakpoint on the canvas was turned down: it would redraw
+pages made before.
 
 Leaving a node's whole `at` on one side was turned down: in the tree, it gives every other instance
 the first one's size, and on the instance it takes the look's breakpoints out of the component. The
