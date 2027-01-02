@@ -337,6 +337,26 @@ narrow for it.
 An instance's fill or corners over a root that is a vector are left out, for a vector's are its
 paths'. A border by sides over the root's takes the instance's line style on every side.
 
+## The properties around a detached instance go on setting its layers
+
+A property of a component can set one of an instance in its tree: a card's `action` is its button's
+`label`. Detaching that button leaves every instance of the card as it was, for what a page sets
+there is the page's own words, pictures and choices. The layers are worked out with the property's
+default over the instance's own value, as the canvas draws them, and the property names the layers
+that show its value: a text's, a picture's, whether a layer shows, or the property of a component
+nested deeper, which stays an instance (`detachedWithin`). A slot of the card that was the button
+is the button's own default slot's container.
+
+A choice that sets one of the instance's has no such target in layers, whose look is no property.
+Its members become variants: what each gives the layers is written under `<property>=<member>`,
+where it changes from the default's. A value the instance sets from a breakpoint still wins over
+the property there, so it is written there, even where it is the property's default.
+
+The editor sends what moved with the operation (`PartsMoved`), and the component's tree, properties
+and slots are saved together (`withPartsMoved`), one undo step. Reading it off the trees on the
+server was turned down: two trees do not say which layer followed which property. So were refusing
+to detach such an instance, and dropping the property with a message.
+
 ## An instance's layers are changed on the page, for that instance alone
 
 A click steps into an instance as into a group; a double-click goes one level deeper and never

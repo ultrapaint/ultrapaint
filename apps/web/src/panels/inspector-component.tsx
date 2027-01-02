@@ -8,12 +8,12 @@
 
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import { metaOf, type PropMeta } from "@ultrapaint/contracts/catalogue";
+import type { PropertyTarget } from "@ultrapaint/contracts/component-parts";
 import type {
   AppComponentFile,
   ComponentChange,
   ComponentProperty,
   PropertyKind,
-  PropertyTarget,
 } from "@ultrapaint/contracts/components";
 import type { DesignNode } from "@ultrapaint/contracts/document";
 import { isContainer, nodeLabel } from "@ultrapaint/design-document/tree";

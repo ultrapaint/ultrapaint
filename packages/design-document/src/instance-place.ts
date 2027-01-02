@@ -12,6 +12,7 @@ import {
   isVariantKey,
   variantKey,
 } from "@ultrapaint/contracts/component-names";
+import type { PartsMoved } from "@ultrapaint/contracts/component-parts";
 import type { AppComponentFile } from "@ultrapaint/contracts/components";
 import {
   type BoxBorder,
@@ -45,6 +46,7 @@ import {
 } from "./css.ts";
 import { type IdGenerator, idPrefix } from "./ids.ts";
 import { FREE } from "./parent-place.ts";
+import { detachedWithin } from "./properties-around.ts";
 import { sameJson, walk } from "./tree.ts";
 
 type Fields = Record<string, unknown>;
@@ -332,44 +334,6 @@ const placedOver = (
   } as DesignNode;
 };
 
-/**
- * An instance without the props the canvas never draws from a variant's key: those that a property
- * of the component it is in sets (`targets`), which are the property's in every variant.
- */
-const withoutTargeted = (
-  instance: InstanceNode,
-  within: AppComponentFile | undefined
-): InstanceNode => {
-  const targeted = new Set(
-    (within?.properties ?? []).flatMap(({ targets = [] }) =>
-      targets.flatMap(({ node, prop }) =>
-        node === instance.id && prop !== undefined ? [prop] : []
-      )
-    )
-  );
-  if (targeted.size === 0) {
-    return instance;
-  }
-  const at = Object.fromEntries(
-    Object.entries((instance.at ?? {}) as Record<string, Fields>).map(
-      ([name, set]) => [
-        name,
-        isVariantKey(name) && set.props !== undefined
-          ? {
-              ...set,
-              props: Object.fromEntries(
-                Object.entries(set.props as Fields).filter(
-                  ([prop]) => !targeted.has(prop)
-                )
-              ),
-            }
-          : set,
-      ]
-    )
-  );
-  return { ...instance, at } as InstanceNode;
-};
-
 /** A variant of the component an instance is in: its key in `at`, and the property it is of. */
 interface Variant {
   readonly key: string;
@@ -421,56 +385,86 @@ const levelsOf = (
   }),
 ];
 
+/** An instance's layers in its place, and what the component it is in names in them. */
+export interface Detached {
+  /** What the properties and the slots that named the instance name now (`withPartsMoved`). */
+  readonly moved: PartsMoved | undefined;
+  readonly tree: DesignNode;
+}
+
 /**
  * An instance detached from its component (ADR 0015): the tree it draws at every breakpoint, and in
  * every variant of the component it is in that it sets a property in, with its property values
  * there, its choices' overrides and its slots' contents baked in, its nodes given new ids by
  * `next`, and its root with the instance's own look and where the instance was, as close to how it
- * was drawn there as one node comes. Nested components stay instances.
+ * was drawn there as one node comes. What the properties of the component it is in set in it, they
+ * set in those nodes (`detachedWithin`). Nested components stay instances.
  */
 export const detachedOf = (
   file: AppComponentFile,
   placed: InstanceNode,
   next: IdGenerator,
   { breakpoints, placeAt, within }: InstancePlace
-): DesignNode => {
-  const instance = withoutTargeted(placed, within);
+): Detached => {
   const types = new Map(
     Array.from(walk(file.tree), (node) => [node.id, node.type] as const)
   );
   // The layers come in one order at every level, and each keeps its one id: a file made by
   // hand may say the same id twice, so it is the order that tells them.
   const ids: string[] = [];
-  const drawnWith = (props: InstanceNode["props"]) => {
-    let n = 0;
-    return expandAppInstance(file, { ...instance, props }, (id) => {
-      const given = ids[n] ?? next(idPrefix(types.get(id) ?? "n"));
-      ids[n] = given;
-      n += 1;
-      return given;
-    }).tree;
-  };
-  const versionAt = (level: Omit<Level, "place">): DrawnAt => {
-    const drawn = resolveHolding(instance, level.holds) as InstanceNode;
-    return {
-      ...level,
-      instance: drawn,
-      node: drawnWith(drawn.props),
-      place: placeAt(level.holds),
+  const idOf = new Map<string, string>();
+  const layersOf = (instance: InstanceNode): DesignNode => {
+    const drawnWith = (props: InstanceNode["props"]) => {
+      let n = 0;
+      return expandAppInstance(file, { ...instance, props }, (id) => {
+        const given = ids[n] ?? next(idPrefix(types.get(id) ?? "n"));
+        ids[n] = given;
+        idOf.set(id, given);
+        n += 1;
+        return given;
+      }).tree;
     };
+    const versionAt = (level: Omit<Level, "place">): DrawnAt => {
+      const drawn = resolveHolding(instance, level.holds) as InstanceNode;
+      return {
+        ...level,
+        instance: drawn,
+        node: drawnWith(drawn.props),
+        place: placeAt(level.holds),
+      };
+    };
+    const [base, ...over] = levelsOf(
+      breakpoints,
+      variantsSet(instance, within)
+    );
+    const versions = [versionAt(base), ...over.map(versionAt)] as const;
+    const drawn = versions.map((version) => ({
+      ...version,
+      node: resolveHolding(version.node, version.holds),
+    }));
+    const tree = lookOver(treeAcross(versions), instance, drawn);
+    return placedOver(
+      instance.animation === undefined
+        ? tree
+        : ({ ...tree, animation: instance.animation } as DesignNode),
+      instance,
+      drawn
+    );
   };
-  const [base, ...over] = levelsOf(breakpoints, variantsSet(instance, within));
-  const versions = [versionAt(base), ...over.map(versionAt)] as const;
-  const drawn = versions.map((version) => ({
-    ...version,
-    node: resolveHolding(version.node, version.holds),
-  }));
-  const tree = lookOver(treeAcross(versions), instance, drawn);
-  return placedOver(
-    instance.animation === undefined
-      ? tree
-      : ({ ...tree, animation: instance.animation } as DesignNode),
-    instance,
-    drawn
+  const { targets, tree } = detachedWithin(
+    placed,
+    within,
+    breakpoints,
+    layersOf
   );
+  const inside = file.slots.find((one) => one.default)?.node;
+  const isSlot = within?.slots.some(({ node }) => node === placed.id) === true;
+  const slot = isSlot && inside !== undefined ? idOf.get(inside) : undefined;
+  return {
+    moved:
+      targets.length > 0 || slot !== undefined
+        ? { node: placed.id, targets, ...(slot !== undefined && { slot }) }
+        : undefined,
+    tree,
+  };
 };
