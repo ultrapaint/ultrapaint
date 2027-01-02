@@ -41,15 +41,15 @@ export interface FollowSources extends Omit<PlaceSources, "fileOf"> {
   readonly moved: ReadonlyMap<string, readonly PartsMoved[]>;
 }
 
-/** What a document takes for its overrides to follow. */
+/** What a document takes to follow a change of a component it places. */
 export interface Following {
-  /** One for each instance whose overrides change, and no other. */
+  /** Of each instance that changes, and no other. */
   readonly ops: readonly DocOp[];
-  /** The components with no file to be read that such an override is reached through. */
+  /** The components with no file to be read that an instance override to follow is reached through. */
   readonly unread: readonly string[];
 }
 
-/** Follows a detach in one document, or in a component's own tree. */
+/** Follows a change of a component in one document, or in a component's own tree. */
 export type Follow = (root: DesignNode) => Following;
 
 /** An instance that was detached, as an instance that draws its component reaches it. */

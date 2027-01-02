@@ -13,19 +13,17 @@
 
 import type { Catalogue } from "@ultrapaint/contracts/catalogue";
 import {
-  appComponentsIn,
   COMPONENT_EXTENSION,
   COMPONENTS_DIR,
   type ComponentChange,
   type ComponentEntry,
   type ComponentFile,
   type ComponentList,
-  componentDocOf,
   componentFileOf,
   componentsIn,
   ROOT_SLOT,
 } from "@ultrapaint/contracts/components";
-import type { DesignNode, DocumentEdit } from "@ultrapaint/contracts/document";
+import type { DesignNode } from "@ultrapaint/contracts/document";
 import {
   BadRequest,
   type Conflict,
@@ -49,14 +47,17 @@ import {
   changedComponent,
   componentText,
   instanceOps,
+  isFollowed,
   problemAddedBy,
   problemOf,
   readComponentFile,
+  variantsFollowed,
 } from "./component-files.ts";
 import { DesignFiles } from "./design-files.ts";
 import { type ApplyStep, DocumentService } from "./documents.ts";
 import { type EditFailure, EditService } from "./edit.ts";
 import { ProjectPaths } from "./project-paths.ts";
+import { variationsCodec, withTrees, writeSets } from "./variations-file.ts";
 
 /** The undo step a change is named by: a look's part at its place, else the component. */
 const labelOf = (name: string, made: ComponentChange) => {
@@ -165,8 +166,8 @@ export class ComponentService extends Context.Service<
      * slots, one thing of a system component's look, a note added (its id made here) or taken
      * out. A system component with no file is changed from its default look, its file started
      * in the same undo step. A property or a member renamed or taken out follows into the
-     * variants its tree keeps and every instance's props, in every document as it is in the same
-     * undo step.
+     * variants its tree keeps and every instance's props, in every document and in the
+     * variations not in use, its own among them, as they are in the same undo step.
      * `alongside` writes other files in that step, before the component's: the design system,
      * for a token made with the change (ADR 0013).
      */
@@ -255,25 +256,24 @@ export class ComponentService extends Context.Service<
       });
 
       /**
-       * The documents' operations that bring the instances of `name` along with a change: every
-       * page and canvas, and every other app component's tree, as they are in the step.
+       * The variations not in use of an app component's own tree brought along with a change to
+       * its properties, in the step; a file that cannot be read is left as it is.
        */
-      const instanceEdits = Effect.fnUntraced(function* (
-        step: ApplyStep,
+      const ownVariations = Effect.fnUntraced(function* (
+        { tx }: ApplyStep,
         name: string,
         made: ComponentChange
       ) {
-        const trees = [
-          ...(yield* step.all),
-          ...(yield* Effect.forEach(
-            appComponentsIn(yield* components).filter((c) => c.name !== name),
-            (c) => step.get(componentDocOf(c.name))
-          )),
-        ];
-        return trees.flatMap((state): DocumentEdit[] => {
-          const ops = state.root ? instanceOps(state.root, name, made) : [];
-          return ops.length > 0 ? [{ doc: state.doc, ops }] : [];
-        });
+        const file = variationsFileOf(repoOf(componentFileOf(name)));
+        const sets = yield* tx
+          .readDocument(file, variationsCodec(file))
+          .pipe(Effect.catchTag("Conflict", () => Effect.succeed({})));
+        const followed = withTrees(sets, (tree) =>
+          variantsFollowed(tree, made)
+        );
+        if (followed !== sets) {
+          yield* writeSets(tx, file, followed);
+        }
       });
 
       /** A component's file as it is on disk now: what it reads as, or null when there is none. */
@@ -297,8 +297,9 @@ export class ComponentService extends Context.Service<
       /**
        * A component's file written as `next` makes it of the file as it is under the journal (null
        * when there is none), so a change made since the editor read it stays (a tree edited in
-       * place, a note added); with `follow`, the instances of the component in every document
-       * follow it in the same step, read in it too. Every write of a component's file is this.
+       * place, a note added); with `follow`, the variants its own variations keep and its
+       * instances in every document, in the variations not in use too, follow it in the same step,
+       * read in it too. Every write of a component's file is this.
        */
       const changeFile = Effect.fnUntraced(function* (
         name: string,
@@ -323,9 +324,14 @@ export class ComponentService extends Context.Service<
             );
             yield* step.tx.write(repoOf(file), componentText(changed));
             saved = changed;
-            return follow && changed.origin === "app"
-              ? yield* instanceEdits(step, name, follow)
-              : undefined;
+            if (!(follow && isFollowed(follow)) || changed.origin !== "app") {
+              return;
+            }
+            yield* ownVariations(step, name, follow);
+            return yield* step.follow((tree) => ({
+              ops: instanceOps(tree, name, follow),
+              unread: [],
+            }));
           })
         );
         yield* publish;

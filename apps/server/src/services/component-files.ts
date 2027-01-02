@@ -11,7 +11,8 @@
  *
  * Changing an app component's properties follows them everywhere they are named: a property or
  * a choice's member renamed or taken out is renamed or taken out of the variants its tree keeps
- * (`at["size=lg"]`), and of every instance's props (`instanceOps`, the edits of each document).
+ * (`at["size=lg"]`, `variantsFollowed`, for its variations too), and of every instance's props
+ * (`instanceOps`, the edits of each document).
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
@@ -33,12 +34,8 @@ import type { DesignNode, DocOp } from "@ultrapaint/contracts/document";
 import { appComponentCycle } from "@ultrapaint/design-document/app-components";
 import { serialise } from "@ultrapaint/design-document/factories";
 import { styleAt, withStyle } from "@ultrapaint/design-document/look-places";
-import {
-  childrenOf,
-  findNode,
-  idsOf,
-  walk,
-} from "@ultrapaint/design-document/tree";
+import { mapTree } from "@ultrapaint/design-document/properties-around";
+import { findNode, idsOf, walk } from "@ultrapaint/design-document/tree";
 import {
   axesOf,
   type SystemComponentMeta,
@@ -583,32 +580,77 @@ export const partDroppedBy = (
 
 type Fields = Record<string, unknown>;
 
-/** A tree with the variant keys of every node's `at` renamed, or taken out where `rename` says null. */
+/**
+ * A tree with the variant keys of every node's `at` renamed, or taken out where `rename` says
+ * null; a node with none such is left as it is.
+ */
 const withVariantKeys = (
-  node: DesignNode,
+  tree: DesignNode,
   rename: (key: string) => string | null
-): DesignNode => {
-  const { at, ...own } = node as DesignNode & { at?: Record<string, Fields> };
-  const fields: Fields = { ...own };
-  if (at) {
+): DesignNode =>
+  mapTree(tree, (node) => {
+    const { at, ...own } = node as DesignNode & { at?: Record<string, Fields> };
+    if (!at) {
+      return node;
+    }
+    const now = (key: string) => (isVariantKey(key) ? rename(key) : key);
+    if (Object.keys(at).every((key) => now(key) === key)) {
+      return node;
+    }
     const kept = Object.entries(at).flatMap(([key, over]) => {
-      const to = isVariantKey(key) ? rename(key) : key;
+      const to = now(key);
       return to === null ? [] : [[to, over] as const];
     });
-    if (kept.length > 0) {
-      fields.at = Object.fromEntries(kept);
-    }
-  }
-  if ("children" in node && node.children) {
-    fields.children = childrenOf(node).map((c) => withVariantKeys(c, rename));
-  }
-  return fields as unknown as DesignNode;
-};
+    return (
+      kept.length > 0 ? { ...node, at: Object.fromEntries(kept) } : own
+    ) as DesignNode;
+  });
 
 /** The variant key of a choice's member, split: `size=lg` is `size` and `lg`. */
 const splitKey = (key: string) => {
   const at = key.indexOf("=");
   return { member: key.slice(at + 1), property: key.slice(0, at) };
+};
+
+/**
+ * A tree of a component, the one in use or a variation's, with its variants of a choice's members
+ * as a change to the component's properties names them now: renamed, or taken out with the
+ * choice or its member.
+ */
+export const variantsFollowed = (
+  tree: DesignNode,
+  change: ComponentChange
+): DesignNode => {
+  switch (change.op) {
+    case "renameProperty":
+      return withVariantKeys(tree, (key) => {
+        const { member, property } = splitKey(key);
+        return property === change.name
+          ? variantKey(change.to.trim(), member)
+          : key;
+      });
+    case "removeProperty":
+      return withVariantKeys(tree, (key) =>
+        splitKey(key).property === change.name ? null : key
+      );
+    case "renameMember":
+      return withVariantKeys(tree, (key) =>
+        key === variantKey(change.property, change.member)
+          ? variantKey(change.property, change.to.trim())
+          : key
+      );
+    case "setProperty": {
+      const { members, name } = change;
+      return members === undefined
+        ? tree
+        : withVariantKeys(tree, (key) => {
+            const { member, property } = splitKey(key);
+            return property === name && !members.includes(member) ? null : key;
+          });
+    }
+    default:
+      return tree;
+  }
 };
 
 // ---- Changes ----
@@ -631,27 +673,7 @@ const replaceProperty = (
   }),
 });
 
-/** A property renamed, with the variants of a choice's members its tree keeps. */
-const renameProperty = (
-  file: AppComponentFile,
-  name: string,
-  to: string
-): AppComponentFile => {
-  const property = propertyIn(file, name);
-  if (!property) {
-    return file;
-  }
-  const renamed = replaceProperty(file, name, { ...property, name: to });
-  return {
-    ...renamed,
-    tree: withVariantKeys(renamed.tree, (key) => {
-      const { member, property: of } = splitKey(key);
-      return of === name ? variantKey(to, member) : key;
-    }),
-  };
-};
-
-/** A choice's member renamed, its default and the overrides its tree keeps for it with it. */
+/** A choice's member renamed, and its default with it. */
 const renameMember = (
   file: AppComponentFile,
   name: string,
@@ -662,43 +684,25 @@ const renameMember = (
   if (!property?.members?.includes(member)) {
     return file;
   }
-  const renamed = replaceProperty(file, name, {
+  return replaceProperty(file, name, {
     ...property,
     default: property.default === member ? to : property.default,
     members: property.members.map((m) => (m === member ? to : m)),
   });
-  const from = variantKey(name, member);
-  return {
-    ...renamed,
-    tree: withVariantKeys(renamed.tree, (key) =>
-      key === from ? variantKey(name, to) : key
-    ),
-  };
 };
 
-/** A choice's members as given: a member gone takes its overrides with it. */
+/** A choice with its members as given, its default one of them. */
 const withMembers = (
-  file: AppComponentFile,
   property: ComponentProperty,
   members: readonly string[]
-): AppComponentFile => {
-  const next: ComponentProperty = {
-    ...property,
-    default:
-      typeof property.default === "string" && members.includes(property.default)
-        ? property.default
-        : (members[0] ?? ""),
-    members,
-  };
-  const replaced = replaceProperty(file, property.name, next);
-  return {
-    ...replaced,
-    tree: withVariantKeys(replaced.tree, (key) => {
-      const { member, property: of } = splitKey(key);
-      return of === property.name && !members.includes(member) ? null : key;
-    }),
-  };
-};
+): ComponentProperty => ({
+  ...property,
+  default:
+    typeof property.default === "string" && members.includes(property.default)
+      ? property.default
+      : (members[0] ?? ""),
+  members,
+});
 
 /**
  * A component's usage set whole (ADR 0015), each line trimmed and the empty ones dropped; none
@@ -718,20 +722,6 @@ const withUsage = (
   ) as ComponentUsage;
   const { usage: _, ...rest } = file;
   return Object.keys(kept).length > 0 ? { ...rest, usage: kept } : rest;
-};
-
-/** A property taken out, with the overrides its tree keeps for a choice's members. */
-const removeProperty = (
-  file: AppComponentFile,
-  name: string
-): AppComponentFile => {
-  const removed = replaceProperty(file, name, null);
-  return {
-    ...removed,
-    tree: withVariantKeys(removed.tree, (key) =>
-      splitKey(key).property === name ? null : key
-    ),
-  };
 };
 
 type Changed<F> = F | { readonly problem: string };
@@ -772,12 +762,17 @@ export const changedComponent = (
       return file.origin === "system"
         ? looked(file, change)
         : { problem: `${file.name} is an app component: it has no look` };
-    default:
-      return file.origin === "app"
-        ? changedApp(file, change)
-        : {
-            problem: `${file.name} is a system component's look: it has no properties or slots`,
-          };
+    default: {
+      if (file.origin !== "app") {
+        return {
+          problem: `${file.name} is a system component's look: it has no properties or slots`,
+        };
+      }
+      const changed = changedApp(file, change);
+      return "problem" in changed
+        ? changed
+        : { ...changed, tree: variantsFollowed(changed.tree, change) };
+    }
   }
 };
 
@@ -1100,18 +1095,24 @@ const changedApp = (
         ...(change.default !== undefined && { default: change.default }),
         ...(change.targets !== undefined && { targets: change.targets }),
       };
-      const next = replaceProperty(file, change.name, set);
-      return change.members === undefined
-        ? next
-        : withMembers(next, set, change.members);
+      return replaceProperty(
+        file,
+        change.name,
+        change.members === undefined ? set : withMembers(set, change.members)
+      );
     }
-    case "renameProperty":
-      return propertyIn(file, change.name)
-        ? renameProperty(file, change.name, change.to.trim())
+    case "renameProperty": {
+      const property = propertyIn(file, change.name);
+      return property
+        ? replaceProperty(file, change.name, {
+            ...property,
+            name: change.to.trim(),
+          })
         : missing(file, "property", change.name);
+    }
     case "removeProperty":
       return propertyIn(file, change.name)
-        ? removeProperty(file, change.name)
+        ? replaceProperty(file, change.name, null)
         : missing(file, "property", change.name);
     case "renameMember":
       return propertyIn(file, change.property)?.members?.includes(change.member)
@@ -1139,6 +1140,17 @@ const changedApp = (
       };
   }
 };
+
+/**
+ * Whether the variants and the instances of a component may follow a change: a property or a
+ * member renamed or taken out, or a choice's members given, which may leave one out. Any other
+ * leaves them as they are, so no document is read for it.
+ */
+export const isFollowed = (change: ComponentChange): boolean =>
+  change.op === "renameProperty" ||
+  change.op === "removeProperty" ||
+  change.op === "renameMember" ||
+  (change.op === "setProperty" && change.members !== undefined);
 
 /**
  * What a change does to an instance's props (a property renamed or taken out, a member renamed

@@ -92,12 +92,7 @@ import {
 } from "./component-files.ts";
 import { DesignFiles } from "./design-files.ts";
 import { readDesignSystem } from "./design-system-files.ts";
-import {
-  appFileAmong,
-  movedIn,
-  overridesInText,
-  setsFollowed,
-} from "./detach-following.ts";
+import { appFileAmong, movedIn, overridesInText } from "./detach-following.ts";
 import { decodePage, messageOf, parseDocument } from "./document-file.ts";
 import { DESIGN_TOKENS_FILE } from "./dtcg.ts";
 import { type EditFailure, EditService, type EditTransaction } from "./edit.ts";
@@ -107,6 +102,7 @@ import { ProjectPaths } from "./project-paths.ts";
 import { refusedAt } from "./refused-at.ts";
 import {
   drawnWith,
+  setsFollowed,
   setsStillDrawn,
   variationsCodec,
   writeSets,
@@ -142,8 +138,6 @@ interface Loaded {
 
 /** What `apply`'s `alongside` works with: the step's files, and the documents as they are in it. */
 export interface ApplyStep {
-  /** Every page and canvas of every canvas. */
-  readonly all: Effect.Effect<readonly DocumentState[], EditFailure>;
   /**
    * Operations applied to `tree`, a variation not in use of a node of `doc` (ADR 0003), as an
    * edit of the document applies them, on the document drawn with `tree` in that node's place.
@@ -155,6 +149,14 @@ export interface ApplyStep {
     tree: DesignNode,
     ops: readonly DocOp[]
   ) => Effect.Effect<OpsApplied, EditFailure>;
+  /**
+   * Follows a change in every document the designs hold (ADR 0015): its variations not in use
+   * are written, and what its tree takes is answered as the edits to add to the step. A file
+   * that cannot be read is left as it is, and one the change does nothing to is not written.
+   */
+  readonly follow: (
+    follow: Follow
+  ) => Effect.Effect<readonly DocumentEdit[], EditFailure>;
   readonly get: (doc: string) => Effect.Effect<DocumentState, EditFailure>;
   readonly tx: EditTransaction;
 }
@@ -217,8 +219,8 @@ export class DocumentService extends Context.Service<
     /**
      * Applies the edits as one undo step; `alongside` changes other files of the designs in the
      * same step (a component's file written as an instance of it takes a node's place), and may
-     * give edits of its own, made of the documents as they are under the journal (`step.all`,
-     * `step.get`), so no edit made meanwhile fails or is lost. An app component's tree edited
+     * give edits of its own, made of the documents as they are under the journal (`step.get`,
+     * `step.follow`), so no edit made meanwhile fails or is lost. An app component's tree edited
      * is refused when it would leave its file wrong among the others (`problemOf`): placing
      * itself, say. Answers with each document touched and its change as the editors were told it.
      */
@@ -454,10 +456,9 @@ export class DocumentService extends Context.Service<
         return stateOf(doc, loaded);
       });
 
-      /** The documents of a canvas, read and, outside a step (`persist`), their ids written. */
-      const listed = Effect.fnUntraced(function* (
-        canvas: string,
-        persist = true
+      /** The documents of a canvas, read and their ids written. */
+      const list = Effect.fn("DocumentService.list")(function* (
+        canvas: string
       ) {
         const { pages: all } = yield* pages.list;
         const docs = [
@@ -466,27 +467,12 @@ export class DocumentService extends Context.Service<
         ];
         return yield* Effect.forEach(
           docs,
-          (doc) =>
-            Effect.map(load(doc, persist), (loaded) => stateOf(doc, loaded)),
+          (doc) => Effect.map(load(doc), (loaded) => stateOf(doc, loaded)),
           { concurrency: 8 }
         );
       });
-      const list = Effect.fn("DocumentService.list")(function* (
-        canvas: string
-      ) {
-        return yield* listed(canvas);
-      });
 
-      /** Every document of every canvas, read and, outside a step, their ids written. */
-      const allOf = (persist: boolean) =>
-        Effect.gen(function* () {
-          const { canvases } = yield* pages.list;
-          return (yield* Effect.forEach(canvases, (c) =>
-            listed(c.id, persist)
-          )).flat();
-        });
       // Inside a step, which holds the journal: nothing is written but by the step.
-      const allIn = allOf(false);
       const stateIn = (doc: string) =>
         Effect.map(load(doc, false), (loaded) => stateOf(doc, loaded));
 
@@ -870,7 +856,22 @@ export class DocumentService extends Context.Service<
             )
           );
 
-      /** Follows a detach in one document: its variations as they are written, its tree as operations. */
+      /** The edits of the documents whose trees take something of a change. */
+      const editsOf = (
+        followed: readonly {
+          readonly doc: string;
+          readonly ops: readonly DocOp[];
+        }[]
+      ): DocumentEdit[] =>
+        followed.flatMap(({ doc, ops }) =>
+          ops.length > 0 ? [{ doc, ops }] : []
+        );
+
+      /**
+       * Follows a change in one document: its variations as they are written, its tree as
+       * operations. A file that cannot be read or changed is left as it is, or the change refused
+       * where what `gone` names would be lost.
+       */
       const followIn = (
         tx: EditTransaction,
         gone: readonly PartsMoved[],
@@ -880,10 +881,25 @@ export class DocumentService extends Context.Service<
           const tree = yield* followableRoot(doc, gone);
           const own = tree === null ? null : follow(tree);
           const beside = variationsFileOf(yield* fileOf(doc));
-          const text = yield* tx.read(beside);
+          const text = yield* tx
+            .read(beside)
+            .pipe(
+              Effect.catchTag("Conflict", (error) =>
+                gone.length > 0 ? Effect.fail(error) : Effect.succeed(null)
+              )
+            );
           const sets =
             text === null ? {} : yield* followableSets(beside, text, gone);
-          const followed = setsFollowed(sets, tree, follow);
+          const followed = yield* Effect.try({
+            catch: (error) => undetached(beside, messageOf(error)),
+            try: () => setsFollowed(sets, tree, follow),
+          }).pipe(
+            Effect.catchTag("BadRequest", (error) =>
+              gone.length > 0
+                ? Effect.fail(error)
+                : Effect.succeed({ sets, unread: [] })
+            )
+          );
           const wrote = followed.sets !== sets;
           if (wrote) {
             yield* writeSets(tx, beside, followed.sets);
@@ -895,6 +911,17 @@ export class DocumentService extends Context.Service<
             wrote,
           };
         });
+
+      /** `ApplyStep.follow`. */
+      const follows =
+        (tx: EditTransaction): ApplyStep["follow"] =>
+        (follow) =>
+          Effect.map(
+            Effect.flatMap(everyDoc, (docs) =>
+              Effect.forEach(docs, followIn(tx, [], follow))
+            ),
+            editsOf
+          );
 
       /** Refuses a detach where a component that instance overrides are reached through does not read. */
       const reachedComponentsRead = (
@@ -952,7 +979,6 @@ export class DocumentService extends Context.Service<
           yield* everyDoc,
           followIn(tx, gone, follow)
         );
-        const following = followed.filter(({ ops }) => ops.length > 0);
         yield* reachedComponentsRead(
           tx,
           new Set(followed.flatMap(({ unread }) => unread))
@@ -966,7 +992,7 @@ export class DocumentService extends Context.Service<
             return yield* undetached(DESIGN_TOKENS_FILE, system.tokensProblem);
           }
         }
-        return following.map(({ doc, ops }): DocumentEdit => ({ doc, ops }));
+        return editsOf(followed);
       });
 
       const apply = Effect.fn("DocumentService.apply")(function* (
@@ -1043,8 +1069,8 @@ export class DocumentService extends Context.Service<
           Effect.gen(function* () {
             const more = alongside
               ? yield* alongside({
-                  all: allIn,
                   applyTo: applyToIn(tx, options),
+                  follow: follows(tx),
                   get: stateIn,
                   tx,
                 })

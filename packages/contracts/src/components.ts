@@ -294,9 +294,10 @@ export type ComponentFile = typeof ComponentFile.Type;
  * A change to a component's file (ADR 0001), made on the file as it is when the server applies it,
  * so a change made meanwhile (a tree edited in place, a note added, another part's style) is not
  * lost: an app component's properties or slots, one thing of a system component's look (a part's
- * style at a place, an optional part left out, a slot's content, the items' template), a
- * behaviour note added or taken out, its usage set whole. A property or a member renamed or taken out is followed by
- * the variants its tree keeps (`at["size=lg"]`) and by every instance's props, in one undo step.
+ * style at a place, an optional part left out, a slot's content, the items' template), a behaviour
+ * note added or taken out, its usage set whole. A property or a member renamed or taken out is
+ * followed by the variants its tree keeps (`at["size=lg"]`) and by every instance's props, in the
+ * variations not in use too, the component's own among them, in one undo step.
  */
 export const ComponentChange = Schema.Union([
   Schema.Struct({
