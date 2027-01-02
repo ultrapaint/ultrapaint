@@ -2,9 +2,9 @@
  * The properties of the component an instance is in that set it (ADR 0015), and what they set once
  * it is detached (`detachedOf`). A value that any text, picture or yes and no may be goes on being
  * the property's: the property names the layers that showed it. A choice's members are few, so the
- * layers say what each gives them, as variants. What the layers would show for another value than
- * the property's default is read off the tree detached with one (`Probe`), so what the canvas lays
- * over what is said in one place, `expandAppInstance`.
+ * layers say what each gives their look, as variants; of a component nested deeper it goes on
+ * setting the property. What the layers show for another value than the property's default is read
+ * off the tree detached with one (`followsIn`), as `expandAppInstance` draws it.
  */
 import type { JsonValue } from "@ultrapaint/contracts/base";
 import {
@@ -86,7 +86,9 @@ const drawnAround = (
       continue;
     }
     props[prop] = given(property);
-    const others = membersOf(property).filter((m) => m !== property.default);
+    const others = choiceMembersOf(property).filter(
+      (m) => m !== property.default
+    );
     for (const member of others) {
       const key = variantKey(property.name, member);
       const set = at[key]?.props as Fields | undefined;
@@ -102,10 +104,21 @@ const drawnAround = (
 };
 
 /** A choice's members; none of a property of another kind. */
-const membersOf = ({ kind, members = [] }: ComponentProperty) =>
+const choiceMembersOf = ({ kind, members = [] }: ComponentProperty) =>
   kind === "choice" ? members : [];
 
-/** A field of a layer that a property can set: what it shows, or a property of its own. */
+/** The field of a layer that a text or a picture sets: an instance's text only where it holds nothing. */
+const shownFieldOf = (node: DesignNode | null): "src" | "text" | undefined => {
+  if (node?.type === "image") {
+    return "src";
+  }
+  const isText =
+    node?.type === "text" ||
+    (node?.type === "instance" && node.children === undefined);
+  return isText ? "text" : undefined;
+};
+
+/** A field of a layer that a property can set: whether it shows, what, or a property of its own. */
 interface Spot {
   readonly field: "hidden" | "props" | "src" | "text";
   readonly node: string;
@@ -118,10 +131,10 @@ const spotsOf = (node: DesignNode): readonly Spot[] => {
     node: node.id,
     prop,
   });
+  const shown = shownFieldOf(node);
   return [
     ofNode("hidden"),
-    ...(node.type === "text" ? [ofNode("text")] : []),
-    ...(node.type === "image" ? [ofNode("src")] : []),
+    ...(shown ? [ofNode(shown)] : []),
     ...(node.type === "instance"
       ? Object.keys(node.props ?? {}).map((prop) => ofNode("props", prop))
       : []),
@@ -164,7 +177,7 @@ const followsIn = (
       // A choice sets no field of a layer, only a property.
       return (spot, holds) =>
         spot.field === "props" &&
-        membersOf(property).every(
+        choiceMembersOf(property).every(
           (member) =>
             shownAt(probed, spot, [variantKey(name, member), ...holds]) ===
             member
@@ -174,12 +187,14 @@ const followsIn = (
       return (spot, holds) =>
         shownAt(probed, spot, holds) === probeOf(property);
     }
-    const not = detachWith((other) => other.name !== name && probeOf(other));
+    const probedOff = detachWith(
+      (other) => other.name !== name && probeOf(other)
+    );
     return (spot, holds) => {
       const yes = spot.field !== "hidden";
       return (
         shownAt(probed, spot, holds) === yes &&
-        shownAt(not, spot, holds) === !yes
+        shownAt(probedOff, spot, holds) === !yes
       );
     };
   };
@@ -284,7 +299,7 @@ const mapTree = (
 };
 
 /** An instance's layers, and what the properties around it set in them. */
-interface Around {
+interface LayersSet {
   readonly targets: PartsMoved["targets"];
   readonly tree: DesignNode;
 }
@@ -298,7 +313,7 @@ export const detachedWithin = (
   within: AppComponentFile | undefined,
   breakpoints: readonly Breakpoint[],
   detach: (instance: InstanceNode) => DesignNode
-): Around => {
+): LayersSet => {
   const setters = settersOf(within, instance.id);
   if (setters.length === 0) {
     return { targets: [], tree: detach(instance) };
@@ -322,9 +337,6 @@ export const detachedWithin = (
   };
 };
 
-/** The layers a text and a picture set something in, by their type. */
-const SET_BY = { image: ["image"], text: ["text", "instance"] } as const;
-
 /**
  * A property that sets these targets, `to` the layers of an instance among them. One made from an
  * instance's picture is a text (its catalogue lists both as strings), which sets no image: where
@@ -345,7 +357,7 @@ const settingLayers = (
   const other = kind === "text" ? "image" : "text";
   const setsAs = (as: "image" | "text", { node, prop }: PropertyTarget) =>
     prop === undefined &&
-    SET_BY[as].some((type) => type === findNode(tree, node)?.type);
+    shownFieldOf(findNode(tree, node)) === (as === "image" ? "src" : "text");
   return targets.some((target) => setsAs(kind, target)) ||
     !to.some((target) => setsAs(other, target))
     ? set
@@ -358,7 +370,8 @@ const settingLayers = (
 
 /**
  * An app component's file with its properties and slots moved to the layers of its instances that
- * an edit detached, which `tree` has: each property goes on setting the same things.
+ * an edit detached, which `tree` has: each property goes on setting the same things. What goes
+ * with an instance still names it here, until the file takes the tree and lets go of nodes gone.
  */
 export const withPartsMoved = (
   file: AppComponentFile,

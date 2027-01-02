@@ -6,7 +6,7 @@
  * closest to it at every breakpoint (`detachedOf`), both reading what stays of the root's off the
  * same styles (`leftInForce`). The detached node has the instance's look too, and its layers what
  * the instance's properties give them at each breakpoint and, inside another component, in each of
- * that one's variants the instance sets a property in.
+ * that one's variants where the instance or a choice sets one.
  */
 import {
   isVariantKey,
@@ -394,8 +394,8 @@ export interface Detached {
 
 /**
  * An instance detached from its component (ADR 0015): the tree it draws at every breakpoint, and in
- * every variant of the component it is in that it sets a property in, with its property values
- * there, its choices' overrides and its slots' contents baked in, its nodes given new ids by
+ * every variant of the component it is in where it or a choice sets a property of it, with its
+ * property values there, its choices' overrides and its slots' contents baked in, its nodes given new ids by
  * `next`, and its root with the instance's own look and where the instance was, as close to how it
  * was drawn there as one node comes. What the properties of the component it is in set in it, they
  * set in those nodes (`detachedWithin`). Nested components stay instances.

@@ -19,7 +19,7 @@ import {
   placeAt,
 } from "./parent-place.ts";
 import { withPartsMoved } from "./properties-around.ts";
-import { childrenOf, walk } from "./tree.ts";
+import { childrenOf, findNode, walk } from "./tree.ts";
 
 const SOURCES = {
   breakpoints: DEFAULT_BREAKPOINTS,
@@ -1095,6 +1095,7 @@ describe("the properties of the component around a detached instance", () => {
         name: "glyph",
         targets: [{ node: "icon", prop: "glyph" }],
       },
+      { default: "Tag", kind: "text", name: "tag", targets: [{ node: "tag" }] },
     ],
     slots: [{ default: true, name: "extra", node: "extra" }],
     tree: {
@@ -1108,6 +1109,12 @@ describe("the properties of the component around a detached instance", () => {
         text("badge"),
         { component: "Icon", from: "#app", id: "icon", type: "instance" },
         { children: [], id: "extra", type: "row" },
+        {
+          component: "Badge",
+          from: "@ultrapaint/system",
+          id: "tag",
+          type: "instance",
+        },
       ],
       fill: "white",
       gap: 4,
@@ -1186,7 +1193,7 @@ describe("the properties of the component around a detached instance", () => {
     targets: [{ node: "button", prop }],
   });
 
-  /** The card's file after its button is detached, as the server writes it. */
+  /** The card's file after its button is detached: as the server does, it lets go of nodes gone. */
   const afterDetach = (card: AppComponentFile): AppComponentFile => {
     const [heading, placed, ...rest] = childrenOf(card.tree) as [
       DesignNode,
@@ -1208,7 +1215,15 @@ describe("the properties of the component around a detached instance", () => {
       ...card.tree,
       children: [heading, detached, ...rest],
     } as DesignNode;
-    return { ...withPartsMoved(card, moved ? [moved] : [], tree), tree };
+    const file = withPartsMoved(card, moved ? [moved] : [], tree);
+    return {
+      ...file,
+      properties: file.properties.map((property) => ({
+        ...property,
+        targets: property.targets?.filter(({ node }) => findNode(tree, node)),
+      })),
+      tree,
+    };
   };
 
   /** What is drawn of a tree at a breakpoint, its components too: each layer's style and contents. */
@@ -1300,19 +1315,27 @@ describe("the properties of the component around a detached instance", () => {
     ]);
   });
 
-  it("goes on showing a layer, hiding the button and giving a picture", () => {
-    const { after, before, now } = detachedIn(
+  it("goes on showing a layer and hiding the button", () => {
+    const { before, now } = detachedIn(
       cardWith([
         setting("marked", "boolean", true, { node: "button", prop: "isNew" }),
         setting("button shown", "boolean", true, { node: "button" }),
-        // The editor makes a property of a nested picture a text.
-        setting("photo", "text", "a.png", { node: "button", prop: "picture" }),
       ]),
       [
         { marked: false },
         { "button shown": false },
-        { "button shown": false, marked: false, photo: "b.png" },
+        { "button shown": false, marked: false },
       ]
+    );
+    expect(now).toEqual(before);
+  });
+
+  it("goes on giving a picture, as one: the editor makes it a text", () => {
+    const { after, before, now } = detachedIn(
+      cardWith([
+        setting("photo", "text", "a.png", { node: "button", prop: "picture" }),
+      ]),
+      [{ photo: "b.png" }]
     );
     expect(now).toEqual(before);
     expect(after.properties.find((p) => p.name === "photo")?.kind).toBe(
@@ -1385,6 +1408,24 @@ describe("the properties of the component around a detached instance", () => {
     ]);
   });
 
+  it("goes on setting the words of a system component nested deeper", () => {
+    const { after, before, now } = detachedIn(
+      cardWith(
+        [setting("tagged", "text", "New", { node: "button", prop: "tag" })],
+        { at: { lg: { props: { tag: "Wide" } } } }
+      ),
+      [{ tagged: "Sold out" }]
+    );
+    expect(now).toEqual(before);
+    const tag = layersOf(after).at(-1);
+    expect(tag).toMatchObject({
+      at: { lg: { text: "Wide" } },
+      text: "New",
+      type: "instance",
+    });
+    expect(targetsOf(after, "tagged")).toEqual([{ node: tag?.id }]);
+  });
+
   it("keeps a breakpoint's value over every card's own, though it is the default", () => {
     const { after, before, now } = detachedIn(
       cardWith(
@@ -1426,8 +1467,9 @@ describe("the properties of the component around a detached instance", () => {
       [{ first: "Mine" }, { last: "Mine" }]
     );
     expect(now).toEqual(before);
-    expect(after.properties.map(({ targets }) => targets?.length)).toEqual([
-      1, 1,
+    expect(targetsOf(after, "first")).toEqual([]);
+    expect(targetsOf(after, "last")).toEqual([
+      { node: layersOf(after)[0]?.id },
     ]);
   });
 
@@ -1441,6 +1483,7 @@ describe("the properties of the component around a detached instance", () => {
     );
     expect(now).toEqual(before);
     expect(layersOf(after)[0]).toMatchObject({ text: "Always" });
+    expect(targetsOf(after, "action")).toEqual([]);
   });
 
   it("keeps the slot the button was, as the one in its layers", () => {

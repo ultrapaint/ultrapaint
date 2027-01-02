@@ -18,7 +18,7 @@ export type PropertyTarget = typeof PropertyTarget.Type;
 /**
  * What a component's properties and slots name once a nested instance is detached, whose layers
  * take its place. A target of the instance that is not in it goes with the instance, as a slot
- * does without `slot`.
+ * does without `slot`: the file lets go of what names a node its tree no longer has.
  */
 export const PartsMoved = Schema.Struct({
   /** The instance. */
