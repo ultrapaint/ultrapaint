@@ -724,12 +724,50 @@ const showsPhoto = (n: Node) =>
 const isBox = (n: Node) =>
   !isPicture(n) || (n.unread !== undefined && draws(n));
 
-/** Whether all it shows is a border that its styles draw before or after it. */
-const isBorderBeside = (n: Node) =>
+/** Whether all it shows is a border, a fill or both that its styles draw before or after it. */
+const isBoxBeside = (n: Node) =>
   n.picture === true &&
-  n.border !== undefined &&
+  (n.border !== undefined || n.fill !== undefined) &&
   n.styled === undefined &&
   n.unread?.some(({ by }) => by !== undefined) === true;
+
+/**
+ * Whether `n`, such a box, stands for the picture that `other` is. An icon cut out of its fill is a
+ * picture beside a fill, and no line of an element.
+ */
+const isOfPicture = (n: Node, other: Node) =>
+  isPicture(other) &&
+  !isBoxBeside(other) &&
+  (!draws(other) || (other.cutOut === true && n.border === undefined));
+
+/**
+ * `n` with its fill read as the line that `other` draws on one side and nowhere else, where `n` is no
+ * thicker than a line itself and runs along that side: a divider shows the same as a border and as a
+ * fill.
+ */
+const asDivider = (n: Node, other: Node): Partial<Node> => {
+  const sides = linesAround(other).map((line) => line !== "");
+  const width = Math.min(n.width, n.height);
+  const isAlong = sides.some(
+    (isLined, at) => isLined && width === (at % 2 === 0 ? n.height : n.width)
+  );
+  if (
+    !isAlong ||
+    n.fill === undefined ||
+    n.border !== undefined ||
+    other.fill !== undefined ||
+    width > LINE ||
+    sides.filter(Boolean).length !== 1
+  ) {
+    return {};
+  }
+  const border = `${width} ${n.fill}`;
+  return {
+    border,
+    fill: undefined,
+    lines: sides.map((isLined) => (isLined ? border : "")),
+  };
+};
 
 /** How much of what it is in a box takes that fills it but for a padding. */
 const MOST = 0.75;
@@ -8025,34 +8063,41 @@ const checkSides = (
   };
   readFrames();
   /**
-   * Reads what shows only a border that styles draw before or after it as an element with that border,
-   * but where a picture stands for it on the other side: then it is a picture too.
+   * Reads what shows only a box that styles draw before or after it as an element with that border and
+   * fill, but where a picture stands for it on the other side: then it is a picture too. A divider's
+   * fill is read as the line that the other side draws for it.
    */
-  const readBordersBeside = () => {
+  const readBoxesBeside = () => {
     for (const [at, by] of pair) {
       const two = [D[at] as Node, B[by] as Node] as const;
       for (const [n, other] of [two, [two[1], two[0]] as const]) {
-        if (!isBorderBeside(n)) {
+        if (!isBoxBeside(n)) {
           continue;
         }
-        const isOfPicture =
-          isPicture(other) && !isBorderBeside(other) && !draws(other);
         Object.assign(
           n,
-          isOfPicture
+          isOfPicture(n, other)
             ? {
                 border: undefined,
                 corners: undefined,
-                edged: [lineColourOf(n.border) ?? ""],
+                edged:
+                  n.border === undefined
+                    ? undefined
+                    : [lineColourOf(n.border) ?? ""],
+                fill: undefined,
                 lines: undefined,
                 radius: 0,
               }
-            : { picture: undefined, unread: undefined }
+            : {
+                ...asDivider(n, other),
+                picture: undefined,
+                unread: undefined,
+              }
         );
       }
     }
   };
-  readBordersBeside();
+  readBoxesBeside();
   /** The nearest layer at or around `d`, else `d` itself. */
   const layerOf = (d: Node): number => {
     for (let at = d.i; at >= 0; at = D[at]?.parent ?? -1) {

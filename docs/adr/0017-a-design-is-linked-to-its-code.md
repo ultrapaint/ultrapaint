@@ -424,6 +424,23 @@ picture is drawn from).
   behind the element or under what it holds, and a line that moves without end over an element that
   shows more than it, unless all it does is turn.
 
+  A **fill** drawn so is the element's too, where the element shows none of its own and the box is
+  behind all it holds, from edge to edge: up to 1.5 px out of the element, and no further in than the
+  element's own border. So is the colour of a button that is on a box behind its words, of a switch
+  whose track is drawn before its thumb, and of a tag in a line of text, where it is on one line. The
+  fill is read as faded as the box is. Its corners are the box's, or the element's where it is as
+  round as the box; where the element cuts the box, the rounder of the two; and inside a border the
+  element's, but for a corner that stands out of it. A box with a border too gives both, and one that
+  is over the element's border hides it, unless the element cuts the box inside that border. Of two
+  such boxes the fill is that of the one seen, where the upper hides the lower, and else the lower's;
+  a lower one seen at the corners of a rounder one in its colour gives the corners. A divider no
+  thicker than a line, filled so, is the same as one drawn by a border along it. Read as what they are, and not as the element's fill, are a stripe, a dot
+  or a sheen that leaves a gap at an edge, a box over what the element holds or behind what is around
+  it, one that is not seen, as a fill shown under the pointer, one that moves without end over an
+  element that shows more than it, one cut by its `clip-path`, masked, blended or filtered, one
+  in another colour than its fill by a shadow all over it, one of two whose lower shows in another
+  colour at the corners of the upper, and a gradient or a picture.
+
   A ring beside a border, as the one around the card that is chosen, is a second line of the box:
   its **halo**. So is a ring that a **gap** sets off from its box, whether the box has a border or
   not. The border is compared as any other, and the halo apart from it: one that a side
@@ -794,7 +811,7 @@ picture is drawn from).
   where all of it is, only the structure differs, and nothing is. What is lost whole is one line, on
   the outermost layer that holds no text; a lost text is a line of its own. A picture is an image, a
   drawing, a background's, what an element's styles draw before or after it where it shows nothing
-  else and that is not its border, and a control the browser draws; one that stands in another's
+  else and that is not its border or its fill, and a control the browser draws; one that stands in another's
   place is there, whatever it is drawn from, and is told of as said above. An element that shows
   words or holds others may draw a picture beside them in its own styles: before or after them, or as a background that has a place
   of its own in it, as a select's chevron. Such a picture stands for an icon or an image that the

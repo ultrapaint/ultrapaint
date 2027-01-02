@@ -460,11 +460,26 @@ const TICK =
 const FRONT =
   ".card { position: relative; padding: 0 } .card span { position: relative; display: block; height: 56px; background: #f4f4f5 }";
 
+/** A card with a fill of its own; and, in a layer of its own, one that styles draw behind its words. */
+const PRESSED = ".card { background: #2563eb; border-radius: 8px }";
+const HOLDING = ".card { position: relative; isolation: isolate }";
+const BEHIND = `${OVER}; z-index: -1; border-radius: inherit`;
+/** The thumb of a switch, and the room for it in the track, which has no fill here. */
+const THUMB =
+  '.ring { position: relative; width: 40px } .ring::after { content: ""; position: absolute; top: 2px; left: 18px; width: 20px; height: 20px; border-radius: 999px; background: #ffffff }';
+
 /** Each design of the loading page by its name, and the builds that draw the same another way. */
 const DRAWN_ALIKE: Record<
   string,
   { readonly design: string; readonly builds: Record<string, string> }
 > = {
+  "a card with its own fill, another shown under the pointer": {
+    builds: {
+      "faded out": `${PRESSED} ${HOLDING} .card::before { ${BEHIND}; background: #dc2626; opacity: 0 }`,
+      "scaled to nothing": `${PRESSED} ${HOLDING} .card::after { ${BEHIND}; background: #dc2626; transform: scaleX(0) }`,
+    },
+    design: PRESSED,
+  },
   "a card with no line, one shown under the pointer": {
     builds: {
       "cut to a circle": `${FILLED} .card { position: relative } .card::before { ${OVER}; ${LINED}; clip-path: circle(0) }`,
@@ -500,11 +515,51 @@ const DRAWN_ALIKE: Record<
     },
     design: ".ring { height: 1px; border-top: 1px solid #d4d4d8 }",
   },
+  "a divider with a border": {
+    builds: {
+      "filled before it": `.ring { position: relative; height: 1px } .ring::before { ${OVER}; background: #d4d4d8 }`,
+    },
+    design: ".ring { height: 0; border-top: 1px solid #d4d4d8 }",
+  },
+  "a fill": {
+    builds: {
+      "after it": `.card { border-radius: 8px } ${HOLDING} .card::after { ${BEHIND}; background: #2563eb }`,
+      "as large as it": `.card { border-radius: 8px } ${HOLDING} .card::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; border-radius: 8px; background: #2563eb }`,
+      "before it": `${HOLDING} .card::before { ${BEHIND}; border-radius: 8px; background: #2563eb }`,
+      "cut by its corners": `.card { border-radius: 8px; overflow: hidden } ${HOLDING} .card::before { ${OVER}; z-index: -1; background: #2563eb }`,
+      "under words laid over it": `.card { position: relative; border-radius: 8px } .card::before { ${OVER}; border-radius: inherit; background: #2563eb } .card span { position: relative }`,
+    },
+    design: PRESSED,
+  },
+  "a fill and a line": {
+    builds: {
+      "both before it": `${HOLDING} .card::before { ${BEHIND}; ${LINED}; background: #f4f4f5 }`,
+      "the fill before it, the line after it": `.card { border-radius: 8px } ${HOLDING} .card::before { ${BEHIND}; background: #f4f4f5 } .card::after { ${OVER}; ${LINED} }`,
+      "the fill out to its own line, which cuts it": `.card { ${LINED}; overflow: hidden } ${HOLDING} .card::before { ${BEHIND}; inset: -1px; background: #f4f4f5 }`,
+      "the fill under its own line": `.card { ${LINED} } ${HOLDING} .card::before { ${BEHIND}; background: #f4f4f5 }`,
+      "the fill under its own line, and as large": `.card { ${LINED}; position: relative } .card::before { ${BEHIND}; inset: -1px; background: #f4f4f5 }`,
+    },
+    design: `.card { ${LINED}; background: #f4f4f5 }`,
+  },
+  "a fill that is faded": {
+    builds: {
+      "before it": `.card { border-radius: 8px } ${HOLDING} .card::before { ${BEHIND}; background: #2563eb; opacity: .1 }`,
+    },
+    design: ".card { background: #2563eb1a; border-radius: 8px }",
+  },
   "a front that hides a line": {
     builds: {
       "before it": `${FRONT} .card::before { ${OVER}; ${LINED} }`,
     },
     design: FRONT,
+  },
+  "a line around a card with a mark in a part of it": {
+    builds: {
+      "a dot": `.card { ${LINED} } ${HOLDING} .card::before { content: ""; position: absolute; top: 24px; right: 16px; width: 8px; height: 8px; border-radius: 999px; background: #16a34a }`,
+      "a sheen": `.card { ${LINED}; overflow: hidden } ${HOLDING} .card::after { ${OVER}; bottom: 50%; background: #f4f4f5; z-index: -1 }`,
+      "a stripe": `.card { ${LINED} } ${HOLDING} .card::before { ${OVER}; right: auto; width: 4px; background: #16a34a }`,
+    },
+    design: `.card { ${LINED} }`,
   },
   "a loader that is open on one side": {
     builds: {
@@ -530,10 +585,41 @@ const DRAWN_ALIKE: Record<
     },
     design: `.ring { ${ROUND} }`,
   },
+  "a switch": {
+    builds: {
+      "with its track before it": `${THUMB} .ring::before { ${OVER}; border-radius: 999px; background: #16a34a }`,
+    },
+    design: `${THUMB} .ring { background: #16a34a; border-radius: 999px }`,
+  },
 };
 
 /** Builds of the page, each with one mistake, the design they are `of`, and what is said of it. */
 const DRAWN_WRONG = {
+  "a card filled in another colour": {
+    of: "a fill",
+    said: "(card): fill #2563eb → #dc2626",
+    style: `.card { border-radius: 8px } ${HOLDING} .card::before { ${BEHIND}; background: #dc2626 }`,
+  },
+  "a card filled with other corners": {
+    of: "a fill",
+    said: "(card): radius 8 → 2",
+    style: `${HOLDING} .card::after { ${BEHIND}; border-radius: 2px; background: #2563eb }`,
+  },
+  "a card not filled": {
+    of: "a fill and a line",
+    said: "(card): fill #f4f4f5 → none",
+    style: `${HOLDING} .card::before { ${BEHIND}; ${LINED} }`,
+  },
+  "a card whose fill is over its line": {
+    of: "a fill and a line",
+    said: "(card): border 1 #d4d4d8 → none",
+    style: `.card { ${LINED} } ${HOLDING} .card::before { ${BEHIND}; inset: -1px; background: #f4f4f5 }`,
+  },
+  "a divider filled in another colour": {
+    of: "a divider with a border",
+    said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
+    style: `.ring { position: relative; height: 1px } .ring::before { ${OVER}; background: #dc2626 }`,
+  },
   "a divider in another colour": {
     of: "a divider",
     said: "(ring): border 1 #d4d4d8 → 1 #dc2626",
@@ -553,6 +639,11 @@ const DRAWN_WRONG = {
     of: "a ring",
     said: "(ring): radius 999 → 0",
     style: `.ring { position: relative } .ring::before { ${OVER}; ${ROUND}; border-radius: 0 }`,
+  },
+  "a switch in another colour": {
+    of: "a switch",
+    said: "(ring): fill #16a34a → #dc2626",
+    style: `${THUMB} .ring::before { ${OVER}; border-radius: 999px; background: #dc2626 }`,
   },
 };
 
@@ -1891,7 +1982,7 @@ describe("the check of a build that moves", () => {
   );
 });
 
-describe("the check of a border that styles draw before or after an element", () => {
+describe("the check of a border or a fill that styles draw before or after an element", () => {
   /** What the check of the loading page says of a build. */
   const said = (url: string) =>
     Effect.map(check(url, "loading.page.json"), ({ text }) => text);
