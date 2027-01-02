@@ -128,6 +128,25 @@ describe("applyOps", () => {
     ).toThrow(DocumentOpError);
   });
 
+  it("changes a component whose one layer is its root", () => {
+    const { root } = applyOps(
+      card(),
+      [{ id: "card", op: "setProps", props: { tone: "loud" } }],
+      options()
+    );
+    expect(root).toEqual({ ...card(), props: { tone: "loud" } });
+  });
+
+  it("keeps a root that holds layers a container", () => {
+    expect(() =>
+      applyOps(
+        page(),
+        [{ id: "root", op: "update", set: { type: "image" } }],
+        options()
+      )
+    ).toThrow(DocumentOpError);
+  });
+
   it("sets an animation on the node, never at a breakpoint (ADR 0012)", () => {
     const animation = {
       from: { opacity: 0, y: 24 },

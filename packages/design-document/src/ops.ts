@@ -998,7 +998,8 @@ export const applyOps = (
     }
   }
 
-  if (!isContainer(draft as unknown as DesignNode)) {
+  // An app component made of one layer has that layer as its root: an instance, a text (ADR 0015).
+  if (isContainer(root) && !isContainer(draft as unknown as DesignNode)) {
     fail("the root of a document must stay a container");
   }
   checkVectors(draft as unknown as DesignNode);
