@@ -161,13 +161,17 @@ const isTall = (node: DesignNode, own: ParentPlace): boolean => {
   }
 };
 
+/** Whether a node has a minimum or a maximum width of its own: `auto` and `none` are neither. */
+const hasWidthLimit = ({ maxWidth, minWidth }: DesignNode): boolean =>
+  (maxWidth !== undefined && maxWidth !== "none") ||
+  (minWidth !== undefined && minWidth !== "auto");
+
 /**
  * Whether a node is a row whose width follows its content, as far as where it sits says: one with
  * a minimum or a maximum of its own stops following it there.
  */
 const isHuggingRow = (node: DesignNode, own: ParentPlace): boolean => {
-  const { maxWidth, minWidth } = node;
-  if (node.type !== "row" || (maxWidth ?? minWidth) !== undefined) {
+  if (node.type !== "row" || hasWidthLimit(node)) {
     return false;
   }
   if (node.width !== undefined) {
