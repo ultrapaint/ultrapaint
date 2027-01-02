@@ -41,6 +41,11 @@ export const IGNORED_DIRS = new Set([
   // An agent's takes on a thing, never pages of the canvas (ADR 0021).
   WORKING_COPIES_DIR,
 ]);
+
+/** Whether a directory of the designs holds no pages, canvases or components of its own. */
+export const isIgnoredDir = (name: string) =>
+  IGNORED_DIRS.has(name) || name.startsWith(".") || name.startsWith("_");
+
 export const decodeOrder = Schema.decodeUnknownEffect(
   Schema.fromJsonString(CanvasOrder)
 );

@@ -108,7 +108,7 @@ const layProps = (props: unknown, over: object, onLayer: boolean) => {
  * beside the layer's own at that breakpoint, a nested instance's props over its own, a `null` one
  * taking the main's out. Laid over another override (`onLayer` false), it is merged as it is.
  */
-const layOverride = (fields: Fields, over: Fields, onLayer = true) => {
+export const layOverride = (fields: Fields, over: Fields, onLayer = true) => {
   for (const [key, value] of Object.entries(over)) {
     if (value === undefined || value === null) {
       continue;

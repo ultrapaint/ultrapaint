@@ -294,6 +294,7 @@ describe("an instance detached in an app component's tree (ADR 0015)", () => {
                   doc: componentDocOf("Banner"),
                   moved: [
                     {
+                      layers: { box: "layers", label: "label" },
                       node: "button",
                       slot: "layers",
                       targets: [
@@ -328,4 +329,367 @@ describe("an instance detached in an app component's tree (ADR 0015)", () => {
         Effect.scoped
       )
   );
+});
+
+describe("an instance detached that documents changed in the component's instances (ADR 0015)", () => {
+  const json = (value: unknown) => `${JSON.stringify(value)}\n`;
+  const fileOf = (name: string) => `designs/components/${name}.component.json`;
+  const component = (name: string, tree: object, properties: object[] = []) =>
+    json({ name, origin: "app", properties, slots: [], tree, version: 1 });
+  const placing = (name: string, id: string, overrides?: object) => ({
+    component: name,
+    from: "#app",
+    id,
+    ...(overrides && { overrides }),
+    type: "instance",
+  });
+  const page = (...children: object[]) =>
+    json({ root: { children, id: "page", type: "page" }, version: 1 });
+  const ours = { button: { props: { label: "Ours" } } };
+  const followed = { words: { text: "Ours" } };
+
+  /** A card that holds a button no property of it sets. */
+  const COMPONENTS = {
+    [fileOf("Button")]: component(
+      "Button",
+      {
+        children: [
+          { id: "label", role: "paragraph", text: "Go", type: "text" },
+        ],
+        id: "box",
+        type: "row",
+      },
+      [
+        {
+          default: "Go",
+          kind: "text",
+          name: "label",
+          targets: [{ node: "label" }],
+        },
+      ]
+    ),
+    [fileOf("Card")]: component("Card", {
+      children: [placing("Button", "button")],
+      id: "card",
+      type: "column",
+    }),
+  };
+  const detach = project(
+    Effect.flatMap(DocumentService, (d) =>
+      d.apply({
+        edits: [
+          {
+            doc: componentDocOf("Card"),
+            moved: [
+              {
+                layers: { box: "layers", label: "words" },
+                node: "button",
+                targets: [],
+              },
+            ],
+            ops: [
+              {
+                ids: ["button"],
+                node: {
+                  children: [
+                    {
+                      id: "words",
+                      role: "paragraph",
+                      text: "Go",
+                      type: "text",
+                    },
+                  ],
+                  id: "layers",
+                  type: "row",
+                },
+                op: "replace",
+              },
+            ],
+          },
+        ],
+        label: "Detach from the component",
+      })
+    )
+  );
+  const undo = project(Effect.flatMap(EditService, (e) => e.undo));
+  const redo = project(Effect.flatMap(EditService, (e) => e.redo));
+  /** The project's files as they are, by their path in it. */
+  const textsOf = (files: Readonly<Record<string, string>>) =>
+    Effect.gen(function* () {
+      const { repo } = yield* ProjectFixture;
+      const fs = yield* FileSystem.FileSystem;
+      const texts = yield* Effect.forEach(Object.keys(files), (file) =>
+        Effect.map(
+          fs.readFileString(path.join(repo, file)),
+          (text) => [file, text] as const
+        )
+      );
+      return Object.fromEntries(texts);
+    });
+  const withFiles = (files: Readonly<Record<string, string>>) =>
+    Effect.provide(ProjectTest({ files }));
+  /** What each instance of a file's JSON overrides, in the order it holds them. */
+  const overridesIn = (text = ""): unknown[] => {
+    const found: unknown[] = [];
+    JSON.parse(text, (key, value) => {
+      if (key === "overrides") {
+        found.push(value);
+      }
+      return value;
+    });
+    return found;
+  };
+
+  const PLACED = {
+    ...COMPONENTS,
+    [fileOf("Hero")]: component("Hero", placing("Card", "only", ours)),
+    [fileOf("Section")]: component("Section", {
+      children: [placing("Card", "card", ours)],
+      id: "section",
+      type: "column",
+    }),
+    "designs/canvas.json": json({
+      frames: {},
+      nodes: [{ ...placing("Card", "loose", ours), x: 0, y: 0 }],
+      states: ["empty"],
+      version: 1,
+    }),
+    "designs/home.page.json": page(
+      placing("Card", "mine", ours),
+      placing("Card", "other"),
+      placing("Section", "deep", {
+        "card/button": { props: { label: "Ours" } },
+      })
+    ),
+    "designs/home.variations.json": json({
+      sets: {
+        mine: {
+          inUse: "bold",
+          variations: [
+            {
+              id: "original",
+              name: "Original",
+              tree: placing("Card", "mine", ours),
+            },
+            { id: "bold", name: "Bold" },
+          ],
+        },
+      },
+      version: 1,
+    }),
+    "designs/home@empty.page.json": page(placing("Card", "state", ours)),
+    "designs/shop/canvas.json": json({ frames: {}, nodes: [], version: 1 }),
+    "designs/shop/till.page.json": page(placing("Card", "till", ours)),
+  };
+  /** One that places the card and changes nothing in its button. */
+  const UNCHANGED = {
+    "designs/plain.page.json": page(
+      placing("Card", "plain", { card: { gap: 4 } })
+    ),
+  };
+
+  it.effect(
+    "goes on with the layers it became in every document, and in no other file",
+    () =>
+      Effect.gen(function* () {
+        const { documents } = yield* detach;
+        const now = yield* textsOf({ ...PLACED, ...UNCHANGED });
+        for (const file of [
+          fileOf("Hero"),
+          fileOf("Section"),
+          "designs/canvas.json",
+          "designs/home.variations.json",
+          "designs/home@empty.page.json",
+          "designs/shop/till.page.json",
+        ]) {
+          assert.deepStrictEqual(overridesIn(now[file]), [followed], file);
+        }
+        assert.deepStrictEqual(overridesIn(now["designs/home.page.json"]), [
+          followed,
+          { "card/words": { text: "Ours" } },
+        ]);
+        for (const [file, text] of Object.entries({
+          ...UNCHANGED,
+          [fileOf("Button")]: PLACED[fileOf("Button")],
+          "designs/shop/canvas.json": PLACED["designs/shop/canvas.json"],
+        })) {
+          assert.strictEqual(now[file], text, file);
+        }
+        // The editors are told of each document that changed.
+        assert.sameMembers(
+          documents.map(({ doc }) => doc),
+          [
+            "canvas:",
+            "component:Card",
+            "component:Hero",
+            "component:Section",
+            "home.page.json",
+            "home@empty.page.json",
+            "shop/till.page.json",
+          ]
+        );
+      }).pipe(withFiles({ ...PLACED, ...UNCHANGED }), Effect.scoped)
+  );
+
+  it.effect(
+    "goes back and forth with the component in one step, whatever was edited after",
+    () =>
+      Effect.gen(function* () {
+        // A file as the editor writes it, which an undo comes back to.
+        const edit = (text: string) =>
+          project(
+            Effect.flatMap(DocumentService, (d) =>
+              d.apply({
+                edits: [
+                  {
+                    doc: "home.page.json",
+                    ops: [{ id: "heading", op: "update", set: { text } }],
+                  },
+                ],
+              })
+            )
+          );
+        yield* edit("Before");
+        const before = yield* textsOf(FILES);
+        yield* detach;
+        const detached = yield* textsOf(FILES);
+        yield* edit("After");
+        const after = yield* textsOf(FILES);
+        yield* undo;
+        assert.deepStrictEqual(yield* textsOf(FILES), detached);
+        yield* undo;
+        assert.deepStrictEqual(yield* textsOf(FILES), before);
+        yield* redo;
+        assert.deepStrictEqual(yield* textsOf(FILES), detached);
+        yield* redo;
+        assert.deepStrictEqual(yield* textsOf(FILES), after);
+      }).pipe(withFiles(FILES), Effect.scoped)
+  );
+  const FILES = {
+    ...COMPONENTS,
+    "designs/about.page.json": page(placing("Card", "about", ours)),
+    "designs/home.page.json": page(
+      { id: "heading", role: "heading", text: "Hello", type: "text" },
+      placing("Card", "mine", ours)
+    ),
+  };
+
+  /** A page a merge left half done. */
+  const broken = (holds: string) =>
+    `<<<<<<< ours\n${holds}=======\n>>>>>>> theirs\n`;
+  const UNREADABLE = {
+    "a component around the card": {
+      files: {
+        [fileOf("Section")]: "{",
+        "designs/deep.page.json": page(
+          placing("Section", "deep", {
+            "card/button": { props: { label: "Ours" } },
+          })
+        ),
+      },
+      named: fileOf("Section"),
+    },
+    "a page": {
+      files: {
+        "designs/broken.page.json": broken(page(placing("Card", "mine", ours))),
+      },
+      named: "designs/broken.page.json",
+    },
+    "a page that escapes its slashes": {
+      files: {
+        "designs/broken.page.json": broken(
+          page(
+            placing("Card", "mine", { "button/label": { text: "Ours" } })
+          ).replaceAll("/", "\\/")
+        ),
+      },
+      named: "designs/broken.page.json",
+    },
+    "a page's variations": {
+      files: {
+        "designs/home.page.json": page(placing("Card", "mine")),
+        "designs/home.variations.json": broken(json(ours)),
+      },
+      named: "designs/home.variations.json",
+    },
+    "the breakpoints": {
+      files: {
+        "designs/design-system.json": "{",
+        "designs/home.page.json": page(placing("Card", "mine", ours)),
+      },
+      named: "design-system.json",
+    },
+  };
+  for (const [what, { files: held, named }] of Object.entries(UNREADABLE)) {
+    it.effect(
+      `is refused, with nothing written, where ${what} cannot be read and the change would be lost`,
+      () =>
+        Effect.gen(function* () {
+          const files = { ...COMPONENTS, ...held };
+          const error = yield* Effect.flip(detach);
+          assert.include(
+            error.message,
+            `nothing was detached: ${named} cannot be read`
+          );
+          assert.deepStrictEqual(yield* textsOf(files), files);
+        }).pipe(withFiles({ ...COMPONENTS, ...held }), Effect.scoped)
+    );
+  }
+
+  it.effect(
+    "leaves alone a page that cannot be read and changed nothing in it",
+    () =>
+      Effect.gen(function* () {
+        yield* detach;
+        const now = yield* textsOf(BESIDE_BROKEN);
+        assert.strictEqual(
+          now["designs/broken.page.json"],
+          BESIDE_BROKEN["designs/broken.page.json"]
+        );
+        assert.deepStrictEqual(overridesIn(now["designs/home.page.json"]), [
+          followed,
+        ]);
+      }).pipe(withFiles(BESIDE_BROKEN), Effect.scoped)
+  );
+  const BESIDE_BROKEN = {
+    ...COMPONENTS,
+    "designs/broken.page.json": broken(page(placing("Card", "broken"))),
+    "designs/home.page.json": page(placing("Card", "mine", ours)),
+  };
+
+  it.effect(
+    "follows in a page written by hand, whose nodes have no ids yet",
+    () =>
+      Effect.gen(function* () {
+        yield* detach;
+        const now = yield* textsOf(BY_HAND);
+        assert.deepStrictEqual(overridesIn(now["designs/hand.page.json"]), [
+          followed,
+        ]);
+        assert.strictEqual(
+          now["designs/plain.page.json"],
+          BY_HAND["designs/plain.page.json"]
+        );
+      }).pipe(withFiles(BY_HAND), Effect.scoped)
+  );
+  const unnamed = (overrides?: object) =>
+    json({
+      root: {
+        children: [
+          {
+            component: "Card",
+            from: "#app",
+            type: "instance",
+            ...(overrides && { overrides }),
+          },
+        ],
+        type: "page",
+      },
+      version: 1,
+    });
+  const BY_HAND = {
+    ...COMPONENTS,
+    "designs/hand.page.json": unnamed(ours),
+    "designs/plain.page.json": unnamed(),
+  };
 });

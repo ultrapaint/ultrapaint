@@ -16,11 +16,15 @@ export const PropertyTarget = Schema.Struct({
 export type PropertyTarget = typeof PropertyTarget.Type;
 
 /**
- * What a component's properties and slots name once a nested instance is detached, whose layers
- * take its place. A target of the instance that is not in it goes with the instance, as a slot
- * does without `slot`: the file lets go of what names a node its tree no longer has.
+ * What names a nested instance of a component names once it is detached, whose layers take its
+ * place: the component's properties and slots, and the instance overrides of its layers in every
+ * document that places the component. A target of the instance that is not in it goes with the
+ * instance, as a slot does without `slot`: the file lets go of what names a node its tree no
+ * longer has.
  */
 export const PartsMoved = Schema.Struct({
+  /** What each of its component's layers became, by its id there. */
+  layers: Schema.Record(Schema.String, Schema.String),
   /** The instance. */
   node: Schema.String,
   /** The container that holds what the instance's default slot did, which a slot it was becomes. */

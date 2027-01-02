@@ -991,7 +991,7 @@ export const DocumentEdit = Schema.Struct({
   doc: DocRef,
   /** Content hash the caller last saw; a mismatch is refused as stale. */
   expectedHash: Schema.optional(Schema.String),
-  /** In an app component's tree, what its properties and slots name of each instance `ops` detach. */
+  /** In an app component's tree, what took the place of each instance `ops` detach. */
   moved: Schema.optional(Schema.Array(PartsMoved)),
   ops: Schema.Array(DocOp),
 });

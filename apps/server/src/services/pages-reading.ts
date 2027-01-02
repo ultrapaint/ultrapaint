@@ -37,7 +37,7 @@ import {
   canvasIdsIn,
   decodeOrder,
   followHome,
-  IGNORED_DIRS,
+  isIgnoredDir,
   pageListOf,
   pageOf,
 } from "./pages-layout.ts";
@@ -179,8 +179,7 @@ export const makePagesReading = Effect.gen(function* () {
   // ---- canvases and pages ----
   const found = walk(root, {
     includeFile: (name) => name === CANVAS_FILE || isPageFile(name),
-    skipDir: (name) =>
-      IGNORED_DIRS.has(name) || name.startsWith(".") || name.startsWith("_"),
+    skipDir: isIgnoredDir,
   });
 
   const fallbackName = (id: string) =>

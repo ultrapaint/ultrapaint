@@ -1080,10 +1080,12 @@ The file is longer than one read, so search it for a term's bold name or read it
 - **Property**: what an instance of an app component sets, by name (its `props`): a text, a
   boolean, an image or a choice of members, with a default, set on the nodes it **targets**, a
   node's own field for its kind or a prop of the instance a node is.
-- **Parts moved**: what an edit that detaches an instance inside an app component says of that
-  component's properties and slots that named it: the layers each names from then on (contracts'
-  `PartsMoved`, design-document's `withPartsMoved`, ADR 0015). A property's targets and a slot's
-  node are the component file's parts, not the parts of a system component's look.
+- **Parts moved**: what an edit that detaches an instance inside an app component says of what
+  named it: the layer each of its layers became, for the instance overrides of every document
+  (`overridesFollowing`), and the layers each of that component's properties and slots names from
+  then on (contracts' `PartsMoved`, design-document's `withPartsMoved`, ADR 0015). A property's
+  targets and a slot's node are the component file's parts, not the parts of a system component's
+  look.
 - **Variant**: a member of a system component's axis (`variant`, `size`), or of an app
   component's choice, whose overrides its nodes keep in their `at` under `<property>=<member>`,
   beside the breakpoints', so a change to the component itself lands in every variant. _Avoid_
