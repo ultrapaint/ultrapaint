@@ -344,8 +344,9 @@ A property of a component can set one of an instance in its tree: a card's `acti
 there is the page's own words, pictures and choices. The layers are worked out with the property's
 default over the instance's own value, as the canvas draws them, and the property names the layers
 that show its value: a text's, a picture's, whether a layer shows, or the property of a component
-nested deeper, which stays an instance (`detachedWithin`). A slot of the card that was the button
-is the button's own default slot's container.
+nested deeper, which stays an instance (`detachedWithin`). A text made from the button's picture
+becomes a picture, for a text sets no image. A slot of the card that was the button is the button's
+own default slot's container.
 
 A choice that sets one of the instance's has no such target in layers, whose look is no property.
 Its members become variants: what each gives the layers is written under `<property>=<member>`,

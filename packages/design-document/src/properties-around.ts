@@ -11,7 +11,10 @@ import {
   isVariantKey,
   variantKey,
 } from "@ultrapaint/contracts/component-names";
-import type { PartsMoved } from "@ultrapaint/contracts/component-parts";
+import type {
+  PartsMoved,
+  PropertyTarget,
+} from "@ultrapaint/contracts/component-parts";
 import type {
   AppComponentFile,
   ComponentProperty,
@@ -319,26 +322,38 @@ export const detachedWithin = (
   };
 };
 
+/** The layers a text and a picture set something in, by their type. */
+const SET_BY = { image: ["image"], text: ["text", "instance"] } as const;
+
 /**
- * A property with the kind of the layers it sets: one made from an instance's picture is a text
- * (its catalogue lists both as strings), which would set no image.
+ * A property that sets these targets, `to` the layers of an instance among them. One made from an
+ * instance's picture is a text (its catalogue lists both as strings), which sets no image: where
+ * it sets nothing else it becomes one of its layers' kind, and a target that it set nothing in,
+ * which it would set now, goes.
  */
-const ofItsLayers = (
+const settingLayers = (
   property: ComponentProperty,
+  targets: readonly PropertyTarget[],
+  to: readonly PropertyTarget[],
   tree: DesignNode
 ): ComponentProperty => {
-  const { kind, targets = [] } = property;
-  const types = new Set(
-    targets.flatMap(({ node, prop }) =>
-      prop === undefined ? (findNode(tree, node)?.type ?? []) : []
-    )
-  );
-  if (kind === "text" && types.has("image") && types.size === 1) {
-    return { ...property, kind: "image" };
+  const { kind } = property;
+  const set = { ...property, targets };
+  if (kind !== "image" && kind !== "text") {
+    return set;
   }
-  return kind === "image" && types.has("text") && types.size === 1
-    ? { ...property, kind: "text" }
-    : property;
+  const other = kind === "text" ? "image" : "text";
+  const setsAs = (as: "image" | "text", { node, prop }: PropertyTarget) =>
+    prop === undefined &&
+    SET_BY[as].some((type) => type === findNode(tree, node)?.type);
+  return targets.some((target) => setsAs(kind, target)) ||
+    !to.some((target) => setsAs(other, target))
+    ? set
+    : {
+        ...set,
+        kind: other,
+        targets: targets.filter((t) => to.includes(t) || !setsAs(other, t)),
+      };
 };
 
 /**
@@ -362,7 +377,7 @@ export const withPartsMoved = (
       const kept = had
         .toSpliced(first, 1, ...to)
         .filter(({ node }) => node !== gone);
-      return ofItsLayers({ ...property, targets: kept }, tree);
+      return settingLayers(property, kept, to, tree);
     });
     slots = slots.map((s) =>
       s.node === gone && slot !== undefined ? { ...s, node: slot } : s

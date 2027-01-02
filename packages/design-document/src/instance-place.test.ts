@@ -1188,7 +1188,11 @@ describe("the properties of the component around a detached instance", () => {
 
   /** The card's file after its button is detached, as the server writes it. */
   const afterDetach = (card: AppComponentFile): AppComponentFile => {
-    const placed = childrenOf(card.tree)[1] as InstanceNode;
+    const [heading, placed, ...rest] = childrenOf(card.tree) as [
+      DesignNode,
+      InstanceNode,
+      ...DesignNode[],
+    ];
     const { moved, tree: detached } = detachedOf(
       button,
       placed,
@@ -1202,7 +1206,7 @@ describe("the properties of the component around a detached instance", () => {
     );
     const tree = {
       ...card.tree,
-      children: [childrenOf(card.tree)[0], detached],
+      children: [heading, detached, ...rest],
     } as DesignNode;
     return { ...withPartsMoved(card, moved ? [moved] : [], tree), tree };
   };
@@ -1314,6 +1318,33 @@ describe("the properties of the component around a detached instance", () => {
     expect(after.properties.find((p) => p.name === "photo")?.kind).toBe(
       "image"
     );
+  });
+
+  it("leaves alone a picture of the card that the text made from the button's set nothing in", () => {
+    const card = cardWith([
+      setting(
+        "photo",
+        "text",
+        "a.png",
+        { node: "button", prop: "picture" },
+        { node: "hero" }
+      ),
+    ]);
+    const hero = { alt: "", id: "hero", src: "hero.png", type: "image" };
+    const { after, before, now } = detachedIn(
+      {
+        ...card,
+        tree: {
+          ...card.tree,
+          children: [...childrenOf(card.tree), hero],
+        } as DesignNode,
+      },
+      [{ photo: "b.png" }]
+    );
+    expect(now).toEqual(before);
+    expect(targetsOf(after, "photo")).toEqual([
+      { node: layersOf(after)[1]?.id },
+    ]);
   });
 
   it("makes a choice of the button's look one of the card's variants", () => {
